@@ -12,7 +12,10 @@ import { UpdatePlanDto } from '../dto/update-plan.dto';
 import { PlanFeatureDto } from '../dto/plan-feature.dto';
 import { errorStack } from '../../../common/utils/error.util';
 import { isClientError } from '../../../common/errors/client-error';
-import { enforceEntitlements } from '../../../common/features/entitlements';
+import {
+  enforceEntitlements,
+  permissionFeatureKeys,
+} from '../../../common/features/entitlements';
 import {
   FEATURES,
   featureDefinition,
@@ -77,15 +80,24 @@ export class PlanService {
     if (!permissionIds.length) return;
     const gated = await db.permission.findMany({
       where: { id: { in: permissionIds }, feature_key: { not: null } },
-      select: { label: true, action: true, feature_key: true },
+      select: {
+        label: true,
+        action: true,
+        feature_key: true,
+        alt_feature_keys: true,
+      },
     });
     for (const permission of gated) {
-      if (
-        permission.feature_key &&
-        !featureKeys.includes(permission.feature_key)
-      ) {
+      // Any one of the permission's features is enough (messaging: SMS or email)
+      const needs = permissionFeatureKeys(permission);
+      if (needs.length && !needs.some((key) => featureKeys.includes(key))) {
+        const names = needs.map((key) => `"${featureLabel(key)}"`);
+        const needed =
+          needs.length === 1
+            ? `the feature ${names[0]}`
+            : `one of the features ${names.join(' or ')}`;
         throw new BadRequestException(
-          `The permission "${permission.label ?? permission.action}" needs the feature "${featureLabel(permission.feature_key)}", which this plan does not include.`,
+          `The permission "${permission.label ?? permission.action}" needs ${needed}, which this plan does not include.`,
         );
       }
     }

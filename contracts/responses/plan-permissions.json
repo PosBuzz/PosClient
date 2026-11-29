@@ -1,6 +1,7 @@
 [
   {
     "action": "profile",
+    "alt_feature_keys": [],
     "description": "Own profile, password and security actions.",
     "feature_key": null,
     "label": "profile",
@@ -10,6 +11,7 @@
   },
   {
     "action": "users",
+    "alt_feature_keys": [],
     "description": "Manage staff accounts and roles. Admin-level.",
     "feature_key": null,
     "label": "users",
@@ -19,6 +21,7 @@
   },
   {
     "action": "add_product",
+    "alt_feature_keys": [],
     "description": "Create products and their setup records.",
     "feature_key": null,
     "label": "add_product",
@@ -28,6 +31,7 @@
   },
   {
     "action": "edit_product",
+    "alt_feature_keys": [],
     "description": "Update products and their setup data.",
     "feature_key": null,
     "label": "edit_product",
@@ -37,6 +41,7 @@
   },
   {
     "action": "view_product",
+    "alt_feature_keys": [],
     "description": "See the product catalogue and product details.",
     "feature_key": null,
     "label": "view_product",
@@ -46,6 +51,7 @@
   },
   {
     "action": "delete_product",
+    "alt_feature_keys": [],
     "description": "Delete products and deletable setup records.",
     "feature_key": null,
     "label": "delete_product",
@@ -55,6 +61,7 @@
   },
   {
     "action": "branches",
+    "alt_feature_keys": [],
     "description": "Manage branches and branch setup.",
     "feature_key": null,
     "label": "branches",
@@ -64,6 +71,7 @@
   },
   {
     "action": "vendors",
+    "alt_feature_keys": [],
     "description": "Create and manage vendors.",
     "feature_key": null,
     "label": "vendors",
@@ -73,6 +81,7 @@
   },
   {
     "action": "customers",
+    "alt_feature_keys": [],
     "description": "Manage customers and reward points.",
     "feature_key": null,
     "label": "customers",
@@ -82,6 +91,7 @@
   },
   {
     "action": "inventory_batches",
+    "alt_feature_keys": [],
     "description": "Manage stock batches, stock reports and purchase payments.",
     "feature_key": null,
     "label": "inventory_batches",
@@ -91,6 +101,7 @@
   },
   {
     "action": "inventory_transfer",
+    "alt_feature_keys": [],
     "description": "Move stock between branches.",
     "feature_key": null,
     "label": "inventory_transfer",
@@ -100,6 +111,7 @@
   },
   {
     "action": "inventory_adjustment",
+    "alt_feature_keys": [],
     "description": "Correct stock counts.",
     "feature_key": null,
     "label": "inventory_adjustment",
@@ -109,6 +121,7 @@
   },
   {
     "action": "sales",
+    "alt_feature_keys": [],
     "description": "Run the POS sales workflow, returns and due payments.",
     "feature_key": null,
     "label": "sales",
@@ -118,6 +131,7 @@
   },
   {
     "action": "business_insights",
+    "alt_feature_keys": [],
     "description": "Sales figures, targets, costs and business reports.",
     "feature_key": null,
     "label": "business_insights",
@@ -127,6 +141,7 @@
   },
   {
     "action": "quotations",
+    "alt_feature_keys": [],
     "description": "Create, view, update and convert quotations.",
     "feature_key": null,
     "label": "quotations",
@@ -136,6 +151,7 @@
   },
   {
     "action": "companyProfile",
+    "alt_feature_keys": [],
     "description": "View and update the business profile.",
     "feature_key": null,
     "label": "companyProfile",
@@ -145,6 +161,7 @@
   },
   {
     "action": "product_audit",
+    "alt_feature_keys": [],
     "description": "Review product audit history.",
     "feature_key": null,
     "label": "product_audit",
@@ -154,6 +171,7 @@
   },
   {
     "action": "receipt_settings",
+    "alt_feature_keys": [],
     "description": "Configure receipts and printers.",
     "feature_key": null,
     "label": "receipt_settings",
@@ -163,6 +181,7 @@
   },
   {
     "action": "support",
+    "alt_feature_keys": [],
     "description": "Raise and follow support tickets with PosBuzz.",
     "feature_key": null,
     "label": "support",
@@ -172,6 +191,7 @@
   },
   {
     "action": "online_store.view",
+    "alt_feature_keys": [],
     "description": "See the Online Store menu and dashboards (read-only).",
     "feature_key": "online_store",
     "label": "online_store.view",
@@ -181,6 +201,7 @@
   },
   {
     "action": "online_store.orders",
+    "alt_feature_keys": [],
     "description": "See and process web orders (the Sales permission still applies).",
     "feature_key": "online_store",
     "label": "online_store.orders",

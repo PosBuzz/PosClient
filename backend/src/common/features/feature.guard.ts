@@ -19,11 +19,12 @@ export class FeatureGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const required = this.reflector.getAllAndOverride<string | undefined>(
-      REQUIRED_FEATURE,
-      [context.getHandler(), context.getClass()],
-    );
-    if (!required) return true;
+    const metadata = this.reflector.getAllAndOverride<
+      string | string[] | undefined
+    >(REQUIRED_FEATURE, [context.getHandler(), context.getClass()]);
+    // One feature, or several of which the shop needs any one (messaging works with SMS or email)
+    const required = ([] as string[]).concat(metadata ?? []);
+    if (required.length === 0) return true;
 
     const user = context.switchToHttp().getRequest<Request>().user as
       | { consumer_id?: number }
@@ -33,11 +34,11 @@ export class FeatureGuard implements CanActivate {
       throw new UnauthorizedException('Please sign in again.');
     }
 
-    if (await this.features.has(Number(user.consumer_id), required)) {
-      return true;
+    for (const key of required) {
+      if (await this.features.has(Number(user.consumer_id), key)) return true;
     }
     throw new ForbiddenException(
-      `Your plan doesn't include ${featureLabel(required)}.`,
+      `Your plan doesn't include ${required.map(featureLabel).join(' or ')}.`,
     );
   }
 }

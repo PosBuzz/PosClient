@@ -14,6 +14,15 @@ export interface EffectiveFeature {
   source: 'plan' | 'override';
 }
 
+/** The features of which a permission needs ANY one (empty = it needs none). `alt_feature_keys` add to `feature_key`. */
+export function permissionFeatureKeys(permission: {
+  feature_key: string | null;
+  alt_feature_keys?: string[] | null;
+}): string[] {
+  if (!permission.feature_key) return [];
+  return [permission.feature_key, ...(permission.alt_feature_keys ?? [])];
+}
+
 export const isExpired = (expiresAt: Date | null, now: Date) =>
   expiresAt !== null && expiresAt.getTime() <= now.getTime();
 
@@ -71,7 +80,7 @@ export async function loadEffectiveFeatures(
 
 /**
  * Permission ids a shop's roles may hold: those its plan includes, plus those an unexpired override grants through
- * a feature the plan lacks (a paid add-on), always limited to permissions whose required feature the shop has.
+ * a feature the plan lacks (a paid add-on), always limited to permissions whose required feature (any one of them, for an any-of permission) the shop has.
  */
 export async function loadAllowedPermissionIds(
   db: Db,
@@ -87,7 +96,11 @@ export async function loadAllowedPermissionIds(
 
   const fromPlan = await db.planPermission.findMany({
     where: { plan_id: consumer.plan_id },
-    select: { permission: { select: { id: true, feature_key: true } } },
+    select: {
+      permission: {
+        select: { id: true, feature_key: true, alt_feature_keys: true },
+      },
+    },
   });
   const addOnKeys = (
     await db.consumerFeatureOverride.findMany({
@@ -99,8 +112,13 @@ export async function loadAllowedPermissionIds(
     .map((row) => row.feature_key);
   const fromAddOns = addOnKeys.length
     ? await db.permission.findMany({
-        where: { feature_key: { in: addOnKeys } },
-        select: { id: true, feature_key: true },
+        where: {
+          OR: [
+            { feature_key: { in: addOnKeys } },
+            { alt_feature_keys: { hasSome: addOnKeys } },
+          ],
+        },
+        select: { id: true, feature_key: true, alt_feature_keys: true },
       })
     : [];
 
@@ -109,10 +127,8 @@ export async function loadAllowedPermissionIds(
     ...fromPlan.map((row) => row.permission),
     ...fromAddOns,
   ]) {
-    if (
-      permission.feature_key === null ||
-      features.has(permission.feature_key)
-    ) {
+    const needs = permissionFeatureKeys(permission);
+    if (needs.length === 0 || needs.some((key) => features.has(key))) {
       allowed.add(permission.id);
     }
   }

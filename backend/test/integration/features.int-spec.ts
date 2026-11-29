@@ -667,6 +667,7 @@ describe('plan features, overrides and entitlements (real database)', () => {
         title: 'View Online Store',
         description: expect.stringContaining('Online Store menu'),
         feature_key: STORE,
+        alt_feature_keys: [],
       });
       expect(after[0]).toMatchObject({
         module: 'POS',
@@ -797,6 +798,167 @@ describe('plan features, overrides and entitlements (real database)', () => {
       expect(
         (await findViolations(db)).filter((v) => v.id === 'INV-23'),
       ).toEqual([]);
+    });
+
+    describe('any-of features (messaging works with SMS or email)', () => {
+      const EMAIL = 'messaging.email';
+      const MESSAGING_ACTIONS = PERMISSION_CATALOG.filter(
+        (p) => p.module === 'MESSAGING',
+      ).map((p) => p.action);
+      const shopWith = async (name: string, keys: string[]) => {
+        const plan = await makePlan(
+          name,
+          ['sales', ...MESSAGING_ACTIONS],
+          keys.map((key) => ({ key })),
+        );
+        await consumers.update(cid(), { plan_id: plan.id });
+        return plan;
+      };
+
+      it('[BE-FEAT-040] {ConsumerUsersService.permissionOptions} {ConsumerService.update} messaging permissions are usable with SMS alone, with email alone, with both, and not with neither', async () => {
+        const listed = async () =>
+          (await users.permissionOptions(cid())).map((o: any) => o.action);
+        for (const [keys, allowed] of [
+          [[SMS], true],
+          [[EMAIL], true],
+          [[SMS, EMAIL], true],
+          [['campaigns'], false],
+          [[], false],
+        ] as [string[], boolean][]) {
+          await shopWith(`Msg ${keys.join('+') || 'none'}`, keys);
+          expect(await listed()).toEqual(
+            allowed ? ['sales', ...MESSAGING_ACTIONS] : ['sales'],
+          );
+          // the Admin role follows the plan change in the same transaction
+          expect(await actionsOf(w.tenant.adminRole.id)).toEqual(
+            (allowed ? ['sales', ...MESSAGING_ACTIONS] : ['sales']).sort(),
+          );
+        }
+      });
+
+      it('[BE-FEAT-041] {ConsumerUsersService.createRole} {ConsumerUsersService.updateRole} a role keeps messaging permissions while either feature is on and loses them when the last one goes', async () => {
+        const plan = await shopWith('Both', [SMS, EMAIL]);
+        const [send] = await idsOf(['messaging.send']);
+        const role: any = await users.createRole(
+          { name: 'Messenger', permission_ids: [send] },
+          cid(),
+        );
+        expect(await actionsOf(role.id)).toEqual(['messaging.send']);
+
+        // SMS leaves the plan, email stays: still entitled
+        await plans.update(plan.id, { features: [{ key: EMAIL }] });
+        expect(await actionsOf(role.id)).toEqual(['messaging.send']);
+        let leaks = (
+          await (await import('../helpers/invariants')).findViolations(db)
+        ).filter((v) => v.id === 'INV-23');
+        expect(leaks).toEqual([]);
+
+        // a time-limited override switches email off: nothing left, the role loses the permission
+        await overrides.upsert(cid(), EMAIL, {
+          enabled: false,
+          reason: 'Abuse',
+        });
+        expect(await actionsOf(role.id)).toEqual([]);
+        const refused = await failure(
+          users.updateRole(
+            role.id,
+            { name: 'Messenger', permission_ids: [send] },
+            cid(),
+          ),
+        );
+        expect(refused).toBeInstanceOf(BadRequestException);
+
+        // an SMS add-on override brings back the whole group for the Admin role (any one feature is enough)
+        await overrides.remove(cid(), EMAIL);
+        await overrides.upsert(cid(), SMS, { enabled: true });
+        expect(await actionsOf(w.tenant.adminRole.id)).toEqual(
+          ['sales', ...MESSAGING_ACTIONS].sort(),
+        );
+        leaks = (
+          await (await import('../helpers/invariants')).findViolations(db)
+        ).filter((v) => v.id === 'INV-23');
+        expect(leaks).toEqual([]);
+      });
+
+      it('[BE-FEAT-042] {ConsumerFeatureService.upsert} an email add-on override alone unlocks messaging permissions the plan lists no feature for', async () => {
+        const plan = await makePlan(
+          'Perms only',
+          ['sales', ...MESSAGING_ACTIONS],
+          [],
+        );
+        await consumers.update(cid(), { plan_id: plan.id });
+        expect(await actionsOf(w.tenant.adminRole.id)).toEqual(['sales']);
+        await overrides.upsert(cid(), EMAIL, { enabled: true });
+        expect(await actionsOf(w.tenant.adminRole.id)).toEqual(
+          ['sales', ...MESSAGING_ACTIONS].sort(),
+        );
+        expect(
+          (await users.permissionOptions(cid())).map((o: any) => o.action),
+        ).toEqual(['sales', ...MESSAGING_ACTIONS]);
+        // and the options say which features unlock each permission
+        const send: any = (await users.permissionOptions(cid())).find(
+          (o: any) => o.action === 'messaging.send',
+        );
+        expect(send).toMatchObject({
+          feature_key: SMS,
+          alt_feature_keys: [EMAIL],
+        });
+      });
+
+      it('[BE-FEAT-043] {PlanService.create} {PlanService.update} a plan may hold messaging permissions with either feature; with neither the 400 names both', async () => {
+        const messagingIds = await idsOf(MESSAGING_ACTIONS);
+        const emailOnly: any = await plans.create({
+          name: 'Email only',
+          price: 5,
+          permission_ids: messagingIds,
+          features: [{ key: EMAIL }],
+        });
+        expect(emailOnly.id).toBeGreaterThan(0);
+        const smsOnly: any = await plans.create({
+          name: 'Sms only',
+          price: 5,
+          permission_ids: messagingIds,
+          features: [{ key: SMS }],
+        });
+        expect(smsOnly.id).toBeGreaterThan(0);
+        const neither = await failure(
+          plans.create({
+            name: 'Neither',
+            price: 5,
+            permission_ids: messagingIds,
+            features: [{ key: 'campaigns' }],
+          }),
+        );
+        expect(neither).toBeInstanceOf(BadRequestException);
+        expect(neither.message).toBe(
+          'The permission "View messaging" needs one of the features "SMS messaging" or "Email messaging", which this plan does not include.',
+        );
+        // taking only one of the two features away keeps the permissions; taking both is refused
+        await plans.update(smsOnly.id, { features: [{ key: EMAIL }] });
+        const both = await failure(
+          plans.update(emailOnly.id, { features: [] }),
+        );
+        expect(both).toBeInstanceOf(BadRequestException);
+      });
+
+      it('[BE-FEAT-044] the invariant that every role permission is allowed by the shop’s features accepts an any-of permission with either feature and sees it when both are gone (INV-23)', async () => {
+        await shopWith('Email', [EMAIL]);
+        const { findViolations } = await import('../helpers/invariants');
+        expect(
+          (await findViolations(db)).filter((v) => v.id === 'INV-23'),
+        ).toEqual([]);
+        await db.planFeature.deleteMany({ where: { feature_key: EMAIL } });
+        const leaks = (await findViolations(db)).filter(
+          (v) => v.id === 'INV-23',
+        );
+        expect(leaks.map((v) => JSON.parse(v.detail).action).sort()).toEqual(
+          [...MESSAGING_ACTIONS].sort(),
+        );
+        // repaired through the same function the services use
+        await db.$transaction((tx) =>
+          enforceEntitlements(tx, cid(), { grantAdmin: false }),
+        );
+      });
     });
   });
 });

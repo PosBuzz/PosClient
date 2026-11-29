@@ -7,7 +7,11 @@ import { Reflector } from '@nestjs/core';
 import { FeatureGuard } from './feature.guard';
 import { REQUIRED_FEATURE } from './feature-metadata';
 
-function setup(required: string | undefined, user: unknown, has = true) {
+function setup(
+  required: string | string[] | undefined,
+  user: unknown,
+  has = true,
+) {
   const reflector = new Reflector();
   const getAllAndOverride = jest.fn().mockReturnValue(required);
   reflector.getAllAndOverride = getAllAndOverride;
@@ -55,6 +59,27 @@ describe('FeatureGuard', () => {
     const other = setup('messaging.sms', { consumer_id: 7 }, false);
     await expect(other.guard.canActivate(other.context)).rejects.toThrow(
       "Your plan doesn't include SMS messaging.",
+    );
+  });
+
+  it('[BE-FEAT-039] several features are any-of: one the shop has lets the request through, none gives a 403 naming them all', async () => {
+    const any = setup(['messaging.sms', 'messaging.email'], { consumer_id: 7 });
+    any.features.has.mockImplementation(async (_id: number, key: string) => {
+      return key === 'messaging.email';
+    });
+    await expect(any.guard.canActivate(any.context)).resolves.toBe(true);
+    expect(any.features.has).toHaveBeenCalledWith(7, 'messaging.sms');
+    expect(any.features.has).toHaveBeenCalledWith(7, 'messaging.email');
+
+    const none = setup(
+      ['messaging.sms', 'messaging.email'],
+      { consumer_id: 7 },
+      false,
+    );
+    const error = await none.guard.canActivate(none.context).catch((e) => e);
+    expect(error).toBeInstanceOf(ForbiddenException);
+    expect(error.message).toBe(
+      "Your plan doesn't include SMS messaging or Email messaging.",
     );
   });
 

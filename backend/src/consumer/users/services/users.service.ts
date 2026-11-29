@@ -57,6 +57,7 @@ export class UsersService {
         title: p.label ?? p.action,
         description: p.description,
         feature_key: p.feature_key,
+        alt_feature_keys: p.alt_feature_keys,
       }));
     } catch (error) {
       if (isClientError(error)) {

@@ -14,6 +14,8 @@ export interface PermissionOption {
   title?: string;
   description?: string | null;
   feature_key?: string | null;
+  /** More features that also unlock it (any of feature_key or these); the server already filtered the list */
+  alt_feature_keys?: string[] | null;
 }
 
 interface Props {

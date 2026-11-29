@@ -27,6 +27,7 @@ const permissionData = (action: string) => {
     label: definition?.label ?? null,
     description: definition?.description ?? null,
     feature_key: definition?.featureKey ?? null,
+    alt_feature_keys: definition?.altFeatureKeys ?? [],
   };
 };
 

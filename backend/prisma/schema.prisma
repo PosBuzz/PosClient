@@ -479,17 +479,20 @@ model User {
 }
 
 model Permission {
-  id             Int              @id @default(autoincrement())
-  action         String           @unique
+  id               Int              @id @default(autoincrement())
+  action           String           @unique
   /// Group shown in the role and plan editors (POS, ONLINE_STORE, MESSAGING, CAMPAIGNS, SECURITY)
-  module         String           @default("POS")
+  module           String           @default("POS")
   /// Readable name for the editors
-  label          String?
-  description    String?
+  label            String?
+  description      String?
   /// Feature the shop's plan (or an override) must include for this permission to be usable; null = always available
-  feature_key    String?
-  RolePermission RolePermission[]
-  PlanPermission PlanPermission[]
+  feature_key      String?
+  /// Further features that also unlock this permission: it is usable when the shop has feature_key OR any of these
+  /// (messaging.* works with SMS or email). Empty = feature_key alone decides.
+  alt_feature_keys String[]         @default([])
+  RolePermission   RolePermission[]
+  PlanPermission   PlanPermission[]
 
   @@map("permissions")
 }

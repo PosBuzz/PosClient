@@ -337,6 +337,7 @@ async function main() {
         label: p.label,
         description: p.description,
         feature_key: p.featureKey,
+        alt_feature_keys: p.altFeatureKeys,
       };
       return prisma.permission.upsert({
         where: { action: p.action },

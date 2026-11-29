@@ -228,7 +228,7 @@ export async function findViolations(db: PrismaClient): Promise<Violation[]> {
     ),
   );
   // INV-23 every permission held by a role is allowed by the shop's effective plan features: the permission is
-  // in the plan (or comes from an add-on override), and the feature it needs is on, where an unexpired override
+  // in the plan (or comes from an add-on override), and the feature it needs (any one of them for an any-of permission) is on, where an unexpired override
   // beats the plan's own row (plan changes, feature changes and override expiry all strip roles)
   add(
     'INV-23',
@@ -256,10 +256,12 @@ export async function findViolations(db: PrismaClient): Promise<Violation[]> {
                   WHERE pp.plan_id = c.plan_id AND pp.permission_id = p.id)
           OR (p.feature_key IS NOT NULL AND EXISTS (
                 SELECT 1 FROM consumer_feature_overrides o
-                WHERE o.consumer_id = c.id AND o.feature_key = p.feature_key
+                WHERE o.consumer_id = c.id
+                  AND o.feature_key = ANY (ARRAY[p.feature_key] || COALESCE(p.alt_feature_keys, ARRAY[]::text[]))
                   AND o.enabled AND (o.expires_at IS NULL OR o.expires_at > now()))))
          AND (p.feature_key IS NULL OR EXISTS (
-                SELECT 1 FROM eff WHERE eff.consumer_id = c.id AND eff.feature_key = p.feature_key))
+                SELECT 1 FROM eff WHERE eff.consumer_id = c.id
+                  AND eff.feature_key = ANY (ARRAY[p.feature_key] || COALESCE(p.alt_feature_keys, ARRAY[]::text[]))))
        )`,
     ),
   );

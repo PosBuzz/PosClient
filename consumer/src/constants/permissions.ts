@@ -40,5 +40,4 @@ export const Permissions = {
   campaigns_view: "campaigns.view",
   campaigns_create: "campaigns.create",
   campaigns_send: "campaigns.send",
-  security_two_factor_manage: "security.two_factor.manage",
 };

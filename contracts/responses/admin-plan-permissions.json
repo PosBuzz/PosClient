@@ -1,6 +1,7 @@
 [
   {
     "action": "profile",
+    "alt_feature_keys": [],
     "description": "Own profile, password and security actions.",
     "feature_key": null,
     "id": 1,
@@ -9,6 +10,7 @@
   },
   {
     "action": "users",
+    "alt_feature_keys": [],
     "description": "Manage staff accounts and roles. Admin-level.",
     "feature_key": null,
     "id": 2,
@@ -17,6 +19,7 @@
   },
   {
     "action": "add_product",
+    "alt_feature_keys": [],
     "description": "Create products and their setup records.",
     "feature_key": null,
     "id": 3,
@@ -25,6 +28,7 @@
   },
   {
     "action": "edit_product",
+    "alt_feature_keys": [],
     "description": "Update products and their setup data.",
     "feature_key": null,
     "id": 4,
@@ -33,6 +37,7 @@
   },
   {
     "action": "view_product",
+    "alt_feature_keys": [],
     "description": "See the product catalogue and product details.",
     "feature_key": null,
     "id": 5,
@@ -41,6 +46,7 @@
   },
   {
     "action": "delete_product",
+    "alt_feature_keys": [],
     "description": "Delete products and deletable setup records.",
     "feature_key": null,
     "id": 6,
@@ -49,6 +55,7 @@
   },
   {
     "action": "branches",
+    "alt_feature_keys": [],
     "description": "Manage branches and branch setup.",
     "feature_key": null,
     "id": 7,
@@ -57,6 +64,7 @@
   },
   {
     "action": "vendors",
+    "alt_feature_keys": [],
     "description": "Create and manage vendors.",
     "feature_key": null,
     "id": 8,
@@ -65,6 +73,7 @@
   },
   {
     "action": "customers",
+    "alt_feature_keys": [],
     "description": "Manage customers and reward points.",
     "feature_key": null,
     "id": 9,
@@ -73,6 +82,7 @@
   },
   {
     "action": "inventory_batches",
+    "alt_feature_keys": [],
     "description": "Manage stock batches, stock reports and purchase payments.",
     "feature_key": null,
     "id": 10,
@@ -81,6 +91,7 @@
   },
   {
     "action": "inventory_transfer",
+    "alt_feature_keys": [],
     "description": "Move stock between branches.",
     "feature_key": null,
     "id": 11,
@@ -89,6 +100,7 @@
   },
   {
     "action": "inventory_adjustment",
+    "alt_feature_keys": [],
     "description": "Correct stock counts.",
     "feature_key": null,
     "id": 12,
@@ -97,6 +109,7 @@
   },
   {
     "action": "sales",
+    "alt_feature_keys": [],
     "description": "Run the POS sales workflow, returns and due payments.",
     "feature_key": null,
     "id": 13,
@@ -105,6 +118,7 @@
   },
   {
     "action": "business_insights",
+    "alt_feature_keys": [],
     "description": "Sales figures, targets, costs and business reports.",
     "feature_key": null,
     "id": 14,
@@ -113,6 +127,7 @@
   },
   {
     "action": "quotations",
+    "alt_feature_keys": [],
     "description": "Create, view, update and convert quotations.",
     "feature_key": null,
     "id": 15,
@@ -121,6 +136,7 @@
   },
   {
     "action": "companyProfile",
+    "alt_feature_keys": [],
     "description": "View and update the business profile.",
     "feature_key": null,
     "id": 16,
@@ -129,6 +145,7 @@
   },
   {
     "action": "product_audit",
+    "alt_feature_keys": [],
     "description": "Review product audit history.",
     "feature_key": null,
     "id": 17,
@@ -137,6 +154,7 @@
   },
   {
     "action": "receipt_settings",
+    "alt_feature_keys": [],
     "description": "Configure receipts and printers.",
     "feature_key": null,
     "id": 18,
@@ -145,6 +163,7 @@
   },
   {
     "action": "support",
+    "alt_feature_keys": [],
     "description": "Raise and follow support tickets with PosBuzz.",
     "feature_key": null,
     "id": 19,
@@ -153,6 +172,7 @@
   },
   {
     "action": "online_store.view",
+    "alt_feature_keys": [],
     "description": "See the Online Store menu and dashboards (read-only).",
     "feature_key": "online_store",
     "id": 39,
@@ -161,6 +181,7 @@
   },
   {
     "action": "online_store.storefront.edit",
+    "alt_feature_keys": [],
     "description": "Home page, header, menu, look, about, chat and sections (draft).",
     "feature_key": "online_store",
     "id": 40,
@@ -169,6 +190,7 @@
   },
   {
     "action": "online_store.products.edit",
+    "alt_feature_keys": [],
     "description": "Web fields of products: pictures, description, size chart, SEO, collections and tags.",
     "feature_key": "online_store",
     "id": 41,
@@ -177,6 +199,7 @@
   },
   {
     "action": "online_store.publish",
+    "alt_feature_keys": [],
     "description": "Publish the site and products, restore versions.",
     "feature_key": "online_store",
     "id": 42,
@@ -185,6 +208,7 @@
   },
   {
     "action": "online_store.seo",
+    "alt_feature_keys": [],
     "description": "The SEO & Google sub-menu.",
     "feature_key": "online_store",
     "id": 43,
@@ -193,6 +217,7 @@
   },
   {
     "action": "online_store.marketing",
+    "alt_feature_keys": [],
     "description": "Marketing and ads reports.",
     "feature_key": "online_store",
     "id": 44,
@@ -201,6 +226,7 @@
   },
   {
     "action": "online_store.offers",
+    "alt_feature_keys": [],
     "description": "Offers and promo codes for the web.",
     "feature_key": "online_store",
     "id": 45,
@@ -209,6 +235,7 @@
   },
   {
     "action": "online_store.orders",
+    "alt_feature_keys": [],
     "description": "See and process web orders (the Sales permission still applies).",
     "feature_key": "online_store",
     "id": 46,
@@ -217,6 +244,7 @@
   },
   {
     "action": "online_store.settings",
+    "alt_feature_keys": [],
     "description": "Delivery, couriers, alerts, store on/off and domain.",
     "feature_key": "online_store",
     "id": 47,
@@ -225,6 +253,7 @@
   },
   {
     "action": "online_store.payments",
+    "alt_feature_keys": [],
     "description": "Turn payment gateways on and off and see payment status.",
     "feature_key": "online_store",
     "id": 48,
@@ -233,6 +262,7 @@
   },
   {
     "action": "online_store.secrets",
+    "alt_feature_keys": [],
     "description": "Enter or replace gateway keys and Meta/Google tokens. Admin only unless granted.",
     "feature_key": "online_store",
     "id": 49,
@@ -241,6 +271,9 @@
   },
   {
     "action": "messaging.view",
+    "alt_feature_keys": [
+      "messaging.email"
+    ],
     "description": "See messages, balance and delivery status.",
     "feature_key": "messaging.sms",
     "id": 50,
@@ -249,6 +282,9 @@
   },
   {
     "action": "messaging.send",
+    "alt_feature_keys": [
+      "messaging.email"
+    ],
     "description": "Send one-off SMS or email to customers.",
     "feature_key": "messaging.sms",
     "id": 51,
@@ -257,6 +293,9 @@
   },
   {
     "action": "messaging.templates",
+    "alt_feature_keys": [
+      "messaging.email"
+    ],
     "description": "Create and edit message templates.",
     "feature_key": "messaging.sms",
     "id": 52,
@@ -265,6 +304,9 @@
   },
   {
     "action": "messaging.settings",
+    "alt_feature_keys": [
+      "messaging.email"
+    ],
     "description": "Sender names, quiet hours and opt-out wording.",
     "feature_key": "messaging.sms",
     "id": 53,
@@ -273,6 +315,9 @@
   },
   {
     "action": "messaging.billing",
+    "alt_feature_keys": [
+      "messaging.email"
+    ],
     "description": "View the credit statement.",
     "feature_key": "messaging.sms",
     "id": 54,
@@ -281,6 +326,7 @@
   },
   {
     "action": "campaigns.view",
+    "alt_feature_keys": [],
     "description": "See campaigns, automations and their reports.",
     "feature_key": "campaigns",
     "id": 55,
@@ -289,6 +335,7 @@
   },
   {
     "action": "campaigns.create",
+    "alt_feature_keys": [],
     "description": "Create and edit campaigns and automations.",
     "feature_key": "campaigns",
     "id": 56,
@@ -297,18 +344,11 @@
   },
   {
     "action": "campaigns.send",
+    "alt_feature_keys": [],
     "description": "Send or schedule a campaign. There is no separate approval step.",
     "feature_key": "campaigns",
     "id": 57,
     "label": "Send campaigns",
     "module": "CAMPAIGNS"
-  },
-  {
-    "action": "security.two_factor.manage",
-    "description": "Turn two-step login on or off for staff accounts.",
-    "feature_key": "security.two_factor",
-    "id": 58,
-    "label": "Manage two-step login",
-    "module": "SECURITY"
   }
 ]

@@ -16,6 +16,8 @@ export interface PermissionRow {
   description: string | null;
   /** The plan feature this permission needs; null = always available */
   feature_key: string | null;
+  /** More features that also unlock it: it needs `feature_key` OR any of these (messaging: SMS or email) */
+  alt_feature_keys?: string[] | null;
 }
 
 interface Props {

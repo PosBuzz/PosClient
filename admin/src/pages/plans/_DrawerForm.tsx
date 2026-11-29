@@ -7,6 +7,7 @@ import { endpoints } from "../../api/endpoints";
 import PermissionGroups, {
   type PermissionRow,
 } from "../../components/PermissionGroups";
+import { permissionAvailable } from "../../utils/permission-features";
 import { useMessageStore } from "../../stores/messageStore";
 import { getErrorMessage } from "../../utils/api-error";
 import FeaturesInput, {
@@ -69,8 +70,8 @@ export default function DrawerForm({
   const featureKeys = features.map((f) => f.key).join("|");
   const visiblePermissions = useMemo(
     () =>
-      (permissionRows ?? []).filter(
-        (p) => !p.feature_key || featureKeys.split("|").includes(p.feature_key),
+      (permissionRows ?? []).filter((p) =>
+        permissionAvailable(p, featureKeys.split("|")),
       ),
     [permissionRows, featureKeys],
   );
@@ -152,7 +153,7 @@ export default function DrawerForm({
             );
             const allowed = new Set(
               permissionRows
-                .filter((p) => !p.feature_key || on.has(p.feature_key))
+                .filter((p) => permissionAvailable(p, on))
                 .map((p) => p.id),
             );
             const current: number[] =

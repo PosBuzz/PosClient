@@ -9,6 +9,17 @@ import {
   permissionDefinition,
 } from './permission-catalog';
 
+/** Permissions the first migration creates and the second removes again (owner decision: no per-user two-step permission) */
+const REMOVED_BY_LATER_MIGRATION = ['security.two_factor.manage'];
+
+const migrationAnyOf = readFileSync(
+  join(
+    __dirname,
+    '../../../prisma/migrations/20261129210000_permission_any_feature_drop_two_factor_manage/migration.sql',
+  ),
+  'utf8',
+);
+
 const migration = readFileSync(
   join(
     __dirname,
@@ -29,7 +40,7 @@ describe('permission catalogue', () => {
     }
   });
 
-  it('[BE-PGRP-002] the Online Store, Messaging, Campaigns and Security groups hold exactly the keys of the plan', () => {
+  it('[BE-PGRP-002] the Online Store, Messaging and Campaigns groups hold exactly the keys of the plan, and Security holds none', () => {
     const keys = (module: string) =>
       PERMISSION_CATALOG.filter((p) => p.module === module)
         .map((p) => p.action)
@@ -62,7 +73,9 @@ describe('permission catalogue', () => {
     expect(keys('CAMPAIGNS')).toEqual(
       ['campaigns.view', 'campaigns.create', 'campaigns.send'].sort(),
     );
-    expect(keys('SECURITY')).toEqual(['security.two_factor.manage']);
+    // every user switches their own two-step login; admins use the `users` permission (owner decision, 29 Nov)
+    expect(keys('SECURITY')).toEqual([]);
+    expect(permissionDefinition('security.two_factor.manage')).toBeUndefined();
     expect(permissionDefinition('campaigns.approve')).toBeUndefined();
   });
 
@@ -86,7 +99,7 @@ describe('permission catalogue', () => {
     );
   });
 
-  it('[BE-PGRP-005] the migration inserts exactly the catalogue (action, group, label, feature), so the two cannot drift', () => {
+  it('[BE-PGRP-005] the first migration inserts the catalogue (action, group, label, feature) plus the row the second one removes, so the two cannot drift', () => {
     const q = (value: string | null) =>
       value === null ? 'NULL' : `'${value.replace(/'/g, "''")}'`;
     for (const p of PERMISSION_CATALOG) {
@@ -95,12 +108,50 @@ describe('permission catalogue', () => {
       );
     }
     const rows = migration.match(/^ {2}\('[^']+', '/gm) ?? [];
-    expect(rows).toHaveLength(PERMISSION_CATALOG.length);
+    expect(rows).toHaveLength(
+      PERMISSION_CATALOG.length + REMOVED_BY_LATER_MIGRATION.length,
+    );
+    for (const action of REMOVED_BY_LATER_MIGRATION) {
+      expect(migration).toContain(`('${action}', `);
+    }
   });
 
   it('[BE-PGRP-006] the migration only adds: no drop, delete or truncate, and no plan or role receives a permission', () => {
     // (ON DELETE CASCADE on the new tables' foreign keys is fine; a DELETE statement is not)
     expect(migration).not.toMatch(/\bDROP\b|^\s*DELETE\b|\bTRUNCATE\b/im);
     expect(migration).not.toMatch(/plan_permissions|role_permissions/);
+  });
+
+  it('[BE-PGRP-007] a permission that needs one feature OR another lists the extra ones: messaging works with SMS or email, nothing else is any-of', () => {
+    for (const p of PERMISSION_CATALOG) {
+      const messaging = p.module === 'MESSAGING';
+      expect(p.altFeatureKeys).toEqual(messaging ? ['messaging.email'] : []);
+      for (const key of p.altFeatureKeys) {
+        expect(ALL_FEATURE_KEYS).toContain(key);
+        expect(key).not.toBe(p.featureKey);
+      }
+    }
+  });
+
+  it("[BE-PGRP-008] the any-of migration sets exactly the catalogue's extra features, removes the two-step permission only when no role holds it, and drops nothing else", () => {
+    const anyOf = PERMISSION_CATALOG.filter((p) => p.altFeatureKeys.length);
+    const actions = anyOf.map((p) => `'${p.action}'`).join(', ');
+    expect(migrationAnyOf).toContain(
+      `SET "alt_feature_keys" = ARRAY['messaging.email']\nWHERE "action" IN (${actions})`,
+    );
+    expect(migrationAnyOf).toContain(
+      `ADD COLUMN     "alt_feature_keys" TEXT[] DEFAULT ARRAY[]::TEXT[]`,
+    );
+    const stripped = migrationAnyOf.replace(/--.*$/gm, '');
+    expect(stripped).not.toMatch(/\bDROP\b|\bTRUNCATE\b/i);
+    // both deletes are guarded by "no role holds it" and touch only that one action
+    const deletes = stripped.match(/DELETE FROM[\s\S]*?;/g) ?? [];
+    expect(deletes).toHaveLength(2);
+    for (const statement of deletes) {
+      expect(statement).toContain("'security.two_factor.manage'");
+      expect(statement).toMatch(
+        /NOT EXISTS \(SELECT 1 FROM "role_permissions"/,
+      );
+    }
   });
 });
