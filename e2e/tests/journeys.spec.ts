@@ -211,8 +211,8 @@ test('[E2E-J4] removing the sales permission from the plan in the admin app remo
     await adminPage.goto(`${ADMIN}/plans`);
     await adminPage.getByRole('row').filter({hasText:plan.name}).locator('.anticon-edit').click();
     const drawer=adminPage.locator('.ant-drawer-content');
-    await drawer.locator('.ant-select-selection-item').filter({hasText:/^sales$/}).locator('.ant-select-selection-item-remove').click();
-    await drawer.getByRole('button',{name:/Save|Update|Submit/}).click();
+    await drawer.getByTestId('permission-group-POS').getByRole('checkbox',{name:'Sales',exact:true}).uncheck();
+    await drawer.getByRole('button',{name:'Save',exact:true}).click();
     await expect(drawer).toBeHidden();
     await page.reload();
     await expect(page.getByRole('menuitem',{name:/Sales/})).toHaveCount(0);
