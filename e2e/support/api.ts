@@ -20,11 +20,14 @@ export class StackApi {
       return this.json(method,path,data,false);
     }
     expect(response.ok(),`${method} ${path}: ${response.status()} ${await response.text()}`).toBe(true);
-    return response.json();
+    const text=await response.text();
+    return text?JSON.parse(text):null;
   }
   get(path:string){return this.json('GET',path);}
   post(path:string,data:unknown){return this.json('POST',path,data);}
   patch(path:string,data:unknown){return this.json('PATCH',path,data);}
+  put(path:string,data:unknown){return this.json('PUT',path,data);}
+  delete(path:string){return this.json('DELETE',path);}
 }
 
 const loginBudgetPath=fileURLToPath(new URL('../.cache/login-budget.json', import.meta.url));
@@ -37,11 +40,12 @@ export async function waitForLoginBudget(key:string){
   }
 }
 
-export async function login(page:Page, admin=false) {
-  await waitForLoginBudget(admin?'admin':'consumer');
+/** Logs in as the seeded super-admin or tenant admin, or as `as` (a user a test created). */
+export async function login(page:Page, admin=false, as?:{email:string;password:string}) {
+  await waitForLoginBudget(as?.email??(admin?'admin':'consumer'));
   await page.goto(`${admin?ADMIN:CONSUMER}/login`);
-  await page.getByLabel('Email',{exact:true}).fill(admin?'superadmin@posbuzz.cloud':'consumer@example.com');
-  await page.getByLabel('Password',{exact:true}).fill('PosBuzz!234');
+  await page.getByLabel('Email',{exact:true}).fill(as?.email??(admin?'superadmin@posbuzz.cloud':'consumer@example.com'));
+  await page.getByLabel('Password',{exact:true}).fill(as?.password??'PosBuzz!234');
   await page.getByRole('button',{name:'Login',exact:true}).click();
   await expect(page).toHaveURL(`${admin?ADMIN:CONSUMER}/`);
 }
