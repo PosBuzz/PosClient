@@ -14,3 +14,18 @@ services:
       interval: 1s
       timeout: 5s
       retries: 30
+
+  # Local queue backend for the integration tests of the worker and outbox (Step 1d).
+  # Nothing is persisted. The backend does not use it unless REDIS_ENABLED=true.
+  redis-test:
+    image: redis:7.4.12-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:56379:6379"
+    tmpfs:
+      - /data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
