@@ -35,6 +35,12 @@ export class PlanController {
     return this.planService.findAllPermissions();
   }
 
+  // The features a plan can include (key, readable label, limit label), for the plan editor.
+  @Get('features')
+  listFeatureDefinitions() {
+    return this.planService.listFeatureDefinitions();
+  }
+
   @Get(':id')
   findOne(@Param('id', ParseIntPipe) id: number) {
     return this.planService.findOne(id);

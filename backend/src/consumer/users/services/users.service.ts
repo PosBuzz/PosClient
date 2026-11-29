@@ -14,6 +14,10 @@ import { UpdateRoleDto } from '../dtos/update-role.dto';
 import { UpdateUserDto } from '../dtos/update-user.dto';
 import { errorStack } from '../../../common/utils/error.util';
 import { isClientError } from '../../../common/errors/client-error';
+import {
+  loadAllowedPermissionIds,
+  loadEffectiveFeatures,
+} from '../../../common/features/entitlements';
 
 /** Password and refresh-token hashes must never leave the server. */
 function withoutSecrets<
@@ -28,24 +32,38 @@ export class UsersService {
   private readonly logger = new Logger(UsersService.name);
   constructor(private prisma: PrismaService) {}
 
-  async permissionOptions(plan_id: number) {
+  /**
+   * Permissions this shop can give to a role, for the role editor: those its plan includes (plus add-ons from
+   * overrides) whose required feature the shop has. `label` stays the raw action for older clients; `title`,
+   * `module` and `description` drive the grouped, readable editor.
+   */
+  async permissionOptions(consumer_id: number) {
     try {
-      const permissions = await this.prisma.planPermission.findMany({
-        where: { plan_id },
-        include: {
-          permission: true,
-        },
+      const allowedIds = await loadAllowedPermissionIds(
+        this.prisma,
+        consumer_id,
+        await loadEffectiveFeatures(this.prisma, consumer_id),
+      );
+      const permissions = await this.prisma.permission.findMany({
+        where: { id: { in: allowedIds } },
+        orderBy: { id: 'asc' },
       });
 
-      return permissions.map((p) => {
-        return { label: p.permission.action, value: p.permission.id };
-      });
+      return permissions.map((p) => ({
+        label: p.action,
+        value: p.id,
+        action: p.action,
+        module: p.module,
+        title: p.label ?? p.action,
+        description: p.description,
+        feature_key: p.feature_key,
+      }));
     } catch (error) {
       if (isClientError(error)) {
         throw error;
       }
       this.logger.error(
-        `Error fetching permission options for plan ${plan_id}`,
+        `Error fetching permission options for consumer ${consumer_id}`,
         errorStack(error),
       );
       throw new HttpException(
@@ -80,21 +98,24 @@ export class UsersService {
     if (found !== ids.length) throw new NotFoundException('Branch not found');
   }
 
-  /** A role may only grant what the shop's plan includes. */
+  /**
+   * A role may only grant what the shop is entitled to: what its plan includes, limited to permissions whose
+   * feature the plan (or an override) has.
+   */
   private async assertWithinPlan(
     permissionIds: number[] | undefined,
     consumerId: number,
   ) {
     const ids = [...new Set(permissionIds ?? [])];
     if (!ids.length) return;
-    const consumer = await this.prisma.consumer.findUnique({
-      where: { id: consumerId },
-      select: { plan_id: true },
-    });
-    const allowed = await this.prisma.planPermission.count({
-      where: { plan_id: consumer?.plan_id, permission_id: { in: ids } },
-    });
-    if (allowed !== ids.length) {
+    const allowed = new Set(
+      await loadAllowedPermissionIds(
+        this.prisma,
+        consumerId,
+        await loadEffectiveFeatures(this.prisma, consumerId),
+      ),
+    );
+    if (!ids.every((id) => allowed.has(id))) {
       throw new BadRequestException(
         'One or more permissions are not included in your plan',
       );

@@ -9,16 +9,50 @@ import {
 } from '@prisma/client';
 import { hashSync } from 'bcryptjs';
 import { ConsumerPermission } from '../../src/auth/enums/consumerPermissions.enum';
+import {
+  PERMISSION_CATALOG,
+  permissionDefinition,
+  GroupPermissionKey,
+} from '../../src/common/features/permission-catalog';
 import { seq, TEST_PASSWORD } from './sequence';
 
 const password = hashSync(TEST_PASSWORD, 4);
+
+/** Columns of a permission row as the production migration creates them (group, label, required feature). */
+const permissionData = (action: string) => {
+  const definition = permissionDefinition(action);
+  return {
+    action,
+    module: definition?.module ?? 'POS',
+    label: definition?.label ?? null,
+    description: definition?.description ?? null,
+    feature_key: definition?.featureKey ?? null,
+  };
+};
+
+/** Every permission of the catalogue, as the migration creates them (tests truncate the tables, so tests that need the new groups call this). */
+export async function seedPermissionCatalog(db: PrismaClient) {
+  const rows = [];
+  for (const definition of PERMISSION_CATALOG) {
+    rows.push(
+      await db.permission.upsert({
+        where: { action: definition.action },
+        update: permissionData(definition.action),
+        create: permissionData(definition.action),
+      }),
+    );
+  }
+  return rows;
+}
 export interface Tenant {
   plan: Plan;
   consumer: Consumer;
   branches: Branch[];
   adminRole: Role;
   adminUser: User;
-  user: (permissions: ConsumerPermission[]) => Promise<User>;
+  user: (
+    permissions: (ConsumerPermission | GroupPermissionKey)[],
+  ) => Promise<User>;
 }
 export async function createTenant(
   db: PrismaClient,
@@ -37,7 +71,7 @@ export async function createTenant(
       await db.permission.upsert({
         where: { action },
         update: {},
-        create: { action },
+        create: permissionData(action),
       }),
     );
   }
@@ -110,7 +144,7 @@ export async function createTenant(
   const tenant = { plan, consumer, branches, adminRole, adminUser };
   return {
     ...tenant,
-    user: (actions: ConsumerPermission[]) =>
+    user: (actions: (ConsumerPermission | GroupPermissionKey)[]) =>
       createUserWithPermissions(db, tenant, actions),
   };
 }
@@ -118,7 +152,7 @@ type TenantBase = Pick<Tenant, 'consumer' | 'branches'>;
 export async function createUserWithPermissions(
   db: PrismaClient,
   tenant: TenantBase,
-  permissions: ConsumerPermission[],
+  permissions: (ConsumerPermission | GroupPermissionKey)[],
   overrides: Partial<Prisma.UserUncheckedCreateInput> = {},
 ) {
   const suffix = seq();
@@ -128,7 +162,7 @@ export async function createUserWithPermissions(
       await db.permission.upsert({
         where: { action },
         update: {},
-        create: { action },
+        create: permissionData(action),
       }),
     );
   }

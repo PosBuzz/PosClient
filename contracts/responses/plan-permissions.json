@@ -1,78 +1,191 @@
 [
   {
+    "action": "profile",
+    "description": "Own profile, password and security actions.",
+    "feature_key": null,
     "label": "profile",
+    "module": "POS",
+    "title": "Profile",
     "value": 1
   },
   {
+    "action": "users",
+    "description": "Manage staff accounts and roles. Admin-level.",
+    "feature_key": null,
     "label": "users",
+    "module": "POS",
+    "title": "Users & Roles",
     "value": 2
   },
   {
+    "action": "add_product",
+    "description": "Create products and their setup records.",
+    "feature_key": null,
     "label": "add_product",
+    "module": "POS",
+    "title": "Add Product",
     "value": 3
   },
   {
+    "action": "edit_product",
+    "description": "Update products and their setup data.",
+    "feature_key": null,
     "label": "edit_product",
+    "module": "POS",
+    "title": "Edit Product",
     "value": 4
   },
   {
+    "action": "view_product",
+    "description": "See the product catalogue and product details.",
+    "feature_key": null,
     "label": "view_product",
+    "module": "POS",
+    "title": "View Product",
     "value": 5
   },
   {
+    "action": "delete_product",
+    "description": "Delete products and deletable setup records.",
+    "feature_key": null,
     "label": "delete_product",
+    "module": "POS",
+    "title": "Delete Product",
     "value": 6
   },
   {
+    "action": "branches",
+    "description": "Manage branches and branch setup.",
+    "feature_key": null,
     "label": "branches",
+    "module": "POS",
+    "title": "Branches",
     "value": 7
   },
   {
+    "action": "vendors",
+    "description": "Create and manage vendors.",
+    "feature_key": null,
     "label": "vendors",
+    "module": "POS",
+    "title": "Vendors",
     "value": 8
   },
   {
+    "action": "customers",
+    "description": "Manage customers and reward points.",
+    "feature_key": null,
     "label": "customers",
+    "module": "POS",
+    "title": "Customers",
     "value": 9
   },
   {
+    "action": "inventory_batches",
+    "description": "Manage stock batches, stock reports and purchase payments.",
+    "feature_key": null,
     "label": "inventory_batches",
+    "module": "POS",
+    "title": "Inventory",
     "value": 10
   },
   {
+    "action": "inventory_transfer",
+    "description": "Move stock between branches.",
+    "feature_key": null,
     "label": "inventory_transfer",
+    "module": "POS",
+    "title": "Inventory Transfer",
     "value": 11
   },
   {
+    "action": "inventory_adjustment",
+    "description": "Correct stock counts.",
+    "feature_key": null,
     "label": "inventory_adjustment",
+    "module": "POS",
+    "title": "Inventory Adjustment",
     "value": 12
   },
   {
+    "action": "sales",
+    "description": "Run the POS sales workflow, returns and due payments.",
+    "feature_key": null,
     "label": "sales",
+    "module": "POS",
+    "title": "Sales",
     "value": 13
   },
   {
+    "action": "business_insights",
+    "description": "Sales figures, targets, costs and business reports.",
+    "feature_key": null,
     "label": "business_insights",
+    "module": "POS",
+    "title": "Business Insights",
     "value": 14
   },
   {
+    "action": "quotations",
+    "description": "Create, view, update and convert quotations.",
+    "feature_key": null,
     "label": "quotations",
+    "module": "POS",
+    "title": "Quotations",
     "value": 15
   },
   {
+    "action": "companyProfile",
+    "description": "View and update the business profile.",
+    "feature_key": null,
     "label": "companyProfile",
+    "module": "POS",
+    "title": "Company Profile",
     "value": 16
   },
   {
+    "action": "product_audit",
+    "description": "Review product audit history.",
+    "feature_key": null,
     "label": "product_audit",
+    "module": "POS",
+    "title": "Product Audit",
     "value": 17
   },
   {
+    "action": "receipt_settings",
+    "description": "Configure receipts and printers.",
+    "feature_key": null,
     "label": "receipt_settings",
+    "module": "POS",
+    "title": "Receipt & Printer Settings",
     "value": 18
   },
   {
+    "action": "support",
+    "description": "Raise and follow support tickets with PosBuzz.",
+    "feature_key": null,
     "label": "support",
+    "module": "POS",
+    "title": "Support",
     "value": 19
+  },
+  {
+    "action": "online_store.view",
+    "description": "See the Online Store menu and dashboards (read-only).",
+    "feature_key": "online_store",
+    "label": "online_store.view",
+    "module": "ONLINE_STORE",
+    "title": "View Online Store",
+    "value": 39
+  },
+  {
+    "action": "online_store.orders",
+    "description": "See and process web orders (the Sales permission still applies).",
+    "feature_key": "online_store",
+    "label": "online_store.orders",
+    "module": "ONLINE_STORE",
+    "title": "Web orders",
+    "value": 46
   }
 ]

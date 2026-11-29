@@ -1,6 +1,24 @@
 [
   {
     "created_at": "2026-03-14T12:00:00.000Z",
+    "features": [
+      {
+        "created_at": "2026-03-14T12:00:00.000Z",
+        "feature_key": "online_store",
+        "id": 1,
+        "limit_value": null,
+        "plan_id": 1,
+        "updated_at": "2026-03-14T12:00:00.000Z"
+      },
+      {
+        "created_at": "2026-03-14T12:00:00.000Z",
+        "feature_key": "online_store.products",
+        "id": 2,
+        "limit_value": 500,
+        "plan_id": 1,
+        "updated_at": "2026-03-14T12:00:00.000Z"
+      }
+    ],
     "id": 1,
     "max_products": null,
     "name": "Plan 1",
@@ -8,7 +26,11 @@
       {
         "permission": {
           "action": "profile",
-          "id": 1
+          "description": "Own profile, password and security actions.",
+          "feature_key": null,
+          "id": 1,
+          "label": "Profile",
+          "module": "POS"
         },
         "permission_id": 1,
         "plan_id": 1
@@ -16,7 +38,11 @@
       {
         "permission": {
           "action": "users",
-          "id": 2
+          "description": "Manage staff accounts and roles. Admin-level.",
+          "feature_key": null,
+          "id": 2,
+          "label": "Users & Roles",
+          "module": "POS"
         },
         "permission_id": 2,
         "plan_id": 1
@@ -24,7 +50,11 @@
       {
         "permission": {
           "action": "add_product",
-          "id": 3
+          "description": "Create products and their setup records.",
+          "feature_key": null,
+          "id": 3,
+          "label": "Add Product",
+          "module": "POS"
         },
         "permission_id": 3,
         "plan_id": 1
@@ -32,7 +62,11 @@
       {
         "permission": {
           "action": "edit_product",
-          "id": 4
+          "description": "Update products and their setup data.",
+          "feature_key": null,
+          "id": 4,
+          "label": "Edit Product",
+          "module": "POS"
         },
         "permission_id": 4,
         "plan_id": 1
@@ -40,7 +74,11 @@
       {
         "permission": {
           "action": "view_product",
-          "id": 5
+          "description": "See the product catalogue and product details.",
+          "feature_key": null,
+          "id": 5,
+          "label": "View Product",
+          "module": "POS"
         },
         "permission_id": 5,
         "plan_id": 1
@@ -48,7 +86,11 @@
       {
         "permission": {
           "action": "delete_product",
-          "id": 6
+          "description": "Delete products and deletable setup records.",
+          "feature_key": null,
+          "id": 6,
+          "label": "Delete Product",
+          "module": "POS"
         },
         "permission_id": 6,
         "plan_id": 1
@@ -56,7 +98,11 @@
       {
         "permission": {
           "action": "branches",
-          "id": 7
+          "description": "Manage branches and branch setup.",
+          "feature_key": null,
+          "id": 7,
+          "label": "Branches",
+          "module": "POS"
         },
         "permission_id": 7,
         "plan_id": 1
@@ -64,7 +110,11 @@
       {
         "permission": {
           "action": "vendors",
-          "id": 8
+          "description": "Create and manage vendors.",
+          "feature_key": null,
+          "id": 8,
+          "label": "Vendors",
+          "module": "POS"
         },
         "permission_id": 8,
         "plan_id": 1
@@ -72,7 +122,11 @@
       {
         "permission": {
           "action": "customers",
-          "id": 9
+          "description": "Manage customers and reward points.",
+          "feature_key": null,
+          "id": 9,
+          "label": "Customers",
+          "module": "POS"
         },
         "permission_id": 9,
         "plan_id": 1
@@ -80,7 +134,11 @@
       {
         "permission": {
           "action": "inventory_batches",
-          "id": 10
+          "description": "Manage stock batches, stock reports and purchase payments.",
+          "feature_key": null,
+          "id": 10,
+          "label": "Inventory",
+          "module": "POS"
         },
         "permission_id": 10,
         "plan_id": 1
@@ -88,7 +146,11 @@
       {
         "permission": {
           "action": "inventory_transfer",
-          "id": 11
+          "description": "Move stock between branches.",
+          "feature_key": null,
+          "id": 11,
+          "label": "Inventory Transfer",
+          "module": "POS"
         },
         "permission_id": 11,
         "plan_id": 1
@@ -96,7 +158,11 @@
       {
         "permission": {
           "action": "inventory_adjustment",
-          "id": 12
+          "description": "Correct stock counts.",
+          "feature_key": null,
+          "id": 12,
+          "label": "Inventory Adjustment",
+          "module": "POS"
         },
         "permission_id": 12,
         "plan_id": 1
@@ -104,7 +170,11 @@
       {
         "permission": {
           "action": "sales",
-          "id": 13
+          "description": "Run the POS sales workflow, returns and due payments.",
+          "feature_key": null,
+          "id": 13,
+          "label": "Sales",
+          "module": "POS"
         },
         "permission_id": 13,
         "plan_id": 1
@@ -112,7 +182,11 @@
       {
         "permission": {
           "action": "business_insights",
-          "id": 14
+          "description": "Sales figures, targets, costs and business reports.",
+          "feature_key": null,
+          "id": 14,
+          "label": "Business Insights",
+          "module": "POS"
         },
         "permission_id": 14,
         "plan_id": 1
@@ -120,7 +194,11 @@
       {
         "permission": {
           "action": "quotations",
-          "id": 15
+          "description": "Create, view, update and convert quotations.",
+          "feature_key": null,
+          "id": 15,
+          "label": "Quotations",
+          "module": "POS"
         },
         "permission_id": 15,
         "plan_id": 1
@@ -128,7 +206,11 @@
       {
         "permission": {
           "action": "companyProfile",
-          "id": 16
+          "description": "View and update the business profile.",
+          "feature_key": null,
+          "id": 16,
+          "label": "Company Profile",
+          "module": "POS"
         },
         "permission_id": 16,
         "plan_id": 1
@@ -136,7 +218,11 @@
       {
         "permission": {
           "action": "product_audit",
-          "id": 17
+          "description": "Review product audit history.",
+          "feature_key": null,
+          "id": 17,
+          "label": "Product Audit",
+          "module": "POS"
         },
         "permission_id": 17,
         "plan_id": 1
@@ -144,7 +230,11 @@
       {
         "permission": {
           "action": "receipt_settings",
-          "id": 18
+          "description": "Configure receipts and printers.",
+          "feature_key": null,
+          "id": 18,
+          "label": "Receipt & Printer Settings",
+          "module": "POS"
         },
         "permission_id": 18,
         "plan_id": 1
@@ -152,9 +242,37 @@
       {
         "permission": {
           "action": "support",
-          "id": 19
+          "description": "Raise and follow support tickets with PosBuzz.",
+          "feature_key": null,
+          "id": 19,
+          "label": "Support",
+          "module": "POS"
         },
         "permission_id": 19,
+        "plan_id": 1
+      },
+      {
+        "permission": {
+          "action": "online_store.view",
+          "description": "See the Online Store menu and dashboards (read-only).",
+          "feature_key": "online_store",
+          "id": 39,
+          "label": "View Online Store",
+          "module": "ONLINE_STORE"
+        },
+        "permission_id": 39,
+        "plan_id": 1
+      },
+      {
+        "permission": {
+          "action": "online_store.orders",
+          "description": "See and process web orders (the Sales permission still applies).",
+          "feature_key": "online_store",
+          "id": 46,
+          "label": "Web orders",
+          "module": "ONLINE_STORE"
+        },
+        "permission_id": 46,
         "plan_id": 1
       }
     ],

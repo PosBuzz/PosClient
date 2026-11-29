@@ -227,6 +227,42 @@ export async function findViolations(db: PrismaClient): Promise<Violation[]> {
        WHERE is_online_order AND is_delivery_later`,
     ),
   );
+  // INV-23 every permission held by a role is allowed by the shop's effective plan features: the permission is
+  // in the plan (or comes from an add-on override), and the feature it needs is on, where an unexpired override
+  // beats the plan's own row (plan changes, feature changes and override expiry all strip roles)
+  add(
+    'INV-23',
+    await q(
+      db,
+      `WITH eff AS (
+         SELECT c.id AS consumer_id, f.feature_key
+         FROM consumers c
+         JOIN plan_features f ON f.plan_id = c.plan_id
+         WHERE NOT EXISTS (
+           SELECT 1 FROM consumer_feature_overrides o
+           WHERE o.consumer_id = c.id AND o.feature_key = f.feature_key
+             AND (o.expires_at IS NULL OR o.expires_at > now()))
+         UNION
+         SELECT o.consumer_id, o.feature_key FROM consumer_feature_overrides o
+         WHERE o.enabled AND (o.expires_at IS NULL OR o.expires_at > now())
+       )
+       SELECT r.consumer_id, r.id AS role_id, p.action
+       FROM role_permissions rp
+       JOIN roles r ON r.id = rp.role_id
+       JOIN consumers c ON c.id = r.consumer_id
+       JOIN permissions p ON p.id = rp.permission_id
+       WHERE NOT (
+         (EXISTS (SELECT 1 FROM plan_permissions pp
+                  WHERE pp.plan_id = c.plan_id AND pp.permission_id = p.id)
+          OR (p.feature_key IS NOT NULL AND EXISTS (
+                SELECT 1 FROM consumer_feature_overrides o
+                WHERE o.consumer_id = c.id AND o.feature_key = p.feature_key
+                  AND o.enabled AND (o.expires_at IS NULL OR o.expires_at > now()))))
+         AND (p.feature_key IS NULL OR EXISTS (
+                SELECT 1 FROM eff WHERE eff.consumer_id = c.id AND eff.feature_key = p.feature_key))
+       )`,
+    ),
+  );
   return out;
 }
 

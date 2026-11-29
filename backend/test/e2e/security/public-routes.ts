@@ -33,6 +33,8 @@ export const PUBLIC_ROUTES: Record<string, string> = {
 export const AUTH_ONLY_ROUTES: Record<string, string> = {
   'GET /api/v1/auth/client': 'current user',
   'GET /api/v1/auth/admin': 'current admin',
+  'GET /api/v1/consumer/features':
+    "the signed-in shop's own plan features, read by every user so the app can hide menus; the server checks the feature and permission again on each protected route",
   'GET /api/v1/admin/consumers/check-subdomain':
     'availability check used while creating a consumer; reveals only taken/free',
   'POST /api/v1/ai/auto-description':

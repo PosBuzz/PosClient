@@ -5,6 +5,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import { CommonModule } from './common/common.module';
+import { FeaturesModule } from './common/features/features.module';
 import { ConfigModule } from './config/config.module';
 import { ConsumerModule } from './consumer/consumer.module';
 import { PortfolioModule } from './portfolio/portfolio.module';
@@ -15,6 +16,7 @@ import { PrismaModule } from './prisma/prisma.module';
     ConfigModule,
     CommonModule,
     PrismaModule,
+    FeaturesModule,
     AdminModule,
     AuthModule,
     ConsumerModule,

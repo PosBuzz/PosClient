@@ -1,4 +1,13 @@
-import { IsArray, IsInt, IsOptional, IsString, Min } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  IsArray,
+  IsInt,
+  IsOptional,
+  IsString,
+  Min,
+  ValidateNested,
+} from 'class-validator';
+import { PlanFeatureDto } from './plan-feature.dto';
 
 export class CreatePlanDto {
   @IsString()
@@ -15,4 +24,11 @@ export class CreatePlanDto {
 
   @IsArray()
   permission_ids: number[];
+
+  // Features the plan includes ([{ key, limit }]); omitted = none on create, unchanged on update
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => PlanFeatureDto)
+  features?: PlanFeatureDto[];
 }

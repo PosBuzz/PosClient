@@ -6,6 +6,12 @@ function setup() {
   const tx: any = {
     planPermission: { findMany: jest.fn(), deleteMany: jest.fn() },
     consumer: { findMany: jest.fn() },
+    permission: { findMany: jest.fn().mockResolvedValue([]) },
+    planFeature: {
+      findMany: jest.fn().mockResolvedValue([]),
+      deleteMany: jest.fn(),
+      upsert: jest.fn(),
+    },
     rolePermission: {
       deleteMany: jest.fn(),
       findFirst: jest.fn(),
@@ -20,14 +26,19 @@ function setup() {
       findUnique: jest.fn(),
       delete: jest.fn(),
     },
-    permission: { findMany: jest.fn() },
+    permission: { findMany: jest.fn().mockResolvedValue([]) },
     $transaction: jest.fn((fn: (t: unknown) => unknown) => fn(tx)),
   };
-  return { prisma, tx, service: new PlanService(prisma) };
+  const features: any = {
+    invalidateAll: jest.fn(),
+    invalidateConsumer: jest.fn(),
+  };
+  return { prisma, tx, features, service: new PlanService(prisma, features) };
 }
 
 const permissionsInclude = {
   permissions: { include: { permission: true } },
+  features: { orderBy: { id: 'asc' } },
 };
 
 describe('PlanService (unit)', () => {

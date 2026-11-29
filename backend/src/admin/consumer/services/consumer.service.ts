@@ -14,6 +14,8 @@ import { UpdateConsumerDto } from '../dto/update-consumer.dto';
 import { ReceiptPdfSettingService } from 'src/consumer/receipt-pdf/services/receipt-pdf-setting.service';
 import { errorStack } from '../../../common/utils/error.util';
 import { isClientError } from '../../../common/errors/client-error';
+import { FeatureService } from '../../../common/features/feature.service';
+import { enforceEntitlements } from '../../../common/features/entitlements';
 
 @Injectable()
 export class ConsumerService {
@@ -22,6 +24,7 @@ export class ConsumerService {
   constructor(
     private prisma: PrismaService,
     private receiptPdfSettingService: ReceiptPdfSettingService,
+    private featureService: FeatureService,
   ) {}
 
   async create(data: CreateConsumerDto) {
@@ -57,18 +60,13 @@ export class ConsumerService {
           },
         });
 
-        // Step 4: Get plan-based permissions and assign to admin role
-        const planPermissions = await tx.planPermission.findMany({
-          where: { plan_id: consumer.plan_id },
-        });
-
-        await tx.rolePermission.createMany({
-          data: planPermissions.map((p) => ({
-            role_id: role.id,
-            permission_id: p.permission_id,
-          })),
-          skipDuplicates: true,
-        });
+        // Step 4: Give the admin role every permission the shop is entitled to (its plan's permissions whose
+        // feature the plan or an override includes)
+        const { allowedPermissionIds } = await enforceEntitlements(
+          tx,
+          consumer.id,
+          { grantAdmin: true },
+        );
 
         // Step 4b: Create the default "Cash In Charge" role — the shop-floor
         // role that can run sales/returns and look things up, but not manage
@@ -83,7 +81,7 @@ export class ConsumerService {
         const cashInChargePermissions = await tx.permission.findMany({
           where: {
             action: { in: cashInChargePermissionActions },
-            id: { in: planPermissions.map((p) => p.permission_id) },
+            id: { in: allowedPermissionIds },
           },
           select: { id: true },
         });
@@ -171,8 +169,6 @@ export class ConsumerService {
         throw new NotFoundException('Admin user not found for this consumer');
       }
 
-      const adminRole = adminUser.role;
-
       // One transaction: a plan change that failed half-way would leave the shop on one plan with the
       // permissions of another.
       await this.prisma.$transaction(async (tx) => {
@@ -195,36 +191,15 @@ export class ConsumerService {
           },
         });
 
-        // Step 3: If plan_id was updated, bring every role in line with the new plan
+        // Step 3: If plan_id was updated, bring every role in line with the new plan. ALL of the shop's roles
+        // lose what the new plan (and its features) does not include, not only Admin, so a downgrade cannot leave
+        // staff holding permissions the shop no longer pays for. The Admin role gets the full new set.
         if (plan_id) {
-          const planPermissionIds = (
-            await tx.planPermission.findMany({
-              where: { plan_id },
-              select: { permission_id: true },
-            })
-          ).map((pp) => pp.permission_id);
-
-          // ALL of the shop's roles lose what the new plan does not include (not only Admin), so a downgrade
-          // cannot leave staff holding permissions the shop no longer pays for.
-          await tx.rolePermission.deleteMany({
-            where: {
-              role: { consumer_id: consumerId },
-              permission_id: { notIn: planPermissionIds },
-            },
-          });
-
-          // The Admin role holds the full set of the new plan.
-          if (planPermissionIds.length) {
-            await tx.rolePermission.createMany({
-              data: planPermissionIds.map((permission_id) => ({
-                role_id: adminRole.id,
-                permission_id,
-              })),
-              skipDuplicates: true,
-            });
-          }
+          await enforceEntitlements(tx, consumerId, { grantAdmin: true });
         }
       });
+
+      if (plan_id) await this.featureService.invalidateConsumer(consumerId);
 
       return {
         message: 'Consumer, admin user, and permissions updated successfully',

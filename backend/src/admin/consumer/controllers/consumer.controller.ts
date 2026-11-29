@@ -7,6 +7,7 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Put,
   Query,
   Req,
   UseGuards,
@@ -20,6 +21,8 @@ import { UpdateConsumerDto } from '../dto/update-consumer.dto';
 import { ConsumerService } from '../services/consumer.service';
 import { ConsumerPurgeService } from '../services/consumer-purge.service';
 import { ConsumerDataImportService } from '../services/consumer-data-import.service';
+import { ConsumerFeatureService } from '../services/consumer-feature.service';
+import { UpsertConsumerFeatureOverrideDto } from '../dto/consumer-feature-override.dto';
 import {
   PreviewConsumerDataImportDto,
   RunConsumerDataImportDto,
@@ -32,6 +35,7 @@ export class ConsumerController {
     private readonly consumerService: ConsumerService,
     private readonly consumerPurgeService: ConsumerPurgeService,
     private readonly consumerDataImportService: ConsumerDataImportService,
+    private readonly consumerFeatureService: ConsumerFeatureService,
   ) {}
 
   @HasPermissions([AdminPermission.show_consumers])
@@ -74,6 +78,32 @@ export class ConsumerController {
   @Post('data-imports')
   runImport(@Body() dto: RunConsumerDataImportDto, @Req() req: any) {
     return this.consumerDataImportService.run(dto, req?.user?.id);
+  }
+
+  @HasPermissions([AdminPermission.show_consumers])
+  @Get(':id/feature-overrides')
+  featureOverrides(@Param('id', ParseIntPipe) id: number) {
+    return this.consumerFeatureService.list(id);
+  }
+
+  @HasPermissions([AdminPermission.modify_consumers])
+  @Put(':id/feature-overrides/:key')
+  upsertFeatureOverride(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('key') key: string,
+    @Body() dto: UpsertConsumerFeatureOverrideDto,
+    @Req() req: any,
+  ) {
+    return this.consumerFeatureService.upsert(id, key, dto, req?.user?.id);
+  }
+
+  @HasPermissions([AdminPermission.modify_consumers])
+  @Delete(':id/feature-overrides/:key')
+  removeFeatureOverride(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('key') key: string,
+  ) {
+    return this.consumerFeatureService.remove(id, key);
   }
 
   @HasPermissions([AdminPermission.delete_consumers])

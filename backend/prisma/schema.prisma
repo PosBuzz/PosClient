@@ -190,20 +190,21 @@ enum InventoryEventType {
 // ============================================
 
 model SuperAdmin {
-  id                     Int                  @id @default(autoincrement())
+  id                     Int                       @id @default(autoincrement())
   role_id                Int
-  email                  String               @unique
+  email                  String                    @unique
   name                   String
   password               String
   refresh_token          String?
-  created_at             DateTime             @default(now())
-  updated_at             DateTime             @updatedAt
+  created_at             DateTime                  @default(now())
+  updated_at             DateTime                  @updatedAt
   created_by_id          Int?
-  created_by             SuperAdmin?          @relation("CreatedBy", fields: [created_by_id], references: [id])
-  created                SuperAdmin[]         @relation("CreatedBy")
-  role                   SuperAdminRole       @relation(fields: [role_id], references: [id], onDelete: Restrict)
-  deleted_consumers      Consumer[]           @relation("ConsumerDeletedBy")
-  requested_data_imports ConsumerDataImport[] @relation("ConsumerDataImportRequestedBy")
+  created_by             SuperAdmin?               @relation("CreatedBy", fields: [created_by_id], references: [id])
+  created                SuperAdmin[]              @relation("CreatedBy")
+  role                   SuperAdminRole            @relation(fields: [role_id], references: [id], onDelete: Restrict)
+  deleted_consumers      Consumer[]                @relation("ConsumerDeletedBy")
+  requested_data_imports ConsumerDataImport[]      @relation("ConsumerDataImportRequestedBy")
+  feature_overrides      ConsumerFeatureOverride[] @relation("ConsumerFeatureOverrideGrantedBy")
 
   assigned_support_tickets SupportTicket[]        @relation("SupportTicketAssignee")
   support_ticket_messages  SupportTicketMessage[] @relation("SupportMessageAdminAuthor")
@@ -267,6 +268,7 @@ model Consumer {
   delete_reason String?
 
   plan                     Plan                      @relation(fields: [plan_id], references: [id], onDelete: Restrict)
+  feature_overrides        ConsumerFeatureOverride[]
   deleted_by               SuperAdmin?               @relation("ConsumerDeletedBy", fields: [deleted_by_id], references: [id], onDelete: SetNull)
   users                    User[]
   roles                    Role[]
@@ -327,9 +329,49 @@ model Plan {
   updated_at     DateTime         @updatedAt
   consumers      Consumer[]
   permissions    PlanPermission[]
+  features       PlanFeature[]
   BillingHistory BillingHistory[]
 
   @@map("plans")
+}
+
+/// A feature a plan includes (keys live in src/common/features/feature-keys.ts).
+/// limit_value null = unlimited for a feature that has a limit.
+model PlanFeature {
+  id          Int      @id @default(autoincrement())
+  plan_id     Int
+  feature_key String
+  limit_value Int?
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  plan Plan @relation(fields: [plan_id], references: [id], onDelete: Cascade)
+
+  @@unique([plan_id, feature_key])
+  @@map("plan_features")
+}
+
+/// Per-shop exception to its plan: a trial until a date, a paid add-on, a support exception.
+/// An unexpired row wins over the plan; `enabled = false` switches a plan feature off for this shop.
+model ConsumerFeatureOverride {
+  id            Int       @id @default(autoincrement())
+  consumer_id   Int
+  feature_key   String
+  enabled       Boolean
+  limit_value   Int?
+  expires_at    DateTime?
+  reason        String?
+  granted_by_id Int?
+  created_at    DateTime  @default(now())
+  updated_at    DateTime  @updatedAt
+
+  consumer   Consumer    @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  granted_by SuperAdmin? @relation("ConsumerFeatureOverrideGrantedBy", fields: [granted_by_id], references: [id], onDelete: SetNull)
+
+  @@unique([consumer_id, feature_key])
+  @@index([expires_at])
+  @@index([granted_by_id])
+  @@map("consumer_feature_overrides")
 }
 
 model PlanPermission {
@@ -439,6 +481,13 @@ model User {
 model Permission {
   id             Int              @id @default(autoincrement())
   action         String           @unique
+  /// Group shown in the role and plan editors (POS, ONLINE_STORE, MESSAGING, CAMPAIGNS, SECURITY)
+  module         String           @default("POS")
+  /// Readable name for the editors
+  label          String?
+  description    String?
+  /// Feature the shop's plan (or an override) must include for this permission to be usable; null = always available
+  feature_key    String?
   RolePermission RolePermission[]
   PlanPermission PlanPermission[]
 

@@ -164,6 +164,45 @@
     ]
   },
   {
+    "method": "GET",
+    "path": "/api/v1/admin/consumers/:id/feature-overrides",
+    "controller": "ConsumerController",
+    "handler": "featureOverrides",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "show_consumers"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/admin/consumers/:id/feature-overrides/:key",
+    "controller": "ConsumerController",
+    "handler": "removeFeatureOverride",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "modify_consumers"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/consumers/:id/feature-overrides/:key",
+    "controller": "ConsumerController",
+    "handler": "upsertFeatureOverride",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "modify_consumers"
+    ]
+  },
+  {
     "method": "DELETE",
     "path": "/api/v1/admin/consumers/:id/purge",
     "controller": "ConsumerController",
@@ -296,6 +335,19 @@
     "path": "/api/v1/admin/plans/:id",
     "controller": "PlanController",
     "handler": "update",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "plans"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/plans/features",
+    "controller": "PlanController",
+    "handler": "listFeatureDefinitions",
     "guards": [
       "AdminAuthGuard",
       "PermissionsGuard"
@@ -1626,6 +1678,16 @@
     "permissions": [
       "view_product"
     ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/features",
+    "controller": "FeaturesController",
+    "handler": "list",
+    "guards": [
+      "ClientAuthGuard"
+    ],
+    "permissions": []
   },
   {
     "method": "POST",

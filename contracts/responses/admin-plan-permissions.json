@@ -1,78 +1,314 @@
 [
   {
     "action": "profile",
-    "id": 1
+    "description": "Own profile, password and security actions.",
+    "feature_key": null,
+    "id": 1,
+    "label": "Profile",
+    "module": "POS"
   },
   {
     "action": "users",
-    "id": 2
+    "description": "Manage staff accounts and roles. Admin-level.",
+    "feature_key": null,
+    "id": 2,
+    "label": "Users & Roles",
+    "module": "POS"
   },
   {
     "action": "add_product",
-    "id": 3
+    "description": "Create products and their setup records.",
+    "feature_key": null,
+    "id": 3,
+    "label": "Add Product",
+    "module": "POS"
   },
   {
     "action": "edit_product",
-    "id": 4
+    "description": "Update products and their setup data.",
+    "feature_key": null,
+    "id": 4,
+    "label": "Edit Product",
+    "module": "POS"
   },
   {
     "action": "view_product",
-    "id": 5
+    "description": "See the product catalogue and product details.",
+    "feature_key": null,
+    "id": 5,
+    "label": "View Product",
+    "module": "POS"
   },
   {
     "action": "delete_product",
-    "id": 6
+    "description": "Delete products and deletable setup records.",
+    "feature_key": null,
+    "id": 6,
+    "label": "Delete Product",
+    "module": "POS"
   },
   {
     "action": "branches",
-    "id": 7
+    "description": "Manage branches and branch setup.",
+    "feature_key": null,
+    "id": 7,
+    "label": "Branches",
+    "module": "POS"
   },
   {
     "action": "vendors",
-    "id": 8
+    "description": "Create and manage vendors.",
+    "feature_key": null,
+    "id": 8,
+    "label": "Vendors",
+    "module": "POS"
   },
   {
     "action": "customers",
-    "id": 9
+    "description": "Manage customers and reward points.",
+    "feature_key": null,
+    "id": 9,
+    "label": "Customers",
+    "module": "POS"
   },
   {
     "action": "inventory_batches",
-    "id": 10
+    "description": "Manage stock batches, stock reports and purchase payments.",
+    "feature_key": null,
+    "id": 10,
+    "label": "Inventory",
+    "module": "POS"
   },
   {
     "action": "inventory_transfer",
-    "id": 11
+    "description": "Move stock between branches.",
+    "feature_key": null,
+    "id": 11,
+    "label": "Inventory Transfer",
+    "module": "POS"
   },
   {
     "action": "inventory_adjustment",
-    "id": 12
+    "description": "Correct stock counts.",
+    "feature_key": null,
+    "id": 12,
+    "label": "Inventory Adjustment",
+    "module": "POS"
   },
   {
     "action": "sales",
-    "id": 13
+    "description": "Run the POS sales workflow, returns and due payments.",
+    "feature_key": null,
+    "id": 13,
+    "label": "Sales",
+    "module": "POS"
   },
   {
     "action": "business_insights",
-    "id": 14
+    "description": "Sales figures, targets, costs and business reports.",
+    "feature_key": null,
+    "id": 14,
+    "label": "Business Insights",
+    "module": "POS"
   },
   {
     "action": "quotations",
-    "id": 15
+    "description": "Create, view, update and convert quotations.",
+    "feature_key": null,
+    "id": 15,
+    "label": "Quotations",
+    "module": "POS"
   },
   {
     "action": "companyProfile",
-    "id": 16
+    "description": "View and update the business profile.",
+    "feature_key": null,
+    "id": 16,
+    "label": "Company Profile",
+    "module": "POS"
   },
   {
     "action": "product_audit",
-    "id": 17
+    "description": "Review product audit history.",
+    "feature_key": null,
+    "id": 17,
+    "label": "Product Audit",
+    "module": "POS"
   },
   {
     "action": "receipt_settings",
-    "id": 18
+    "description": "Configure receipts and printers.",
+    "feature_key": null,
+    "id": 18,
+    "label": "Receipt & Printer Settings",
+    "module": "POS"
   },
   {
     "action": "support",
-    "id": 19
+    "description": "Raise and follow support tickets with PosBuzz.",
+    "feature_key": null,
+    "id": 19,
+    "label": "Support",
+    "module": "POS"
+  },
+  {
+    "action": "online_store.view",
+    "description": "See the Online Store menu and dashboards (read-only).",
+    "feature_key": "online_store",
+    "id": 39,
+    "label": "View Online Store",
+    "module": "ONLINE_STORE"
+  },
+  {
+    "action": "online_store.storefront.edit",
+    "description": "Home page, header, menu, look, about, chat and sections (draft).",
+    "feature_key": "online_store",
+    "id": 40,
+    "label": "Edit storefront",
+    "module": "ONLINE_STORE"
+  },
+  {
+    "action": "online_store.products.edit",
+    "description": "Web fields of products: pictures, description, size chart, SEO, collections and tags.",
+    "feature_key": "online_store",
+    "id": 41,
+    "label": "Edit web products",
+    "module": "ONLINE_STORE"
+  },
+  {
+    "action": "online_store.publish",
+    "description": "Publish the site and products, restore versions.",
+    "feature_key": "online_store",
+    "id": 42,
+    "label": "Publish",
+    "module": "ONLINE_STORE"
+  },
+  {
+    "action": "online_store.seo",
+    "description": "The SEO & Google sub-menu.",
+    "feature_key": "online_store",
+    "id": 43,
+    "label": "SEO & Google",
+    "module": "ONLINE_STORE"
+  },
+  {
+    "action": "online_store.marketing",
+    "description": "Marketing and ads reports.",
+    "feature_key": "online_store",
+    "id": 44,
+    "label": "Marketing & Ads",
+    "module": "ONLINE_STORE"
+  },
+  {
+    "action": "online_store.offers",
+    "description": "Offers and promo codes for the web.",
+    "feature_key": "online_store",
+    "id": 45,
+    "label": "Web offers",
+    "module": "ONLINE_STORE"
+  },
+  {
+    "action": "online_store.orders",
+    "description": "See and process web orders (the Sales permission still applies).",
+    "feature_key": "online_store",
+    "id": 46,
+    "label": "Web orders",
+    "module": "ONLINE_STORE"
+  },
+  {
+    "action": "online_store.settings",
+    "description": "Delivery, couriers, alerts, store on/off and domain.",
+    "feature_key": "online_store",
+    "id": 47,
+    "label": "Store settings",
+    "module": "ONLINE_STORE"
+  },
+  {
+    "action": "online_store.payments",
+    "description": "Turn payment gateways on and off and see payment status.",
+    "feature_key": "online_store",
+    "id": 48,
+    "label": "Online payments",
+    "module": "ONLINE_STORE"
+  },
+  {
+    "action": "online_store.secrets",
+    "description": "Enter or replace gateway keys and Meta/Google tokens. Admin only unless granted.",
+    "feature_key": "online_store",
+    "id": 49,
+    "label": "Gateway keys",
+    "module": "ONLINE_STORE"
+  },
+  {
+    "action": "messaging.view",
+    "description": "See messages, balance and delivery status.",
+    "feature_key": "messaging.sms",
+    "id": 50,
+    "label": "View messaging",
+    "module": "MESSAGING"
+  },
+  {
+    "action": "messaging.send",
+    "description": "Send one-off SMS or email to customers.",
+    "feature_key": "messaging.sms",
+    "id": 51,
+    "label": "Send messages",
+    "module": "MESSAGING"
+  },
+  {
+    "action": "messaging.templates",
+    "description": "Create and edit message templates.",
+    "feature_key": "messaging.sms",
+    "id": 52,
+    "label": "Message templates",
+    "module": "MESSAGING"
+  },
+  {
+    "action": "messaging.settings",
+    "description": "Sender names, quiet hours and opt-out wording.",
+    "feature_key": "messaging.sms",
+    "id": 53,
+    "label": "Messaging settings",
+    "module": "MESSAGING"
+  },
+  {
+    "action": "messaging.billing",
+    "description": "View the credit statement.",
+    "feature_key": "messaging.sms",
+    "id": 54,
+    "label": "Messaging statement",
+    "module": "MESSAGING"
+  },
+  {
+    "action": "campaigns.view",
+    "description": "See campaigns, automations and their reports.",
+    "feature_key": "campaigns",
+    "id": 55,
+    "label": "View campaigns",
+    "module": "CAMPAIGNS"
+  },
+  {
+    "action": "campaigns.create",
+    "description": "Create and edit campaigns and automations.",
+    "feature_key": "campaigns",
+    "id": 56,
+    "label": "Create campaigns",
+    "module": "CAMPAIGNS"
+  },
+  {
+    "action": "campaigns.send",
+    "description": "Send or schedule a campaign. There is no separate approval step.",
+    "feature_key": "campaigns",
+    "id": 57,
+    "label": "Send campaigns",
+    "module": "CAMPAIGNS"
+  },
+  {
+    "action": "security.two_factor.manage",
+    "description": "Turn two-step login on or off for staff accounts.",
+    "feature_key": "security.two_factor",
+    "id": 58,
+    "label": "Manage two-step login",
+    "module": "SECURITY"
   }
 ]

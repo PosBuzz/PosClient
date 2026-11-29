@@ -1,0 +1,168 @@
+import { Prisma, PrismaClient } from '@prisma/client';
+
+/**
+ * What a shop is entitled to: its plan's features, changed by per-shop overrides, and the permissions that follow.
+ * These are plain functions over a Prisma client so they can run inside the transaction that changes a plan, an
+ * override or a shop's plan (a downgrade strips role permissions in the same transaction as the change).
+ */
+type Db = Prisma.TransactionClient | PrismaClient;
+
+export interface EffectiveFeature {
+  key: string;
+  /** null = unlimited (or "all") for a feature with a limit, and always null for an on/off feature */
+  limit: number | null;
+  source: 'plan' | 'override';
+}
+
+export const isExpired = (expiresAt: Date | null, now: Date) =>
+  expiresAt !== null && expiresAt.getTime() <= now.getTime();
+
+/**
+ * Effective features of a shop: the unexpired override for a key if there is one (it replaces the plan row,
+ * including its limit; `enabled = false` switches the feature off), otherwise the plan's feature.
+ */
+export async function loadEffectiveFeatures(
+  db: Db,
+  consumerId: number,
+  now: Date = new Date(),
+): Promise<Map<string, EffectiveFeature>> {
+  const consumer = await db.consumer.findUnique({
+    where: { id: consumerId },
+    select: { plan_id: true },
+  });
+  const effective = new Map<string, EffectiveFeature>();
+  if (!consumer) return effective;
+
+  const planFeatures = await db.planFeature.findMany({
+    where: { plan_id: consumer.plan_id },
+    select: { feature_key: true, limit_value: true },
+  });
+  for (const row of planFeatures) {
+    effective.set(row.feature_key, {
+      key: row.feature_key,
+      limit: row.limit_value,
+      source: 'plan',
+    });
+  }
+
+  const overrides = await db.consumerFeatureOverride.findMany({
+    where: { consumer_id: consumerId },
+    select: {
+      feature_key: true,
+      enabled: true,
+      limit_value: true,
+      expires_at: true,
+    },
+  });
+  for (const row of overrides) {
+    if (isExpired(row.expires_at, now)) continue;
+    if (row.enabled) {
+      effective.set(row.feature_key, {
+        key: row.feature_key,
+        limit: row.limit_value,
+        source: 'override',
+      });
+    } else {
+      effective.delete(row.feature_key);
+    }
+  }
+  return effective;
+}
+
+/**
+ * Permission ids a shop's roles may hold: those its plan includes, plus those an unexpired override grants through
+ * a feature the plan lacks (a paid add-on), always limited to permissions whose required feature the shop has.
+ */
+export async function loadAllowedPermissionIds(
+  db: Db,
+  consumerId: number,
+  features: Map<string, EffectiveFeature>,
+  now: Date = new Date(),
+): Promise<number[]> {
+  const consumer = await db.consumer.findUnique({
+    where: { id: consumerId },
+    select: { plan_id: true },
+  });
+  if (!consumer) return [];
+
+  const fromPlan = await db.planPermission.findMany({
+    where: { plan_id: consumer.plan_id },
+    select: { permission: { select: { id: true, feature_key: true } } },
+  });
+  const addOnKeys = (
+    await db.consumerFeatureOverride.findMany({
+      where: { consumer_id: consumerId, enabled: true },
+      select: { feature_key: true, expires_at: true },
+    })
+  )
+    .filter((row) => !isExpired(row.expires_at, now))
+    .map((row) => row.feature_key);
+  const fromAddOns = addOnKeys.length
+    ? await db.permission.findMany({
+        where: { feature_key: { in: addOnKeys } },
+        select: { id: true, feature_key: true },
+      })
+    : [];
+
+  const allowed = new Set<number>();
+  for (const permission of [
+    ...fromPlan.map((row) => row.permission),
+    ...fromAddOns,
+  ]) {
+    if (
+      permission.feature_key === null ||
+      features.has(permission.feature_key)
+    ) {
+      allowed.add(permission.id);
+    }
+  }
+  return [...allowed];
+}
+
+/**
+ * Makes a shop's roles match what it is entitled to, in the caller's transaction: every permission the shop is no
+ * longer entitled to is removed from ALL of its roles; with `grantAdmin` the Admin role(s) also receive every
+ * permission the shop is entitled to (a plan change, or a feature turning on).
+ */
+export async function enforceEntitlements(
+  tx: Prisma.TransactionClient,
+  consumerId: number,
+  options: { grantAdmin: boolean; now?: Date },
+): Promise<{ allowedPermissionIds: number[]; adminRoleIds: number[] }> {
+  const now = options.now ?? new Date();
+  const features = await loadEffectiveFeatures(tx, consumerId, now);
+  const allowedPermissionIds = await loadAllowedPermissionIds(
+    tx,
+    consumerId,
+    features,
+    now,
+  );
+
+  await tx.rolePermission.deleteMany({
+    where: {
+      role: { consumer_id: consumerId },
+      permission_id: { notIn: allowedPermissionIds },
+    },
+  });
+
+  const adminRoleIds: number[] = [];
+  if (options.grantAdmin) {
+    const adminRoles = await tx.role.findMany({
+      where: { consumer_id: consumerId, is_admin: true },
+      select: { id: true },
+    });
+    for (const role of adminRoles) {
+      adminRoleIds.push(role.id);
+      if (allowedPermissionIds.length) {
+        await tx.rolePermission.createMany({
+          data: allowedPermissionIds.map((permission_id) => ({
+            role_id: role.id,
+            permission_id,
+          })),
+          skipDuplicates: true,
+        });
+      }
+    }
+  }
+  return { allowedPermissionIds, adminRoleIds };
+}

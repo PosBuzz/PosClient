@@ -472,6 +472,30 @@
     "consumerId": false
   },
   {
+    "service": "ConsumerFeatureService",
+    "method": "list",
+    "file": "src/admin/consumer/services/consumer-feature.service.ts",
+    "line": 43,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "ConsumerFeatureService",
+    "method": "remove",
+    "file": "src/admin/consumer/services/consumer-feature.service.ts",
+    "line": 145,
+    "throws": 2,
+    "consumerId": true
+  },
+  {
+    "service": "ConsumerFeatureService",
+    "method": "upsert",
+    "file": "src/admin/consumer/services/consumer-feature.service.ts",
+    "line": 82,
+    "throws": 4,
+    "consumerId": true
+  },
+  {
     "service": "ConsumerPurgeService",
     "method": "purge",
     "file": "src/admin/consumer/services/consumer-purge.service.ts",
@@ -483,7 +507,7 @@
     "service": "ConsumerService",
     "method": "checkSubdomain",
     "file": "src/admin/consumer/services/consumer.service.ts",
-    "line": 382,
+    "line": 372,
     "throws": 1,
     "consumerId": false
   },
@@ -491,7 +515,7 @@
     "service": "ConsumerService",
     "method": "create",
     "file": "src/admin/consumer/services/consumer.service.ts",
-    "line": 27,
+    "line": 30,
     "throws": 1,
     "consumerId": false
   },
@@ -499,7 +523,7 @@
     "service": "ConsumerService",
     "method": "findAll",
     "file": "src/admin/consumer/services/consumer.service.ts",
-    "line": 235,
+    "line": 225,
     "throws": 1,
     "consumerId": false
   },
@@ -507,7 +531,7 @@
     "service": "ConsumerService",
     "method": "restore",
     "file": "src/admin/consumer/services/consumer.service.ts",
-    "line": 352,
+    "line": 342,
     "throws": 2,
     "consumerId": false
   },
@@ -515,7 +539,7 @@
     "service": "ConsumerService",
     "method": "softDelete",
     "file": "src/admin/consumer/services/consumer.service.ts",
-    "line": 318,
+    "line": 308,
     "throws": 2,
     "consumerId": false
   },
@@ -523,7 +547,7 @@
     "service": "ConsumerService",
     "method": "update",
     "file": "src/admin/consumer/services/consumer.service.ts",
-    "line": 152,
+    "line": 150,
     "throws": 2,
     "consumerId": true
   },
@@ -531,7 +555,7 @@
     "service": "ConsumerUsersService",
     "method": "createRole",
     "file": "src/consumer/users/services/users.service.ts",
-    "line": 167,
+    "line": 188,
     "throws": 1,
     "consumerId": true
   },
@@ -539,7 +563,7 @@
     "service": "ConsumerUsersService",
     "method": "createUser",
     "file": "src/consumer/users/services/users.service.ts",
-    "line": 268,
+    "line": 289,
     "throws": 1,
     "consumerId": true
   },
@@ -547,7 +571,7 @@
     "service": "ConsumerUsersService",
     "method": "deleteRole",
     "file": "src/consumer/users/services/users.service.ts",
-    "line": 130,
+    "line": 151,
     "throws": 4,
     "consumerId": true
   },
@@ -555,7 +579,7 @@
     "service": "ConsumerUsersService",
     "method": "deleteUser",
     "file": "src/consumer/users/services/users.service.ts",
-    "line": 247,
+    "line": 268,
     "throws": 1,
     "consumerId": true
   },
@@ -563,7 +587,7 @@
     "service": "ConsumerUsersService",
     "method": "getRoles",
     "file": "src/consumer/users/services/users.service.ts",
-    "line": 104,
+    "line": 125,
     "throws": 1,
     "consumerId": true
   },
@@ -571,7 +595,7 @@
     "service": "ConsumerUsersService",
     "method": "getUsers",
     "file": "src/consumer/users/services/users.service.ts",
-    "line": 204,
+    "line": 225,
     "throws": 1,
     "consumerId": true
   },
@@ -579,15 +603,15 @@
     "service": "ConsumerUsersService",
     "method": "permissionOptions",
     "file": "src/consumer/users/services/users.service.ts",
-    "line": 31,
+    "line": 40,
     "throws": 1,
-    "consumerId": false
+    "consumerId": true
   },
   {
     "service": "ConsumerUsersService",
     "method": "updateRole",
     "file": "src/consumer/users/services/users.service.ts",
-    "line": 353,
+    "line": 374,
     "throws": 1,
     "consumerId": true
   },
@@ -595,7 +619,7 @@
     "service": "ConsumerUsersService",
     "method": "updateUser",
     "file": "src/consumer/users/services/users.service.ts",
-    "line": 397,
+    "line": 418,
     "throws": 2,
     "consumerId": true
   },
@@ -844,6 +868,54 @@
     "method": "toPdf",
     "file": "src/consumer/export/services/export.service.ts",
     "line": 208,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "FeatureService",
+    "method": "has",
+    "file": "src/common/features/feature.service.ts",
+    "line": 49,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "FeatureService",
+    "method": "invalidateAll",
+    "file": "src/common/features/feature.service.ts",
+    "line": 68,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "FeatureService",
+    "method": "invalidateConsumer",
+    "file": "src/common/features/feature.service.ts",
+    "line": 63,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "FeatureService",
+    "method": "limit",
+    "file": "src/common/features/feature.service.ts",
+    "line": 57,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "FeatureService",
+    "method": "list",
+    "file": "src/common/features/feature.service.ts",
+    "line": 37,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "FeatureService",
+    "method": "sweepExpiredOverrides",
+    "file": "src/common/features/feature.service.ts",
+    "line": 77,
     "throws": 0,
     "consumerId": false
   },
@@ -1187,7 +1259,7 @@
     "service": "PlanService",
     "method": "create",
     "file": "src/admin/plan/services/plan.service.ts",
-    "line": 14,
+    "line": 94,
     "throws": 1,
     "consumerId": false
   },
@@ -1195,7 +1267,7 @@
     "service": "PlanService",
     "method": "findAll",
     "file": "src/admin/plan/services/plan.service.ts",
-    "line": 43,
+    "line": 138,
     "throws": 1,
     "consumerId": false
   },
@@ -1203,7 +1275,7 @@
     "service": "PlanService",
     "method": "findAllPermissions",
     "file": "src/admin/plan/services/plan.service.ts",
-    "line": 224,
+    "line": 390,
     "throws": 1,
     "consumerId": false
   },
@@ -1211,15 +1283,23 @@
     "service": "PlanService",
     "method": "findOne",
     "file": "src/admin/plan/services/plan.service.ts",
-    "line": 68,
+    "line": 157,
     "throws": 2,
+    "consumerId": false
+  },
+  {
+    "service": "PlanService",
+    "method": "listFeatureDefinitions",
+    "file": "src/admin/plan/services/plan.service.ts",
+    "line": 43,
+    "throws": 0,
     "consumerId": false
   },
   {
     "service": "PlanService",
     "method": "remove",
     "file": "src/admin/plan/services/plan.service.ts",
-    "line": 240,
+    "line": 406,
     "throws": 1,
     "consumerId": false
   },
@@ -1227,7 +1307,7 @@
     "service": "PlanService",
     "method": "update",
     "file": "src/admin/plan/services/plan.service.ts",
-    "line": 99,
+    "line": 182,
     "throws": 1,
     "consumerId": false
   },

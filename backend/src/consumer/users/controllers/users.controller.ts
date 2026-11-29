@@ -73,7 +73,7 @@ export class UsersController {
 
   @Get('plan-permissions')
   permissionOptions(@Req() req: Request) {
-    return this.usersService.permissionOptions(Number(req?.user?.plan_id));
+    return this.usersService.permissionOptions(Number(req?.user?.consumer_id));
   }
 
   @Get('roles')

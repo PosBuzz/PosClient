@@ -1,6 +1,8 @@
 import { Prisma, PrismaClient } from '@prisma/client';
 import * as bcryptjs from 'bcryptjs';
 import { seedPortfolio } from './portfolio-seed';
+import { ALL_FEATURE_KEYS } from '../src/common/features/feature-keys';
+import { PERMISSION_CATALOG } from '../src/common/features/permission-catalog';
 
 const prisma = new PrismaClient();
 
@@ -325,34 +327,39 @@ async function main() {
     },
   });
 
-  // Consumer permissions
-  const consumerPermissions = [
-    'profile',
-    'users',
-    'product_audit',
-    'add_product',
-    'edit_product',
-    'view_product',
-    'delete_product',
-    'branches',
-    'vendors',
-    'inventory_batches',
-    'inventory_transfer',
-    'inventory_adjustment',
-    'customers',
-    'sales',
-    'business_insights',
-    'quotations',
-    'companyProfile',
-    'receipt_settings',
-    'support',
-  ];
+  // Consumer permissions: the whole catalogue (the migration creates the same rows; this keeps a database that
+  // was seeded before the migration in step). Enterprise gets everything.
+  const consumerPermissions = PERMISSION_CATALOG.map((p) => p.action);
   const permissions = await Promise.all(
-    consumerPermissions.map((action) =>
-      prisma.permission.upsert({
-        where: { action },
-        update: {},
-        create: { action },
+    PERMISSION_CATALOG.map((p) => {
+      const data = {
+        module: p.module,
+        label: p.label,
+        description: p.description,
+        feature_key: p.featureKey,
+      };
+      return prisma.permission.upsert({
+        where: { action: p.action },
+        update: data,
+        create: { action: p.action, ...data },
+      });
+    }),
+  );
+
+  // Plan features: Enterprise gets every feature, unlimited (null limits). Other plans get none; the super-admin adds
+  // features to a plan from the plan editor, so no plan logic is hard-coded.
+  await Promise.all(
+    ALL_FEATURE_KEYS.map((feature_key) =>
+      prisma.planFeature.upsert({
+        where: {
+          plan_id_feature_key: { plan_id: enterprisePlan.id, feature_key },
+        },
+        update: { limit_value: null },
+        create: {
+          plan_id: enterprisePlan.id,
+          feature_key,
+          limit_value: null,
+        },
       }),
     ),
   );

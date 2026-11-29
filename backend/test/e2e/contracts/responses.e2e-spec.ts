@@ -3,7 +3,12 @@ import { resolve } from 'node:path';
 import { bootDomain, Boot } from '../../helpers/domain';
 import { getPrisma, resetDb, disconnect } from '../../helpers/db';
 import { api } from '../../helpers/http';
-import { createAdmin, createVendor, resetSequence } from '../../factories';
+import {
+  createAdmin,
+  createVendor,
+  resetSequence,
+  seedPermissionCatalog,
+} from '../../factories';
 import { InventoryAdjustmentService } from '../../../src/consumer/inventory/services/inventory-adjustment.service';
 import { ReceiptPdfSettingService } from '../../../src/consumer/receipt-pdf/services/receipt-pdf-setting.service';
 import { PRESET_DEFAULTS } from '../../../src/consumer/receipt-pdf/preset/receipt-pdf-settings';
@@ -141,6 +146,17 @@ const CALLS: Call[] = [
   { name: 'auth-admin', as: 'admin', path: () => '/auth/admin' },
   { name: 'admin-consumers', as: 'admin', path: () => '/admin/consumers' },
   { name: 'admin-plans', as: 'admin', path: () => '/admin/plans' },
+  { name: 'consumer-features', as: 'tenant', path: () => '/consumer/features' },
+  {
+    name: 'admin-plan-features',
+    as: 'admin',
+    path: () => '/admin/plans/features',
+  },
+  {
+    name: 'admin-consumer-feature-overrides',
+    as: 'admin',
+    path: (s) => `/admin/consumers/${s.tenant.consumer.id}/feature-overrides`,
+  },
   {
     name: 'inventory-stock-by-variant',
     as: 'tenant',
@@ -399,6 +415,44 @@ describe('response contracts for the canonical business day', () => {
               settlement_date: '2026-03-14',
             },
           );
+      }
+      if (call.name === 'plan-permissions') {
+        // The canonical shop's plan also has the Online Store (500 products) and two of its permissions
+        await seedPermissionCatalog(db);
+        await db.planFeature.createMany({
+          data: [
+            { plan_id: scenario.tenant.plan.id, feature_key: 'online_store' },
+            {
+              plan_id: scenario.tenant.plan.id,
+              feature_key: 'online_store.products',
+              limit_value: 500,
+            },
+          ],
+        });
+        await db.planPermission.createMany({
+          data: (
+            await db.permission.findMany({
+              where: {
+                action: { in: ['online_store.view', 'online_store.orders'] },
+              },
+            })
+          ).map((p) => ({
+            plan_id: scenario.tenant.plan.id,
+            permission_id: p.id,
+          })),
+        });
+      }
+      if (call.name === 'admin-consumer-feature-overrides') {
+        await db.consumerFeatureOverride.create({
+          data: {
+            consumer_id: scenario.tenant.consumer.id,
+            feature_key: 'messaging.sms',
+            enabled: true,
+            expires_at: new Date('2040-01-01T00:00:00Z'),
+            reason: 'C4 trial',
+            granted_by_id: admin.id,
+          },
+        });
       }
       if (call.name === 'daily-target') {
         await db.productVariant.update({
