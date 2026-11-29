@@ -15,6 +15,8 @@
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/src/main",
+    "start:worker": "node dist/src/worker",
+    "start:worker:dev": "nest start --watch --entryFile worker",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
     "seed:portfolio": "tsx prisma/seed-portfolio-only.ts",
     "report:online-delivery-later": "node scripts/report-online-delivery-later.mjs",
@@ -47,6 +49,7 @@
     "@types/pdfkit": "^0.13.9",
     "amqplib": "^0.10.8",
     "bcryptjs": "^3.0.2",
+    "bullmq": "^6.7.10",
     "bwip-js": "^4.10.1",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.1",
@@ -54,6 +57,7 @@
     "dayjs": "^1.11.13",
     "exceljs": "^4.4.0",
     "helmet": "^8.1.0",
+    "ioredis": "^5.11.1",
     "joi": "^17.13.3",
     "nest-cache-redis": "^1.0.0",
     "node-thermal-printer": "^4.5.0",
@@ -128,6 +132,14 @@
       "src/consumer/inventory/utils/batch-location.util.ts",
       "src/common/services/subdomain-util.service.ts",
       "src/common/utils/error.util.ts",
+      "src/queue/queue-registry.ts",
+      "src/queue/dead-letter.ts",
+      "src/queue/queue.service.ts",
+      "src/queue/queue.errors.ts",
+      "src/outbox/outbox-events.ts",
+      "src/outbox/outbox.service.ts",
+      "src/worker/processors.ts",
+      "src/worker/heartbeat.ts",
       "prisma-client-exception/**/*.ts",
       "!prisma-client-exception/**/*.spec.ts"
     ],
@@ -164,6 +176,38 @@
         "lines": 95
       },
       "./prisma-client-exception/": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/queue/queue-registry.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/queue/dead-letter.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/queue/queue.service.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/queue/queue.errors.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/outbox/outbox-events.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/outbox/outbox.service.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/worker/processors.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/worker/heartbeat.ts": {
         "branches": 100,
         "lines": 100
       }

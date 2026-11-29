@@ -108,6 +108,34 @@ export class ConfigService {
     return this.configService.get<string>('REDIS_PREFIX') || 'posbuzz';
   }
 
+  /** Prefix of every BullMQ key, so test and dev stacks sharing one Redis never meet */
+  get queuePrefix(): string {
+    return `${this.redisPrefix}:bull`;
+  }
+
+  /** The worker registers a do-nothing processor on every business queue (local and e2e stacks only) */
+  get workerNoopProcessors(): boolean {
+    return String(this.configService.get('WORKER_NOOP_PROCESSORS')) === 'true';
+  }
+
+  get workerShutdownTimeoutMs(): number {
+    return (
+      this.configService.get<number>('WORKER_SHUTDOWN_TIMEOUT_MS') || 25000
+    );
+  }
+
+  get workerHeartbeatFile(): string | undefined {
+    return this.configService.get<string>('WORKER_HEARTBEAT_FILE') || undefined;
+  }
+
+  get outboxRelayBatchSize(): number {
+    return this.configService.get<number>('OUTBOX_RELAY_BATCH_SIZE') || 50;
+  }
+
+  get outboxRelayPollMs(): number {
+    return this.configService.get<number>('OUTBOX_RELAY_POLL_MS') || 1000;
+  }
+
   get cacheTtl(): number {
     return this.configService.get<number>('CACHE_TTL') || 3600; // Default: 1 hour in seconds
   }

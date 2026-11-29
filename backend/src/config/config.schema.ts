@@ -30,8 +30,9 @@ export const configValidationSchema = Joi.object({
   DB_USERNAME: Joi.string().required(),
   DB_PASSWORD: Joi.optional(),
   DB_NAME: Joi.string().required(),
-  // Optional infrastructure, off by default. docker-compose.with-ai.yml turns RabbitMQ on;
-  // no compose file runs Redis.
+  // Optional infrastructure, off by default. docker-compose.with-ai.yml turns RabbitMQ on. Redis runs only in the
+  // local test and e2e compose files (Step 1d); it is not deployed (PLAN section 27.3, step 11). With REDIS_ENABLED=true
+  // the API can add queue jobs and the separate worker process (src/worker.ts) can run; false keeps both inert.
   REDIS_ENABLED: Joi.boolean().default(false),
   RABBITMQ_ENABLED: Joi.boolean().default(false),
 
@@ -40,6 +41,17 @@ export const configValidationSchema = Joi.object({
   REDIS_PORT: Joi.number().default(6379),
   REDIS_PASSWORD: Joi.string().allow(''),
   REDIS_PREFIX: Joi.string().default('posbuzz'),
+
+  // Worker process (src/worker.ts). It never starts HTTP and refuses to run while REDIS_ENABLED is false.
+  // Registers a do-nothing processor on every business queue so local and e2e stacks can watch jobs being consumed.
+  WORKER_NOOP_PROCESSORS: Joi.boolean().default(false),
+  // How long a stopping worker waits for running jobs before giving up (ms)
+  WORKER_SHUTDOWN_TIMEOUT_MS: Joi.number().integer().min(1000).default(25000),
+  // A file the worker touches every 10 s so a container health check can tell it is alive (optional)
+  WORKER_HEARTBEAT_FILE: Joi.string().optional(),
+  // Outbox relay: rows claimed per batch and the pause when there is nothing to publish (ms)
+  OUTBOX_RELAY_BATCH_SIZE: Joi.number().integer().min(1).max(500).default(50),
+  OUTBOX_RELAY_POLL_MS: Joi.number().integer().min(50).default(1000),
 
   // Cache TTL
   CACHE_TTL: Joi.number().default(3600), // Default: 1 hour in seconds

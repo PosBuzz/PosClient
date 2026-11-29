@@ -10,12 +10,14 @@ import { ConfigModule } from './config/config.module';
 import { ConsumerModule } from './consumer/consumer.module';
 import { PortfolioModule } from './portfolio/portfolio.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { QueueModule } from './queue/queue.module';
 
 @Module({
   imports: [
     ConfigModule,
     CommonModule,
     PrismaModule,
+    QueueModule,
     FeaturesModule,
     AdminModule,
     AuthModule,

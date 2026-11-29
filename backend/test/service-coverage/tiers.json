@@ -28,6 +28,9 @@
   "InventoryService": "A",
   "InventoryTransferService": "A",
   "OperationalCostsService": "B",
+  "OutboxRelayService": "C",
+  "OutboxRetentionService": "C",
+  "OutboxService": "A",
   "PaymentsService": "A",
   "PlanService": "A",
   "PortfolioContentService": "C",
@@ -42,6 +45,8 @@
   "ProfileService": "A",
   "PromotionsService": "A",
   "PurchasePaymentsService": "A",
+  "QueueHealthService": "C",
+  "QueueService": "C",
   "QuotationPdfService": "C",
   "RabbitMQService": "C",
   "ReceiptPdfService": "C",
@@ -57,5 +62,6 @@
   "SupportService": "B",
   "TagService": "B",
   "UnitService": "B",
-  "VendorService": "B"
+  "VendorService": "B",
+  "WorkerRuntimeService": "C"
 }
