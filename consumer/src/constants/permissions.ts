@@ -18,4 +18,27 @@ export const Permissions = {
   product_audit: "product_audit",
   receipt_settings: "receipt_settings",
   support: "support",
+
+  // Online Store, Messaging, Campaigns and Security groups. Each belongs to a plan feature
+  // (constants/planFeatures.ts); the server hides it from plans and shops without that feature.
+  online_store_view: "online_store.view",
+  online_store_storefront_edit: "online_store.storefront.edit",
+  online_store_products_edit: "online_store.products.edit",
+  online_store_publish: "online_store.publish",
+  online_store_seo: "online_store.seo",
+  online_store_marketing: "online_store.marketing",
+  online_store_offers: "online_store.offers",
+  online_store_orders: "online_store.orders",
+  online_store_settings: "online_store.settings",
+  online_store_payments: "online_store.payments",
+  online_store_secrets: "online_store.secrets",
+  messaging_view: "messaging.view",
+  messaging_send: "messaging.send",
+  messaging_templates: "messaging.templates",
+  messaging_settings: "messaging.settings",
+  messaging_billing: "messaging.billing",
+  campaigns_view: "campaigns.view",
+  campaigns_create: "campaigns.create",
+  campaigns_send: "campaigns.send",
+  security_two_factor_manage: "security.two_factor.manage",
 };

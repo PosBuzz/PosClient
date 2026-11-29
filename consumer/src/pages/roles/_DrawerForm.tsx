@@ -1,25 +1,14 @@
 /* eslint-disable */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Button,
-  Collapse,
-  Drawer,
-  Form,
-  Input,
-  Select,
-  Space,
-  Tag,
-  Typography,
-} from "antd";
-import { useEffect, useMemo } from "react";
+import { Button, Drawer, Form, Input } from "antd";
+import { useEffect } from "react";
 import { get, patch, post } from "../../api/crud-api";
 import { endpoints } from "../../api/endpoints";
 import { useMessageStore } from "../../stores/messageStore";
 import { queryKeys, queryStaleTimeMap } from "../../constants/queryKeys";
 import { Permissions } from "../../constants/permissions";
 import { getErrorMessage } from "../../utils/api-error";
-
-const { Text } = Typography;
+import PermissionGroups from "../../components/PermissionGroups";
 
 const permissionGuide = {
   [Permissions.profile]: {
@@ -150,7 +139,12 @@ const permissionGuide = {
   },
 };
 
-export const formatPermissionLabel = (permission: string) =>
+/** Readable name of a permission: the server label if it has one, else the POS guide title, else a tidied key. */
+export const formatPermissionLabel = (
+  permission: string,
+  label?: string | null,
+) =>
+  label ||
   permissionGuide[permission]?.title ||
   permission
     ?.replace(/_/g, " ")
@@ -203,57 +197,6 @@ export default function DrawerForm({
     staleTime: queryStaleTimeMap[queryKeys.planPermissions],
   });
 
-  const permissionGuideItems = useMemo(() => {
-    return (permissionOptions || []).map((option: any) => {
-      const permission = option.label;
-      const guide = permissionGuide[permission];
-
-      return {
-        key: permission,
-        label: (
-          <Space wrap size={6}>
-            <Text strong>{formatPermissionLabel(permission)}</Text>
-            <Tag>{permission}</Tag>
-          </Space>
-        ),
-        children: (
-          <Space direction="vertical" size={8} style={{ width: "100%" }}>
-            <Text>
-              {guide?.summary ||
-                "Controls access to this permission's related pages and actions."}
-            </Text>
-            {guide?.gives?.length ? (
-              <Space wrap size={[6, 6]}>
-                {guide.gives.map((item) => (
-                  <Tag color="blue" key={item}>
-                    {item}
-                  </Tag>
-                ))}
-              </Space>
-            ) : null}
-          </Space>
-        ),
-      };
-    });
-  }, [permissionOptions]);
-
-  const selectOptions = useMemo(() => {
-    return (permissionOptions || []).map((option: any) => ({
-      ...option,
-      displayLabel: formatPermissionLabel(option.label),
-      description:
-        permissionGuide[option.label]?.summary ||
-        "Controls access to this permission's related pages and actions.",
-      searchText: [
-        option.label,
-        formatPermissionLabel(option.label),
-        permissionGuide[option.label]?.summary,
-      ]
-        .filter(Boolean)
-        .join(" "),
-    }));
-  }, [permissionOptions]);
-
   const onFinish = async (formValues: any) => {
     const payload = {
       name: formValues.name,
@@ -294,7 +237,7 @@ export default function DrawerForm({
       <Drawer
         title={isEditing ? "Update Role" : "Add Role"}
         onClose={onClose}
-        width={760}
+        width="min(760px, 100vw)"
         open={open}
         style={{ maxHeight: "100vh", overflowY: "auto" }} // Adjusting drawer max height
       >
@@ -319,6 +262,9 @@ export default function DrawerForm({
           <Form.Item
             label="Permissions"
             name="permission_ids"
+            labelCol={{ span: 24 }}
+            wrapperCol={{ span: 24 }}
+            labelAlign="left"
             rules={[
               {
                 required: true,
@@ -326,52 +272,10 @@ export default function DrawerForm({
               },
             ]}
           >
-            <Select
-              size="middle"
-              mode="multiple"
-              allowClear
-              showSearch
-              optionFilterProp="searchText"
-              filterSort={(
-                optionA: { displayLabel?: string },
-                optionB: { displayLabel?: string },
-              ) =>
-                (optionA?.displayLabel ?? "")
-                  .toLowerCase()
-                  .localeCompare((optionB?.displayLabel ?? "").toLowerCase())
-              }
-              optionLabelProp="displayLabel"
-              options={selectOptions}
-              optionRender={(option) => {
-                const optionData = option.data as any;
-
-                return (
-                  <Space direction="vertical" size={0}>
-                    <Text strong>{optionData.displayLabel}</Text>
-                    <Text type="secondary" style={{ fontSize: 12 }}>
-                      {optionData.description}
-                    </Text>
-                  </Space>
-                );
-              }}
+            <PermissionGroups
+              options={permissionOptions || []}
+              extra={(option) => permissionGuide[option.action] ?? null}
             />
-          </Form.Item>
-
-          <Form.Item label="Permission Guide">
-            {permissionGuideItems.length ? (
-              <Collapse
-                key={`permission-guide-${permissionGuideItems.length}`}
-                size="small"
-                items={permissionGuideItems}
-                defaultActiveKey={permissionGuideItems
-                  .slice(0, 2)
-                  .map((item) => item.key)}
-              />
-            ) : (
-              <Text type="secondary">
-                Permission guide will appear after permissions load.
-              </Text>
-            )}
           </Form.Item>
 
           <Form.Item wrapperCol={{ offset: 8, span: 16 }}>

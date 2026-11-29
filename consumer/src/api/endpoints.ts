@@ -8,6 +8,7 @@ export const endpoints = {
   changePassword: "/consumer/change-password",
   updateConsumerProfile: "/consumer/profile/update",
   planPermissions: "/consumer/users/plan-permissions",
+  features: "/consumer/features",
   operationalCosts: "/consumer/operational-costs",
   operationalCost: (id: number) => `/consumer/operational-costs/${id}`,
   businessReportPdf: "/consumer/sales/reports/business/pdf",

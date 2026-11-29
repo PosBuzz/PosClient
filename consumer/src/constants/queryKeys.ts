@@ -13,6 +13,7 @@ export const queryKeys = {
   lowStockItems: "low-stock-items",
   movementHistory: "movement-history",
   planPermissions: "plan-permissions",
+  planFeatures: "plan-features",
   product: "product",
   products: "products",
   productsForInventory: "products-for-inventory",
@@ -76,6 +77,7 @@ export const queryStaleTimeMap = {
   [queryKeys.roles]: staleTimeConfig.static,
   [queryKeys.vendors]: staleTimeConfig.static,
   [queryKeys.planPermissions]: staleTimeConfig.static,
+  [queryKeys.planFeatures]: staleTimeConfig.dynamic,
   [queryKeys.receiptSettingDefaults]: staleTimeConfig.static,
 
   // Dynamic data
