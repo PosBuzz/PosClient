@@ -2616,6 +2616,14 @@
     "consumerId": true
   },
   {
+    "service": "UploadsService",
+    "method": "signUpload",
+    "file": "src/consumer/uploads/uploads.service.ts",
+    "line": 42,
+    "throws": 3,
+    "consumerId": false
+  },
+  {
     "service": "VendorService",
     "method": "create",
     "file": "src/consumer/vendor/services/vendor.service.ts",

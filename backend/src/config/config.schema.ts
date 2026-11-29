@@ -59,6 +59,12 @@ export const configValidationSchema = Joi.object({
   PORTFOLIO_REVALIDATE_URL: Joi.string().optional(),
   PORTFOLIO_REVALIDATE_SECRET: Joi.string().optional(),
 
+  // Cloudinary signed uploads (optional: without all three, the signature endpoint answers 503 and shops cannot upload images).
+  // The API secret never leaves the server; the browser only receives a short-lived signature.
+  CLOUDINARY_CLOUD_NAME: Joi.string().optional(),
+  CLOUDINARY_API_KEY: Joi.string().optional(),
+  CLOUDINARY_API_SECRET: Joi.string().optional(),
+
   // PostgreSQL binaries paths (optional)
   PG_DUMP_PATH: Joi.string(),
   PSQL_PATH: Joi.string(),

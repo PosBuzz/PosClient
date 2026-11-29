@@ -35,6 +35,8 @@ export const AUTH_ONLY_ROUTES: Record<string, string> = {
   'GET /api/v1/auth/admin': 'current admin',
   'GET /api/v1/consumer/features':
     "the signed-in shop's own plan features, read by every user so the app can hide menus; the server checks the feature and permission again on each protected route",
+  'POST /api/v1/consumer/uploads/signature':
+    'permission checked in the handler per purpose (shop logo: companyProfile; brand and product pictures: add_product or edit_product); the folder always follows the login',
   'GET /api/v1/admin/consumers/check-subdomain':
     'availability check used while creating a consumer; reveals only taken/free',
   'POST /api/v1/ai/auto-description':

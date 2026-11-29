@@ -3227,6 +3227,16 @@
     ]
   },
   {
+    "method": "POST",
+    "path": "/api/v1/consumer/uploads/signature",
+    "controller": "UploadsController",
+    "handler": "sign",
+    "guards": [
+      "ClientAuthGuard"
+    ],
+    "permissions": []
+  },
+  {
     "method": "GET",
     "path": "/api/v1/consumer/users",
     "controller": "UsersController",

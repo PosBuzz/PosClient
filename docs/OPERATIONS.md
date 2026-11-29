@@ -71,6 +71,7 @@ Changing `JWT_SECRET_KEY` logs everyone out. After any secret change, make a fre
 
 **Rotate secrets** (a few times a year, or after any leak):
 - *Postgres password:* `ALTER USER postgres PASSWORD '…'` in the running database, then update `DB_PASSWORD` in `env/stack.env` and `env/backend.env`, then `up -d postgres backend` (command above).
+- *Cloudinary API secret:* create a new API key in the Cloudinary console (Settings → API Keys), put `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET` in `env/backend.env`, recreate the backend (command above), then delete the old key in the console. Uploads keep working throughout because the browser asks the backend for a fresh signature on every upload.
 - *R2 keys / Healthchecks URLs:* edit `/opt/posbuzz/env/backup.env` or `health.env`; test with `sudo posbuzz-ctl backup`.
 - *Cloudflare token (certificates):* edit `/root/.cloudflare.ini` and `/root/.cloudflare-xyz.ini`; test with `sudo certbot renew --dry-run`.
 - *Deploy key:* generate a new key pair, replace the GitHub secret `DEPLOY_SSH_KEY` and the key in `/home/deploy/.ssh/authorized_keys` (keep the `restrict,command="/usr/local/bin/posbuzz-deploy-entry"` prefix).

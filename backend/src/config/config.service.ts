@@ -163,4 +163,17 @@ export class ConfigService {
   get portfolioRevalidateSecret(): string | undefined {
     return this.configService.get<string>('PORTFOLIO_REVALIDATE_SECRET');
   }
+
+  // Cloudinary signed uploads. All three are optional: the signature endpoint is unavailable (503) until they are set.
+  get cloudinaryCloudName(): string | undefined {
+    return this.configService.get<string>('CLOUDINARY_CLOUD_NAME') || undefined;
+  }
+
+  get cloudinaryApiKey(): string | undefined {
+    return this.configService.get<string>('CLOUDINARY_API_KEY') || undefined;
+  }
+
+  get cloudinaryApiSecret(): string | undefined {
+    return this.configService.get<string>('CLOUDINARY_API_SECRET') || undefined;
+  }
 }

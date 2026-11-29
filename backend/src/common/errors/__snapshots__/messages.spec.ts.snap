@@ -215,6 +215,7 @@ exports[`thrown client error messages [X-ERR-012] the full message list is revie
   "Vendor not found",
   "Vendor with ID {value} not found",
   "You do not have permission to import {value}.",
+  "You do not have permission to upload this kind of image.",
   "Your plan doesn't include {value}.",
   "{value} does not take a limit.",
   "{value} is inactive. Activate the partner first.",
