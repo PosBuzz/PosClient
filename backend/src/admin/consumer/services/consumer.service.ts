@@ -173,43 +173,58 @@ export class ConsumerService {
 
       const adminRole = adminUser.role;
 
-      // Step 1: Update consumer (including plan, currency, terms if changed)
-      await this.prisma.consumer.update({
-        where: { id: consumerId },
-        data: {
-          ...consumerData,
-          ...(plan_id && { plan_id }),
-        },
+      // One transaction: a plan change that failed half-way would leave the shop on one plan with the
+      // permissions of another.
+      await this.prisma.$transaction(async (tx) => {
+        // Step 1: Update consumer (including plan, currency, terms if changed)
+        await tx.consumer.update({
+          where: { id: consumerId },
+          data: {
+            ...consumerData,
+            ...(plan_id && { plan_id }),
+          },
+        });
+
+        // Step 2: Update admin user info
+        await tx.user.update({
+          where: { id: adminUser.id },
+          data: {
+            name,
+            email: data.email,
+            ...(password && { password: bcryptjs.hashSync(password, 10) }),
+          },
+        });
+
+        // Step 3: If plan_id was updated, bring every role in line with the new plan
+        if (plan_id) {
+          const planPermissionIds = (
+            await tx.planPermission.findMany({
+              where: { plan_id },
+              select: { permission_id: true },
+            })
+          ).map((pp) => pp.permission_id);
+
+          // ALL of the shop's roles lose what the new plan does not include (not only Admin), so a downgrade
+          // cannot leave staff holding permissions the shop no longer pays for.
+          await tx.rolePermission.deleteMany({
+            where: {
+              role: { consumer_id: consumerId },
+              permission_id: { notIn: planPermissionIds },
+            },
+          });
+
+          // The Admin role holds the full set of the new plan.
+          if (planPermissionIds.length) {
+            await tx.rolePermission.createMany({
+              data: planPermissionIds.map((permission_id) => ({
+                role_id: adminRole.id,
+                permission_id,
+              })),
+              skipDuplicates: true,
+            });
+          }
+        }
       });
-
-      // Step 2: Update admin user info
-      await this.prisma.user.update({
-        where: { id: adminUser.id },
-        data: {
-          name,
-          email: data.email,
-          ...(password && { password: bcryptjs.hashSync(password, 10) }),
-        },
-      });
-
-      // Step 3: If plan_id was updated, update role permissions
-      if (plan_id) {
-        await this.prisma.rolePermission.deleteMany({
-          where: { role_id: adminRole.id },
-        });
-
-        const planPermissions = await this.prisma.planPermission.findMany({
-          where: { plan_id },
-          select: { permission_id: true },
-        });
-
-        await this.prisma.rolePermission.createMany({
-          data: planPermissions.map((pp) => ({
-            role_id: adminRole.id,
-            permission_id: pp.permission_id,
-          })),
-        });
-      }
 
       return {
         message: 'Consumer, admin user, and permissions updated successfully',

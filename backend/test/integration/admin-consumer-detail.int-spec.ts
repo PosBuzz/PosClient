@@ -245,11 +245,12 @@ describe('admin consumers and purge (detail)', () => {
       expect(await bcryptjs.compare('Fresh!Pass1', u.password)).toBe(true);
     });
 
-    it('[BE-ADM-127] {ConsumerService.update} changing the plan swaps the admin role permissions for the new plan and leaves other roles alone', async () => {
-      const other = await w.tenant.user([ConsumerPermission.vendors]);
-      const otherRole = await db.rolePermission.count({
-        where: { role_id: other.role_id },
-      });
+    it('[BE-ADM-127] {ConsumerService.update} changing the plan swaps the admin role permissions for the new plan and takes what the plan lacks from other roles (leak fixed 2026-11-29; this test used to pin the leak)', async () => {
+      const outside = await w.tenant.user([ConsumerPermission.vendors]);
+      const mixed = await w.tenant.user([
+        ConsumerPermission.sales,
+        ConsumerPermission.vendors,
+      ]);
       const smaller = await createTenant(db, {
         permissions: [ConsumerPermission.sales, ConsumerPermission.support],
       });
@@ -261,9 +262,9 @@ describe('admin consumers and purge (detail)', () => {
         'sales',
         'support',
       ]);
-      expect(
-        await db.rolePermission.count({ where: { role_id: other.role_id } }),
-      ).toBe(otherRole);
+      // other roles keep what the new plan includes and nothing else
+      expect(await actionsOf(outside.role_id)).toEqual([]);
+      expect(await actionsOf(mixed.role_id)).toEqual(['sales']);
       // the other tenant's admin role is untouched (w.check also proves this)
       expect(
         (await actionsOf(w.bystander.adminRole.id)).length,
