@@ -94,5 +94,19 @@
       "reason": "C4 trial",
       "updated_at": "2026-03-14T12:00:00.000Z"
     }
-  ]
+  ],
+  "plan": {
+    "features": [
+      {
+        "key": "online_store",
+        "limit": null
+      },
+      {
+        "key": "online_store.products",
+        "limit": 500
+      }
+    ],
+    "id": 1,
+    "name": "Plan 1"
+  }
 }

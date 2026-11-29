@@ -27,6 +27,7 @@ const CASES = [
   'admin-plan-create',
   'admin-plan-update',
   'admin-consumer-create',
+  'admin-consumer-feature-override-save',
   'admin-role-create',
   'admin-user-create',
   'admin-billing-create',

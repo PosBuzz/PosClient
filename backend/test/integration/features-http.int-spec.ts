@@ -358,6 +358,14 @@ describe('features over HTTP', () => {
       const empty = await asAdmin().get(base);
       expect(empty.status).toBe(200);
       expect(empty.body.overrides).toEqual([]);
+      expect(empty.body.plan).toEqual({
+        id: storePlanId,
+        name: 'Store plan',
+        features: [
+          { key: 'online_store', limit: null },
+          { key: 'online_store.products', limit: 500 },
+        ],
+      });
       expect(empty.body.effective.map((f: any) => f.key)).toEqual([
         'online_store',
         'online_store.products',

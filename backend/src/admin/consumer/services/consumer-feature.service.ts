@@ -39,11 +39,29 @@ export class ConsumerFeatureService {
     if (!consumer) throw new NotFoundException('Consumer not found');
   }
 
-  /** The shop's overrides (also expired ones, marked) and the features it ends up with, with where each comes from. */
+  /**
+   * The shop's overrides (also expired ones, marked), the features it ends up with with where each comes from, and
+   * its plan's own features, so the super-admin can compare plan and override side by side.
+   */
   async list(consumerId: number) {
     try {
       await this.assertConsumer(consumerId);
       const now = new Date();
+      const consumer = await this.prisma.consumer.findUniqueOrThrow({
+        where: { id: consumerId },
+        select: {
+          plan: {
+            select: {
+              id: true,
+              name: true,
+              features: {
+                select: { feature_key: true, limit_value: true },
+                orderBy: { feature_key: 'asc' },
+              },
+            },
+          },
+        },
+      });
       const overrides = await this.prisma.consumerFeatureOverride.findMany({
         where: { consumer_id: consumerId },
         include: { granted_by: { select: { id: true, name: true } } },
@@ -56,6 +74,14 @@ export class ConsumerFeatureService {
       );
       return {
         definitions: FEATURES,
+        plan: {
+          id: consumer.plan.id,
+          name: consumer.plan.name,
+          features: consumer.plan.features.map((row) => ({
+            key: row.feature_key,
+            limit: row.limit_value,
+          })),
+        },
         overrides: overrides.map((row) => ({
           ...row,
           expired: isExpired(row.expires_at, now),

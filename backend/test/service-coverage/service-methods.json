@@ -475,7 +475,7 @@
     "service": "ConsumerFeatureService",
     "method": "list",
     "file": "src/admin/consumer/services/consumer-feature.service.ts",
-    "line": 43,
+    "line": 46,
     "throws": 1,
     "consumerId": true
   },
@@ -483,7 +483,7 @@
     "service": "ConsumerFeatureService",
     "method": "remove",
     "file": "src/admin/consumer/services/consumer-feature.service.ts",
-    "line": 145,
+    "line": 171,
     "throws": 2,
     "consumerId": true
   },
@@ -491,7 +491,7 @@
     "service": "ConsumerFeatureService",
     "method": "upsert",
     "file": "src/admin/consumer/services/consumer-feature.service.ts",
-    "line": 82,
+    "line": 108,
     "throws": 4,
     "consumerId": true
   },

@@ -486,6 +486,12 @@ describe('plan features, overrides and entitlements (real database)', () => {
       expect(listed.effective).toEqual([
         { key: STORE, limit: null, source: 'override' },
       ]);
+      // the shop's own plan and its features, for the side-by-side view in the admin app
+      expect(listed.plan).toEqual({
+        id: expect.any(Number),
+        name: expect.any(String),
+        features: [],
+      });
     });
 
     it('[BE-FEAT-021] {ConsumerFeatureService.upsert} saving again replaces the row (one per shop and feature); switching a plan feature off takes its permissions from every role at once', async () => {

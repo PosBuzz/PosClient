@@ -1,0 +1,11 @@
+{
+  "method": "PUT",
+  "path": "/admin/consumers/1/feature-overrides/messaging.sms",
+  "auth": "admin",
+  "body": {
+    "enabled": true,
+    "limit_value": null,
+    "expires_at": "2040-01-01T00:00:00.000Z",
+    "reason": "30-day trial"
+  }
+}
