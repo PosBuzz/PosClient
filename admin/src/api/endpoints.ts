@@ -15,6 +15,10 @@ export const endpoints = {
   consumerDataImports: "/admin/consumers/data-imports",
   consumerDataImportPreview: "/admin/consumers/data-imports/preview",
   checkSubdomain: "/admin/consumers/check-subdomain",
+  consumerFeatureOverrides: (id: number) =>
+    `/admin/consumers/${id}/feature-overrides`,
+  consumerFeatureOverride: (id: number, key: string) =>
+    `/admin/consumers/${id}/feature-overrides/${key}`,
   plan: "/admin/plans",
   user: "/admin/users",
   changePassword: "/admin/users/change-password",
