@@ -14,3 +14,51 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+
+  # Queue backend of the full-stack stack (Step 1d). The API stays on REDIS_ENABLED=false; only the worker uses it.
+  redis:
+    image: redis:7.4.12-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:56380:6379"
+    tmpfs:
+      - /data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # The background worker from the same backend image (same code, entry point dist/src/worker, no HTTP listener).
+  # Behind a profile, because building the image is slow and the Playwright config already starts the worker from the
+  # built backend on the host. Use this one to watch the containerised worker:
+  #   docker compose -f docker-compose.e2e.yml --profile worker up -d --build --wait worker
+  # It reaches Postgres and Redis over the compose network and takes secrets from e2e/.env.e2e (test values only).
+  worker:
+    profiles: ["worker"]
+    build:
+      context: ./backend
+    command: ["node", "dist/src/worker"]
+    env_file: ./e2e/.env.e2e
+    environment:
+      DATABASE_URL: postgresql://test:test@postgres:5432/posbuzz_e2e_test?schema=public
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      REDIS_ENABLED: "true"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PREFIX: posbuzz_e2e_worker
+      WORKER_NOOP_PROCESSORS: "true"
+      WORKER_HEARTBEAT_FILE: /tmp/worker-heartbeat
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD-SHELL", "find /tmp/worker-heartbeat -mmin -1 | grep -q ."]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s

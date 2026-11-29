@@ -102,3 +102,10 @@ Changing `JWT_SECRET_KEY` logs everyone out. After any secret change, make a fre
 - Don't edit files in `/opt/*` that the pipeline installs (`docker-compose.prod.yml`, `deploy.sh`): the next deploy overwrites them. Change them in the repo.
 - Don't paste secrets into chats, tickets or Google Docs. Don't commit `.env*` files.
 - Don't point staging at production services or copy staging data into production.
+
+## 7. Local development notes (not the server)
+Nothing here touches the VPS: Redis and the background worker (D-082 in `SYSTEM.md`) are not deployed yet and need the owner's approval first (Step 11 of the Online Store plan).
+- **Local worker:** `docker compose -f docker-compose.e2e.yml up -d --wait`, build the backend, then `REDIS_ENABLED=true REDIS_PORT=56380 WORKER_NOOP_PROCESSORS=true npm run start:worker` in `backend/` (more settings in `backend/.env.example`). Ctrl-C or SIGTERM drains it.
+- **Containerised worker:** `docker compose -f docker-compose.e2e.yml --profile worker up -d --build --wait worker`; stop it with `docker compose -f docker-compose.e2e.yml stop worker` (the same graceful drain).
+- **See the queues:** `docker compose -f docker-compose.e2e.yml exec redis redis-cli --scan --pattern 'posbuzz_e2e*:bull:*'`; failed work is copied to the queue `system.dead-letter`.
+- Reset a local stack with `docker compose -f docker-compose.e2e.yml down` (Postgres and Redis keep nothing).

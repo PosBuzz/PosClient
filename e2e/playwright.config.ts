@@ -18,6 +18,8 @@ export default defineConfig({
   projects: [{name:"chromium"}],
   webServer: [
     {command:"npm run start:prod --prefix ../backend",url:"http://localhost:8000/api/v1/health",reuseExistingServer:false,timeout:120000,env:stackEnv},
+    // Step 1d: the background worker, started from the same built backend with Redis switched on for it alone (the API keeps REDIS_ENABLED=false).
+    {command:"npm run start:worker --prefix ../backend",wait:{stdout:/Worker .* is running/},reuseExistingServer:false,timeout:120000,gracefulShutdown:{signal:"SIGTERM",timeout:30000},env:{...stackEnv,REDIS_ENABLED:"true",REDIS_HOST:"localhost",REDIS_PORT:"56380",REDIS_PREFIX:"posbuzz_e2e",WORKER_NOOP_PROCESSORS:"true",OUTBOX_RELAY_POLL_MS:"200"}},
     {command:"npm run preview --prefix ../consumer -- --host 0.0.0.0",url:"http://localhost:3000",reuseExistingServer:false,timeout:120000},
     {command:"npm run preview --prefix ../admin -- --host 0.0.0.0",url:"http://localhost:3001",reuseExistingServer:false,timeout:120000},
   ],
