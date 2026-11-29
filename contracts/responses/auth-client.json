@@ -23,6 +23,7 @@
     "date_of_birth": null,
     "date_of_joining": null,
     "email": "admin1@example.test",
+    "email_confirmed_at": null,
     "employee_id": null,
     "employment_status": "ACTIVE",
     "id": 1,
@@ -57,6 +58,7 @@
     "plan_id": 1,
     "role": "Admin",
     "role_id": 1,
-    "secondary_email": null
+    "secondary_email": null,
+    "two_factor_enabled": false
   }
 }

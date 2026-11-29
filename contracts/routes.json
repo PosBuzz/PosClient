@@ -280,6 +280,32 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/admin/email/flagged-admins",
+    "controller": "EmailAdminController",
+    "handler": "flaggedAdmins",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "security"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/email/suppressions",
+    "controller": "EmailAdminController",
+    "handler": "suppressions",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "security"
+    ]
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/admin/plans",
     "controller": "PlanController",
     "handler": "findAll",
@@ -800,6 +826,71 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/admin/security/audit/:type/:id",
+    "controller": "SecurityAdminController",
+    "handler": "audit",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "security"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/security/settings",
+    "controller": "SecurityAdminController",
+    "handler": "settings",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "security"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/admin/security/settings",
+    "controller": "SecurityAdminController",
+    "handler": "update",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "security"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/security/super-admins/:id/reset-two-factor",
+    "controller": "SecurityAdminController",
+    "handler": "resetSuperAdmin",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "security"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/security/users/:id/reset-two-factor",
+    "controller": "SecurityAdminController",
+    "handler": "resetUser",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "security"
+    ]
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/admin/support/tickets",
     "controller": "AdminSupportController",
     "handler": "findAll",
@@ -1010,6 +1101,126 @@
     "handler": "submitFeedback",
     "guards": [
       "ClientAuthGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/2fa/admin/email/confirm",
+    "controller": "AdminTwoFactorController",
+    "handler": "confirm",
+    "guards": [
+      "AdminAuthGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/2fa/admin/email/send-code",
+    "controller": "AdminTwoFactorController",
+    "handler": "sendEmailCode",
+    "guards": [
+      "AdminAuthGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/auth/2fa/admin/settings",
+    "controller": "AdminTwoFactorController",
+    "handler": "set",
+    "guards": [
+      "AdminAuthGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/2fa/admin/settings/send-code",
+    "controller": "AdminTwoFactorController",
+    "handler": "sendToggleCode",
+    "guards": [
+      "AdminAuthGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/auth/2fa/admin/status",
+    "controller": "AdminTwoFactorController",
+    "handler": "status",
+    "guards": [
+      "AdminAuthGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/2fa/client/email/confirm",
+    "controller": "ClientTwoFactorController",
+    "handler": "confirm",
+    "guards": [
+      "ClientAuthGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/2fa/client/email/send-code",
+    "controller": "ClientTwoFactorController",
+    "handler": "sendEmailCode",
+    "guards": [
+      "ClientAuthGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/auth/2fa/client/settings",
+    "controller": "ClientTwoFactorController",
+    "handler": "set",
+    "guards": [
+      "ClientAuthGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/2fa/client/settings/send-code",
+    "controller": "ClientTwoFactorController",
+    "handler": "sendToggleCode",
+    "guards": [
+      "ClientAuthGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/auth/2fa/client/status",
+    "controller": "ClientTwoFactorController",
+    "handler": "status",
+    "guards": [
+      "ClientAuthGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/2fa/resend",
+    "controller": "AuthController",
+    "handler": "resendTwoFactor",
+    "guards": [
+      "TwoFactorThrottlerGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/2fa/verify",
+    "controller": "AuthController",
+    "handler": "verifyTwoFactor",
+    "guards": [
+      "TwoFactorThrottlerGuard"
     ],
     "permissions": []
   },
@@ -3696,6 +3907,14 @@
     "guards": [
       "DevelopmentOnlyGuard"
     ],
+    "permissions": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/webhooks/resend",
+    "controller": "EmailWebhookController",
+    "handler": "resend",
+    "guards": [],
     "permissions": []
   }
 ]

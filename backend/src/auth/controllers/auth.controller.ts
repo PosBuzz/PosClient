@@ -5,6 +5,7 @@ import {
   Post,
   Req,
   Res,
+  UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
 import { CookieOptions, Request, Response } from 'express';
@@ -15,6 +16,10 @@ import { AdminAuthGuard } from '../guards/admin.auth.guard';
 import { ClientAuthGuard } from '../guards/client.auth.guard';
 import { LoginThrottlerGuard } from '../guards/login-throttler.guard';
 import { AuthService } from '../services/auth.service';
+import { TwoFactorService } from '../two-factor/two-factor.service';
+import { TwoFactorThrottlerGuard } from '../two-factor/two-factor-throttler.guard';
+import { ChallengeCodeDto, ResendCodeDto } from '../two-factor/two-factor.dto';
+import { PrismaService } from 'src/prisma/prisma.service';
 import { Throttle } from '@nestjs/throttler';
 import { SubdomainUtilService } from 'src/common/services/subdomain-util.service';
 
@@ -29,6 +34,8 @@ export class AuthController {
   constructor(
     private authService: AuthService,
     private subdomainUtil: SubdomainUtilService,
+    private twoFactor: TwoFactorService,
+    private prisma: PrismaService,
   ) {}
 
   @Get('csrf-token')
@@ -65,12 +72,34 @@ export class AuthController {
   @UseGuards(LoginThrottlerGuard)
   @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post('login-superadmin')
-  async loginSuperAdmin(@Body() loginDto: LoginDto, @Res() res: Response) {
+  async loginSuperAdmin(
+    @Body() loginDto: LoginDto,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
     const superAdmin = await this.authService.validateSuperAdmin(
       loginDto.email,
       loginDto.password,
     );
 
+    // Two-step login: no session cookies until the emailed code is verified (PLAN 21.2)
+    const adminSubject = { type: 'SUPER_ADMIN' as const, id: superAdmin.id };
+    if (await this.twoFactor.isRequired(adminSubject)) {
+      const challengeId = await this.twoFactor.startChallenge(
+        adminSubject,
+        'LOGIN',
+        req.ip,
+      );
+      return res.send({ twoFactorRequired: true, challengeId });
+    }
+
+    return this.finishAdminLogin(res, superAdmin);
+  }
+
+  private async finishAdminLogin(
+    res: Response,
+    superAdmin: { email: string; id: number },
+  ) {
     const { access_token, refresh_token } =
       await this.authService.loginSuperAdmin(superAdmin);
 
@@ -126,6 +155,28 @@ export class AuthController {
       });
     }
 
+    const userSubject = { type: 'USER' as const, id: user.id };
+    if (await this.twoFactor.isRequired(userSubject)) {
+      const challengeId = await this.twoFactor.startChallenge(
+        userSubject,
+        'LOGIN',
+        req.ip,
+      );
+      return res.send({ twoFactorRequired: true, challengeId });
+    }
+
+    return this.finishUserLogin(res, user);
+  }
+
+  private async finishUserLogin(
+    res: Response,
+    user: {
+      email: string;
+      id: number;
+      consumer_id: number;
+      consumer: { subdomain: string };
+    },
+  ) {
     const { access_token, refresh_token } = await this.authService.loginUser({
       email: user.email,
       id: user.id,
@@ -150,6 +201,60 @@ export class AuthController {
       access_token,
       message: 'Login successful',
     });
+  }
+
+  /**
+   * Second step of two-step login. The challenge id says whose code this is; the shop app must be on that shop's
+   * subdomain, as for the password step. Every failure is the same 401.
+   */
+  @UseGuards(TwoFactorThrottlerGuard)
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @Post('2fa/verify')
+  async verifyTwoFactor(
+    @Body() dto: ChallengeCodeDto,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    const subject = await this.twoFactor.consume(
+      dto.challengeId,
+      dto.code,
+      'LOGIN',
+      undefined,
+      req.ip,
+    );
+    if (subject.type === 'SUPER_ADMIN') {
+      const admin = await this.prisma.superAdmin.findUnique({
+        where: { id: subject.id },
+      });
+      if (!admin) {
+        throw new UnauthorizedException('The code is wrong or has expired.');
+      }
+      return this.finishAdminLogin(res, admin);
+    }
+    const user = await this.prisma.user.findUnique({
+      where: { id: subject.id },
+      include: { consumer: { select: { subdomain: true, deleted_at: true } } },
+    });
+    const origin = req.headers.origin || req.headers.referer;
+    const subdomain = origin
+      ? this.subdomainUtil.extractSubdomainFromUrl(origin)
+      : null;
+    if (
+      !user ||
+      user.consumer.deleted_at ||
+      !subdomain ||
+      user.consumer.subdomain !== subdomain
+    ) {
+      throw new UnauthorizedException('The code is wrong or has expired.');
+    }
+    return this.finishUserLogin(res, user);
+  }
+
+  @UseGuards(TwoFactorThrottlerGuard)
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @Post('2fa/resend')
+  async resendTwoFactor(@Body() dto: ResendCodeDto, @Req() req: Request) {
+    return this.twoFactor.resend(dto.challengeId, req.ip);
   }
 
   @Post('admin-refresh-token')

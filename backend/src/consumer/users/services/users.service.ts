@@ -78,12 +78,13 @@ export class UsersService {
     roleId: number | undefined,
     consumerId: number,
   ) {
-    if (roleId === undefined || roleId === null) return;
+    if (roleId === undefined || roleId === null) return undefined;
     const role = await this.prisma.role.findFirst({
       where: { id: roleId, consumer_id: consumerId },
-      select: { id: true },
+      select: { id: true, is_admin: true },
     });
     if (!role) throw new NotFoundException('Role not found');
+    return role;
   }
 
   /** Branch ids sent by the client must be this shop's branches. */
@@ -289,7 +290,7 @@ export class UsersService {
   }
   async createUser(dto: CreateUserDto, consumer_id: number) {
     try {
-      await this.assertRoleOwned(dto.role_id, consumer_id);
+      const ownedRole = await this.assertRoleOwned(dto.role_id, consumer_id);
       await this.assertBranchesOwned(dto.branch_ids, consumer_id);
       const hashedPassword = await bcryptjs.hash(dto.password, 10);
 
@@ -302,6 +303,8 @@ export class UsersService {
             name: dto.name,
             password: hashedPassword,
             role_id: dto.role_id,
+            // Two-step login is on by default for Admin roles and off for others (PLAN 21.2)
+            two_factor_enabled: ownedRole?.is_admin === true,
           },
           include: {
             role: true,
@@ -420,7 +423,7 @@ export class UsersService {
     try {
       const target = await this.prisma.user.findFirst({
         where: { id, consumer_id },
-        select: { id: true },
+        select: { id: true, email: true },
       });
       if (!target) throw new NotFoundException('User not found');
       await this.assertRoleOwned(dto.role_id, consumer_id);
@@ -436,6 +439,11 @@ export class UsersService {
           where: { id },
           data: {
             email: dto.email,
+            // A new address has not proved it can receive mail
+            ...(dto.email !== undefined &&
+            dto.email.toLowerCase() !== target.email.toLowerCase()
+              ? { email_confirmed_at: null }
+              : {}),
             name: dto.name,
             password: hashedPassword,
             role_id: dto.role_id,

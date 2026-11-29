@@ -507,7 +507,7 @@
     "service": "ConsumerService",
     "method": "checkSubdomain",
     "file": "src/admin/consumer/services/consumer.service.ts",
-    "line": 372,
+    "line": 374,
     "throws": 1,
     "consumerId": false
   },
@@ -523,7 +523,7 @@
     "service": "ConsumerService",
     "method": "findAll",
     "file": "src/admin/consumer/services/consumer.service.ts",
-    "line": 225,
+    "line": 227,
     "throws": 1,
     "consumerId": false
   },
@@ -531,7 +531,7 @@
     "service": "ConsumerService",
     "method": "restore",
     "file": "src/admin/consumer/services/consumer.service.ts",
-    "line": 342,
+    "line": 344,
     "throws": 2,
     "consumerId": false
   },
@@ -539,7 +539,7 @@
     "service": "ConsumerService",
     "method": "softDelete",
     "file": "src/admin/consumer/services/consumer.service.ts",
-    "line": 308,
+    "line": 310,
     "throws": 2,
     "consumerId": false
   },
@@ -547,7 +547,7 @@
     "service": "ConsumerService",
     "method": "update",
     "file": "src/admin/consumer/services/consumer.service.ts",
-    "line": 150,
+    "line": 152,
     "throws": 2,
     "consumerId": true
   },
@@ -555,7 +555,7 @@
     "service": "ConsumerUsersService",
     "method": "createRole",
     "file": "src/consumer/users/services/users.service.ts",
-    "line": 189,
+    "line": 190,
     "throws": 1,
     "consumerId": true
   },
@@ -563,7 +563,7 @@
     "service": "ConsumerUsersService",
     "method": "createUser",
     "file": "src/consumer/users/services/users.service.ts",
-    "line": 290,
+    "line": 291,
     "throws": 1,
     "consumerId": true
   },
@@ -571,7 +571,7 @@
     "service": "ConsumerUsersService",
     "method": "deleteRole",
     "file": "src/consumer/users/services/users.service.ts",
-    "line": 152,
+    "line": 153,
     "throws": 4,
     "consumerId": true
   },
@@ -579,7 +579,7 @@
     "service": "ConsumerUsersService",
     "method": "deleteUser",
     "file": "src/consumer/users/services/users.service.ts",
-    "line": 269,
+    "line": 270,
     "throws": 1,
     "consumerId": true
   },
@@ -587,7 +587,7 @@
     "service": "ConsumerUsersService",
     "method": "getRoles",
     "file": "src/consumer/users/services/users.service.ts",
-    "line": 126,
+    "line": 127,
     "throws": 1,
     "consumerId": true
   },
@@ -595,7 +595,7 @@
     "service": "ConsumerUsersService",
     "method": "getUsers",
     "file": "src/consumer/users/services/users.service.ts",
-    "line": 226,
+    "line": 227,
     "throws": 1,
     "consumerId": true
   },
@@ -611,7 +611,7 @@
     "service": "ConsumerUsersService",
     "method": "updateRole",
     "file": "src/consumer/users/services/users.service.ts",
-    "line": 375,
+    "line": 378,
     "throws": 1,
     "consumerId": true
   },
@@ -619,7 +619,7 @@
     "service": "ConsumerUsersService",
     "method": "updateUser",
     "file": "src/consumer/users/services/users.service.ts",
-    "line": 419,
+    "line": 422,
     "throws": 2,
     "consumerId": true
   },
@@ -2718,6 +2718,102 @@
     "line": 20,
     "throws": 0,
     "consumerId": true
+  },
+  {
+    "service": "TwoFactorService",
+    "method": "audit",
+    "file": "src/auth/two-factor/two-factor.service.ts",
+    "line": 603,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "TwoFactorService",
+    "method": "confirmEmail",
+    "file": "src/auth/two-factor/two-factor.service.ts",
+    "line": 405,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "TwoFactorService",
+    "method": "consume",
+    "file": "src/auth/two-factor/two-factor.service.ts",
+    "line": 347,
+    "throws": 2,
+    "consumerId": false
+  },
+  {
+    "service": "TwoFactorService",
+    "method": "forceAdminSetting",
+    "file": "src/auth/two-factor/two-factor.service.ts",
+    "line": 119,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "TwoFactorService",
+    "method": "isRequired",
+    "file": "src/auth/two-factor/two-factor.service.ts",
+    "line": 144,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "TwoFactorService",
+    "method": "resend",
+    "file": "src/auth/two-factor/two-factor.service.ts",
+    "line": 259,
+    "throws": 5,
+    "consumerId": false
+  },
+  {
+    "service": "TwoFactorService",
+    "method": "resetSuperAdmin",
+    "file": "src/auth/two-factor/two-factor.service.ts",
+    "line": 530,
+    "throws": 2,
+    "consumerId": false
+  },
+  {
+    "service": "TwoFactorService",
+    "method": "resetUser",
+    "file": "src/auth/two-factor/two-factor.service.ts",
+    "line": 482,
+    "throws": 1,
+    "consumerId": false
+  },
+  {
+    "service": "TwoFactorService",
+    "method": "setForceAdmins",
+    "file": "src/auth/two-factor/two-factor.service.ts",
+    "line": 569,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "TwoFactorService",
+    "method": "setOwn",
+    "file": "src/auth/two-factor/two-factor.service.ts",
+    "line": 428,
+    "throws": 3,
+    "consumerId": false
+  },
+  {
+    "service": "TwoFactorService",
+    "method": "startChallenge",
+    "file": "src/auth/two-factor/two-factor.service.ts",
+    "line": 209,
+    "throws": 2,
+    "consumerId": false
+  },
+  {
+    "service": "TwoFactorService",
+    "method": "status",
+    "file": "src/auth/two-factor/two-factor.service.ts",
+    "line": 126,
+    "throws": 1,
+    "consumerId": false
   },
   {
     "service": "UnitService",

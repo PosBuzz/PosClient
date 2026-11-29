@@ -7,6 +7,12 @@ export const PUBLIC_ROUTES: Record<string, string> = {
   'GET /api/v1/auth/csrf-token': 'bootstrap CSRF',
   'POST /api/v1/auth/login-user': 'login (throttled per IP + email)',
   'POST /api/v1/auth/login-superadmin': 'login (throttled per IP + email)',
+  'POST /api/v1/auth/2fa/verify':
+    'second login step (the emailed code proves the person; throttled per IP + challenge; every failure is one 401)',
+  'POST /api/v1/auth/2fa/resend':
+    'resend the login code (60 s cooldown, 5 codes per hour, throttled per IP + challenge)',
+  'POST /api/v1/webhooks/resend':
+    'Resend delivery webhook (no cookies; protected by the Svix signature over the raw body)',
   'POST /api/v1/auth/client-refresh-token':
     'refresh (validated by the refresh cookie)',
   'POST /api/v1/auth/admin-refresh-token':
@@ -31,6 +37,26 @@ export const PUBLIC_ROUTES: Record<string, string> = {
 
 // Client/admin-guarded routes that intentionally need no specific permission.
 export const AUTH_ONLY_ROUTES: Record<string, string> = {
+  'GET /api/v1/auth/2fa/client/status':
+    'the signed-in person reads their own two-step status',
+  'POST /api/v1/auth/2fa/client/email/send-code':
+    'own email confirmation code (the account is the session)',
+  'POST /api/v1/auth/2fa/client/email/confirm':
+    'confirms the own email with the emailed code',
+  'POST /api/v1/auth/2fa/client/settings/send-code':
+    'own code for changing the two-step switch',
+  'PATCH /api/v1/auth/2fa/client/settings':
+    'own two-step switch; needs the password and a fresh emailed code',
+  'GET /api/v1/auth/2fa/admin/status':
+    'the signed-in person reads their own two-step status',
+  'POST /api/v1/auth/2fa/admin/email/send-code':
+    'own email confirmation code (the account is the session)',
+  'POST /api/v1/auth/2fa/admin/email/confirm':
+    'confirms the own email with the emailed code',
+  'POST /api/v1/auth/2fa/admin/settings/send-code':
+    'own code for changing the two-step switch',
+  'PATCH /api/v1/auth/2fa/admin/settings':
+    'own two-step switch; needs the password and a fresh emailed code',
   'GET /api/v1/auth/client': 'current user',
   'GET /api/v1/auth/admin': 'current admin',
   'GET /api/v1/consumer/features':

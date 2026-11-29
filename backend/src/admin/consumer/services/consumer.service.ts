@@ -57,6 +57,8 @@ export class ConsumerService {
             password: bcryptjs.hashSync(password, 10),
             consumer_id: consumer.id,
             role_id: role.id,
+            // Admin accounts start with two-step login on (PLAN 21.2); it is enforced once the email is confirmed
+            two_factor_enabled: true,
           },
         });
 

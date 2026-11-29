@@ -42,5 +42,9 @@
   {
     "action": "portfolio",
     "id": 11
+  },
+  {
+    "action": "security",
+    "id": 12
   }
 ]

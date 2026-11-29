@@ -33,7 +33,8 @@
     "test:mutation:unit": "stryker run stryker.unit.config.mjs",
     "test:int:tz": "TZ=Asia/Dhaka jest --config ./test/jest-integration.json test/integration/reports test/integration/product-audit && TZ=America/New_York jest --config ./test/jest-integration.json test/integration/product-audit",
     "test:mutation:domain": "npm run test:mutation:shard && node scripts/mutation-tier-gate.mjs",
-    "test:mutation:shard": "node test/setup/stryker-db.mjs && STRYKER_DOMAIN_RUN=1 stryker run stryker.domain.config.mjs"
+    "test:mutation:shard": "node test/setup/stryker-db.mjs && STRYKER_DOMAIN_RUN=1 stryker run stryker.domain.config.mjs",
+    "superadmin:reset-2fa": "node scripts/superadmin-reset-2fa.mjs"
   },
   "dependencies": {
     "@nestjs/axios": "^4.0.0",

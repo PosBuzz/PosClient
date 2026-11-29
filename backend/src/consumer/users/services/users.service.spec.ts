@@ -258,6 +258,15 @@ describe('UsersService (unit)', () => {
       return ctx;
     };
 
+    it('[BE-2FA-050] a user created with an Admin role starts with two-step login on', async () => {
+      const admin = arrange();
+      admin.prisma.role.findFirst.mockResolvedValue({ id: 3, is_admin: true });
+      await admin.service.createUser({ ...dto, role_id: 3 }, 5);
+      expect(
+        admin.tx.user.create.mock.calls[0][0].data.two_factor_enabled,
+      ).toBe(true);
+    });
+
     it('[BE-MUT-377] the user is created with a hashed password and returned with branches but without secrets', async () => {
       const { prisma, tx, service } = arrange();
       await expect(
@@ -266,7 +275,7 @@ describe('UsersService (unit)', () => {
       expect(bcryptjs.hash).toHaveBeenCalledWith('pw', 10);
       expect(prisma.role.findFirst).toHaveBeenCalledWith({
         where: { id: 3, consumer_id: 5 },
-        select: { id: true },
+        select: { id: true, is_admin: true },
       });
       expect(prisma.branch.count).toHaveBeenCalledWith({
         where: { id: { in: [7, 8] }, consumer_id: 5 },
@@ -278,6 +287,7 @@ describe('UsersService (unit)', () => {
           name: 'Ann',
           password: 'HASHED',
           role_id: 3,
+          two_factor_enabled: false,
         },
         include: { role: true },
       });
@@ -381,7 +391,7 @@ describe('UsersService (unit)', () => {
       ).resolves.toEqual({ id: 3, name: 'New' });
       expect(prisma.role.findFirst).toHaveBeenCalledWith({
         where: { id: 3, consumer_id: 5 },
-        select: { id: true },
+        select: { id: true, is_admin: true },
       });
       expect(prisma.role.update).toHaveBeenCalledWith({
         where: { id: 3 },
@@ -416,7 +426,7 @@ describe('UsersService (unit)', () => {
   describe('updateUser', () => {
     const arrange = () => {
       const ctx = setup();
-      ctx.prisma.user.findFirst.mockResolvedValue({ id: 6 });
+      ctx.prisma.user.findFirst.mockResolvedValue({ id: 6, email: 'old@x.io' });
       ctx.prisma.role.findFirst.mockResolvedValue({ id: 3 });
       ctx.prisma.branch.count.mockResolvedValue(1);
       ctx.tx.user.update.mockResolvedValue({
@@ -440,7 +450,7 @@ describe('UsersService (unit)', () => {
       );
       expect(prisma.user.findFirst).toHaveBeenCalledWith({
         where: { id: 6, consumer_id: 5 },
-        select: { id: true },
+        select: { id: true, email: true },
       });
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
@@ -463,7 +473,13 @@ describe('UsersService (unit)', () => {
       expect(bcryptjs.hash).toHaveBeenCalledWith('pw', 10);
       expect(tx.user.update).toHaveBeenCalledWith({
         where: { id: 6 },
-        data: { email: 'n@x.io', name: 'N', password: 'HASHED', role_id: 3 },
+        data: {
+          email: 'n@x.io',
+          email_confirmed_at: null,
+          name: 'N',
+          password: 'HASHED',
+          role_id: 3,
+        },
         select: {
           id: true,
           email: true,
@@ -482,6 +498,20 @@ describe('UsersService (unit)', () => {
       expect(
         keep.tx.user.update.mock.calls[0][0].data.password,
       ).toBeUndefined();
+    });
+
+    it('[BE-2FA-051] changing the email makes it unconfirmed again; keeping the same address (any letter case) does not', async () => {
+      const run = async (email: string) => {
+        const ctx = arrange();
+        ctx.prisma.user.findFirst.mockResolvedValue({
+          id: 6,
+          email: 'old@x.io',
+        });
+        await ctx.service.updateUser(6, { email, branch_ids: [] }, 5);
+        return ctx.tx.user.update.mock.calls[0][0].data;
+      };
+      expect((await run('New@x.io')).email_confirmed_at).toBeNull();
+      expect('email_confirmed_at' in (await run('OLD@x.io'))).toBe(false);
     });
 
     it('[BE-MUT-386] explicit branch ids replace the assignments; an empty list only clears them', async () => {
@@ -632,7 +662,7 @@ describe('UsersService (unit)', () => {
     );
     await wrap(
       (c, f) => {
-        c.prisma.user.findFirst.mockResolvedValue({ id: 6 });
+        c.prisma.user.findFirst.mockResolvedValue({ id: 6, email: 'old@x.io' });
         c.prisma.$transaction.mockRejectedValue(f);
       },
       (s) => s.updateUser(6, { name: 'x' }, 5),

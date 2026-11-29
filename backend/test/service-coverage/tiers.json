@@ -63,6 +63,7 @@
   "SubdomainValidationService": "C",
   "SupportService": "B",
   "TagService": "B",
+  "TwoFactorService": "C",
   "UnitService": "B",
   "VendorService": "B",
   "WorkerRuntimeService": "C"

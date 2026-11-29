@@ -2,6 +2,7 @@
   "user": {
     "created_by_id": null,
     "email": "super28@example.test",
+    "email_confirmed_at": null,
     "id": 1,
     "name": "Super Admin",
     "permissions": [
@@ -15,7 +16,8 @@
       "delete_consumers",
       "users",
       "support",
-      "portfolio"
+      "portfolio",
+      "security"
     ],
     "role": "Admin role 27",
     "role_id": 1

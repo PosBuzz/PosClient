@@ -6,6 +6,6 @@ import type { useAuthStore } from "../stores/authStore";
 type AuthResponse = { user: NonNullable<ReturnType<typeof useAuthStore.getState>["user"]> };
 
 import source_auth_admin from "../../../contracts/responses/auth-admin.json";
-const literal_auth_admin = {"user":{"created_by_id":null,"email":"super28@example.test","id":1,"name":"Super Admin","permissions":["plans","billing","backup&restore","profile","show_consumers","add_consumers","modify_consumers","delete_consumers","users","support","portfolio"],"role":"Admin role 27","role_id":1}} as const;
+const literal_auth_admin = {"user":{"created_by_id":null,"email":"super28@example.test","email_confirmed_at":null,"id":1,"name":"Super Admin","permissions":["plans","billing","backup&restore","profile","show_consumers","add_consumers","modify_consumers","delete_consumers","users","support","portfolio","security"],"role":"Admin role 27","role_id":1}} as const;
 export const contract_auth_admin: JsonShape<AuthResponse> = literal_auth_admin;
 export const source_auth_admin_shape: ImportShape<typeof literal_auth_admin> = source_auth_admin;

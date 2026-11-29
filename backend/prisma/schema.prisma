@@ -196,6 +196,8 @@ model SuperAdmin {
   name                   String
   password               String
   refresh_token          String?
+  /// Super-admins always use two-step login once this is set (PLAN 27.4 Q10c)
+  email_confirmed_at     DateTime?
   created_at             DateTime                  @default(now())
   updated_at             DateTime                  @updatedAt
   created_by_id          Int?
@@ -457,6 +459,67 @@ enum EmailLogStatus {
   SUPPRESSED
 }
 
+/// A pending email code: a sign-in, an email confirmation or a change of the two-step setting. The code is stored as an
+/// HMAC, never in clear. `id` is the challengeId the client holds.
+model AuthChallenge {
+  id            String               @id @default(uuid())
+  subject_type  AuthSubjectType
+  subject_id    Int
+  purpose       AuthChallengePurpose
+  code_hash     String
+  expires_at    DateTime
+  attempts      Int                  @default(0)
+  consumed_at   DateTime?
+  /// Codes sent for this challenge (the first one included); at most 5 per hour
+  send_count    Int                  @default(1)
+  first_sent_at DateTime             @default(now())
+  last_sent_at  DateTime             @default(now())
+  created_at    DateTime             @default(now())
+
+  @@index([subject_type, subject_id, created_at])
+  @@map("auth_challenges")
+}
+
+enum AuthSubjectType {
+  SUPER_ADMIN
+  USER
+}
+
+enum AuthChallengePurpose {
+  LOGIN
+  CONFIRM_EMAIL
+  TOGGLE_TWO_FACTOR
+}
+
+/// Access log of sign-in and security events (PLAN 21.2 "every outcome is written to the access log") and the audit
+/// trail of resets. It never holds a code or a password.
+model SecurityAuditLog {
+  id          BigInt   @id @default(autoincrement())
+  action      String
+  actor_type  String
+  actor_id    Int?
+  target_type String?
+  target_id   Int?
+  shop_id     Int?
+  ip          String?
+  detail      Json?
+  created_at  DateTime @default(now())
+
+  @@index([target_type, target_id, created_at])
+  @@index([created_at])
+  @@map("security_audit_logs")
+}
+
+/// One row (id 1): platform-wide security switches.
+model SecuritySetting {
+  id                     Int      @id @default(1)
+  /// Force two-step login on for every shop Admin (PLAN 21.2, recommended)
+  force_admin_two_factor Boolean  @default(true)
+  updated_at             DateTime @default(now()) @updatedAt
+
+  @@map("security_settings")
+}
+
 model PlanPermission {
   plan_id       Int
   permission_id Int
@@ -502,6 +565,10 @@ model User {
   name          String
   password      String
   refresh_token String?
+
+  /// Two-step login by email code (PLAN 21.2). Enforced only after the email is confirmed.
+  two_factor_enabled Boolean   @default(false)
+  email_confirmed_at DateTime?
 
   employee_id       String?           @unique
   phone             String?
