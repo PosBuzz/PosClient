@@ -1,5 +1,6 @@
 import { UnrecoverableError } from 'bullmq';
 import type { Job } from 'bullmq';
+import { EmailSendError } from '../email/email.types';
 import { QUEUE_NAMES } from '../queue/queue-registry';
 import { heartbeatKey, heartbeatPattern } from './heartbeat';
 import {
@@ -64,5 +65,43 @@ describe('worker processors', () => {
     const key = heartbeatKey('posbuzz', 'host.1');
     expect(key).toBe('posbuzz:worker:heartbeat:host.1');
     expect(heartbeatPattern('posbuzz')).toBe('posbuzz:worker:heartbeat:*');
+  });
+
+  it('[BE-EMAIL-050] with a mail provider the email.transactional queue sends for real, and the no-op only fills the other queues', async () => {
+    const deliver = jest.fn().mockResolvedValue({ status: 'sent' });
+    const processors = buildProcessors({
+      noop: true,
+      retention,
+      email: { deliver },
+    });
+    expect(processors['email.transactional']).not.toBe(noopProcessor);
+    expect(processors['sms.transactional']).toBe(noopProcessor);
+    const data = { message: { to: 'a@b.com' }, idempotency_key: 'k' };
+    await processors['email.transactional']?.(
+      { ...job('login-code', 'email.transactional'), data } as unknown as Job,
+      't',
+    );
+    expect(deliver).toHaveBeenCalledWith(data.message, 'k');
+  });
+
+  it('[BE-EMAIL-051] a permanent send failure goes to the dead letters at once; a retryable one is rethrown for the queue to retry', async () => {
+    const deliver = jest.fn();
+    const processors = buildProcessors({
+      noop: false,
+      retention,
+      email: { deliver },
+    });
+    const run = () =>
+      processors['email.transactional']?.(
+        {
+          ...job('x', 'email.transactional'),
+          data: { message: {}, idempotency_key: 'k' },
+        } as unknown as Job,
+        't',
+      );
+    deliver.mockRejectedValueOnce(new EmailSendError('bad address', false));
+    await expect(run()).rejects.toBeInstanceOf(UnrecoverableError);
+    deliver.mockRejectedValueOnce(new EmailSendError('timeout', true));
+    await expect(run()).rejects.not.toBeInstanceOf(UnrecoverableError);
   });
 });

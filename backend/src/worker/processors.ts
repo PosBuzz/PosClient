@@ -1,4 +1,6 @@
 import { Job, Processor, UnrecoverableError } from 'bullmq';
+import { EmailService } from '../email/email.service';
+import { EmailJobData, EmailSendError } from '../email/email.types';
 import { OutboxRetentionService } from '../outbox/outbox-retention.service';
 import { AnyQueueName, QUEUE_NAMES } from '../queue/queue-registry';
 
@@ -23,6 +25,8 @@ export const noopProcessor: Processor = async (job: Job) => ({
 export function buildProcessors(options: {
   noop: boolean;
   retention: Pick<OutboxRetentionService, 'purgePublished'>;
+  /** Present when a mail provider is configured: the `email.transactional` queue then sends for real */
+  email?: Pick<EmailService, 'deliver'>;
 }): ProcessorMap {
   const processors: ProcessorMap = {
     'system.maintenance': async (job: Job) => {
@@ -32,8 +36,24 @@ export function buildProcessors(options: {
       throw new UnrecoverableError(`Unknown maintenance job: ${job.name}`);
     },
   };
+  const email = options.email;
+  if (email) {
+    processors['email.transactional'] = async (job: Job) => {
+      const data = job.data as EmailJobData;
+      try {
+        return await email.deliver(data.message, data.idempotency_key);
+      } catch (error) {
+        // A permanent refusal (bad address, rejected sender) cannot succeed on a retry: go straight to the dead letters
+        if (error instanceof EmailSendError && !error.retryable) {
+          throw new UnrecoverableError(error.message);
+        }
+        throw error;
+      }
+    };
+  }
   if (options.noop) {
-    for (const queue of QUEUE_NAMES) processors[queue] = noopProcessor;
+    // A real processor wins; the no-op only fills the queues that have none
+    for (const queue of QUEUE_NAMES) processors[queue] ??= noopProcessor;
   }
   return processors;
 }

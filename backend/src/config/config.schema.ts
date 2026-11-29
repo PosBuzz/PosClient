@@ -77,6 +77,25 @@ export const configValidationSchema = Joi.object({
   CLOUDINARY_API_KEY: Joi.string().optional(),
   CLOUDINARY_API_SECRET: Joi.string().optional(),
 
+  // Email (docs/online-store/PLAN.md section 21.1). EMAIL_PROVIDER=none (the default) keeps the API booting with no
+  // mail at all: nothing is sent, and two-step login cannot be enforced. `resend` is the production adapter (needs
+  // RESEND_API_KEY). `smtp` is for a local mail catcher such as Mailpit (SMTP_HOST/SMTP_PORT).
+  EMAIL_PROVIDER: Joi.string().valid('none', 'resend', 'smtp').default('none'),
+  EMAIL_FROM: Joi.string().default('PosBuzz <no-reply@mail.posbuzz.store>'),
+  EMAIL_REPLY_TO: Joi.string().allow('').optional(),
+  RESEND_API_KEY: Joi.string().when('EMAIL_PROVIDER', {
+    is: 'resend',
+    then: Joi.required(),
+    otherwise: Joi.optional().allow(''),
+  }),
+  // Signing secret of the Resend webhook (starts with whsec_). Without it the webhook route answers 503.
+  RESEND_WEBHOOK_SECRET: Joi.string().allow('').optional(),
+  SMTP_HOST: Joi.string().default('localhost'),
+  SMTP_PORT: Joi.number().default(1025),
+  SMTP_SECURE: Joi.boolean().default(false),
+  SMTP_USER: Joi.string().allow('').optional(),
+  SMTP_PASSWORD: Joi.string().allow('').optional(),
+
   // PostgreSQL binaries paths (optional)
   PG_DUMP_PATH: Joi.string(),
   PSQL_PATH: Joi.string(),

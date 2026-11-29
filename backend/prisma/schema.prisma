@@ -407,6 +407,56 @@ enum OutboxStatus {
   FAILED
 }
 
+/// An address we never email again (PLAN section 21.1): a permanent bounce or a spam complaint from the Resend webhook,
+/// or one a super-admin added by hand. `email` is stored lower-case. Removing the row is an audited super-admin action.
+model EmailSuppression {
+  id                Int                    @id @default(autoincrement())
+  email             String                 @unique
+  reason            EmailSuppressionReason
+  /// What the provider said, for example "Permanent / General"; never message content
+  detail            String?
+  /// Provider message id of the email that caused it
+  provider_email_id String?
+  first_seen_at     DateTime               @default(now())
+  last_event_at     DateTime               @default(now())
+  event_count       Int                    @default(1)
+
+  @@map("email_suppressions")
+}
+
+enum EmailSuppressionReason {
+  BOUNCED
+  COMPLAINED
+  MANUAL
+}
+
+/// One row per email we handed to the provider (or refused to), so delivery events can be matched and a person can see
+/// what happened. It holds no subject or body, because those can contain sign-in codes.
+model EmailLog {
+  id                  BigInt         @id @default(autoincrement())
+  to_email            String
+  kind                String
+  stream              String         @default("transactional")
+  provider            String
+  provider_message_id String?        @unique
+  status              EmailLogStatus
+  error               String?
+  created_at          DateTime       @default(now())
+  updated_at          DateTime       @updatedAt
+
+  @@index([to_email, created_at])
+  @@map("email_logs")
+}
+
+enum EmailLogStatus {
+  SENT
+  DELIVERED
+  BOUNCED
+  COMPLAINED
+  FAILED
+  SUPPRESSED
+}
+
 model PlanPermission {
   plan_id       Int
   permission_id Int

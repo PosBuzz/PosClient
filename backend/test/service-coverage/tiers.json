@@ -20,6 +20,8 @@
   "DashboardService": "A",
   "DeliveryPartnersService": "A",
   "DescriptionService": "C",
+  "EmailService": "C",
+  "EmailSuppressionService": "C",
   "ImportService": "A",
   "InventoryAdjustmentService": "A",
   "InventoryBatchService": "A",

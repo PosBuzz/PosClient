@@ -204,4 +204,51 @@ export class ConfigService {
   get cloudinaryApiSecret(): string | undefined {
     return this.configService.get<string>('CLOUDINARY_API_SECRET') || undefined;
   }
+
+  /** `none` keeps the API running without sending any mail; see EMAIL_PROVIDER in config.schema.ts */
+  get emailProvider(): 'none' | 'resend' | 'smtp' {
+    return (
+      this.configService.get<'none' | 'resend' | 'smtp'>('EMAIL_PROVIDER') ??
+      'none'
+    );
+  }
+
+  get emailFrom(): string {
+    return (
+      this.configService.get<string>('EMAIL_FROM') ||
+      'PosBuzz <no-reply@mail.posbuzz.store>'
+    );
+  }
+
+  get emailReplyTo(): string | undefined {
+    return this.configService.get<string>('EMAIL_REPLY_TO') || undefined;
+  }
+
+  get resendApiKey(): string | undefined {
+    return this.configService.get<string>('RESEND_API_KEY') || undefined;
+  }
+
+  get resendWebhookSecret(): string | undefined {
+    return this.configService.get<string>('RESEND_WEBHOOK_SECRET') || undefined;
+  }
+
+  get smtpHost(): string {
+    return this.configService.get<string>('SMTP_HOST') || 'localhost';
+  }
+
+  get smtpPort(): number {
+    return Number(this.configService.get<number>('SMTP_PORT') ?? 1025);
+  }
+
+  get smtpSecure(): boolean {
+    return this.configService.get<boolean>('SMTP_SECURE') === true;
+  }
+
+  get smtpUser(): string | undefined {
+    return this.configService.get<string>('SMTP_USER') || undefined;
+  }
+
+  get smtpPassword(): string | undefined {
+    return this.configService.get<string>('SMTP_PASSWORD') || undefined;
+  }
 }

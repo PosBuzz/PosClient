@@ -13,6 +13,8 @@
  *   (for example `message_logs.idempotency_key`).
  */
 
+import type { EmailJobData } from '../email/email.types';
+
 /** The business queues, in the order of the plan. Adding one is a code change on purpose. */
 export const QUEUE_NAMES = [
   'sms.transactional',
@@ -144,7 +146,7 @@ export type JsonObject = Record<string, unknown>;
 export interface QueuePayloads {
   'sms.transactional': JsonObject;
   'sms.promotional': JsonObject;
-  'email.transactional': JsonObject;
+  'email.transactional': EmailJobData;
   'email.campaign': JsonObject;
   'campaign.expand': JsonObject;
   'automation.evaluate': OutboxJobData;

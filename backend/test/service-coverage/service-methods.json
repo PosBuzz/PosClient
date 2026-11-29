@@ -848,6 +848,70 @@
     "consumerId": false
   },
   {
+    "service": "EmailService",
+    "method": "deliver",
+    "file": "src/email/email.service.ts",
+    "line": 93,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "EmailService",
+    "method": "isConfigured",
+    "file": "src/email/email.service.ts",
+    "line": 53,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "EmailService",
+    "method": "send",
+    "file": "src/email/email.service.ts",
+    "line": 57,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "EmailSuppressionService",
+    "method": "handleDeliveryEvent",
+    "file": "src/email/email-suppression.service.ts",
+    "line": 63,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "EmailSuppressionService",
+    "method": "isSuppressed",
+    "file": "src/email/email-suppression.service.ts",
+    "line": 30,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "EmailSuppressionService",
+    "method": "listFlaggedAdmins",
+    "file": "src/email/email-suppression.service.ts",
+    "line": 110,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "EmailSuppressionService",
+    "method": "remove",
+    "file": "src/email/email-suppression.service.ts",
+    "line": 166,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "EmailSuppressionService",
+    "method": "suppress",
+    "file": "src/email/email-suppression.service.ts",
+    "line": 39,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
     "service": "ExportService",
     "method": "export",
     "file": "src/consumer/export/services/export.service.ts",

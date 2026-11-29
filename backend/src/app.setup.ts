@@ -139,8 +139,9 @@ export function configureApp(
       return token;
     };
 
-    // Exclude public endpoints from CSRF protection
-    const publicPaths = ['/api/v1/public'];
+    // Exclude public endpoints from CSRF protection. Provider webhooks are called by a server without cookies; each
+    // one proves itself with a signed body instead (see src/email/email.controller.ts).
+    const publicPaths = ['/api/v1/public', '/api/v1/webhooks'];
     const isPublicPath = publicPaths.some((path) => req.path.startsWith(path));
 
     if (isPublicPath || SAFE_METHODS.has(req.method)) {

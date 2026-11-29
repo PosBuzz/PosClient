@@ -91,6 +91,7 @@ exports[`thrown client error messages [X-ERR-012] the full message list is revie
   "Invalid date: {value}",
   "Invalid end_date",
   "Invalid start_date",
+  "Invalid webhook signature.",
   "Inventory batch '{value}' is missing its imported product variant or branch relationship",
   "Inventory batch '{value}' is missing its imported vendor relationship",
   "Inventory batch with ID {value} not found",

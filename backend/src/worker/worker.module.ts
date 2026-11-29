@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '../config/config.service';
 import { ConfigModule } from '../config/config.module';
+import { EmailModule } from '../email/email.module';
+import { EmailService } from '../email/email.service';
 import { OutboxModule } from '../outbox/outbox.module';
 import { OutboxRetentionService } from '../outbox/outbox-retention.service';
 import { PrismaModule } from '../prisma/prisma.module';
@@ -13,13 +15,21 @@ import { WorkerRuntimeService } from './worker-runtime.service';
  * place queue processors are registered. AppModule never imports it, so the API process cannot run jobs.
  */
 @Module({
-  imports: [ConfigModule, PrismaModule, QueueModule, OutboxModule],
+  imports: [ConfigModule, PrismaModule, QueueModule, OutboxModule, EmailModule],
   providers: [
     {
       provide: WORKER_PROCESSORS,
-      inject: [ConfigService, OutboxRetentionService],
-      useFactory: (config: ConfigService, retention: OutboxRetentionService) =>
-        buildProcessors({ noop: config.workerNoopProcessors, retention }),
+      inject: [ConfigService, OutboxRetentionService, EmailService],
+      useFactory: (
+        config: ConfigService,
+        retention: OutboxRetentionService,
+        email: EmailService,
+      ) =>
+        buildProcessors({
+          noop: config.workerNoopProcessors,
+          retention,
+          email: email.isConfigured() ? email : undefined,
+        }),
     },
     WorkerRuntimeService,
   ],
