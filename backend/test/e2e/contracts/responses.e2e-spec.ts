@@ -407,8 +407,10 @@ describe('response contracts for the canonical business day', () => {
         });
       }
       if (call.name === 'online-orders-list') {
+        // A plain paid sale becomes the online order; s6 stays the delivery-later one,
+        // because one sale is never both
         await db.sale.update({
-          where: { id: scenario.sales.s6.id },
+          where: { id: scenario.sales.s2.id },
           data: { is_online_order: true, online_order_status: 'PENDING' },
         });
       }

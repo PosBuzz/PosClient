@@ -1166,6 +1166,8 @@ model Sale {
   cod_fee               Decimal   @default(0) @db.Decimal(10, 2)
   // The payout that settled this order with the partner; null while unsettled
   partner_settlement_id Int?
+  // Never both: the CHECK constraint sales_not_online_and_delivery_later (raw SQL, Prisma cannot model it)
+  // rejects a sale with is_online_order and is_delivery_later set together
   is_delivery_later     Boolean   @default(false)
   delivery_status       String?
   delivered_at          DateTime?

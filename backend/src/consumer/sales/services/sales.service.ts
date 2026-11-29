@@ -238,6 +238,16 @@ export class SalesService {
         throw new BadRequestException('A sale must contain at least one item');
       }
 
+      // Online orders and delivery-later sales each keep their own status and
+      // stock hold; a sale that is both would have two statuses that can
+      // disagree and a reservation nobody releases. The database enforces the
+      // same rule (sales_not_online_and_delivery_later).
+      if (createSaleDto.is_online_order && createSaleDto.is_delivery_later) {
+        throw new BadRequestException(
+          'A sale cannot be both an online order and a delivery-later sale. Choose one.',
+        );
+      }
+
       // If quotation_id is provided, validate and mark quotation as converted
       if (createSaleDto.quotation_id) {
         const quotation = await this.prisma.sale.findFirst({

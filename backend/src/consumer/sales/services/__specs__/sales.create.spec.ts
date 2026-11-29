@@ -89,6 +89,36 @@ describe('SalesService.create validation (unit)', () => {
     }
   });
 
+  it('[BE-SALE-077] a sale that is both an online order and delivery-later is refused before anything is written; either alone is accepted', async () => {
+    const { prisma, tx, service } = arrange();
+    const error: any = await service
+      .create(dto({ is_online_order: true, is_delivery_later: true }), 5, 8)
+      .catch((e) => e);
+    expect(error).toBeInstanceOf(BadRequestException);
+    expect(error.getStatus()).toBe(400);
+    expect(error.message).toBe(
+      'A sale cannot be both an online order and a delivery-later sale. Choose one.',
+    );
+    expect(prisma.branch.findFirst).not.toHaveBeenCalled();
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(tx.sale.create).not.toHaveBeenCalled();
+
+    await service.create(dto({ is_online_order: true }), 5, 8);
+    expect(tx.sale.create.mock.calls[0][0].data).toMatchObject({
+      is_online_order: true,
+      online_order_status: 'PENDING',
+      is_delivery_later: false,
+      delivery_status: null,
+    });
+    await service.create(dto({ is_delivery_later: true }), 5, 8);
+    expect(tx.sale.create.mock.calls[1][0].data).toMatchObject({
+      is_online_order: false,
+      online_order_status: null,
+      is_delivery_later: true,
+      delivery_status: 'PENDING',
+    });
+  });
+
   it('[BE-MUT-851] a quotation being converted must exist for this shop and not be converted already', async () => {
     const { prisma, service } = arrange();
     await expect(

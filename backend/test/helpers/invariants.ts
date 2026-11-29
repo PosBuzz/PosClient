@@ -216,6 +216,17 @@ export async function findViolations(db: PrismaClient): Promise<Violation[]> {
               AND COALESCE(p.paid, 0) <> 0)`,
     ),
   );
+  // INV-20 an online order and a delivery-later sale each keep their own status and stock
+  // hold, so no sale may be both (the database CHECK sales_not_online_and_delivery_later
+  // refuses new ones; this also sees rows that predate it)
+  add(
+    'INV-20',
+    await q(
+      db,
+      `SELECT id AS sale_id, consumer_id, online_order_status, delivery_status FROM sales
+       WHERE is_online_order AND is_delivery_later`,
+    ),
+  );
   return out;
 }
 

@@ -21,9 +21,20 @@
       "converted_at": null,
       "converted_to_sale_id": null,
       "created_at": "2026-03-14T12:00:00.000Z",
-      "customer": null,
+      "customer": {
+        "address": null,
+        "birthday": null,
+        "consumer_id": 1,
+        "created_at": "2026-03-14T12:00:00.000Z",
+        "customer_type": "regular",
+        "email": null,
+        "id": 1,
+        "name": "C1",
+        "phone": "01700000004",
+        "updated_at": "2026-03-14T12:00:00.000Z"
+      },
       "customer_email": null,
-      "customer_id": null,
+      "customer_id": 1,
       "customer_name": null,
       "customer_phone": null,
       "delete_reason": null,
@@ -33,23 +44,23 @@
       "delivery_charge": "0",
       "delivery_partner": null,
       "delivery_partner_id": null,
-      "delivery_status": "PENDING",
-      "discount_amount": "0",
-      "id": 8,
-      "is_delivery_later": true,
+      "delivery_status": null,
+      "discount_amount": "20",
+      "id": 3,
+      "is_delivery_later": false,
       "is_online_order": true,
       "items": [
         {
           "applied_promotion_id": null,
           "average_discount_amount": "0",
           "batch_id": 3,
-          "id": 9,
-          "line_total": "250",
+          "id": 4,
+          "line_total": "230",
           "promotion_discount_amount": "0",
           "quantity": 1,
-          "sale_id": 8,
+          "sale_id": 3,
           "sold_unit_price": "250",
-          "special_discount_amount": "0",
+          "special_discount_amount": "20",
           "tax_amount": "32.61",
           "unit_price": "250",
           "variant": {
@@ -100,32 +111,32 @@
       "payment_status": "paid",
       "payments": [
         {
-          "amount": "250",
+          "amount": "230",
           "created_at": "2026-03-14T12:00:00.000Z",
-          "id": 9,
-          "payment_method": "CASH",
-          "payment_type": null,
+          "id": 3,
+          "payment_method": "MFS",
+          "payment_type": "BRAC_BANK_LIMITED",
           "reference": null,
-          "sale_id": 8,
+          "sale_id": 3,
           "updated_at": "2026-03-14T12:00:00.000Z"
         }
       ],
       "price_type": "regular",
       "promotion_discount": "0",
       "promotion_id": null,
-      "received_amount": "250",
-      "sale_date": "2026-03-14T15:00:00.000Z",
-      "sale_number": "SAL-20260314-0006",
+      "received_amount": "230",
+      "sale_date": "2026-03-14T10:30:00.000Z",
+      "sale_number": "SAL-20260314-0002",
       "sale_type": "sale",
       "served_by": {
-        "id": 1,
-        "name": "Tenant Admin"
+        "id": 2,
+        "name": "User 2"
       },
-      "served_by_id": 1,
+      "served_by_id": 2,
       "shipping_cost": "0",
       "subtotal": "217.39",
       "tax_amount": "32.61",
-      "total_amount": "250",
+      "total_amount": "230",
       "updated_at": "2026-03-14T12:00:00.000Z",
       "user": {
         "id": 1,
@@ -143,7 +154,7 @@
   "summary": {
     "pending": {
       "count": 1,
-      "total": 250
+      "total": 230
     }
   }
 }

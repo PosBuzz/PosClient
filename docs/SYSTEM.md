@@ -84,7 +84,7 @@ Goal: a change in one place that breaks behavior elsewhere (a report, another sc
 Conventions: every test title starts with a stable ID (`[BE-SALE-004]`, `[CO-CALC-012]`, `[AD-AUTH-002]`, `[X-ERR-010]`, `[E2E-J1]`),
 never reused. Tests must set `TZ` explicitly (the process time zone comes from `BUSINESS_TIMEZONE`, D-004); a timezone check runs
 the report and product-audit suites in Dhaka and New York. Every backend service method must have tagged tests (service-coverage
-guarantee, `backend/test/service-coverage/`). The integration suite checks 13 SQL invariants (INV-01…13) after every test.
+guarantee, `backend/test/service-coverage/`). The integration suite checks the SQL invariants (INV-01…14 and INV-20) after every test.
 Prisma schema and migrations are checked for an empty `migrate diff`, and a destructive-migration guard compares migrations with `origin/main`.
 
 **Rules (do not break):**
@@ -147,6 +147,8 @@ returns 500 must first pass client errors through `isClientError`. Enforced by `
   batch (same number, cost, expiry, vendor) is found or created there. Alerts use `alert_quantity` per variant: 0 or unset means not tracked
   (never flagged); nothing sellable is **out of stock** (`is_out_of_stock`), not low; 1 up to the alert level in any one branch is **low**
   (`is_low_stock`). One helper (`stock-status.util.ts`) serves the inventory list, summary, variant stock, product pages and dashboard.
+- **One kind of order per sale (D-078, 2026-11-29):** a sale is never both an online order and a delivery-later sale (they keep separate statuses and stock holds that could disagree). The API refuses both flags with a 400, the POS form hides and clears "Deliver products later" when "This is an Online Order" is ticked, and the database CHECK `sales_not_online_and_delivery_later` (added `NOT VALID`, so rows from before it do not block the migration; Prisma cannot model CHECKs and `migrate diff` ignores them) enforces it for new and updated rows. A pre-existing violating sale cannot be updated (even by cancelling it in the app) until one of its two flags is cleared in SQL: list them per shop with `npm run report:online-delivery-later` in `backend/` (run it before deploying), fix them, then `ALTER TABLE "sales" VALIDATE CONSTRAINT "sales_not_online_and_delivery_later"`. Integration invariant INV-20 checks the same rule.
+- **Returns need stock that left (2026-11-29):** a return or exchange against a delivery-later sale is refused (400, "This order hasn't left the shop yet. Cancel the delivery instead of returning it.") until its delivery is Delivered; before that the stock is only reserved, and "returning" it added units that never left (quantity 10, reserved 2, return 2 gave 12 with 2 still reserved). Cancel the delivery to release the hold.
 
 ## 6. Known issues and owner actions
 

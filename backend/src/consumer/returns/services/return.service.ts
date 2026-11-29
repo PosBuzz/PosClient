@@ -43,6 +43,19 @@ export class ReturnService {
         throw new NotFoundException('Original sale not found');
       }
 
+      // A delivery-later sale holds its stock in reserve until it is delivered.
+      // Returning it before then would add units that never left the shelf, so
+      // the only valid action is cancelling the delivery, which releases the hold.
+      // Exchanges go through this same method, so they are covered too.
+      if (
+        originalSale.is_delivery_later &&
+        originalSale.delivery_status !== 'DELIVERED'
+      ) {
+        throw new BadRequestException(
+          "This order hasn't left the shop yet. Cancel the delivery instead of returning it.",
+        );
+      }
+
       // Verify branch belongs to consumer
       const branch = await this.prisma.branch.findFirst({
         where: {

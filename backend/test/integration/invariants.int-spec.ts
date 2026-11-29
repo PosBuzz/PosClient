@@ -132,4 +132,34 @@ describe('invariant net self-test', () => {
       true,
     );
   });
+
+  it('[BE-NET-007] a sale that is both an online order and delivery-later is reported (INV-20)', async () => {
+    const { sale } = await scenario();
+    // The CHECK constraint would refuse this row, so lift it for the probe only
+    await db.$executeRawUnsafe(
+      'ALTER TABLE sales DROP CONSTRAINT sales_not_online_and_delivery_later',
+    );
+    try {
+      await db.$executeRawUnsafe(
+        `UPDATE sales SET is_online_order = true, is_delivery_later = true WHERE id = ${sale.id}`,
+      );
+      const violations = (await findViolations(db)).filter(
+        (v) => v.id === 'INV-20',
+      );
+      expect(violations).toHaveLength(1);
+      expect(JSON.parse(violations[0].detail)).toMatchObject({
+        sale_id: sale.id,
+      });
+    } finally {
+      await db.$executeRawUnsafe(
+        `UPDATE sales SET is_online_order = false, is_delivery_later = false WHERE id = ${sale.id}`,
+      );
+      await db.$executeRawUnsafe(
+        'ALTER TABLE sales ADD CONSTRAINT sales_not_online_and_delivery_later CHECK (NOT (is_online_order AND is_delivery_later)) NOT VALID',
+      );
+    }
+    expect((await findViolations(db)).some((v) => v.id === 'INV-20')).toBe(
+      false,
+    );
+  });
 });

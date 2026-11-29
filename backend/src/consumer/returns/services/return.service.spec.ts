@@ -1090,3 +1090,59 @@ describe('ReturnService reads (unit)', () => {
     });
   });
 });
+
+describe('ReturnService.create on delivery-later sales (unit)', () => {
+  const notLeft =
+    "This order hasn't left the shop yet. Cancel the delivery instead of returning it.";
+
+  it('[BE-RET-065] {ReturnService.create} a PENDING or CANCELLED delivery-later sale cannot be returned: its stock never left, so nothing is written', async () => {
+    for (const delivery_status of ['PENDING', 'CANCELLED']) {
+      const { prisma, service } = setup();
+      prisma.sale.findFirst.mockResolvedValue(
+        sale({ is_delivery_later: true, delivery_status }),
+      );
+      const error = await fail(service, dto());
+      expect(error.getStatus()).toBe(400);
+      expect(error.message).toBe(notLeft);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(prisma.inventoryBatch.update).not.toHaveBeenCalled();
+      expect(prisma.inventoryAdjustment.create).not.toHaveBeenCalled();
+      expect(prisma.return.create).not.toHaveBeenCalled();
+    }
+  });
+
+  it('[BE-RET-066] {ReturnService.create} an exchange on a pending delivery-later sale is refused the same way and takes nothing out', async () => {
+    const { prisma, service } = setup();
+    prisma.sale.findFirst.mockResolvedValue(
+      sale({ is_delivery_later: true, delivery_status: 'PENDING' }),
+    );
+    const error = await fail(
+      service,
+      dto({
+        payments: [{ payment_method: 'EXCHANGE', amount: 50 }],
+        exchanges: [{ variant_id: 21, batch_id: 31, quantity: 1 }],
+      }),
+    );
+    expect(error.getStatus()).toBe(400);
+    expect(error.message).toBe(notLeft);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(prisma.returnExchange.create).not.toHaveBeenCalled();
+    expect(prisma.inventoryBatch.update).not.toHaveBeenCalled();
+  });
+
+  it('[BE-RET-067] {ReturnService.create} a delivered delivery-later sale and an ordinary sale can still be returned', async () => {
+    for (const extra of [
+      { is_delivery_later: true, delivery_status: 'DELIVERED' },
+      { is_delivery_later: false, delivery_status: null },
+    ]) {
+      const { prisma, service } = setup();
+      prisma.sale.findFirst.mockResolvedValue(sale(extra));
+      const result: any = await service.create(5, 8, dto());
+      expect(result.items).toHaveLength(1);
+      expect(prisma.inventoryBatch.update).toHaveBeenCalledWith({
+        where: { id: 30 },
+        data: { quantity: { increment: 1 } },
+      });
+    }
+  });
+});

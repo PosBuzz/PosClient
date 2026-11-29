@@ -37,7 +37,7 @@
       "discount_amount": "0",
       "id": 8,
       "is_delivery_later": true,
-      "is_online_order": true,
+      "is_online_order": false,
       "items": [
         {
           "applied_promotion_id": null,
@@ -111,7 +111,7 @@
         }
       ],
       "notes": null,
-      "online_order_status": "PENDING",
+      "online_order_status": null,
       "partner_settlement_id": null,
       "payment_status": "paid",
       "payments": [

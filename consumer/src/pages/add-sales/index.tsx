@@ -1596,25 +1596,35 @@ const NewSale = () => {
                 >
                   <Checkbox
                     checked={isOnlineOrder}
-                    onChange={(e) => setIsOnlineOrder(e.target.checked)}
+                    onChange={(e) => {
+                      setIsOnlineOrder(e.target.checked);
+                      // An online order is never a delivery-later sale: the
+                      // other box is hidden and cleared (the server refuses both)
+                      if (e.target.checked) {
+                        setIsDeliveryLater(false);
+                        form.setFieldsValue({ is_delivery_later: false });
+                      }
+                    }}
                   >
                     This is an Online Order
                   </Checkbox>
                 </Form.Item>
-                <Form.Item
-                  name="is_delivery_later"
-                  valuePropName="checked"
-                  style={{ marginBottom: 0 }}
-                >
-                  <Checkbox
-                    checked={isDeliveryLater}
-                    onChange={(event) =>
-                      setIsDeliveryLater(event.target.checked)
-                    }
+                {!isOnlineOrder && (
+                  <Form.Item
+                    name="is_delivery_later"
+                    valuePropName="checked"
+                    style={{ marginBottom: 0 }}
                   >
-                    Deliver products later (reserve inventory)
-                  </Checkbox>
-                </Form.Item>
+                    <Checkbox
+                      checked={isDeliveryLater}
+                      onChange={(event) =>
+                        setIsDeliveryLater(event.target.checked)
+                      }
+                    >
+                      Deliver products later (reserve inventory)
+                    </Checkbox>
+                  </Form.Item>
+                )}
               </div>
             </Col>
             <Col span={6}>

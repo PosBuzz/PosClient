@@ -703,4 +703,93 @@ describe('returns and exchanges', () => {
       ).quantity,
     ).toBe(10);
   });
+
+  describe('delivery-later sales (stock that has not left the shop)', () => {
+    const notLeft =
+      "This order hasn't left the shop yet. Cancel the delivery instead of returning it.";
+    async function pendingDelivery() {
+      const v = await w.stock({ price: 100, batches: [{ qty: 10, cost: 40 }] });
+      const sale = await w.sell([{ variant: v, qty: 2 }], {
+        is_delivery_later: true,
+      });
+      const item = await db.saleItem.findFirstOrThrow({
+        where: { sale_id: sale.id },
+      });
+      const batch = await db.inventoryBatch.findFirstOrThrow({
+        where: { variant_id: v.id },
+      });
+      return { v, sale, item, batch };
+    }
+    const returnTwo = (p: Awaited<ReturnType<typeof pendingDelivery>>) =>
+      make({
+        original_sale_id: p.sale.id,
+        items: [
+          {
+            sale_item_id: p.item.id,
+            variant_id: p.v.id,
+            batch_id: p.batch.id,
+            quantity: 2,
+          },
+        ],
+        payments: cash(200),
+      });
+
+    it('[BE-RET-068] {ReturnService.create} returning a pending delivery is refused, so quantity 10 / reserved 2 cannot become 12 / 2', async () => {
+      const p = await pendingDelivery();
+      expect(await batchOf(db, p.batch.id)).toMatchObject({
+        quantity: 10,
+        reserved_quantity: 2,
+      });
+      const error = await failure(returnTwo(p));
+      expect(error).toBeInstanceOf(BadRequestException);
+      expect(error.message).toBe(notLeft);
+      expect(await batchOf(db, p.batch.id)).toMatchObject({
+        quantity: 10,
+        reserved_quantity: 2,
+      });
+      expect(await db.return.count()).toBe(0);
+      expect(
+        await db.inventoryAuditLog.count({
+          where: { event_type: 'RETURN_IN' },
+        }),
+      ).toBe(0);
+      expect(
+        await db.inventoryAdjustment.count({
+          where: { adjustment_type: 'return_in' },
+        }),
+      ).toBe(0);
+    });
+
+    it('[BE-RET-069] {ReturnService.create} a cancelled delivery cannot be returned either, and cancelling it is what releases the hold', async () => {
+      const p = await pendingDelivery();
+      await sales.cancelPendingDelivery(p.sale.id, w.tenant.consumer.id);
+      const error = await failure(returnTwo(p));
+      expect(error).toBeInstanceOf(BadRequestException);
+      expect(error.message).toBe(notLeft);
+      expect(await batchOf(db, p.batch.id)).toMatchObject({
+        quantity: 10,
+        reserved_quantity: 0,
+      });
+      expect(await db.return.count()).toBe(0);
+    });
+
+    it('[BE-RET-070] {ReturnService.create} once the delivery is completed the stock has left, so the return is allowed and restocks it', async () => {
+      const p = await pendingDelivery();
+      await sales.completePendingDelivery(
+        p.sale.id,
+        w.tenant.consumer.id,
+        w.tenant.adminUser.id,
+      );
+      expect(await batchOf(db, p.batch.id)).toMatchObject({
+        quantity: 8,
+        reserved_quantity: 0,
+      });
+      const ret = await returnTwo(p);
+      expect(Number(ret.total_refund)).toBe(200);
+      expect(await batchOf(db, p.batch.id)).toMatchObject({
+        quantity: 10,
+        reserved_quantity: 0,
+      });
+    });
+  });
 });

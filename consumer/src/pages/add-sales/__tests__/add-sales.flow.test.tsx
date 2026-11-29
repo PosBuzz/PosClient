@@ -269,4 +269,58 @@ describe("Add sale", () => {
     expect(await screen.findByText(/Zed Far/)).toBeInTheDocument();
     expect(searches).toContain("zed");
   });
+
+  it("[CO-FLOW-SALE-009] ticking Online Order hides and clears Deliver products later, so a sale never sends both", async () => {
+    const created = captureRequests("post", endpoints.createSale, { id: 9 });
+    const { user } = mount();
+    await addProduct(user, "Product 5 - Default");
+    const later = screen.getByRole("checkbox", {
+      name: /Deliver products later/,
+    });
+    await user.click(later);
+    expect(later).toBeChecked();
+
+    await user.click(
+      screen.getByRole("checkbox", { name: /This is an Online Order/ }),
+    );
+    expect(
+      screen.queryByRole("checkbox", { name: /Deliver products later/ }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Create Sale/ }));
+    await screen.findByText("Sale created successfully!");
+    expect(created.calls).toHaveLength(1);
+    expect(created.calls[0].body).toMatchObject({
+      is_online_order: true,
+      online_order_status: "PENDING",
+      is_delivery_later: false,
+    });
+  });
+
+  it("[CO-FLOW-SALE-010] unticking Online Order brings Deliver products later back unticked, and delivery-later alone is sent as such", async () => {
+    const created = captureRequests("post", endpoints.createSale, { id: 10 });
+    const { user } = mount();
+    await addProduct(user, "Product 5 - Default");
+    await user.click(
+      screen.getByRole("checkbox", { name: /Deliver products later/ }),
+    );
+    const online = screen.getByRole("checkbox", {
+      name: /This is an Online Order/,
+    });
+    await user.click(online);
+    await user.click(online);
+    expect(online).not.toBeChecked();
+    const later = screen.getByRole("checkbox", {
+      name: /Deliver products later/,
+    });
+    expect(later).not.toBeChecked();
+
+    await user.click(later);
+    await user.click(screen.getByRole("button", { name: /Create Sale/ }));
+    await screen.findByText("Sale created successfully!");
+    expect(created.calls[0].body).toMatchObject({
+      is_online_order: false,
+      is_delivery_later: true,
+    });
+  });
 });
