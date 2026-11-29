@@ -107,6 +107,7 @@ function ProfilePage() {
 
           <ImageInput
             name="logo"
+            purpose="shop_logo"
             label="Company Logo"
             checkImage={logoAdvice}
             extra={guide([
@@ -119,6 +120,7 @@ function ProfilePage() {
 
           <ImageInput
             name="logo_icon"
+            purpose="shop_logo"
             label="App Icon (optional)"
             checkImage={iconAdvice}
             extra={guide([

@@ -1,51 +1,114 @@
-// Helper function to upload a file to Cloudinary
-export const uploadToCloudinary = async (file) => {
-  try {
-    return new Promise((resolve, reject) => {
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("upload_preset", import.meta.env.VITE_UPLOAD_PRESET);
-      formData.append("folder", "posbuzz");
+import axiosInstance from "../api/axiosInstance";
+import { endpoints } from "../api/endpoints";
+import { getErrorMessage } from "./api-error";
 
-      fetch(
-        `https://api.cloudinary.com/v1_1/${
-          import.meta.env.VITE_CLOUD_NAME
-        }/image/upload`,
-        {
-          method: "POST",
-          body: formData,
-        },
-      )
-        .then((response) => response.json())
-        .then((result) => {
-          // Check if eager transformations exist and use the first one's secure_url if available
-          const eagerSecureUrl =
-            result.eager && result.eager.length > 0
-              ? result.eager[0].secure_url
-              : null;
+/**
+ * Image uploads go straight from the browser to Cloudinary, but only with a signature the backend issues after its
+ * permission check (POST /consumer/uploads/signature). The signature fixes the shop's folder, the allowed formats and
+ * the timestamp, so the browser cannot upload anywhere else; there is no unsigned upload preset any more.
+ */
+export type UploadPurpose = "shop_logo" | "brand_logo" | "product_image";
 
-          resolve({
-            success: true,
-            data: {
-              secure_url: eagerSecureUrl || result.secure_url, // Prefer eager URL if available
-              url: result.url,
-              public_id: result.public_id,
-              // Include the full eager array for more flexibility if needed
-              eager: result.eager || [],
-            },
-          });
-        })
-        .catch((error) => {
-          reject({
-            success: false,
-            error: error.message,
-          });
-        });
-    });
-  } catch (error) {
-    console.error("Error uploading to Cloudinary:", error);
-    throw error;
+/** Same limits as the server's answer (`max_bytes`, `allowed_formats`); checked before anything is sent. */
+export const IMAGE_MAX_BYTES = 3 * 1024 * 1024;
+export const IMAGE_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+export interface UploadSignature {
+  upload_url: string;
+  cloud_name: string;
+  api_key: string;
+  timestamp: number;
+  signature: string;
+  folder: string;
+  allowed_formats: string;
+  max_bytes: number;
+  expires_at: number;
+}
+
+/** A failure whose message is already written for the user. */
+export class UploadError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "UploadError";
   }
+}
+
+export const uploadErrorMessage = (error: unknown, fallback: string) =>
+  error instanceof UploadError
+    ? error.message
+    : getErrorMessage(error, fallback);
+
+export async function getUploadSignature(
+  purpose: UploadPurpose,
+): Promise<UploadSignature> {
+  const response = await axiosInstance.post(endpoints.uploadSignature, {
+    purpose,
+  });
+  return response.data as UploadSignature;
+}
+
+export interface UploadResult {
+  success: true;
+  data: {
+    secure_url: string;
+    url: string;
+    public_id: string;
+    eager: unknown[];
+  };
+}
+
+/** Signs the upload with the backend, then sends the file to Cloudinary with exactly the signed fields. */
+export const uploadToCloudinary = async (
+  file: File | Blob,
+  purpose: UploadPurpose,
+): Promise<UploadResult> => {
+  const signed = await getUploadSignature(purpose);
+  if (file.size > Math.min(signed.max_bytes, IMAGE_MAX_BYTES)) {
+    throw new UploadError(
+      `Image must be smaller than ${Math.round(signed.max_bytes / 1024 / 1024)}MB.`,
+    );
+  }
+
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("api_key", signed.api_key);
+  formData.append("timestamp", String(signed.timestamp));
+  formData.append("signature", signed.signature);
+  formData.append("folder", signed.folder);
+  formData.append("allowed_formats", signed.allowed_formats);
+
+  let response: Response;
+  try {
+    response = await fetch(signed.upload_url, {
+      method: "POST",
+      body: formData,
+    });
+  } catch {
+    throw new UploadError(
+      "The image could not be uploaded. Check your connection and try again.",
+    );
+  }
+  const result = await response.json().catch(() => null);
+  if (!response.ok || !result?.secure_url) {
+    throw new UploadError(
+      typeof result?.error?.message === "string" && result.error.message
+        ? result.error.message
+        : "The image could not be uploaded. Please try again.",
+    );
+  }
+
+  // Check if eager transformations exist and use the first one's secure_url if available
+  const eagerSecureUrl =
+    result.eager && result.eager.length > 0 ? result.eager[0].secure_url : null;
+  return {
+    success: true,
+    data: {
+      secure_url: eagerSecureUrl || result.secure_url, // Prefer eager URL if available
+      url: result.url,
+      public_id: result.public_id,
+      eager: result.eager || [],
+    },
+  };
 };
 
 export const getImageUrlForCloudinaryImage = (formValues, fileInputName) => {
@@ -112,41 +175,22 @@ export const getImageUrlForCloudinaryImageMultiple = (
   return null;
 };
 
-// Custom upload props for Ant Design Upload component to use direct Cloudinary API
-export const fileUploadProps = {
+// Custom upload props for the Ant Design Upload component: signed direct upload to Cloudinary for one purpose
+export const uploadPropsFor = (purpose: UploadPurpose) => ({
   customRequest: async (options: any) => {
     const { file, onSuccess, onError, onProgress } = options;
-
+    // Simulated progress for the spinner; cleared whatever happens
+    const progressInterval = onProgress
+      ? setInterval(() => onProgress({ percent: Math.random() * 100 }), 1000)
+      : undefined;
     try {
-      // Handle progress updates
-      if (onProgress) {
-        const updateProgress = (percent: number) => {
-          onProgress({ percent });
-        };
-
-        // Simulate progress for better UX
-        const progressInterval = setInterval(() => {
-          updateProgress(Math.random() * 100);
-        }, 1000);
-
-        const result = await uploadToCloudinary(file);
-
-        clearInterval(progressInterval);
-        updateProgress(100);
-
-        if (onSuccess) {
-          onSuccess(result, file);
-        }
-      } else {
-        const result = await uploadToCloudinary(file);
-        if (onSuccess) {
-          onSuccess(result, file);
-        }
-      }
+      const result = await uploadToCloudinary(file, purpose);
+      onProgress?.({ percent: 100 });
+      onSuccess?.(result, file);
     } catch (error) {
-      if (onError) {
-        onError(error);
-      }
+      onError?.(error);
+    } finally {
+      if (progressInterval) clearInterval(progressInterval);
     }
   },
-};
+});

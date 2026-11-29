@@ -138,7 +138,7 @@ export default function DrawerForm({
           <Input placeholder="Enter website URL (optional)" />
         </Form.Item>
 
-        <ImageInput name="logo" label="logo" />
+        <ImageInput name="logo" label="logo" purpose="brand_logo" />
 
         <Form.Item wrapperCol={{ offset: 8, span: 16 }}>
           <Button

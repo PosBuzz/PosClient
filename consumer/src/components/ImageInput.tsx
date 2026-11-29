@@ -2,10 +2,18 @@ import { UploadOutlined } from "@ant-design/icons";
 import { Button, Form, Upload } from "antd";
 import React, { useEffect, useState } from "react";
 import { useMessageStore } from "../stores/messageStore";
-import { fileUploadProps } from "../utils/upload";
+import {
+  IMAGE_MAX_BYTES,
+  IMAGE_MIME_TYPES,
+  uploadErrorMessage,
+  uploadPropsFor,
+  type UploadPurpose,
+} from "../utils/upload";
 
 interface ImageInputProps {
   name: string;
+  /** What the picture is for: decides the signed Cloudinary folder and the permission the server checks */
+  purpose: UploadPurpose;
   label?: string;
   value?: string[]; // For direct usage (non-form)
   onChange?: (urls: string[]) => void; // For direct usage (non-form)
@@ -36,6 +44,7 @@ const readImageSize = (file: Blob) =>
 
 const ImageInput: React.FC<ImageInputProps> = ({
   name,
+  purpose,
   label,
   value = [],
   onChange,
@@ -92,15 +101,13 @@ const ImageInput: React.FC<ImageInputProps> = ({
   };
 
   const beforeUpload = (file: any) => {
-    const isJpgOrPng = file.type === "image/jpeg" || file.type === "image/png";
-    if (!isJpgOrPng) {
-      messageApi?.error("You can only upload JPG/PNG file!");
+    if (!IMAGE_MIME_TYPES.includes(file.type)) {
+      messageApi?.error("You can only upload JPG, PNG or WEBP images.");
       return false;
     }
 
-    const isLessThan10MB = file.size / 1024 / 1024 < 10;
-    if (!isLessThan10MB) {
-      messageApi?.error("Image must be smaller than 10MB!");
+    if (file.size > IMAGE_MAX_BYTES) {
+      messageApi?.error("Image must be smaller than 3MB.");
       return false;
     }
 
@@ -145,7 +152,9 @@ const ImageInput: React.FC<ImageInputProps> = ({
       }
     } else if (info.file.status === "error") {
       setLoading(false);
-      messageApi?.error(`${info.file.name} upload failed.`);
+      messageApi?.error(
+        uploadErrorMessage(info.file.error, `${info.file.name} upload failed.`),
+      );
     } else if (info.file.status === "removed") {
       // Handle file removal
       if (onChange) {
@@ -168,10 +177,10 @@ const ImageInput: React.FC<ImageInputProps> = ({
 
   const uploadComponent = (
     <Upload
-      accept=".jpg, .jpeg, .png"
+      accept=".jpg, .jpeg, .png, .webp"
       className="featured-image"
       name="file"
-      {...fileUploadProps}
+      {...uploadPropsFor(purpose)}
       maxCount={maxCount}
       listType={listType}
       beforeUpload={beforeUpload}
