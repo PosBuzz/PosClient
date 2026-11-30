@@ -44,10 +44,11 @@ describe('environment', () => {
   it('[SF-ENV-001] refuses to run in production without the shared secret', () => {
     expect(() => env({ NODE_ENV: 'production' })).toThrow('STORE_INTERNAL_SECRET');
   });
-  it('[SF-ENV-002] orders, noindex and the visitor address header are all off unless set', () => {
+  it('[SF-ENV-002] ordering is on unless switched off; noindex and the visitor address header are off unless set', () => {
     const defaults = env({});
-    expect(defaults).toMatchObject({ ordersEnabled: false, noindex: false, clientIpHeader: null, apiUrl: 'http://127.0.0.1:8000' });
+    expect(defaults).toMatchObject({ ordersEnabled: true, noindex: false, clientIpHeader: null, apiUrl: 'http://127.0.0.1:8000' });
     expect(defaults.secret).toBe('dev-store-internal-secret-not-for-production');
+    expect(env({ STOREFRONT_ORDERS_ENABLED: 'false' }).ordersEnabled).toBe(false);
     expect(
       env({ NODE_ENV: 'production', STORE_INTERNAL_SECRET: 'x', STORE_API_URL: 'http://api:8000/', STOREFRONT_ORDERS_ENABLED: 'true', STOREFRONT_NOINDEX: 'true', STOREFRONT_CLIENT_IP_HEADER: ' X-Real-IP ' }),
     ).toMatchObject({ production: true, ordersEnabled: true, noindex: true, clientIpHeader: 'x-real-ip', apiUrl: 'http://api:8000' });

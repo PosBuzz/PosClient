@@ -11,6 +11,11 @@ export function Footer({ site }: { site: Site }) {
           {site.footer.text && <p className="mt-1 whitespace-pre-line text-neutral-600">{site.footer.text}</p>}
         </div>
         <ul className="flex flex-col gap-2">
+          <li>
+            <Link href="/track" className="link">
+              Track your order
+            </Link>
+          </li>
           {site.footer.links.map((item) => (
             <li key={`${item.label}${item.href}`}>
               {item.href.startsWith('/') ? (

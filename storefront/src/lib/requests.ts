@@ -69,8 +69,8 @@ export function parseOrderRequest(body: unknown): Parsed<OrderRequest> {
   const line = text(address.line);
   if (line.length < 5 || line.length > 300) return fail('Enter your delivery address.');
   if (!AREAS.includes(address.area as DeliveryArea)) return fail('Choose inside or outside Dhaka.');
-  const district = text(address.district).slice(0, 80);
-  const note = text(address.note).slice(0, 500);
+  const district = text(address.district).slice(0, 60);
+  const note = text(address.note).slice(0, 300);
 
   const consent = object(input.consent);
   if (consent.terms !== true) return fail('Please agree to the order terms.');
