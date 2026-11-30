@@ -1,0 +1,89 @@
+import type { DeliveryArea, OrderRequest, QuoteRequest } from './contract';
+
+/**
+ * What the browser sends to our route handlers, rebuilt field by field: only the documented fields reach the API (it refuses
+ * anything else), and a price sent by a browser goes nowhere.
+ */
+export type Parsed<T> = { ok: true; value: T } | { ok: false; message: string };
+
+type Json = Record<string, unknown>;
+const object = (value: unknown): Json => (value && typeof value === 'object' && !Array.isArray(value) ? (value as Json) : {});
+const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+const fail = (message: string) => ({ ok: false as const, message });
+
+const AREAS: DeliveryArea[] = ['INSIDE_DHAKA', 'OUTSIDE_DHAKA'];
+
+function parseItems(value: unknown): QuoteRequest['items'] | null {
+  if (!Array.isArray(value) || value.length < 1 || value.length > 30) return null;
+  const items = value.map((entry) => ({ variant_id: object(entry).variant_id, qty: object(entry).qty }));
+  const valid = items.every(
+    (item) =>
+      Number.isInteger(item.variant_id) &&
+      (item.variant_id as number) >= 1 &&
+      (item.variant_id as number) <= 2147483647 &&
+      Number.isInteger(item.qty) &&
+      (item.qty as number) >= 1 &&
+      (item.qty as number) <= 99,
+  );
+  return valid ? (items as QuoteRequest['items']) : null;
+}
+
+export function parseQuoteRequest(body: unknown): Parsed<QuoteRequest> {
+  const input = object(body);
+  const items = parseItems(input.items);
+  if (!items) return fail('Your cart could not be read. A cart holds up to 30 items, up to 99 of each.');
+  const value: QuoteRequest = { items };
+  if (input.area !== undefined) {
+    if (!AREAS.includes(input.area as DeliveryArea)) return fail('Choose inside or outside Dhaka.');
+    value.area = input.area as DeliveryArea;
+  }
+  const promo = text(input.promo_code);
+  if (promo) value.promo_code = promo.slice(0, 40);
+  const phone = text(input.phone);
+  if (phone) value.phone = phone.slice(0, 20);
+  return { ok: true, value };
+}
+
+/** Bangladesh mobile as the contract accepts it: 01XXXXXXXXX, 8801… or +8801…; spaces and hyphens are forgiven */
+export function normalizePhone(value: string): string | null {
+  const digits = value.replace(/[\s-]/g, '').replace(/^\+?88(?=01)/, '');
+  return /^01[3-9]\d{8}$/.test(digits) ? digits : null;
+}
+
+export function parseOrderRequest(body: unknown): Parsed<OrderRequest> {
+  const input = object(body);
+  const key = text(input.idempotency_key);
+  if (!/^[A-Za-z0-9_-]{16,64}$/.test(key)) return fail('Please reload the page and try again.');
+  const items = parseItems(input.items);
+  if (!items) return fail('Your cart could not be read.');
+
+  const customer = object(input.customer);
+  const name = text(customer.name);
+  if (name.length < 2 || name.length > 100) return fail('Enter your name.');
+  const phone = normalizePhone(text(customer.phone));
+  if (!phone) return fail('Enter a Bangladesh mobile number, for example 01712345678.');
+  const email = text(customer.email);
+  if (email && (email.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) return fail('Check the email address.');
+
+  const address = object(input.address);
+  const line = text(address.line);
+  if (line.length < 5 || line.length > 300) return fail('Enter your delivery address.');
+  if (!AREAS.includes(address.area as DeliveryArea)) return fail('Choose inside or outside Dhaka.');
+  const district = text(address.district).slice(0, 80);
+  const note = text(address.note).slice(0, 500);
+
+  const consent = object(input.consent);
+  if (consent.terms !== true) return fail('Please agree to the order terms.');
+
+  return {
+    ok: true,
+    value: {
+      idempotency_key: key,
+      items,
+      customer: { name, phone, ...(email ? { email } : {}) },
+      address: { line, area: address.area as DeliveryArea, ...(district ? { district } : {}), ...(note ? { note } : {}) },
+      payment_method: 'COD',
+      consent: { terms: true, marketing: consent.marketing === true },
+    },
+  };
+}

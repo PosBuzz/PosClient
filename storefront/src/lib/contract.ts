@@ -1,0 +1,175 @@
+/**
+ * The shapes of the public store API, copied from docs/online-store/storefront-api.md (sections 3 and 4). That file is the
+ * source of truth; `contracts/storefront/*.json` records what the backend really answers and both sides test against it.
+ */
+export type Money = string; // "1250.00"
+
+export interface Image {
+  id: number;
+  alt: string | null;
+  width: number | null;
+  height: number | null;
+  url: string;
+  url_template: string;
+}
+
+export type StockStatus = 'IN_STOCK' | 'FEW_LEFT' | 'OUT_OF_STOCK';
+export interface StockInfo {
+  status: StockStatus;
+  label: string;
+  left: number | null;
+  max_per_order: number;
+}
+
+export interface CategoryRef { slug: string; name: string }
+export type TagRef = CategoryRef;
+
+export interface ProductCard {
+  id: number;
+  slug: string;
+  name: string;
+  category: CategoryRef | null;
+  price_from: Money;
+  price_to: Money;
+  image: Image | null;
+  stock: StockInfo;
+  has_variants: boolean;
+}
+
+export interface Variant {
+  id: number;
+  name: string;
+  sku: string | null;
+  price: Money;
+  stock: StockInfo;
+  image: Image | null;
+}
+
+export interface ProductDetail extends ProductCard {
+  description: string;
+  seo: { title: string; description: string };
+  images: Array<Image & { position: number; variant_id: number | null }>;
+  variants: Variant[];
+  size_chart: { cols: string[]; rows: string[][] } | null;
+  ask_for_size: boolean;
+  tags: TagRef[];
+  goes_well_with: ProductCard[];
+  updated_at: string;
+}
+
+export interface Collection {
+  id: number;
+  slug: string;
+  name: string;
+  cover: Image | null;
+  product_count: number;
+  position: number;
+}
+
+export interface ProductPage { items: ProductCard[]; next_cursor: string | null }
+
+export interface SitemapData {
+  products: Array<{ slug: string; updated_at: string }>;
+  categories: Array<{ slug: string; updated_at: string }>;
+  tags: Array<{ slug: string; updated_at: string }>;
+}
+
+export type StoreStatus = 'DRAFT' | 'LIVE' | 'SUSPENDED';
+
+export interface Resolved {
+  shop_id: number;
+  host: string;
+  primary_host: string;
+  is_primary_host: boolean;
+  status: StoreStatus;
+  currency: string;
+  published_version: {
+    id: number;
+    published_at: string | null;
+    data: unknown;
+    media: Record<string, Image>;
+  } | null;
+}
+
+export interface StoreConfig {
+  shop_name: string;
+  logo: string | null;
+  status: StoreStatus;
+  currency: string;
+  delivery: {
+    inside_dhaka: number;
+    outside_dhaka: number;
+    free_over: number | null;
+    free_over_scope: 'ALL' | 'INSIDE_DHAKA';
+    few_left_threshold: number;
+  } | null;
+  payment_methods: Array<{ method: 'COD'; instructions: string | null }>;
+}
+
+export type DeliveryArea = 'INSIDE_DHAKA' | 'OUTSIDE_DHAKA';
+
+export interface QuoteRequest {
+  items: Array<{ variant_id: number; qty: number }>;
+  area?: DeliveryArea;
+  promo_code?: string;
+  phone?: string;
+}
+
+export interface QuoteLine {
+  variant_id: number;
+  product_slug: string;
+  product_name: string;
+  variant_name: string;
+  image: Image | null;
+  unit_price: Money;
+  qty: number;
+  line_total: Money;
+  available: boolean;
+  max_qty: number;
+}
+
+export interface QuoteMessage {
+  kind: 'info' | 'warning' | 'error';
+  text: string;
+  variant_id?: number;
+}
+
+export interface QuoteResponse {
+  lines: QuoteLine[];
+  subtotal: Money;
+  discount: Money;
+  discount_label: string | null;
+  delivery: Money;
+  delivery_free: boolean;
+  total: Money;
+  currency: 'BDT';
+  can_order: boolean;
+  messages: QuoteMessage[];
+}
+
+/** `POST /orders` (4.10). Not built in the backend yet (Step 5c-2). */
+export interface OrderRequest {
+  idempotency_key: string;
+  items: Array<{ variant_id: number; qty: number }>;
+  customer: { name: string; phone: string; email?: string };
+  address: { line: string; area: DeliveryArea; district?: string; note?: string };
+  payment_method: 'COD';
+  promo_code?: string;
+  consent: { terms: true; marketing?: boolean };
+}
+
+export interface OrderResponse {
+  order_number: string;
+  status: 'PENDING';
+  placed_at: string;
+  lines: QuoteLine[];
+  subtotal: Money;
+  discount: Money;
+  delivery: Money;
+  total: Money;
+  currency: 'BDT';
+  payment_method: 'COD';
+  cod_amount: Money;
+  invoice_url: string | null;
+  replayed: boolean;
+}
