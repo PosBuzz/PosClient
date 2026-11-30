@@ -826,21 +826,22 @@ describe('online store web orders and tracking (real Postgres)', () => {
   it('[BE-SORD-031] {StoreOrdersService.track} (failure) an unknown order, a wrong phone, another shop’s order, a POS sale and a malformed number are one 404', async () => {
     const { shop, tee } = await orderShop();
     const { number, phone } = await placed(shop, tee);
+    // Another shop has a W-1001 of its own, for another phone: this shop's phone does not open it either
     const other = await liveShop();
+    await placed(other, await addProduct(other, 'theirs', 'Theirs', 100, 5));
     const expected = {
       statusCode: 404,
       message: NOT_FOUND,
       error: 'Not Found',
     };
-    const pos = await db.sale.findFirstOrThrow({
-      where: { consumer_id: shop.id },
-    });
-    await db.sale.update({
-      where: { id: pos.id },
+    // An online order made at the counter (not a W- number) is not a web order, whoever asks
+    const counter = await placed(shop, tee);
+    await db.sale.updateMany({
+      where: { consumer_id: shop.id, sale_number: counter.number },
       data: { sale_number: 'SAL-20261201-0001' },
     });
     const attempts: Array<[typeof shop, string, string]> = [
-      [shop, 'SAL-20261201-0001', phone],
+      [shop, 'SAL-20261201-0001', counter.phone],
       [shop, 'W-9999', phone],
       [shop, 'W-1001', '01799999999'],
       [shop, 'W-1001', 'not a phone'],
