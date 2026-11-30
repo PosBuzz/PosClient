@@ -39,6 +39,10 @@ export const PUBLIC_ROUTES: Record<string, string> = {
     'the same invoice as JSON for the storefront (same token rules, 60 requests a minute per IP)',
   'POST /api/v1/public/portfolio/leads':
     'marketing site contact form (ThrottlerGuard)',
+  'GET /api/v1/public/store/config':
+    'storefront server only: the HMAC-signed host headers are the credential (StoreSignatureGuard, D-088)',
+  'GET /api/v1/public/store/resolve':
+    'storefront server only: the HMAC-signed host headers are the credential (StoreSignatureGuard, D-088)',
 };
 
 // Client/admin-guarded routes that intentionally need no specific permission.
