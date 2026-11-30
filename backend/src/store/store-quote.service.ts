@@ -12,6 +12,7 @@ import {
   LiveShop,
   publishedProduct,
   StoreCatalogService,
+  webPrice,
 } from './store-catalog.service';
 import {
   buildQuote,
@@ -70,6 +71,7 @@ export class StoreQuoteService {
         id: true,
         name: true,
         regular_price: true,
+        web_price: { select: { consumer_id: true, price: true } },
         product: {
           select: {
             id: true,
@@ -115,7 +117,7 @@ export class StoreQuoteService {
               alt: picture.alt ?? picture.media.alt,
             }
           : null,
-        unitPrice: toPoisha(variant.regular_price),
+        unitPrice: toPoisha(webPrice(shop.consumerId, variant)),
         taxPercent: variant.product.tax,
         taxMethod: variant.product.tax_method,
         qty: line.qty,

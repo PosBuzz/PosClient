@@ -403,7 +403,7 @@
     "service": "CategoryService",
     "method": "create",
     "file": "src/consumer/category/services/category.service.ts",
-    "line": 20,
+    "line": 22,
     "throws": 1,
     "consumerId": true
   },
@@ -411,7 +411,7 @@
     "service": "CategoryService",
     "method": "findAll",
     "file": "src/consumer/category/services/category.service.ts",
-    "line": 45,
+    "line": 47,
     "throws": 1,
     "consumerId": true
   },
@@ -419,7 +419,7 @@
     "service": "CategoryService",
     "method": "findOne",
     "file": "src/consumer/category/services/category.service.ts",
-    "line": 66,
+    "line": 68,
     "throws": 2,
     "consumerId": true
   },
@@ -427,15 +427,15 @@
     "service": "CategoryService",
     "method": "remove",
     "file": "src/consumer/category/services/category.service.ts",
-    "line": 121,
-    "throws": 1,
+    "line": 123,
+    "throws": 2,
     "consumerId": true
   },
   {
     "service": "CategoryService",
     "method": "update",
     "file": "src/consumer/category/services/category.service.ts",
-    "line": 92,
+    "line": 94,
     "throws": 1,
     "consumerId": true
   },
@@ -1915,7 +1915,7 @@
     "service": "ProductService",
     "method": "create",
     "file": "src/consumer/product/services/product.service.ts",
-    "line": 185,
+    "line": 186,
     "throws": 3,
     "consumerId": true
   },
@@ -1923,7 +1923,7 @@
     "service": "ProductService",
     "method": "findAll",
     "file": "src/consumer/product/services/product.service.ts",
-    "line": 271,
+    "line": 272,
     "throws": 1,
     "consumerId": true
   },
@@ -1931,7 +1931,7 @@
     "service": "ProductService",
     "method": "findOne",
     "file": "src/consumer/product/services/product.service.ts",
-    "line": 440,
+    "line": 441,
     "throws": 2,
     "consumerId": true
   },
@@ -1939,7 +1939,7 @@
     "service": "ProductService",
     "method": "getProductLimit",
     "file": "src/consumer/product/services/product.service.ts",
-    "line": 76,
+    "line": 77,
     "throws": 0,
     "consumerId": true
   },
@@ -1947,7 +1947,7 @@
     "service": "ProductService",
     "method": "remove",
     "file": "src/consumer/product/services/product.service.ts",
-    "line": 894,
+    "line": 926,
     "throws": 1,
     "consumerId": true
   },
@@ -1955,8 +1955,8 @@
     "service": "ProductService",
     "method": "update",
     "file": "src/consumer/product/services/product.service.ts",
-    "line": 762,
-    "throws": 3,
+    "line": 763,
+    "throws": 4,
     "consumerId": true
   },
   {
@@ -3275,7 +3275,7 @@
     "service": "StoreCatalogService",
     "method": "categories",
     "file": "src/store/store-catalog.service.ts",
-    "line": 201,
+    "line": 214,
     "throws": 0,
     "consumerId": false
   },
@@ -3283,7 +3283,7 @@
     "service": "StoreCatalogService",
     "method": "detail",
     "file": "src/store/store-catalog.service.ts",
-    "line": 380,
+    "line": 398,
     "throws": 2,
     "consumerId": false
   },
@@ -3291,7 +3291,7 @@
     "service": "StoreCatalogService",
     "method": "list",
     "file": "src/store/store-catalog.service.ts",
-    "line": 291,
+    "line": 304,
     "throws": 0,
     "consumerId": false
   },
@@ -3299,7 +3299,7 @@
     "service": "StoreCatalogService",
     "method": "liveShop",
     "file": "src/store/store-catalog.service.ts",
-    "line": 173,
+    "line": 186,
     "throws": 2,
     "consumerId": false
   },
@@ -3307,7 +3307,7 @@
     "service": "StoreCatalogService",
     "method": "redirect",
     "file": "src/store/store-catalog.service.ts",
-    "line": 494,
+    "line": 514,
     "throws": 1,
     "consumerId": false
   },
@@ -3315,7 +3315,7 @@
     "service": "StoreCatalogService",
     "method": "sitemap",
     "file": "src/store/store-catalog.service.ts",
-    "line": 440,
+    "line": 460,
     "throws": 0,
     "consumerId": false
   },
@@ -3323,9 +3323,73 @@
     "service": "StoreCatalogService",
     "method": "tags",
     "file": "src/store/store-catalog.service.ts",
-    "line": 232,
+    "line": 245,
     "throws": 0,
     "consumerId": false
+  },
+  {
+    "service": "StoreCollectionsService",
+    "method": "list",
+    "file": "src/store/store-collections.service.ts",
+    "line": 38,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "StoreCollectionsService",
+    "method": "update",
+    "file": "src/store/store-collections.service.ts",
+    "line": 105,
+    "throws": 4,
+    "consumerId": true
+  },
+  {
+    "service": "StoreMediaService",
+    "method": "register",
+    "file": "src/store/store-media.service.ts",
+    "line": 32,
+    "throws": 2,
+    "consumerId": true
+  },
+  {
+    "service": "StoreProductsService",
+    "method": "detail",
+    "file": "src/store/store-products.service.ts",
+    "line": 175,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "StoreProductsService",
+    "method": "list",
+    "file": "src/store/store-products.service.ts",
+    "line": 89,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "StoreProductsService",
+    "method": "publish",
+    "file": "src/store/store-products.service.ts",
+    "line": 433,
+    "throws": 4,
+    "consumerId": true
+  },
+  {
+    "service": "StoreProductsService",
+    "method": "save",
+    "file": "src/store/store-products.service.ts",
+    "line": 248,
+    "throws": 8,
+    "consumerId": true
+  },
+  {
+    "service": "StoreProductsService",
+    "method": "unpublish",
+    "file": "src/store/store-products.service.ts",
+    "line": 519,
+    "throws": 1,
+    "consumerId": true
   },
   {
     "service": "StorePublicService",
@@ -3355,7 +3419,7 @@
     "service": "StoreQuoteService",
     "method": "price",
     "file": "src/store/store-quote.service.ts",
-    "line": 62,
+    "line": 63,
     "throws": 1,
     "consumerId": false
   },
@@ -3363,7 +3427,7 @@
     "service": "StoreQuoteService",
     "method": "quote",
     "file": "src/store/store-quote.service.ts",
-    "line": 56,
+    "line": 57,
     "throws": 0,
     "consumerId": false
   },
@@ -3371,7 +3435,7 @@
     "service": "StoreService",
     "method": "chooseOnlineBranch",
     "file": "src/store/store.service.ts",
-    "line": 267,
+    "line": 283,
     "throws": 3,
     "consumerId": true
   },
@@ -3379,7 +3443,7 @@
     "service": "StoreService",
     "method": "ensureStore",
     "file": "src/store/store.service.ts",
-    "line": 49,
+    "line": 55,
     "throws": 1,
     "consumerId": true
   },
@@ -3387,7 +3451,7 @@
     "service": "StoreService",
     "method": "getSettings",
     "file": "src/store/store.service.ts",
-    "line": 58,
+    "line": 74,
     "throws": 0,
     "consumerId": true
   },
@@ -3395,7 +3459,7 @@
     "service": "StoreService",
     "method": "publish",
     "file": "src/store/store.service.ts",
-    "line": 168,
+    "line": 184,
     "throws": 2,
     "consumerId": true
   },
@@ -3403,7 +3467,7 @@
     "service": "StoreService",
     "method": "unpublish",
     "file": "src/store/store.service.ts",
-    "line": 232,
+    "line": 248,
     "throws": 1,
     "consumerId": true
   },
@@ -3411,8 +3475,40 @@
     "service": "StoreService",
     "method": "updateSettings",
     "file": "src/store/store.service.ts",
-    "line": 63,
+    "line": 79,
     "throws": 2,
+    "consumerId": true
+  },
+  {
+    "service": "StoreSiteService",
+    "method": "get",
+    "file": "src/store/store-site.service.ts",
+    "line": 80,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "StoreSiteService",
+    "method": "restore",
+    "file": "src/store/store-site.service.ts",
+    "line": 223,
+    "throws": 2,
+    "consumerId": true
+  },
+  {
+    "service": "StoreSiteService",
+    "method": "save",
+    "file": "src/store/store-site.service.ts",
+    "line": 129,
+    "throws": 6,
+    "consumerId": true
+  },
+  {
+    "service": "StoreSiteService",
+    "method": "versions",
+    "file": "src/store/store-site.service.ts",
+    "line": 199,
+    "throws": 0,
     "consumerId": true
   },
   {

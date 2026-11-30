@@ -439,7 +439,11 @@ export async function findViolations(db: PrismaClient): Promise<Violation[]> {
          JOIN users u ON u.id = m.created_by WHERE u.consumer_id <> m.consumer_id
        UNION ALL
        SELECT 'store_audit_logs.user', a.id::text AS row_id FROM store_audit_logs a
-         JOIN users u ON u.id = a.user_id WHERE u.consumer_id <> a.consumer_id`,
+         JOIN users u ON u.id = a.user_id WHERE u.consumer_id <> a.consumer_id
+       UNION ALL
+       SELECT 'variant_web_prices.variant', w.variant_id::text AS row_id FROM variant_web_prices w
+         JOIN product_variants v ON v.id = w.variant_id
+         JOIN products p ON p.id = v.product_id WHERE p.consumer_id <> w.consumer_id`,
     ),
   );
   return out;

@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   Injectable,
   NotFoundException,
   HttpException,
@@ -10,6 +11,7 @@ import { CreateCategoryDto } from '../dto/create-category.dto';
 import { UpdateCategoryDto } from '../dto/update-category.dto';
 import { errorStack } from '../../../common/utils/error.util';
 import { isClientError } from '../../../common/errors/client-error';
+import { lockStore, publishedInCategory } from '../../../store/store-web';
 
 @Injectable()
 export class CategoryService {
@@ -122,7 +124,20 @@ export class CategoryService {
     try {
       await this.findOne(id, consumerId); // Ensure category exists
 
-      await this.prismaService.category.delete({ where: { id } });
+      // A published product needs a category, so the one it uses cannot be removed from under it (INV-14W). The shop's
+      // store lock keeps a publish from slipping in between the check and the delete.
+      await this.prismaService.$transaction(async (tx) => {
+        await lockStore(tx, consumerId);
+        const onWebsite = await publishedInCategory(tx, consumerId, id);
+        if (onWebsite > 0) {
+          throw new ConflictException(
+            onWebsite === 1
+              ? 'A product in this category is on your website. Take it off the website or move it to another category first.'
+              : `${onWebsite} products in this category are on your website. Take them off the website or move them to another category first.`,
+          );
+        }
+        await tx.category.delete({ where: { id } });
+      });
 
       return { success: true };
     } catch (error) {

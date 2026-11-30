@@ -75,7 +75,7 @@ interface ProductCard {
   slug: string;
   name: string;
   category: CategoryRef | null;
-  price_from: Money;      // lowest regular price among variants
+  price_from: Money;      // lowest price among variants (website price when set)
   price_to: Money;        // highest (equal to price_from when all variants cost the same)
   image: Image | null;    // gallery position 0
   stock: StockInfo;       // across variants: IN_STOCK if any variant is
@@ -86,7 +86,7 @@ interface Variant {
   id: number;
   name: string;           // "M / Black"
   sku: string | null;
-  price: Money;           // regular price only
+  price: Money;           // the shop's website price when it set one, else the regular price
   stock: StockInfo;
   image: Image | null;    // gallery picture linked to this variant, if any
 }
@@ -239,7 +239,7 @@ Never returned: customer id, full address, phone, cost, branch, staff names, int
 
 ## 5. Order and quote rules the storefront can rely on
 - Stock: sellable quantity in the shop's Online branch, `quantity - reserved_quantity`, expired batches left out (D-077). A web order holds stock; it is deducted later by staff actions.
-- Prices: variant `regular_price`; wholesale is never used. Delivery: `inside_dhaka` or `outside_dhaka`, free when the subtotal after discount is at or above
+- Prices: the variant's website price when the shop set one (D-093), else `regular_price`; wholesale is never used. Delivery: `inside_dhaka` or `outside_dhaka`, free when the subtotal after discount is at or above
   `free_over` and the scope matches the area.
 - Promotions: the same engine as the POS (active, dates, usage caps, min purchase, min quantity, branch rule). On the web only promotions marked `auto_apply` apply, best
   discount wins, one per order. A promotion that is member-only or per-customer applies when `phone` belongs to an existing customer.
@@ -253,6 +253,7 @@ site data are media ids (`logo_media_id`, `og_media_id`, and `media_id` inside s
 `*_media_id`, or arrays under `media_ids` / `*_media_ids`; only the shop's own pictures, so an id may be missing from the map).
 
 ## 7. Changes log
+- 2026-12-01: product publishing exists (D-093). A variant may have a website price; `price_from`, `price_to`, `Variant.price`, sort by price and `quote` use it instead of the regular price. No route or field changed.
 - 2026-11-30: first version (Step 5c).
 - 2026-11-30: as built (D-090): `resolve` media map, limits, `Vary: X-Store-Host`, what stock reveals, tax in `line_total`, unknown quote
   fields refused. `orders` and `orders/track` (5c-2) are not built.

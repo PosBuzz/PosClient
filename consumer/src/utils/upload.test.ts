@@ -208,4 +208,10 @@ describe("signed uploads", () => {
     });
     expect(onError).toHaveBeenCalledTimes(1);
   });
+
+  it("[CO-OS-003] website pictures ask for the site_image purpose", async () => {
+    const seen = mockUploads();
+    await uploadToCloudinary(png(), "site_image");
+    expect(seen.signatureBodies).toEqual([{ purpose: "site_image" }]);
+  });
 });

@@ -272,6 +272,15 @@ export async function seedTenant(db: PrismaClient, boot: Boot, marker: string) {
   await db.smsOptOut.create({
     data: { consumer_id: cid, phone: '8801712345678', source: 'MANUAL' },
   });
+  // A saved copy of the site, for the version routes (the version of the other shop must never be reachable)
+  const version = await db.storefrontVersion.create({
+    data: {
+      consumer_id: cid,
+      status: 'ARCHIVED',
+      published_at: new Date('2026-01-01T00:00:00Z'),
+      data: { schema_version: 1, site: { name: `Site ${marker}` } },
+    },
+  });
   return {
     tenant,
     marker,
@@ -306,6 +315,7 @@ export async function seedTenant(db: PrismaClient, boot: Boot, marker: string) {
       onlineSale: onlineSale.id,
       deliveryPartner: deliveryPartner.id,
       partnerSettlement: partnerSettlement.id,
+      version: version.id,
     },
     variantRow,
   };

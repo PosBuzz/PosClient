@@ -6,7 +6,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma, Store } from '@prisma/client';
+import {
+  loadAllowedPermissionIds,
+  loadEffectiveFeatures,
+} from '../common/features/entitlements';
+import { FEATURE_KEYS } from '../common/features/feature-keys';
 import { PrismaService } from '../prisma/prisma.service';
+import { ensureDefaultStoreRoles } from './store-roles';
 import { UpdateStoreSettingsDto } from './store.dto';
 import {
   provisionStore,
@@ -47,9 +53,19 @@ export class StoreService {
    * once: it only adds what is missing (see `provisionStore`).
    */
   async ensureStore(consumerId: number): Promise<Store> {
-    const store = await this.prisma.$transaction((tx) =>
-      provisionStore(tx, consumerId),
-    );
+    const store = await this.prisma.$transaction(async (tx) => {
+      const found = await provisionStore(tx, consumerId);
+      // Shops that had the Online Store before the default roles existed get them on their first visit
+      const features = await loadEffectiveFeatures(tx, consumerId);
+      if (found && features.has(FEATURE_KEYS.onlineStore)) {
+        await ensureDefaultStoreRoles(
+          tx,
+          consumerId,
+          await loadAllowedPermissionIds(tx, consumerId, features),
+        );
+      }
+      return found;
+    });
     if (!store) throw new NotFoundException('Shop not found.');
     return store;
   }
@@ -346,7 +362,7 @@ export class StoreService {
     store: Store,
   ) {
     const consumerId = store.consumer_id;
-    const [branch, domains, delivery, methods, draft, published] =
+    const [branch, domains, delivery, methods, draft, published, branches] =
       await Promise.all([
         db.branch.findFirst({
           where: { consumer_id: consumerId, is_online: true },
@@ -381,6 +397,11 @@ export class StoreService {
               select: { id: true, published_at: true },
             })
           : null,
+        db.branch.findMany({
+          where: { consumer_id: consumerId },
+          orderBy: [{ name: 'asc' }, { id: 'asc' }],
+          select: { id: true, name: true, is_main: true, is_online: true },
+        }),
       ]);
     return {
       store: {
@@ -393,6 +414,7 @@ export class StoreService {
         published_at: published?.published_at ?? null,
       },
       online_branch: branch,
+      branches,
       domains,
       delivery: delivery && {
         inside_dhaka: num(delivery.inside_dhaka),

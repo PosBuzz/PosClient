@@ -102,6 +102,18 @@ export function decodeCursor(raw: string, sort: ProductSort): Cursor {
   throw new BadRequestException(BAD_CURSOR);
 }
 
+/** What the website charges for a variant: the shop's website price when it set one, else the regular price */
+export const webPrice = (
+  consumerId: number,
+  variant: {
+    regular_price: Prisma.Decimal;
+    web_price?: { consumer_id: number; price: Prisma.Decimal } | null;
+  },
+): Prisma.Decimal =>
+  variant.web_price?.consumer_id === consumerId
+    ? variant.web_price.price
+    : variant.regular_price;
+
 /** Escapes `%`, `_` and `\` so a visitor's text is matched literally by ILIKE */
 export const likePattern = (text: string) =>
   `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
@@ -120,6 +132,7 @@ const productInclude = {
       name: true,
       sku: true,
       regular_price: true,
+      web_price: { select: { consumer_id: true, price: true } },
     },
   },
   tags: {
@@ -353,7 +366,12 @@ export class StoreCatalogService {
       SELECT p.id, COALESCE(pw.published_at, pw.created_at) AS ts, mp.min_price
       FROM product_web pw
       JOIN products p ON p.id = pw.product_id
-      JOIN LATERAL (SELECT MIN(v.regular_price) AS min_price FROM product_variants v WHERE v.product_id = p.id) mp ON mp.min_price IS NOT NULL
+      JOIN LATERAL (
+        SELECT MIN(COALESCE(vwp.price, v.regular_price)) AS min_price
+        FROM product_variants v
+        LEFT JOIN variant_web_prices vwp ON vwp.variant_id = v.id AND vwp.consumer_id = ${shop.consumerId}
+        WHERE v.product_id = p.id
+      ) mp ON mp.min_price IS NOT NULL
       WHERE pw.consumer_id = ${shop.consumerId} AND p.consumer_id = ${shop.consumerId}
         AND pw.is_published
       ${filters.length ? Prisma.join(filters, ' ') : Prisma.empty}
@@ -423,7 +441,9 @@ export class StoreCatalogService {
         id: variant.id,
         name: variant.name,
         sku: variant.sku,
-        price: money(Math.round(Number(variant.regular_price) * 100)),
+        price: money(
+          Math.round(Number(webPrice(shop.consumerId, variant)) * 100),
+        ),
         stock: stockInfo(sellable.get(variant.id) ?? 0, shop.fewLeftThreshold),
         image: this.variantImage(row, variant.id),
       })),
@@ -587,7 +607,7 @@ export class StoreCatalogService {
     threshold: number,
   ) {
     const prices = row.variants.map((variant) =>
-      Math.round(Number(variant.regular_price) * 100),
+      Math.round(Number(webPrice(row.consumer_id, variant)) * 100),
     );
     const infos: StockInfo[] = row.variants.map((variant) =>
       stockInfo(sellable.get(variant.id) ?? 0, threshold),

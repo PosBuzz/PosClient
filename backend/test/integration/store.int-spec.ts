@@ -180,6 +180,7 @@ describe('online store foundation (real Postgres)', () => {
     expect(audit.map((row) => row.action)).toEqual([
       'online_branch.created',
       'store.created',
+      'roles.defaults_created',
     ]);
   });
 
@@ -196,8 +197,9 @@ describe('online store foundation (real Postgres)', () => {
     expect(
       await db.storefrontVersion.count({ where: { consumer_id: id } }),
     ).toBe(1);
+    // branch, store and the default roles
     expect(await db.storeAuditLog.count({ where: { consumer_id: id } })).toBe(
-      2,
+      3,
     );
   });
 
@@ -382,9 +384,12 @@ describe('online store foundation (real Postgres)', () => {
     expect(actions).toEqual([
       'online_branch.created',
       'store.created',
+      'roles.defaults_created',
       'store.published',
       'store.suspended',
+      'roles.feature_off',
       'store.resumed',
+      'roles.defaults_restored',
     ]);
   });
 
@@ -428,6 +433,9 @@ describe('online store foundation (real Postgres)', () => {
         draft_version_id: expect.any(Number),
       }),
       online_branch: { id: branch.id, name: 'Online' },
+      branches: expect.arrayContaining([
+        expect.objectContaining({ id: branch.id, is_online: true }),
+      ]),
       domains: [
         expect.objectContaining({
           hostname: `${tenant.consumer.subdomain}.localhost`,
@@ -740,7 +748,7 @@ describe('online store foundation (real Postgres)', () => {
     const invalid = await owner.post('/consumer/store/publish');
     expect(invalid.status).toBe(400);
     expect(invalid.body.message).toBe(
-      'The site content is not valid: site.name is required.',
+      'The site content is not valid: Site name is required.',
     );
     expect((await storeRow(id)).status).toBe('DRAFT');
 

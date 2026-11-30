@@ -4070,6 +4070,62 @@
     ]
   },
   {
+    "method": "GET",
+    "path": "/api/v1/consumer/store/collections",
+    "controller": "StoreCollectionsController",
+    "handler": "list",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.view"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/consumer/store/collections/categories/:categoryId",
+    "controller": "StoreCollectionsController",
+    "handler": "category",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.products.edit"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/consumer/store/collections/tags/:tagId",
+    "controller": "StoreCollectionsController",
+    "handler": "tag",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.products.edit"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/store/media",
+    "controller": "StoreSiteController",
+    "handler": "register",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.view"
+    ]
+  },
+  {
     "method": "PUT",
     "path": "/api/v1/consumer/store/online-branch",
     "controller": "StoreController",
@@ -4081,6 +4137,76 @@
     ],
     "permissions": [
       "online_store.settings"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/store/products",
+    "controller": "StoreProductsController",
+    "handler": "list",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.view"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/store/products/:productId",
+    "controller": "StoreProductsController",
+    "handler": "detail",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.view"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/consumer/store/products/:productId",
+    "controller": "StoreProductsController",
+    "handler": "save",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.products.edit"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/store/products/publish",
+    "controller": "StoreProductsController",
+    "handler": "publish",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.publish"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/store/products/unpublish",
+    "controller": "StoreProductsController",
+    "handler": "unpublish",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.publish"
     ]
   },
   {
@@ -4126,10 +4252,66 @@
     ]
   },
   {
+    "method": "GET",
+    "path": "/api/v1/consumer/store/site",
+    "controller": "StoreSiteController",
+    "handler": "get",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.view"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/consumer/store/site",
+    "controller": "StoreSiteController",
+    "handler": "save",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.view"
+    ]
+  },
+  {
     "method": "POST",
     "path": "/api/v1/consumer/store/unpublish",
     "controller": "StoreController",
     "handler": "unpublish",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.publish"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/store/versions",
+    "controller": "StoreSiteController",
+    "handler": "versions",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.view"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/store/versions/:versionId/restore",
+    "controller": "StoreSiteController",
+    "handler": "restore",
     "guards": [
       "ClientAuthGuard",
       "FeatureGuard",

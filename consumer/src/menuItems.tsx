@@ -7,6 +7,7 @@ import {
   UserOutlined,
   FileTextOutlined,
   MessageOutlined,
+  ShopOutlined,
 } from "@ant-design/icons";
 import React from "react";
 import { MdOutlineInventory } from "react-icons/md";
@@ -288,6 +289,34 @@ export const MENU_ITEMS: MenuItem[] = [
         label: <span title="Users">Users</span>,
         key: "/users",
         permissions: [Permissions.users],
+      },
+    ],
+  },
+  {
+    label: <span title="Online Store">Online Store</span>,
+    key: "/online-store-menu",
+    icon: <ShopOutlined />,
+    feature: PlanFeatures.onlineStore,
+    children: [
+      {
+        label: <span title="Products on the website">Products</span>,
+        key: "/online-store/products",
+        permissions: [Permissions.online_store_view],
+      },
+      {
+        label: <span title="Collections and tags">Collections</span>,
+        key: "/online-store/collections",
+        permissions: [Permissions.online_store_view],
+      },
+      {
+        label: <span title="Storefront pages and look">Storefront</span>,
+        key: "/online-store/storefront",
+        permissions: [Permissions.online_store_view],
+      },
+      {
+        label: <span title="Store settings">Settings</span>,
+        key: "/online-store/settings",
+        permissions: [Permissions.online_store_view],
       },
     ],
   },
