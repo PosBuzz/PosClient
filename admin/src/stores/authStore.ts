@@ -13,6 +13,11 @@ type User = {
   permissions: string[];
 };
 
+export type TwoFactorChallenge = {
+  twoFactorRequired: true;
+  challengeId: string;
+};
+
 interface AuthState {
   isAuthenticated: boolean;
   isAuthLoading: boolean;
@@ -21,7 +26,13 @@ interface AuthState {
   setUser: (user: User | null) => void;
   setAuthenticated: (auth: boolean) => void;
   setCsrfToken: (token: string | null) => void; // <-- ADD THIS
-  login: (email: string, password: string) => Promise<void>;
+  /** Returns a challenge when the account has two-step login on: no session exists until `verifyTwoFactor` succeeds */
+  login: (
+    email: string,
+    password: string,
+  ) => Promise<TwoFactorChallenge | null>;
+  verifyTwoFactor: (challengeId: string, code: string) => Promise<void>;
+  resendTwoFactor: (challengeId: string) => Promise<void>;
   logout: () => Promise<void>;
   checkAuth: () => Promise<void>;
   getCsrfToken: () => Promise<void>;
@@ -38,9 +49,28 @@ export const useAuthStore = create<AuthState>((set) => ({
   setCsrfToken: (token) => set({ csrfToken: token }), // <-- SETTER
 
   login: async (email, password) => {
-    await axiosInstance.post(endpoints.login, { email, password });
+    const response = await axiosInstance.post(endpoints.login, {
+      email,
+      password,
+    });
+    if (response.data?.twoFactorRequired) {
+      return {
+        twoFactorRequired: true,
+        challengeId: response.data.challengeId,
+      };
+    }
     // set({ isAuthenticated: true });
     await useAuthStore.getState().checkAuth();
+    return null;
+  },
+
+  verifyTwoFactor: async (challengeId, code) => {
+    await axiosInstance.post(endpoints.twoFactorVerify, { challengeId, code });
+    await useAuthStore.getState().checkAuth();
+  },
+
+  resendTwoFactor: async (challengeId) => {
+    await axiosInstance.post(endpoints.twoFactorResend, { challengeId });
   },
 
   logout: async () => {

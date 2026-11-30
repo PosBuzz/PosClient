@@ -115,6 +115,11 @@ const SideBar: React.FC = () => {
           permissions: [AdminPermission.users],
         },
         {
+          label: <span title="Security">Security</span>,
+          key: "/security",
+          permissions: [AdminPermission.security],
+        },
+        {
           label: <span title="Backup & Restore">Backup & Restore</span>,
           key: "/backup&restore",
           permissions: [AdminPermission.backupRestore],

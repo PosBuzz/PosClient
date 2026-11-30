@@ -8,6 +8,21 @@ export const baseUrlWithPrefix = /\/api\/v1$/.test(apiBaseUrl)
 export const endpoints = {
   csrfToken: "/auth/csrf-token",
   login: "/auth/login-superadmin",
+  twoFactorVerify: "/auth/2fa/verify",
+  twoFactorResend: "/auth/2fa/resend",
+  twoFactorStatus: "/auth/2fa/admin/status",
+  twoFactorEmailSendCode: "/auth/2fa/admin/email/send-code",
+  twoFactorEmailConfirm: "/auth/2fa/admin/email/confirm",
+  twoFactorSettingsSendCode: "/auth/2fa/admin/settings/send-code",
+  twoFactorSettings: "/auth/2fa/admin/settings",
+  securitySettings: "/admin/security/settings",
+  flaggedAdmins: "/admin/email/flagged-admins",
+  securityAudit: (type: "user" | "super-admin", id: number) =>
+    `/admin/security/audit/${type}/${id}`,
+  resetUserTwoFactor: (id: number) =>
+    `/admin/security/users/${id}/reset-two-factor`,
+  resetSuperAdminTwoFactor: (id: number) =>
+    `/admin/security/super-admins/${id}/reset-two-factor`,
   getMe: "/auth/admin",
   logout: "/auth/admin-logout",
   refreshToken: "/auth/admin-refresh-token",

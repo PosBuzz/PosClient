@@ -12,6 +12,7 @@ const Plans = lazy(() => import("./pages/plans"));
 const Billings = lazy(() => import("./pages/billings"));
 const Roles = lazy(() => import("./pages/roles"));
 const Users = lazy(() => import("./pages/users"));
+const Security = lazy(() => import("./pages/security"));
 const BackupRestore = lazy(() => import("./pages/backup&restore"));
 const Support = lazy(() => import("./pages/support"));
 const Portfolio = lazy(() => import("./pages/portfolio"));
@@ -83,6 +84,14 @@ export const routes = [
         element: (
           <RequirePermission permission={AdminPermission.users}>
             <Roles />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "security",
+        element: (
+          <RequirePermission permission={AdminPermission.security}>
+            <Security />
           </RequirePermission>
         ),
       },

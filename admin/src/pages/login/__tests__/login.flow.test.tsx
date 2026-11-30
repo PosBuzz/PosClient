@@ -6,6 +6,7 @@ import { endpoints } from "../../../api/endpoints";
 import { AuthLoader } from "../../../components/AuthLoader";
 import { authUser } from "../../../test/msw/contracts";
 import { API, ok } from "../../../test/msw/api";
+import { captureRequests } from "../../../test/msw/capture";
 import { server } from "../../../test/msw/server";
 import { renderWithProviders } from "../../../test/render";
 import Page from "../index";
@@ -110,4 +111,79 @@ it("[AD-ERR-026] an unreachable server is explained", async () => {
       "Can't reach the server. Check your connection and try again.",
     ),
   ).toBeInTheDocument();
+});
+
+it("[AD-2FA-010] two-step login: the password step shows the code form, no session is loaded until the code is verified, and resend waits for the cooldown", async () => {
+  const order: string[] = [];
+  let verified = false;
+  server.use(
+    http.get(`${API}${endpoints.csrfToken}`, () => ok({ csrfToken: "t" })),
+    http.get(`${API}${endpoints.getMe}`, () => {
+      order.push("auth");
+      return verified
+        ? ok({ user: authUser })
+        : new HttpResponse(null, { status: 401 });
+    }),
+    http.post(`${API}${endpoints.login}`, () => {
+      order.push("login");
+      return ok({ twoFactorRequired: true, challengeId: "ch-1" });
+    }),
+  );
+  const verify = captureRequests("post", endpoints.twoFactorVerify, () => {
+    verified = true;
+    return HttpResponse.json({ message: "Login successful" });
+  });
+  const { user } = renderWithProviders(
+    <>
+      <AuthLoader />
+      <Routes>
+        <Route path="/login" element={<Page />} />
+        <Route path="/" element={<span>Admin home</span>} />
+      </Routes>
+    </>,
+    { route: "/login", user: null },
+  );
+  await waitFor(() => expect(order).toContain("auth"));
+  await user.type(screen.getByLabelText("Email"), "admin@example.test");
+  await user.type(screen.getByLabelText("Password"), "PosBuzz!234");
+  await user.click(screen.getByRole("button", { name: "Login" }));
+  await screen.findByText("Enter your code");
+  expect(order).toEqual(["auth", "login"]);
+  expect(
+    screen.getByRole("button", { name: /Send a new code in \d+s/ }),
+  ).toBeDisabled();
+  await user.type(screen.getByLabelText("Code"), "654321");
+  await user.click(screen.getByRole("button", { name: "Verify" }));
+  await screen.findByText("Admin home");
+  expect(verify.calls[0].body).toEqual({ challengeId: "ch-1", code: "654321" });
+  expect(order).toEqual(["auth", "login", "auth"]);
+});
+
+it("[AD-2FA-011] a wrong code shows the server message, keeps the code form, and Back returns to the password form", async () => {
+  server.use(
+    http.post(`${API}${endpoints.login}`, () =>
+      ok({ twoFactorRequired: true, challengeId: "ch-2" }),
+    ),
+    http.post(`${API}${endpoints.twoFactorVerify}`, () =>
+      HttpResponse.json(
+        { statusCode: 401, message: "The code is wrong or has expired." },
+        { status: 401 },
+      ),
+    ),
+  );
+  const { user } = renderWithProviders(<Page />, {
+    user: null,
+    route: "/login",
+  });
+  await user.type(screen.getByLabelText("Email"), "admin@example.test");
+  await user.type(screen.getByLabelText("Password"), "x");
+  await user.click(screen.getByRole("button", { name: "Login" }));
+  await user.type(await screen.findByLabelText("Code"), "000000");
+  await user.click(screen.getByRole("button", { name: "Verify" }));
+  expect(
+    await screen.findByText("The code is wrong or has expired."),
+  ).toBeVisible();
+  expect(screen.getByLabelText("Code")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Back" }));
+  expect(screen.getByLabelText("Password")).toBeVisible();
 });

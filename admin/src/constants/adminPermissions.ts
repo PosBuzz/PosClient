@@ -10,4 +10,5 @@ export const AdminPermission = {
   profile: "profile",
   support: "support",
   portfolio: "portfolio",
+  security: "security",
 };
