@@ -61,6 +61,13 @@ describe('online store site editing (real Postgres)', () => {
     expect(await findViolations(db)).toEqual([]);
   });
 
+  /** Every permission there is, so the roles the tests make stay within the plan (INV-23) */
+  const everyPermission = async () => ({
+    create: (await db.permission.findMany({ select: { id: true } })).map(
+      (permission) => ({ permission_id: permission.id }),
+    ),
+  });
+
   async function shop() {
     const tenant = await createTenant(db, { maxBranches: 2 });
     n += 1;
@@ -69,6 +76,7 @@ describe('online store site editing (real Postgres)', () => {
         name: `Site plan ${n}`,
         price: 10,
         features: { create: [{ feature_key: 'online_store' }] },
+        permissions: await everyPermission(),
       },
     });
     await consumers.update(tenant.consumer.id, { plan_id: plan.id });

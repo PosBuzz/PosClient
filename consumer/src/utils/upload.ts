@@ -11,7 +11,8 @@ export type UploadPurpose =
   | "shop_logo"
   | "brand_logo"
   | "product_image"
-  | "masking_document";
+  | "masking_document"
+  | "store_media";
 
 /** Same limits as the server's answer (`max_bytes`, `allowed_formats`); checked before anything is sent. */
 export const IMAGE_MAX_BYTES = 3 * 1024 * 1024;
@@ -58,6 +59,11 @@ export interface UploadResult {
     url: string;
     public_id: string;
     eager: unknown[];
+    /** What Cloudinary says about the stored picture; the Online Store records them */
+    width?: number;
+    height?: number;
+    bytes?: number;
+    format?: string;
   };
 }
 
@@ -111,6 +117,10 @@ export const uploadToCloudinary = async (
       url: result.url,
       public_id: result.public_id,
       eager: result.eager || [],
+      width: result.width,
+      height: result.height,
+      bytes: result.bytes,
+      format: result.format,
     },
   };
 };

@@ -86,6 +86,13 @@ describe('online store product publishing (real Postgres)', () => {
   const clearCache = () =>
     context.moduleRef.get(FEATURE_CACHE, { strict: false }).clear();
 
+  /** Every permission there is, so the roles the tests make stay within the plan (INV-23) */
+  const everyPermission = async () => ({
+    create: (await db.permission.findMany({ select: { id: true } })).map(
+      (permission) => ({ permission_id: permission.id }),
+    ),
+  });
+
   /** A shop whose plan has the Online Store (optionally capped), with a LIVE site */
   async function shop(opts: { limit?: number } = {}) {
     const tenant = await createTenant(db, { maxBranches: 2 });
@@ -95,6 +102,7 @@ describe('online store product publishing (real Postgres)', () => {
       data: {
         name: `Publishing plan ${n}`,
         price: 10,
+        permissions: await everyPermission(),
         features: {
           create: [
             { feature_key: 'online_store' },
@@ -358,9 +366,14 @@ describe('online store product publishing (real Postgres)', () => {
     expect(
       (await viewer.get('/consumer/store/products?state=hidden')).status,
     ).toBe(400);
-    await db.planFeature.deleteMany({
-      where: { feature_key: 'online_store' },
+    const plain = await db.plan.create({
+      data: {
+        name: 'No store',
+        price: 1,
+        permissions: await everyPermission(),
+      },
     });
+    await consumers.update(s.id, { plan_id: plain.id });
     await clearCache();
     const refused = await viewer.get('/consumer/store/products');
     expect(refused.status).toBe(403);
@@ -890,22 +903,15 @@ describe('online store product publishing (real Postgres)', () => {
 
   // ---------------------------------------------------------------- default roles
 
-  /** A plan with the Online Store feature and every online-store permission plus `sales` */
+  /** A plan with the Online Store feature and every permission */
   async function fullPlan() {
     n += 1;
-    const permissions = await db.permission.findMany({
-      where: {
-        OR: [{ action: { startsWith: 'online_store.' } }, { action: 'sales' }],
-      },
-    });
     return db.plan.create({
       data: {
         name: `Full plan ${n}`,
         price: 10,
         features: { create: [{ feature_key: 'online_store' }] },
-        permissions: {
-          create: permissions.map((p) => ({ permission_id: p.id })),
-        },
+        permissions: await everyPermission(),
       },
     });
   }
