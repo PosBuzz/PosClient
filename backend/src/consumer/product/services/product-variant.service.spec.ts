@@ -346,14 +346,17 @@ describe('ProductVariantService.findOne (unit)', () => {
         sale_unit: true,
         purchase_unit: true,
         VariantAttribute: true,
-        serials: { orderBy: { created_at: 'desc' } },
-        price_history: { take: 1, orderBy: { effective_date: 'desc' } },
+        serials: { orderBy: [{ created_at: 'desc' }, { id: 'desc' }] },
+        price_history: {
+          take: 1,
+          orderBy: [{ effective_date: 'desc' }, { id: 'desc' }],
+        },
         inventory_items: {
           include: {
             branch: { select: { id: true, name: true } },
             vendor: { select: { id: true, name: true } },
           },
-          orderBy: { created_at: 'desc' },
+          orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
         },
       },
     });

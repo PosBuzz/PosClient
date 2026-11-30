@@ -42,7 +42,7 @@ describe('SalesService online orders (unit)', () => {
       where,
       skip: 0,
       take: 20,
-      orderBy: { created_at: 'desc' },
+      orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
       include: orderInclude,
     });
     expect(prisma.sale.count).toHaveBeenCalledWith({ where });
@@ -80,7 +80,7 @@ describe('SalesService online orders (unit)', () => {
     expect(call).toMatchObject({
       skip: 20,
       take: 10,
-      orderBy: { total_amount: 'asc' },
+      orderBy: [{ total_amount: 'asc' }, { id: 'asc' }],
     });
     expect(call.where).toEqual({
       consumer_id: 5,
@@ -298,7 +298,7 @@ describe('SalesService pending deliveries (unit)', () => {
         },
         payments: true,
       },
-      orderBy: { created_at: 'desc' },
+      orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
       skip: 0,
       take: 20,
     });

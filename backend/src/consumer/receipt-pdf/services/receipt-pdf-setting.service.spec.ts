@@ -462,13 +462,13 @@ describe('ReceiptPdfSettingService (unit)', () => {
       ]);
       expect(prisma.receiptPdfSetting.findMany).toHaveBeenCalledWith({
         where: { consumer_id: 1, type: 'return', branch_id: 4 },
-        orderBy: [{ is_active: 'desc' }, { name: 'asc' }],
+        orderBy: [{ is_active: 'desc' }, { name: 'asc' }, { id: 'asc' }],
         include,
       });
       await service.listSettings(1);
       expect(prisma.receiptPdfSetting.findMany).toHaveBeenLastCalledWith({
         where: { consumer_id: 1, branch_id: null },
-        orderBy: [{ is_active: 'desc' }, { name: 'asc' }],
+        orderBy: [{ is_active: 'desc' }, { name: 'asc' }, { id: 'asc' }],
         include,
       });
     });
@@ -481,7 +481,12 @@ describe('ReceiptPdfSettingService (unit)', () => {
       ]);
       expect(prisma.receiptPdfSetting.findMany).toHaveBeenCalledWith({
         where: { consumer_id: 1, type: 'chalan' },
-        orderBy: [{ branch_id: 'asc' }, { is_active: 'desc' }, { name: 'asc' }],
+        orderBy: [
+          { branch_id: 'asc' },
+          { is_active: 'desc' },
+          { name: 'asc' },
+          { id: 'asc' },
+        ],
         include,
       });
     });

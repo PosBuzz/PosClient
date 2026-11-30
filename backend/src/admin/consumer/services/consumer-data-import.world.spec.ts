@@ -383,7 +383,7 @@ describe('ConsumerDataImportService validation, preview and history (unit)', () 
     }
     expect(ctx.t.consumerDataImport.findMany).toHaveBeenLastCalledWith({
       take: 100,
-      orderBy: { created_at: 'desc' },
+      orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
       include: {
         source: { select: { id: true, company_name: true, subdomain: true } },
         target: { select: { id: true, company_name: true, subdomain: true } },

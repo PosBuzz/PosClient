@@ -394,19 +394,23 @@ export class ProductService {
                 },
                 price_history: {
                   take: 1,
-                  orderBy: { effective_date: 'desc' },
+                  orderBy: [{ effective_date: 'desc' }, { id: 'desc' }],
                   select: {
                     regular_price: true,
                     wholesale_price: true,
                   },
                 },
               },
-              orderBy: [{ is_default: 'desc' }, { created_at: 'asc' }],
+              orderBy: [
+                { is_default: 'desc' },
+                { created_at: 'asc' },
+                { id: 'asc' },
+              ],
             },
           },
           skip,
           take: limit,
-          orderBy: { created_at: 'desc' },
+          orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
         }),
         this.prisma.product.count({ where: whereClause }),
       ]);
@@ -503,7 +507,7 @@ export class ProductService {
 
               // Serial numbers with full details
               serials: {
-                orderBy: { created_at: 'desc' },
+                orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
                 select: {
                   id: true,
                   serial_number: true,
@@ -543,7 +547,7 @@ export class ProductService {
                     },
                   },
                 },
-                orderBy: { created_at: 'desc' },
+                orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
               },
 
               // Complete price history
@@ -557,7 +561,7 @@ export class ProductService {
                     },
                   },
                 },
-                orderBy: { effective_date: 'desc' },
+                orderBy: [{ effective_date: 'desc' }, { id: 'desc' }],
                 take: 10, // Get last 10 price changes
               },
 
@@ -600,6 +604,7 @@ export class ProductService {
             orderBy: [
               { is_default: 'desc' }, // Default variants first
               { created_at: 'asc' }, // Then by creation order
+              { id: 'asc' },
             ],
           },
         },

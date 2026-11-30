@@ -53,6 +53,7 @@ export class InventoryService {
               include: {
                 inventory_items: {
                   where: branchId ? { branch_id: branchId } : {},
+                  orderBy: { id: 'asc' },
                   select: {
                     quantity: true,
                     reserved_quantity: true,
@@ -195,6 +196,7 @@ export class InventoryService {
           product: { select: { id: true, name: true } },
           inventory_items: {
             where: branch_id ? { branch_id } : {},
+            orderBy: { id: 'asc' },
             select: {
               quantity: true,
               reserved_quantity: true,
@@ -207,7 +209,7 @@ export class InventoryService {
         },
         skip,
         take: limit,
-        orderBy: { created_at: 'desc' },
+        orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
       }); // Calculate stock levels and filter if needed
       const enrichedVariants = variants
         .map((variant) => {
@@ -315,7 +317,7 @@ export class InventoryService {
           },
           branch: { select: { id: true, name: true } },
         },
-        orderBy: { expiry_date: 'asc' },
+        orderBy: [{ expiry_date: 'asc' }, { id: 'asc' }],
       });
 
       return batches;
@@ -386,9 +388,7 @@ export class InventoryService {
           regular_price: true,
           wholesale_price: true,
         },
-        orderBy: {
-          name: 'asc',
-        },
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
       });
     } catch (error) {
       if (isClientError(error)) {
@@ -439,7 +439,7 @@ export class InventoryService {
           branch: { select: { id: true, name: true, is_main: true } },
           vendor: { select: { id: true, name: true } },
         },
-        orderBy: { created_at: 'desc' },
+        orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
       });
       const totalStock = batches.reduce(
         (sum, batch) => sum + batch.quantity - batch.reserved_quantity,
@@ -494,10 +494,12 @@ export class InventoryService {
           product: { consumer_id: consumerId },
           alert_quantity: { gt: 0 },
         },
+        orderBy: { id: 'asc' },
         select: {
           alert_quantity: true,
           inventory_items: {
             where: branchId ? { branch_id: branchId } : {},
+            orderBy: { id: 'asc' },
             select: {
               quantity: true,
               reserved_quantity: true,
@@ -533,10 +535,12 @@ export class InventoryService {
           product: { consumer_id: consumerId },
           alert_quantity: { gt: 0 },
         },
+        orderBy: { id: 'asc' },
         include: {
           product: { select: { id: true, name: true } },
           inventory_items: {
             where: branchId ? { branch_id: branchId } : {},
+            orderBy: { id: 'asc' },
             select: {
               quantity: true,
               reserved_quantity: true,
@@ -651,7 +655,7 @@ export class InventoryService {
             },
             skip,
             take: limit,
-            orderBy: { created_at: 'desc' },
+            orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
           }),
 
           // Transfers out (source branch)
@@ -679,7 +683,7 @@ export class InventoryService {
             },
             skip,
             take: limit,
-            orderBy: { transfer: { created_at: 'desc' } },
+            orderBy: [{ transfer: { created_at: 'desc' } }, { id: 'desc' }],
           }),
 
           // Transfers in (destination branch)
@@ -709,7 +713,7 @@ export class InventoryService {
             },
             skip,
             take: limit,
-            orderBy: { transfer: { created_at: 'desc' } },
+            orderBy: [{ transfer: { created_at: 'desc' } }, { id: 'desc' }],
           }),
 
           // Total count

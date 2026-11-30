@@ -44,7 +44,10 @@ export class SupportService {
       include: {
         created_by: { select: { id: true, name: true } },
         assigned_to: { select: { id: true, name: true } },
-        messages: { select: messageSelect, orderBy: { created_at: 'asc' } },
+        messages: {
+          select: messageSelect,
+          orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
+        },
       },
     });
     if (!ticket) throw new NotFoundException('Support ticket not found');
@@ -68,7 +71,10 @@ export class SupportService {
         },
       },
       include: {
-        messages: { select: messageSelect, orderBy: { created_at: 'asc' } },
+        messages: {
+          select: messageSelect,
+          orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
+        },
       },
     });
   }

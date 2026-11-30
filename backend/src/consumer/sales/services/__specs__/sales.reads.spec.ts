@@ -69,7 +69,7 @@ describe('SalesService.findAll (unit)', () => {
       where,
       skip: 0,
       take: 20,
-      orderBy: { created_at: 'desc' },
+      orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
       include: saleInclude,
     });
     expect(prisma.sale.count).toHaveBeenCalledWith({ where });
@@ -125,7 +125,7 @@ describe('SalesService.findAll (unit)', () => {
     expect(call).toMatchObject({
       skip: 20,
       take: 10,
-      orderBy: { total_amount: 'asc' },
+      orderBy: [{ total_amount: 'asc' }, { id: 'asc' }],
     });
     expect(call.where).toEqual({
       consumer_id: 5,
@@ -247,7 +247,7 @@ describe('SalesService.findAll (unit)', () => {
         reason: true,
         original_sale_id: true,
       },
-      orderBy: { return_date: 'desc' },
+      orderBy: [{ return_date: 'desc' }, { id: 'desc' }],
     });
     expect(prisma.returnItem.groupBy).toHaveBeenCalledWith({
       by: ['sale_item_id'],

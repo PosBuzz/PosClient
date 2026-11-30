@@ -252,7 +252,7 @@ export class InventoryTransferService {
               },
             },
           },
-          orderBy: { created_at: 'desc' },
+          orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
           skip,
           take: limit,
         }),

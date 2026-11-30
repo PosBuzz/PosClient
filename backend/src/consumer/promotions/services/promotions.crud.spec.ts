@@ -484,7 +484,7 @@ describe('PromotionsService create/read/update/remove (unit)', () => {
     expect(prisma.promotion.findMany).toHaveBeenCalledWith({
       where: { consumer_id: 5 },
       include,
-      orderBy: { created_at: 'desc' },
+      orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
     });
     expect(
       list.map((p) => [
@@ -563,7 +563,7 @@ describe('PromotionsService create/read/update/remove (unit)', () => {
         regular_price: true,
         product: { select: { id: true, name: true, brand_id: true } },
       },
-      orderBy: [{ product: { name: 'asc' } }, { name: 'asc' }],
+      orderBy: [{ product: { name: 'asc' } }, { name: 'asc' }, { id: 'asc' }],
     });
     prisma.branch.findMany.mockRejectedValue(new Error('db'));
     await expect(service.getOptions(5)).rejects.toThrow(

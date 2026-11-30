@@ -54,7 +54,7 @@ export class CustomerService {
   async findAll(consumerId: number) {
     return this.prismaService.customer.findMany({
       where: { consumer_id: consumerId },
-      orderBy: { name: 'asc' },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
     });
   }
 
@@ -135,7 +135,7 @@ export class CustomerService {
         }),
         this.prismaService.sale.findMany({
           where: saleWhere,
-          orderBy: { sale_date: 'desc' },
+          orderBy: [{ sale_date: 'desc' }, { id: 'desc' }],
           take: 5,
           select: {
             id: true,
@@ -211,7 +211,7 @@ export class CustomerService {
       this.prismaService.sale.count({ where }),
       this.prismaService.sale.findMany({
         where,
-        orderBy: { sale_date: 'desc' },
+        orderBy: [{ sale_date: 'desc' }, { id: 'desc' }],
         skip,
         take: limit,
         select: {
@@ -263,7 +263,7 @@ export class CustomerService {
       this.prismaService.return.count({ where }),
       this.prismaService.return.findMany({
         where,
-        orderBy: { return_date: 'desc' },
+        orderBy: [{ return_date: 'desc' }, { id: 'desc' }],
         skip,
         take: limit,
         select: {
@@ -308,7 +308,7 @@ export class CustomerService {
       this.prismaService.rewardsPointTransaction.count({ where }),
       this.prismaService.rewardsPointTransaction.findMany({
         where,
-        orderBy: { created_at: 'desc' },
+        orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
         skip,
         take: limit,
         select: {
@@ -384,7 +384,7 @@ export class CustomerService {
           { phone: { contains: searchTerm, mode: 'insensitive' } },
         ],
       },
-      orderBy: { name: 'asc' },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
       take: 20, // Limit search results
     });
     return {
@@ -433,7 +433,7 @@ export class CustomerService {
     // Get customers with pagination
     const customers = await this.prismaService.customer.findMany({
       where: whereClause,
-      orderBy: { name: 'asc' },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
       skip,
       take: limit,
     });

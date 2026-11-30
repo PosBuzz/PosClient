@@ -65,7 +65,7 @@ export class ExportService {
   private async customers(consumerId: number): Promise<ExportTable> {
     const rows = await this.prisma.customer.findMany({
       where: { consumer_id: consumerId },
-      orderBy: { name: 'asc' },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
       take: EXPORT_ROW_LIMIT,
     });
     return {

@@ -985,7 +985,7 @@ describe('ReturnService reads (unit)', () => {
     const call = prisma.return.findMany.mock.calls[0][0];
     expect(call.where).toEqual({ consumer_id: 5 });
     expect(call).toMatchObject({
-      orderBy: { created_at: 'desc' },
+      orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
       skip: 0,
       take: 10,
     });
