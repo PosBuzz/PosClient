@@ -3,6 +3,10 @@ import {
   provisionStore,
   suspendStoreForPlan,
 } from '../../store/store-provisioning';
+import {
+  ensureDefaultStoreRoles,
+  noteStoreRolesStripped,
+} from '../../store/store-roles';
 import { FEATURE_KEYS } from './feature-keys';
 
 /**
@@ -191,10 +195,14 @@ export async function enforceEntitlements(
   // The Online Store follows its feature (PLAN 8.4, 27.9), in the same transaction: turning it on creates the store, its
   // free address and the Online branch (or brings a store suspended by an earlier downgrade back); turning it off
   // suspends a live store and deletes nothing.
+  // The default store roles (PLAN 8.3) come with the feature, and their permissions come back with it (8.4).
   if (features.has(FEATURE_KEYS.onlineStore)) {
-    await provisionStore(tx, consumerId);
+    if (await provisionStore(tx, consumerId)) {
+      await ensureDefaultStoreRoles(tx, consumerId, allowedPermissionIds);
+    }
   } else {
     await suspendStoreForPlan(tx, consumerId);
+    await noteStoreRolesStripped(tx, consumerId);
   }
   return { allowedPermissionIds, adminRoleIds };
 }

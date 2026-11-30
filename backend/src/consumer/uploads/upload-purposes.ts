@@ -30,6 +30,15 @@ export const UPLOAD_PURPOSES = {
       ConsumerPermission.edit_product,
     ],
   },
+  /** A picture of the website: product gallery, collection cover, logo or page section (Online Store) */
+  store_media: {
+    folder: 'store',
+    permissions: [
+      GroupPermission.onlineStoreProductsEdit,
+      GroupPermission.onlineStoreStorefrontEdit,
+      GroupPermission.onlineStoreSeo,
+    ],
+  },
   /** Scans or photos of the documents MiMSMS needs for a masked sender ID (PLAN 22.3): trade licence, NID or passport, BIN/TIN, signed form */
   masking_document: {
     folder: 'masking-documents',

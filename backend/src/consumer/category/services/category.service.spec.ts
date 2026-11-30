@@ -10,7 +10,17 @@ function setup() {
     update: jest.fn(),
     delete: jest.fn(),
   };
-  return { category, service: new CategoryService({ category } as any) };
+  // The delete runs in a transaction under the shop's store lock, after counting the published products that use it
+  const tx = {
+    category,
+    product: { count: jest.fn().mockResolvedValue(0) },
+    $executeRaw: jest.fn(),
+  };
+  const prisma = {
+    category,
+    $transaction: jest.fn((run: (client: typeof tx) => unknown) => run(tx)),
+  };
+  return { category, tx, service: new CategoryService(prisma as any) };
 }
 
 describe('CategoryService (unit)', () => {

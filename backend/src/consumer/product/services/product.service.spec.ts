@@ -19,6 +19,8 @@ function setup() {
     product: mk('count', 'create', 'findMany', 'findFirst', 'update', 'delete'),
     productVariant: mk('findMany'),
     tagOnProduct: mk('create', 'deleteMany'),
+    // No website row: the product is not published, so the website rules do not apply
+    productWeb: mk('findUnique'),
     $transaction: jest.fn(),
   };
   prisma.$transaction.mockImplementation((arg: unknown) =>

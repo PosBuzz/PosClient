@@ -855,9 +855,17 @@ export class ConsumerDataImportService {
         if (strategy === ConsumerImportDuplicateStrategy.UPDATE) {
           const previousName = target.name;
           const previousCode = target.code;
+          // A product on the target's website keeps its category when the source has none (INV-14W)
+          const keepCategory =
+            productData.category_id === null &&
+            (await tx.productWeb.count({
+              where: { product_id: target.id, is_published: true },
+            })) > 0;
           target = await tx.product.update({
             where: { id: target.id },
-            data: productData,
+            data: keepCategory
+              ? { ...productData, category_id: undefined }
+              : productData,
           });
           if (targetByName.get(previousName)?.id === target.id) {
             targetByName.delete(previousName);

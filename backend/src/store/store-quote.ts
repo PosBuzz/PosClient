@@ -34,7 +34,7 @@ export interface QuoteInputLine {
   productName: string;
   variantName: string;
   image: StoreImage | null;
-  unitPrice: number; // poisha, regular price
+  unitPrice: number; // poisha: the website price, else the regular price
   taxPercent: number;
   taxMethod: string;
   qty: number;
