@@ -267,6 +267,14 @@ export class ConfigService {
     return value.replace(/\/+$/, '');
   }
 
+  /** Base of short tracked campaign links, without a trailing slash */
+  get shortLinkBaseUrl(): string {
+    const value =
+      this.configService.get<string>('SHORT_LINK_BASE_URL') ||
+      'http://localhost:8000';
+    return value.replace(/\/+$/, '');
+  }
+
   /** The domain under which every shop's free store address lives (`<pos subdomain>.<this>`) */
   get storeBaseDomain(): string {
     return (

@@ -42,7 +42,7 @@ const joinPath = (...parts: unknown[]) => {
     .filter(Boolean);
   const path = segments.length ? '/' + segments.join('/') : '';
   // The public invoice page is served outside the API prefix (setGlobalPrefix exclude in app.setup.ts)
-  return segments[0] === 'i' ? path : '/api/v1' + path;
+  return segments[0] === 'i' || segments[0] === 'c' ? path : '/api/v1' + path;
 };
 
 /** Reads every controller handler and the metadata that decides who may call it (no HTTP). */

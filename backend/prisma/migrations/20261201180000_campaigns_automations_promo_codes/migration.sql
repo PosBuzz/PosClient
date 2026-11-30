@@ -58,6 +58,7 @@ CREATE TABLE "campaign_settings" (
     "automation_minute" INTEGER NOT NULL DEFAULT 600,
     "quiet_start_minute" INTEGER,
     "quiet_end_minute" INTEGER,
+    "last_scan_day" DATE,
     "updated_at" TIMESTAMP(3) NOT NULL,
 
     CONSTRAINT "campaign_settings_pkey" PRIMARY KEY ("consumer_id")

@@ -1,6 +1,8 @@
 import { DelayedError, Job, Processor, UnrecoverableError } from 'bullmq';
 import { EmailService } from '../email/email.service';
 import { EmailJobData, EmailSendError } from '../email/email.types';
+import { AutomationEngineService } from '../campaigns/automation-engine.service';
+import { CampaignRunnerService } from '../campaigns/campaign-runner.service';
 import { InvoiceDispatchService } from '../invoice/invoice-dispatch.service';
 import { OnlineOrderStockService } from '../consumer/sales/online-order-stock.service';
 import { OutboxRetentionService } from '../outbox/outbox-retention.service';
@@ -36,6 +38,8 @@ export const SMS_DAILY_STATS_JOB = 'sms.daily-stats';
 export const SMS_LOG_RETENTION_JOB = 'sms.log-retention';
 /** The scheduled job on `system.maintenance` that gives back the stock hold of web orders left PENDING too long (PLAN 27.9) */
 export const ONLINE_HOLD_EXPIRY_JOB = 'online.release-expired-holds';
+/** The scheduled job on `system.maintenance` that starts due campaigns, fires date-based automations and sends the automation messages whose delay has passed (PLAN 23, Step 7) */
+export const CAMPAIGN_TICK_JOB = 'campaigns.tick';
 /** The job on `dlr.poll` that settles delivery reports and sweeps stuck messages */
 export const DLR_POLL_JOB = 'dlr.poll';
 
@@ -71,6 +75,13 @@ export function buildProcessors(options: {
   invoices?: Pick<InvoiceDispatchService, 'onSaleCreated' | 'onSaleReturned'>;
   /** Releases the holds of PENDING online orders older than the shop's hold_expiry_hours */
   onlineHolds?: Pick<OnlineOrderStockService, 'releaseExpiredHolds'>;
+  /** Present with the SMS provider: `campaign.expand` sends a campaign run, and the tick job starts due runs */
+  campaigns?: Pick<CampaignRunnerService, 'processRun' | 'tick'>;
+  /** Present with the SMS provider: automation events, the daily scan and the delayed messages */
+  automations?: Pick<
+    AutomationEngineService,
+    'onEvent' | 'scanDueShops' | 'processDue'
+  >;
   /** Delivery reports, the hourly master-balance monitor, the nightly ledger check, the daily roll-up and log retention */
   smsOps?: SmsOperations;
 }): ProcessorMap {
@@ -81,6 +92,20 @@ export function buildProcessors(options: {
       }
       if (job.name === SMS_FREE_CREDIT_JOB && options.freeCredit) {
         return options.freeCredit.grantForAllShops(dhakaMonth(new Date()));
+      }
+      if (job.name === CAMPAIGN_TICK_JOB) {
+        // No SMS provider (or the no-op worker): nothing to start
+        if (!options.campaigns) return { skipped: true };
+        const now = new Date();
+        return {
+          campaigns: await options.campaigns.tick(now),
+          scan: options.automations
+            ? await options.automations.scanDueShops(now)
+            : null,
+          automations: options.automations
+            ? await options.automations.processDue(now)
+            : null,
+        };
       }
       if (options.onlineHolds && job.name === ONLINE_HOLD_EXPIRY_JOB) {
         return options.onlineHolds.releaseExpiredHolds();
@@ -126,26 +151,46 @@ export function buildProcessors(options: {
     };
   }
   const invoices = options.invoices;
-  if (invoices) {
-    // One queue carries every outbox event for now (OUTBOX_EVENT_QUEUE); this routes by event type. Step 7 adds the
-    // automation events next to the invoice ones. An event nobody handles yet finishes without doing anything.
+  const automations = options.automations;
+  if (invoices || automations) {
+    // One queue carries every outbox event for now (OUTBOX_EVENT_QUEUE); this routes by event type. The invoice and the
+    // shop's automations both listen to a sale; each is idempotent, so a retry after one failed repeats nothing. An event
+    // nobody handles yet finishes without doing anything.
     processors['automation.evaluate'] = async (job: Job) => {
       const data = job.data as OutboxJobData;
       const payload = data.payload;
-      if (data.event_type === 'sale.created') {
-        return invoices.onSaleCreated(
+      let result: unknown = { handled: false, event_type: data.event_type };
+      if (invoices && data.event_type === 'sale.created') {
+        result = await invoices.onSaleCreated(
           data.consumer_id,
           Number(payload.sale_id),
         );
-      }
-      if (data.event_type === 'sale.returned') {
+      } else if (invoices && data.event_type === 'sale.returned') {
         return invoices.onSaleReturned(
           data.consumer_id,
           Number(payload.sale_id),
           Number(payload.return_id),
         );
       }
-      return { handled: false, event_type: data.event_type };
+      if (automations) {
+        const queued = await automations.onEvent(
+          data.consumer_id,
+          data.event_type,
+          payload,
+        );
+        if (queued.queued > 0 && !invoices) result = queued;
+      }
+      return result;
+    };
+  }
+  if (options.campaigns) {
+    const runner = options.campaigns;
+    processors['campaign.expand'] = async (job: Job) => {
+      const data = job.data as { run_id?: number };
+      if (!Number.isInteger(data.run_id)) {
+        throw new UnrecoverableError('A campaign job needs a run_id.');
+      }
+      return runner.processRun(data.run_id as number);
     };
   }
   const sms = options.sms;

@@ -1,6 +1,9 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '../config/config.service';
 import { ConfigModule } from '../config/config.module';
+import { AutomationEngineService } from '../campaigns/automation-engine.service';
+import { CampaignRunnerService } from '../campaigns/campaign-runner.service';
+import { CampaignsCoreModule } from '../campaigns/campaigns-core.module';
 import { EmailModule } from '../email/email.module';
 import { EmailService } from '../email/email.service';
 import { InvoiceCoreModule } from '../invoice/invoice-core.module';
@@ -34,6 +37,7 @@ import { WorkerRuntimeService } from './worker-runtime.service';
     EmailModule,
     SmsCoreModule,
     InvoiceCoreModule,
+    CampaignsCoreModule,
   ],
   providers: [
     OnlineOrderStockService,
@@ -50,6 +54,8 @@ import { WorkerRuntimeService } from './worker-runtime.service';
         SmsLogService,
         InvoiceDispatchService,
         OnlineOrderStockService,
+        CampaignRunnerService,
+        AutomationEngineService,
       ],
       useFactory: (
         config: ConfigService,
@@ -62,6 +68,8 @@ import { WorkerRuntimeService } from './worker-runtime.service';
         log: SmsLogService,
         invoices: InvoiceDispatchService,
         onlineStock: OnlineOrderStockService,
+        campaigns: CampaignRunnerService,
+        automations: AutomationEngineService,
       ) =>
         buildProcessors({
           noop: config.workerNoopProcessors,
@@ -72,6 +80,8 @@ import { WorkerRuntimeService } from './worker-runtime.service';
           freeCredit: sms.isConfigured() ? freeCredit : undefined,
           invoices:
             sms.isConfigured() || email.isConfigured() ? invoices : undefined,
+          campaigns: sms.isConfigured() ? campaigns : undefined,
+          automations: sms.isConfigured() ? automations : undefined,
           smsOps: {
             delivery,
             monitor,

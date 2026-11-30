@@ -3384,14 +3384,16 @@ model Segment {
 
 /// A shop's campaign rules: how many days a click or code counts toward a sale, the hour automations run, quiet hours for promotional automations
 model CampaignSettings {
-  consumer_id        Int      @id
-  attribution_days   Int      @default(7)
+  consumer_id        Int       @id
+  attribution_days   Int       @default(7)
   /// Minutes after midnight, Dhaka: when the daily date-based automations (birthday, days since a purchase ...) run
-  automation_minute  Int      @default(600)
+  automation_minute  Int       @default(600)
   /// Promotional automation messages wait while the Dhaka time is inside this window (both null: no quiet hours)
   quiet_start_minute Int?
   quiet_end_minute   Int?
-  updated_at         DateTime @updatedAt
+  /// The Dhaka day the daily date-based automations last ran for this shop; they run once a day, after `automation_minute`
+  last_scan_day      DateTime? @db.Date
+  updated_at         DateTime  @updatedAt
 
   consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
 

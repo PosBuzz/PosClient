@@ -27,6 +27,7 @@ import {
   heartbeatKey,
 } from './heartbeat';
 import {
+  CAMPAIGN_TICK_JOB,
   DLR_POLL_JOB,
   ONLINE_HOLD_EXPIRY_JOB,
   OUTBOX_RETENTION_JOB,
@@ -63,6 +64,11 @@ export const ONLINE_HOLD_EXPIRY_SCHEDULE = {
   id: 'online-hold-expiry',
   pattern: '*/10 * * * *',
   tz: 'Asia/Dhaka',
+} as const;
+/** Campaigns and automations are looked at every minute (PLAN 23, Step 7): due runs start, delayed messages go out */
+export const CAMPAIGN_TICK_SCHEDULE = {
+  id: 'campaigns-tick',
+  everyMs: 60_000,
 } as const;
 export const DLR_POLL_SCHEDULE = { id: 'dlr-poll', everyMs: 60_000 } as const;
 export const SMS_MAINTENANCE_SCHEDULES = [
@@ -165,6 +171,15 @@ export class WorkerRuntimeService
       },
       { name: ONLINE_HOLD_EXPIRY_JOB, data: {} },
     );
+    if (this.processors['campaign.expand']) {
+      await this.queues
+        .getQueue('system.maintenance')
+        .upsertJobScheduler(
+          CAMPAIGN_TICK_SCHEDULE.id,
+          { every: CAMPAIGN_TICK_SCHEDULE.everyMs },
+          { name: CAMPAIGN_TICK_JOB, data: {} },
+        );
+    }
     if (this.processors['dlr.poll']) {
       await this.queues
         .getQueue('dlr.poll')

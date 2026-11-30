@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AdminModule } from './admin/admin.module';
 import { AiServicesModule } from './ai-services/ai-services.module';
+import { CampaignsModule } from './campaigns/campaigns.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
@@ -25,6 +26,7 @@ import { QueueModule } from './queue/queue.module';
     EmailModule,
     SmsModule,
     InvoiceModule,
+    CampaignsModule,
     StoreModule,
     FeaturesModule,
     AdminModule,

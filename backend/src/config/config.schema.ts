@@ -125,6 +125,11 @@ export const configValidationSchema = Joi.object({
   INVOICE_BASE_URL: Joi.string()
     .uri({ scheme: ['http', 'https'] })
     .default('http://localhost:8000'),
+  // Where short tracked links live (PLAN 23.4, Step 7): campaign links are `<SHORT_LINK_BASE_URL>/c/<token>`. No trailing slash.
+  // The API serves them itself today; a short domain (PLAN Q12) changes only this value.
+  SHORT_LINK_BASE_URL: Joi.string()
+    .uri({ scheme: ['http', 'https'] })
+    .default('http://localhost:8000'),
   // Calls per second to the SMS provider across every worker (MiMSMS's real limit is undocumented: set it from what they
   // tell us). 0 turns the limiter off.
   SMS_PROVIDER_RATE_PER_SECOND: Joi.number()
