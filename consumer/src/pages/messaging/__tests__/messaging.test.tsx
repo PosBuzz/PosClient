@@ -26,6 +26,7 @@ const balance = (over = {}) => ({
   low: false,
   ...over,
 });
+const last = <T,>(items: T[]) => items[items.length - 1];
 const get = (path: string, body: unknown) =>
   server.use(http.get(`${API}${path}`, () => ok(body as never)));
 const message = (over = {}) => ({
@@ -55,8 +56,32 @@ describe("Messaging screens", () => {
     const errors = vi.spyOn(console, "error");
     get(endpoints.smsBalance, balance());
     get(endpoints.smsStats, [
-      { day: "2026-11-02", route: "NONMASKED_PROMOTIONAL", messages: 3, segments: 3, chargedPoisha: 225, sent: 3, delivered: 2, undelivered: 1, failed: 0, noBalance: 0, heldByRules: 0 },
-      { day: "2026-11-03", route: "NONMASKED_PROMOTIONAL", messages: 2, segments: 2, chargedPoisha: 150, sent: 2, delivered: 2, undelivered: 0, failed: 0, noBalance: 0, heldByRules: 0 },
+      {
+        day: "2026-11-02",
+        route: "NONMASKED_PROMOTIONAL",
+        messages: 3,
+        segments: 3,
+        chargedPoisha: 225,
+        sent: 3,
+        delivered: 2,
+        undelivered: 1,
+        failed: 0,
+        noBalance: 0,
+        heldByRules: 0,
+      },
+      {
+        day: "2026-11-03",
+        route: "NONMASKED_PROMOTIONAL",
+        messages: 2,
+        segments: 2,
+        chargedPoisha: 150,
+        sent: 2,
+        delivered: 2,
+        undelivered: 0,
+        failed: 0,
+        noBalance: 0,
+        heldByRules: 0,
+      },
     ]);
     get(endpoints.smsPrices, [
       {
@@ -207,13 +232,13 @@ describe("Messaging screens", () => {
     expect(
       await screen.findByText(/Cost: ৳1.20 \(1 part × ৳1.20\)/),
     ).toBeInTheDocument();
-    expect(quote.calls.at(-1)!.body).toMatchObject({
+    expect(last(quote.calls).body).toMatchObject({
       body: "আপনি",
       masked: false,
     });
     await user.click(screen.getByRole("combobox", { name: "Send from" }));
     await user.click(await screen.findByText("MyShop (brand name)"));
-    await waitFor(() => expect(quote.calls.at(-1)!.body.masked).toBe(true));
+    await waitFor(() => expect(last(quote.calls).body.masked).toBe(true));
     await user.click(screen.getByRole("button", { name: "Send" }));
     expect(await screen.findByText(/Message queued/)).toBeInTheDocument();
     expect(send.calls).toHaveLength(1);
@@ -333,8 +358,8 @@ describe("Messaging screens", () => {
       http.get(`${API}${endpoints.smsMessages}`, ({ request }) => {
         const q = new URL(request.url).searchParams;
         seen.push(q.toString());
-        if (q.get("before"))
-          {return ok({
+        if (q.get("before")) {
+          return ok({
             messages: [
               message({
                 id: "0",
@@ -345,9 +370,10 @@ describe("Messaging screens", () => {
               }),
             ],
             nextBefore: null,
-          });}
-        if (q.get("to") === "01712")
-          {return ok({
+          });
+        }
+        if (q.get("to") === "01712") {
+          return ok({
             messages: [
               message({
                 id: "9",
@@ -358,7 +384,8 @@ describe("Messaging screens", () => {
               }),
             ],
             nextBefore: null,
-          });}
+          });
+        }
         return ok({
           messages: [
             message({
@@ -386,7 +413,7 @@ describe("Messaging screens", () => {
       expect(seen.some((s) => s.includes("status=BLOCKED"))).toBe(true),
     );
     await user.clear(screen.getByLabelText("Search by number"));
-    await waitFor(() => expect(seen.at(-1)).not.toContain("to="));
+    await waitFor(() => expect(last(seen)).not.toContain("to="));
   });
 
   it("[CO-SMS-041] the log filters by delivery, type and dates, shows an empty state and a load error", async () => {
@@ -407,11 +434,11 @@ describe("Messaging screens", () => {
     await user.type(screen.getByLabelText("From date"), "2026-11-01");
     await user.type(screen.getByLabelText("Until date"), "2026-11-30");
     await waitFor(() => {
-      const last = seen.at(-1)!;
-      expect(last).toContain("delivery=UNKNOWN");
-      expect(last).toContain("type=P");
-      expect(last).toContain("from=2026-11-01");
-      expect(last).toContain("until=2026-11-30");
+      const latest = last(seen);
+      expect(latest).toContain("delivery=UNKNOWN");
+      expect(latest).toContain("type=P");
+      expect(latest).toContain("from=2026-11-01");
+      expect(latest).toContain("until=2026-11-30");
     });
   });
 

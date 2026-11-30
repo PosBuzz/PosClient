@@ -39,7 +39,9 @@ export default function MessagingCredit() {
     staleTime: queryStaleTimeMap[queryKeys.smsPrices],
   });
   // This month so far, by Dhaka day (UTC+6), whatever the browser's time zone
-  const today = new Date(Date.now() + 6 * 3600 * 1000).toISOString().slice(0, 10);
+  const today = new Date(Date.now() + 6 * 3600 * 1000)
+    .toISOString()
+    .slice(0, 10);
   const usage = useQuery({
     queryKey: [queryKeys.smsStats, today.slice(0, 7)],
     queryFn: () => smsApi.stats(`${today.slice(0, 7)}-01`, today),
@@ -47,7 +49,10 @@ export default function MessagingCredit() {
   });
   const usageByRoute = Object.values(
     (usage.data ?? []).reduce<
-      Record<string, { route: SmsRoute; messages: number; chargedPoisha: number }>
+      Record<
+        string,
+        { route: SmsRoute; messages: number; chargedPoisha: number }
+      >
     >((acc, row) => {
       const entry = (acc[row.route] ??= {
         route: row.route,
