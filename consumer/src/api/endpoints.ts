@@ -56,8 +56,7 @@ export const endpoints = {
   storeMedia: "/consumer/store/media",
   storeSite: "/consumer/store/site",
   storeVersions: "/consumer/store/versions",
-  storeRestoreVersion: (id: number) =>
-    `/consumer/store/versions/${id}/restore`,
+  storeRestoreVersion: (id: number) => `/consumer/store/versions/${id}/restore`,
   operationalCosts: "/consumer/operational-costs",
   operationalCost: (id: number) => `/consumer/operational-costs/${id}`,
   businessReportPdf: "/consumer/sales/reports/business/pdf",

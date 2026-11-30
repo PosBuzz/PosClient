@@ -65,6 +65,15 @@ const DailyTargetReport = lazy(() => import("./pages/daily-target"));
 const BusinessReport = lazy(() => import("./pages/eod"));
 const OperationalCosts = lazy(() => import("./pages/operational-costs"));
 const Support = lazy(() => import("./pages/support"));
+const OnlineStoreProducts = lazy(() => import("./pages/online-store/products"));
+const OnlineStoreProduct = lazy(() => import("./pages/online-store/product"));
+const OnlineStoreCollections = lazy(
+  () => import("./pages/online-store/collections"),
+);
+const OnlineStoreStorefront = lazy(
+  () => import("./pages/online-store/storefront"),
+);
+const OnlineStoreSettings = lazy(() => import("./pages/online-store/settings"));
 const MessagingCredit = lazy(() => import("./pages/messaging"));
 const MessagingSend = lazy(() => import("./pages/messaging/send"));
 const MessagingLog = lazy(() => import("./pages/messaging/log"));
@@ -149,6 +158,56 @@ export const routes = [
         element: (
           <RequirePermission permission={Permissions.companyProfile}>
             <Profile />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "online-store/products",
+        element: (
+          <RequirePermission permission={Permissions.online_store_view}>
+            <RequireFeature feature={PlanFeatures.onlineStore}>
+              <OnlineStoreProducts />
+            </RequireFeature>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "online-store/products/:id",
+        element: (
+          <RequirePermission permission={Permissions.online_store_view}>
+            <RequireFeature feature={PlanFeatures.onlineStore}>
+              <OnlineStoreProduct />
+            </RequireFeature>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "online-store/collections",
+        element: (
+          <RequirePermission permission={Permissions.online_store_view}>
+            <RequireFeature feature={PlanFeatures.onlineStore}>
+              <OnlineStoreCollections />
+            </RequireFeature>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "online-store/storefront",
+        element: (
+          <RequirePermission permission={Permissions.online_store_view}>
+            <RequireFeature feature={PlanFeatures.onlineStore}>
+              <OnlineStoreStorefront />
+            </RequireFeature>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "online-store/settings",
+        element: (
+          <RequirePermission permission={Permissions.online_store_view}>
+            <RequireFeature feature={PlanFeatures.onlineStore}>
+              <OnlineStoreSettings />
+            </RequireFeature>
           </RequirePermission>
         ),
       },
