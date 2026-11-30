@@ -1,9 +1,18 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { ConfigService } from '../config/config.service';
 import { PromotionsService } from '../consumer/promotions/services/promotions.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { normalizeBdMobile } from '../sms/sms-phone';
 import { toStoreImage } from './store-image';
-import { LiveShop } from './store-catalog.service';
+import {
+  LiveShop,
+  publishedProduct,
+  StoreCatalogService,
+} from './store-catalog.service';
 import {
   buildQuote,
   DeliveryArea,
@@ -40,7 +49,14 @@ export class StoreQuoteService {
     private readonly prisma: PrismaService,
     private readonly promotions: PromotionsService,
     private readonly config: ConfigService,
+    private readonly catalog: StoreCatalogService,
   ) {}
+
+  /** `POST /public/store/quote`: the cart of a visitor of the signed host, priced by the server */
+  async quote(host: string, input: QuoteRequestInput) {
+    const shop = await this.catalog.liveShop(host);
+    return quoteResponse(await this.price(shop, input));
+  }
 
   /** Prices the cart and returns the working figures (poisha) the order flow needs as well */
   async price(shop: LiveShop, input: QuoteRequestInput): Promise<QuoteResult> {
@@ -48,12 +64,12 @@ export class StoreQuoteService {
     const variants = await this.prisma.productVariant.findMany({
       where: {
         id: { in: merged.map((line) => line.variant_id) },
-        product: {
-          consumer_id: shop.consumerId,
-          web: { is_published: true },
-        },
+        product: publishedProduct(shop.consumerId),
       },
-      include: {
+      select: {
+        id: true,
+        name: true,
+        regular_price: true,
         product: {
           select: {
             id: true,
@@ -62,6 +78,10 @@ export class StoreQuoteService {
             tax_method: true,
             web: { select: { slug: true } },
             web_images: {
+              where: {
+                consumer_id: shop.consumerId,
+                media: { consumer_id: shop.consumerId },
+              },
               orderBy: [{ position: 'asc' }, { id: 'asc' }],
               include: { media: true },
             },
@@ -90,7 +110,10 @@ export class StoreQuoteService {
         productName: variant.product.name,
         variantName: variant.name,
         image: picture
-          ? toStoreImage(picture.media, this.config.cloudinaryCloudName)
+          ? {
+              ...toStoreImage(picture.media, this.config.cloudinaryCloudName),
+              alt: picture.alt ?? picture.media.alt,
+            }
           : null,
         unitPrice: toPoisha(variant.regular_price),
         taxPercent: variant.product.tax,
@@ -106,7 +129,7 @@ export class StoreQuoteService {
     return buildQuote({ lines, area, delivery, promo, promoMessages });
   }
 
-  async deliveryRules(consumerId: number): Promise<DeliveryRules> {
+  private async deliveryRules(consumerId: number): Promise<DeliveryRules> {
     const row = await this.prisma.storeDeliverySetting.findUniqueOrThrow({
       where: { consumer_id: consumerId },
     });
@@ -134,12 +157,7 @@ export class StoreQuoteService {
     if (lines.some((line) => line.qty > line.sellable)) {
       return { promo: null, promoMessages };
     }
-    const customer = input.phone
-      ? await this.prisma.customer.findFirst({
-          where: { consumer_id: shop.consumerId, phone: input.phone },
-          select: { id: true },
-        })
-      : null;
+    const customer = await this.customerByPhone(shop.consumerId, input.phone);
     const cart = lines.map((line) => ({
       variant_id: line.variantId,
       quantity: line.qty,
@@ -175,14 +193,26 @@ export class StoreQuoteService {
           };
         }
       } catch (error) {
+        // Not eligible (400), or removed by staff while we were looking (404): the cart simply has no such offer
+        if (error instanceof NotFoundException) continue;
         if (!(error instanceof BadRequestException)) throw error;
         const minPurchase =
           promotion.min_purchase === null
             ? null
             : toPoisha(promotion.min_purchase);
-        if (minPurchase !== null && subtotal < minPurchase) {
-          const gap = minPurchase - subtotal;
-          if (!nudge || gap < nudge.gap) nudge = { gap, name: promotion.name };
+        if (minPurchase === null || subtotal >= minPurchase) continue;
+        const gap = minPurchase - subtotal;
+        if (
+          (!nudge || gap < nudge.gap) &&
+          (await this.wouldApply(
+            shop,
+            promotion.id,
+            customer?.id,
+            cart,
+            gap / 100,
+          ))
+        ) {
+          nudge = { gap, name: promotion.name };
         }
       }
     }
@@ -193,6 +223,55 @@ export class StoreQuoteService {
       });
     }
     return { promo: best, promoMessages };
+  }
+
+  /**
+   * Whether spending `gap` taka more would really unlock the offer. The engine is asked again with the missing amount as an
+   * extra line that matches no product, so an offer that also needs a product the cart lacks is never advertised.
+   */
+  private async wouldApply(
+    shop: LiveShop,
+    promotionId: number,
+    customerId: number | undefined,
+    cart: Parameters<PromotionsService['assertAndCalculateDiscount']>[4],
+    gap: number,
+  ): Promise<boolean> {
+    try {
+      await this.promotions.assertAndCalculateDiscount(
+        promotionId,
+        shop.consumerId,
+        shop.branchId,
+        customerId,
+        [
+          ...cart,
+          { variant_id: 0, quantity: 1, unit_price: gap, line_total: gap },
+        ],
+      );
+      return true;
+    } catch (error) {
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException
+      ) {
+        return false;
+      }
+      throw error;
+    }
+  }
+
+  /** The shop's customer with this Bangladeshi mobile, in any of the ways staff may have typed it with the country code */
+  private async customerByPhone(consumerId: number, phone?: string) {
+    const international = phone ? normalizeBdMobile(phone) : null;
+    if (!international) return null;
+    const national = international.slice(2);
+    return this.prisma.customer.findFirst({
+      where: {
+        consumer_id: consumerId,
+        phone: { in: [national, international, `+${international}`] },
+      },
+      orderBy: { id: 'asc' },
+      select: { id: true },
+    });
   }
 }
 

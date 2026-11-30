@@ -1078,6 +1078,7 @@ describe('online store foundation (real Postgres)', () => {
       id: version.id,
       published_at: version.published_at!.toISOString(),
       data: version.data,
+      media: {},
     });
     // the query may carry a port or upper case; it is the signed host that counts
     const sloppy = await getPublic(

@@ -154,6 +154,7 @@ export function buildQuote(input: {
   promoMessages?: QuoteMessage[];
 }): QuoteResult {
   const messages: QuoteMessage[] = [];
+  let addedTax = 0;
   const lines: QuotedLine[] = input.lines.map((line) => {
     const calc = calculateTaxAndTotal(
       line.unitPrice / 100,
@@ -161,7 +162,10 @@ export function buildQuote(input: {
       line.taxPercent,
       line.taxMethod,
     );
-    const maxQty = Math.min(line.sellable, MAX_PER_ORDER);
+    const lineTotal = toPoisha(calc.line_total);
+    // Tax added on top of the shown price (an inclusive product's line total is just price times quantity)
+    addedTax += lineTotal - line.unitPrice * line.qty;
+    const maxQty = Math.max(0, Math.min(line.sellable, MAX_PER_ORDER));
     const available = line.qty <= maxQty;
     if (!available) {
       if (line.sellable <= 0) {
@@ -193,7 +197,7 @@ export function buildQuote(input: {
       image: line.image,
       unitPrice: line.unitPrice,
       qty: line.qty,
-      lineTotal: toPoisha(calc.line_total),
+      lineTotal,
       tax: toPoisha(calc.tax_amount),
       discount: 0,
       available,
@@ -231,6 +235,12 @@ export function buildQuote(input: {
     });
   }
   for (const message of input.promoMessages ?? []) messages.push(message);
+  if (addedTax > 0) {
+    messages.push({
+      kind: 'info',
+      text: `Item totals include ${takaText(addedTax)} tax.`,
+    });
+  }
 
   const afterDiscount = subtotal - discount;
   const { fee, free } = deliveryFee(afterDiscount, input.area, input.delivery);

@@ -39,6 +39,24 @@ export const PUBLIC_ROUTES: Record<string, string> = {
     'the same invoice as JSON for the storefront (same token rules, 60 requests a minute per IP)',
   'POST /api/v1/public/portfolio/leads':
     'marketing site contact form (ThrottlerGuard)',
+  'GET /api/v1/public/store/config':
+    'storefront server only: the HMAC-signed host headers are the credential (StoreSignatureGuard, D-088)',
+  'GET /api/v1/public/store/resolve':
+    'storefront server only: the HMAC-signed host headers are the credential (StoreSignatureGuard, D-088)',
+  'GET /api/v1/public/store/categories':
+    'web catalogue: signed host, published products only, rate limited per shop (D-090)',
+  'GET /api/v1/public/store/products':
+    'web catalogue: signed host, published products only, rate limited per shop (D-090)',
+  'GET /api/v1/public/store/products/:slug':
+    'web catalogue: signed host, published products only, rate limited per shop (D-090)',
+  'GET /api/v1/public/store/sitemap-data':
+    'web catalogue: signed host, published products only, rate limited per shop (D-090)',
+  'GET /api/v1/public/store/slug-redirects/:entity/:slug':
+    'web catalogue: signed host, published products only, rate limited per shop (D-090)',
+  'GET /api/v1/public/store/tags':
+    'web catalogue: signed host, published products only, rate limited per shop (D-090)',
+  'POST /api/v1/public/store/quote':
+    'web cart pricing: signed host, server prices only, rate limited per visitor and per shop (D-090)',
 };
 
 // Client/admin-guarded routes that intentionally need no specific permission.

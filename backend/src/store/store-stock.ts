@@ -47,28 +47,28 @@ export function stockInfo(
   };
 }
 
-/** A product is in stock when any variant is, and "few left" only when no variant has plenty */
+/**
+ * A product is in stock when any variant is, and "few left" only when no variant has plenty. `max_per_order` is that of
+ * the best-stocked variant, because a cart line is always one variant.
+ */
 export function combineStock(infos: StockInfo[]): StockInfo {
-  if (infos.some((info) => info.status === 'IN_STOCK')) {
-    return infos.find((info) => info.status === 'IN_STOCK')!;
+  const plenty = infos.filter((info) => info.status === 'IN_STOCK');
+  if (plenty.length) {
+    return plenty.reduce((a, b) => (b.max_per_order > a.max_per_order ? b : a));
   }
   const few = infos.filter((info) => info.status === 'FEW_LEFT');
   if (few.length) {
-    return few.reduce((a, b) => ((b.left ?? 0) > (a.left ?? 0) ? b : a));
+    return few.reduce((a, b) => (b.left! > a.left! ? b : a));
   }
   return stockInfo(0, 0);
 }
-
-type Db =
-  | Prisma.TransactionClient
-  | { inventoryBatch: Prisma.TransactionClient['inventoryBatch'] };
 
 /**
  * Sellable units per variant in one branch (the shop's Online branch): quantity minus reserved, expired batches left out.
  * A variant with no batch is simply absent from the map (0 units).
  */
 export async function sellableByVariant(
-  db: Db,
+  db: Pick<Prisma.TransactionClient, 'inventoryBatch'>,
   branchId: number,
   variantIds: number[],
   now: Date = new Date(),

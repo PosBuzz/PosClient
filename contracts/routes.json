@@ -4070,6 +4070,76 @@
     ]
   },
   {
+    "method": "PUT",
+    "path": "/api/v1/consumer/store/online-branch",
+    "controller": "StoreController",
+    "handler": "chooseOnlineBranch",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.settings"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/store/publish",
+    "controller": "StoreController",
+    "handler": "publish",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.publish"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/store/settings",
+    "controller": "StoreController",
+    "handler": "getSettings",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.view"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/consumer/store/settings",
+    "controller": "StoreController",
+    "handler": "updateSettings",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.settings"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/store/unpublish",
+    "controller": "StoreController",
+    "handler": "unpublish",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.publish"
+    ]
+  },
+  {
     "method": "GET",
     "path": "/api/v1/consumer/support/tickets",
     "controller": "SupportController",
@@ -4613,6 +4683,105 @@
     "controller": "PublicPortfolioController",
     "handler": "testimonials",
     "guards": [],
+    "permissions": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/public/store/categories",
+    "controller": "StoreCatalogController",
+    "handler": "categories",
+    "guards": [
+      "StoreSignatureGuard",
+      "StoreRateLimitGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/public/store/config",
+    "controller": "StorePublicController",
+    "handler": "config",
+    "guards": [
+      "StoreSignatureGuard",
+      "StoreRateLimitGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/public/store/products",
+    "controller": "StoreCatalogController",
+    "handler": "products",
+    "guards": [
+      "StoreSignatureGuard",
+      "StoreRateLimitGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/public/store/products/:slug",
+    "controller": "StoreCatalogController",
+    "handler": "product",
+    "guards": [
+      "StoreSignatureGuard",
+      "StoreRateLimitGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/public/store/quote",
+    "controller": "StoreCatalogController",
+    "handler": "quote",
+    "guards": [
+      "StoreSignatureGuard",
+      "StoreRateLimitGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/public/store/resolve",
+    "controller": "StorePublicController",
+    "handler": "resolve",
+    "guards": [
+      "StoreSignatureGuard",
+      "StoreRateLimitGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/public/store/sitemap-data",
+    "controller": "StoreCatalogController",
+    "handler": "sitemap",
+    "guards": [
+      "StoreSignatureGuard",
+      "StoreRateLimitGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/public/store/slug-redirects/:entity/:slug",
+    "controller": "StoreCatalogController",
+    "handler": "redirect",
+    "guards": [
+      "StoreSignatureGuard",
+      "StoreRateLimitGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/public/store/tags",
+    "controller": "StoreCatalogController",
+    "handler": "tags",
+    "guards": [
+      "StoreSignatureGuard",
+      "StoreRateLimitGuard"
+    ],
     "permissions": []
   },
   {
