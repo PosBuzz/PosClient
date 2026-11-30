@@ -1,0 +1,341 @@
+{
+  "resolve": {
+    "status": 200,
+    "body": {
+      "shop_id": 1,
+      "host": "contract-shop.localhost",
+      "primary_host": "contract-shop.localhost",
+      "is_primary_host": true,
+      "status": "LIVE",
+      "currency": "BDT",
+      "published_version": {
+        "id": 2,
+        "published_at": "2026-01-01T00:00:00.000Z",
+        "data": {
+          "chat": {
+            "whatsapp": "+8801700000000",
+            "messenger_page": ""
+          },
+          "home": {
+            "sections": [
+              {
+                "id": "hero",
+                "type": "hero",
+                "enabled": true,
+                "settings": {
+                  "title": "Hello",
+                  "media_id": 1
+                }
+              }
+            ]
+          },
+          "menu": [
+            {
+              "href": "/products",
+              "label": "Shop"
+            }
+          ],
+          "site": {
+            "name": "Contract Shop",
+            "tagline": "For both sides"
+          },
+          "schema_version": 1
+        },
+        "media": {
+          "1": {
+            "id": 1,
+            "alt": "contract/hero",
+            "width": 800,
+            "height": 1000,
+            "url": "https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,c_limit,w_1200/contract/hero",
+            "url_template": "https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,c_limit,w_{w}/contract/hero"
+          }
+        }
+      }
+    }
+  },
+  "config": {
+    "status": 200,
+    "body": {
+      "shop_name": "Contract Shop",
+      "logo": null,
+      "status": "LIVE",
+      "currency": "BDT",
+      "delivery": {
+        "inside_dhaka": 80,
+        "outside_dhaka": 130,
+        "free_over": 3000,
+        "free_over_scope": "ALL",
+        "few_left_threshold": 5
+      },
+      "payment_methods": [
+        {
+          "method": "COD",
+          "instructions": null
+        }
+      ]
+    }
+  },
+  "categories": {
+    "status": 200,
+    "body": [
+      {
+        "id": 1,
+        "slug": "panjabi",
+        "name": "Panjabi",
+        "cover": null,
+        "product_count": 1,
+        "position": 0
+      }
+    ]
+  },
+  "tags": {
+    "status": 200,
+    "body": [
+      {
+        "id": 1,
+        "slug": "eid",
+        "name": "Eid",
+        "cover": null,
+        "product_count": 1,
+        "position": 0
+      }
+    ]
+  },
+  "products": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "id": 1,
+          "slug": "cotton-panjabi",
+          "name": "Cotton Panjabi",
+          "category": {
+            "slug": "panjabi",
+            "name": "Panjabi"
+          },
+          "price_from": "1250.00",
+          "price_to": "1350.00",
+          "image": {
+            "id": 2,
+            "alt": "contract/panjabi",
+            "width": 800,
+            "height": 1000,
+            "url": "https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,c_limit,w_1200/contract/panjabi",
+            "url_template": "https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,c_limit,w_{w}/contract/panjabi"
+          },
+          "stock": {
+            "status": "IN_STOCK",
+            "label": "In stock",
+            "left": null,
+            "max_per_order": 20
+          },
+          "has_variants": true
+        }
+      ],
+      "next_cursor": null
+    }
+  },
+  "product": {
+    "status": 200,
+    "body": {
+      "id": 1,
+      "slug": "cotton-panjabi",
+      "name": "Cotton Panjabi",
+      "category": {
+        "slug": "panjabi",
+        "name": "Panjabi"
+      },
+      "price_from": "1250.00",
+      "price_to": "1350.00",
+      "image": {
+        "id": 2,
+        "alt": "contract/panjabi",
+        "width": 800,
+        "height": 1000,
+        "url": "https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,c_limit,w_1200/contract/panjabi",
+        "url_template": "https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,c_limit,w_{w}/contract/panjabi"
+      },
+      "stock": {
+        "status": "IN_STOCK",
+        "label": "In stock",
+        "left": null,
+        "max_per_order": 20
+      },
+      "has_variants": true,
+      "description": "Soft cotton.",
+      "seo": {
+        "title": "Cotton Panjabi",
+        "description": "Soft cotton."
+      },
+      "images": [
+        {
+          "id": 2,
+          "alt": "contract/panjabi",
+          "width": 800,
+          "height": 1000,
+          "url": "https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,c_limit,w_1200/contract/panjabi",
+          "url_template": "https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,c_limit,w_{w}/contract/panjabi",
+          "position": 0,
+          "variant_id": null
+        }
+      ],
+      "variants": [
+        {
+          "id": 1,
+          "name": "M",
+          "sku": "CP-M",
+          "price": "1250.00",
+          "stock": {
+            "status": "IN_STOCK",
+            "label": "In stock",
+            "left": null,
+            "max_per_order": 20
+          },
+          "image": null
+        },
+        {
+          "id": 2,
+          "name": "L",
+          "sku": "CP-L",
+          "price": "1350.00",
+          "stock": {
+            "status": "FEW_LEFT",
+            "label": "Only 2 left",
+            "left": 2,
+            "max_per_order": 2
+          },
+          "image": null
+        }
+      ],
+      "size_chart": {
+        "cols": [
+          "Size"
+        ],
+        "rows": [
+          [
+            "M"
+          ]
+        ]
+      },
+      "ask_for_size": false,
+      "tags": [
+        {
+          "slug": "eid",
+          "name": "Eid"
+        }
+      ],
+      "goes_well_with": [],
+      "updated_at": "2026-01-01T00:00:00.000Z"
+    }
+  },
+  "productMissing": {
+    "status": 404,
+    "body": {
+      "message": "Product not found.",
+      "error": "Not Found",
+      "statusCode": 404
+    }
+  },
+  "slugRedirect": {
+    "status": 200,
+    "body": {
+      "to_slug": "cotton-panjabi"
+    }
+  },
+  "sitemap": {
+    "status": 200,
+    "body": {
+      "products": [
+        {
+          "slug": "cotton-panjabi",
+          "updated_at": "2026-01-01T00:00:00.000Z"
+        }
+      ],
+      "categories": [
+        {
+          "slug": "panjabi",
+          "updated_at": "2026-01-01T00:00:00.000Z"
+        }
+      ],
+      "tags": [
+        {
+          "slug": "eid",
+          "updated_at": "2026-01-01T00:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "quote": {
+    "status": 200,
+    "body": {
+      "lines": [
+        {
+          "variant_id": 1,
+          "product_slug": "cotton-panjabi",
+          "product_name": "Cotton Panjabi",
+          "variant_name": "M",
+          "image": {
+            "id": 2,
+            "alt": "contract/panjabi",
+            "width": 800,
+            "height": 1000,
+            "url": "https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,c_limit,w_1200/contract/panjabi",
+            "url_template": "https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,c_limit,w_{w}/contract/panjabi"
+          },
+          "unit_price": "1250.00",
+          "qty": 1,
+          "line_total": "1312.50",
+          "available": true,
+          "max_qty": 20
+        },
+        {
+          "variant_id": 2,
+          "product_slug": "cotton-panjabi",
+          "product_name": "Cotton Panjabi",
+          "variant_name": "L",
+          "image": {
+            "id": 2,
+            "alt": "contract/panjabi",
+            "width": 800,
+            "height": 1000,
+            "url": "https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,c_limit,w_1200/contract/panjabi",
+            "url_template": "https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,c_limit,w_{w}/contract/panjabi"
+          },
+          "unit_price": "1350.00",
+          "qty": 3,
+          "line_total": "4252.50",
+          "available": false,
+          "max_qty": 2
+        }
+      ],
+      "subtotal": "5565.00",
+      "discount": "0.00",
+      "discount_label": null,
+      "delivery": "0.00",
+      "delivery_free": true,
+      "total": "5565.00",
+      "currency": "BDT",
+      "can_order": false,
+      "messages": [
+        {
+          "kind": "error",
+          "text": "Only 2 left of Cotton Panjabi (L).",
+          "variant_id": 2
+        },
+        {
+          "kind": "info",
+          "text": "Item totals include ৳265 tax."
+        }
+      ]
+    }
+  },
+  "quoteRefused": {
+    "status": 400,
+    "body": {
+      "message": "One of the items is no longer available.",
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  }
+}

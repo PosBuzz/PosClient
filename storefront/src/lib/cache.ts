@@ -8,7 +8,7 @@ export class TtlCache {
 
   constructor(
     private readonly maxEntries = 500,
-    private readonly now: () => number = Date.now,
+    private readonly now: () => number = () => Date.now(),
   ) {}
 
   get<T>(key: string, ttlMs: number, load: () => Promise<T>): Promise<T> {
