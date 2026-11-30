@@ -320,9 +320,11 @@ export class ConsumerDataImportService {
         where: { id: targetId },
         select: { max_branch: true },
       });
-      if (targetBranches.length + newCount > targetConsumer.max_branch) {
+      // The Online Store's branch is free (it never counts against the limit)
+      const countedBranches = targetBranches.filter((row) => !row.is_online);
+      if (countedBranches.length + newCount > targetConsumer.max_branch) {
         throw new BadRequestException(
-          `Branch limit exceeded: destination allows ${targetConsumer.max_branch}, has ${targetBranches.length}, and this import needs ${newCount} more`,
+          `Branch limit exceeded: destination allows ${targetConsumer.max_branch}, has ${countedBranches.length}, and this import needs ${newCount} more`,
         );
       }
 

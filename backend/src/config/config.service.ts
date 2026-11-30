@@ -267,6 +267,18 @@ export class ConfigService {
     return value.replace(/\/+$/, '');
   }
 
+  /** The domain under which every shop's free store address lives (`<pos subdomain>.<this>`) */
+  get storeBaseDomain(): string {
+    return (
+      this.configService.get<string>('STORE_BASE_DOMAIN') || 'localhost'
+    ).toLowerCase();
+  }
+
+  /** Shared with the storefront, which signs every call (PLAN 4.4). Empty = every signed check fails. */
+  get storeInternalSecret(): string {
+    return this.configService.get<string>('STORE_INTERNAL_SECRET') ?? '';
+  }
+
   get smsDefaultSenderId(): string {
     return this.configService.get<string>('SMS_DEFAULT_SENDER_ID') || 'PosBuzz';
   }

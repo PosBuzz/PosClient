@@ -299,7 +299,7 @@
     "service": "BranchService",
     "method": "create",
     "file": "src/consumer/branch/services/branch.service.ts",
-    "line": 19,
+    "line": 22,
     "throws": 3,
     "consumerId": true
   },
@@ -307,7 +307,7 @@
     "service": "BranchService",
     "method": "findAll",
     "file": "src/consumer/branch/services/branch.service.ts",
-    "line": 151,
+    "line": 154,
     "throws": 0,
     "consumerId": true
   },
@@ -315,7 +315,7 @@
     "service": "BranchService",
     "method": "findOne",
     "file": "src/consumer/branch/services/branch.service.ts",
-    "line": 177,
+    "line": 180,
     "throws": 2,
     "consumerId": true
   },
@@ -323,7 +323,7 @@
     "service": "BranchService",
     "method": "getBranchOptions",
     "file": "src/consumer/branch/services/branch.service.ts",
-    "line": 161,
+    "line": 164,
     "throws": 0,
     "consumerId": true
   },
@@ -331,24 +331,24 @@
     "service": "BranchService",
     "method": "remove",
     "file": "src/consumer/branch/services/branch.service.ts",
-    "line": 276,
-    "throws": 3,
+    "line": 282,
+    "throws": 4,
     "consumerId": true
   },
   {
     "service": "BranchService",
     "method": "setMainBranch",
     "file": "src/consumer/branch/services/branch.service.ts",
-    "line": 316,
-    "throws": 1,
+    "line": 328,
+    "throws": 2,
     "consumerId": true
   },
   {
     "service": "BranchService",
     "method": "update",
     "file": "src/consumer/branch/services/branch.service.ts",
-    "line": 206,
-    "throws": 1,
+    "line": 209,
+    "throws": 2,
     "consumerId": true
   },
   {
@@ -3230,6 +3230,70 @@
     "line": 16,
     "throws": 3,
     "consumerId": false
+  },
+  {
+    "service": "StorePublicService",
+    "method": "config",
+    "file": "src/store/store-public.service.ts",
+    "line": 75,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "StorePublicService",
+    "method": "resolve",
+    "file": "src/store/store-public.service.ts",
+    "line": 25,
+    "throws": 1,
+    "consumerId": false
+  },
+  {
+    "service": "StoreService",
+    "method": "chooseOnlineBranch",
+    "file": "src/store/store.service.ts",
+    "line": 260,
+    "throws": 3,
+    "consumerId": true
+  },
+  {
+    "service": "StoreService",
+    "method": "ensureStore",
+    "file": "src/store/store.service.ts",
+    "line": 45,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "StoreService",
+    "method": "getSettings",
+    "file": "src/store/store.service.ts",
+    "line": 54,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "StoreService",
+    "method": "publish",
+    "file": "src/store/store.service.ts",
+    "line": 161,
+    "throws": 2,
+    "consumerId": true
+  },
+  {
+    "service": "StoreService",
+    "method": "unpublish",
+    "file": "src/store/store.service.ts",
+    "line": 225,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "StoreService",
+    "method": "updateSettings",
+    "file": "src/store/store.service.ts",
+    "line": 59,
+    "throws": 2,
+    "consumerId": true
   },
   {
     "service": "SubdomainUtilService",

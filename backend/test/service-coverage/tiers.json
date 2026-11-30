@@ -73,6 +73,8 @@
   "SmsSenderService": "C",
   "SmsService": "C",
   "SpreadsheetService": "C",
+  "StorePublicService": "B",
+  "StoreService": "B",
   "SubdomainUtilService": "C",
   "SubdomainValidationService": "C",
   "SupportService": "B",

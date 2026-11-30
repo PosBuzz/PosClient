@@ -1,4 +1,9 @@
 import { Prisma, PrismaClient } from '@prisma/client';
+import {
+  provisionStore,
+  suspendStoreForPlan,
+} from '../../store/store-provisioning';
+import { FEATURE_KEYS } from './feature-keys';
 
 /**
  * What a shop is entitled to: its plan's features, changed by per-shop overrides, and the permissions that follow.
@@ -179,6 +184,15 @@ export async function enforceEntitlements(
         });
       }
     }
+  }
+
+  // The Online Store follows its feature (PLAN 8.4, 27.9), in the same transaction: turning it on creates the store, its
+  // free address and the Online branch (or brings a store suspended by an earlier downgrade back); turning it off
+  // suspends a live store and deletes nothing.
+  if (features.has(FEATURE_KEYS.onlineStore)) {
+    await provisionStore(tx, consumerId);
+  } else {
+    await suspendStoreForPlan(tx, consumerId);
   }
   return { allowedPermissionIds, adminRoleIds };
 }

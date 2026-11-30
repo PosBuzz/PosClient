@@ -156,6 +156,9 @@
       "src/invoice/invoice-template.ts",
       "src/invoice/invoice-rules.ts",
       "src/invoice/invoice-page.ts",
+      "src/store/store-host.ts",
+      "src/store/storefront-schema.ts",
+      "src/store/store-signature.guard.ts",
       "prisma-client-exception/**/*.ts",
       "!prisma-client-exception/**/*.spec.ts"
     ],
@@ -272,6 +275,18 @@
         "lines": 100
       },
       "./src/invoice/invoice-page.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/store/store-host.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/store/storefront-schema.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/store/store-signature.guard.ts": {
         "branches": 100,
         "lines": 100
       }

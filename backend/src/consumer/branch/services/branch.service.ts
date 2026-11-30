@@ -12,6 +12,9 @@ import { UpdateBranchDto } from '../dto/update-branch.dto';
 import { errorStack } from '../../../common/utils/error.util';
 import { isClientError } from '../../../common/errors/client-error';
 
+const ONLINE_BRANCH_NOT_MAIN =
+  'The online store branch cannot be the main branch.';
+
 @Injectable()
 export class BranchService {
   private readonly logger = new Logger(BranchService.name);
@@ -27,9 +30,9 @@ export class BranchService {
         throw new NotFoundException('Consumer not found');
       }
 
-      // Get count of existing branches
+      // Get count of existing branches. The Online Store's branch is free: it never counts against the limit.
       const branchCount = await this.prismaService.branch.count({
-        where: { consumer_id: consumerId },
+        where: { consumer_id: consumerId, is_online: false },
       });
 
       if (branchCount >= consumer.max_branch) {
@@ -211,6 +214,9 @@ export class BranchService {
     try {
       // First check if the branch exists and belongs to this consumer
       const currentBranch = await this.findOne(id, consumerId);
+      if (currentBranch.is_online && updateBranchDto.is_main === true) {
+        throw new BadRequestException(ONLINE_BRANCH_NOT_MAIN);
+      }
 
       let result; // Determine the final is_main value
       const newIsMain =
@@ -289,6 +295,12 @@ export class BranchService {
         );
       }
 
+      if (branch.is_online) {
+        throw new BadRequestException(
+          'The online store branch cannot be deleted. Choose another branch for the online store first.',
+        );
+      }
+
       // Can't delete the main branch
       if (branch.is_main) {
         throw new BadRequestException('Cannot delete the main branch');
@@ -316,7 +328,10 @@ export class BranchService {
   async setMainBranch(id: number, consumerId: number) {
     try {
       // Check if branch exists
-      await this.findOne(id, consumerId);
+      const branch = await this.findOne(id, consumerId);
+      if (branch.is_online) {
+        throw new BadRequestException(ONLINE_BRANCH_NOT_MAIN);
+      }
 
       // Start a transaction to update main branch status
       const result = await this.prismaService.$transaction(async (tx) => {

@@ -8,6 +8,7 @@ import { CommonModule } from './common/common.module';
 import { EmailModule } from './email/email.module';
 import { InvoiceModule } from './invoice/invoice.module';
 import { SmsModule } from './sms/sms.module';
+import { StoreModule } from './store/store.module';
 import { FeaturesModule } from './common/features/features.module';
 import { ConfigModule } from './config/config.module';
 import { ConsumerModule } from './consumer/consumer.module';
@@ -24,6 +25,7 @@ import { QueueModule } from './queue/queue.module';
     EmailModule,
     SmsModule,
     InvoiceModule,
+    StoreModule,
     FeaturesModule,
     AdminModule,
     AuthModule,

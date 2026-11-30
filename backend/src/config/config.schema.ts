@@ -135,6 +135,21 @@ export const configValidationSchema = Joi.object({
   // How long message rows (and their text) are kept before the nightly job deletes them (PLAN 20.3 suggests 13)
   SMS_LOG_RETENTION_MONTHS: Joi.number().integer().min(1).max(120).default(13),
 
+  // Online Store (docs/online-store/PLAN.md section 4, Step 5a). Shops' free addresses are `<pos subdomain>.<STORE_BASE_DOMAIN>`
+  // (`localhost` for development; the owner's short domain later). STORE_INTERNAL_SECRET is shared with the storefront, which
+  // signs every call with it; without it (production default) every public store route answers 403, so nothing is exposed by
+  // accident. At least 32 characters when set; outside production a development value is used when it is unset.
+  STORE_BASE_DOMAIN: Joi.string().lowercase().hostname().default('localhost'),
+  STORE_INTERNAL_SECRET: Joi.string()
+    .min(32)
+    .when('NODE_ENV', {
+      is: 'production',
+      then: Joi.optional(),
+      otherwise: Joi.string().default(
+        'dev-store-internal-secret-not-for-production',
+      ),
+    }),
+
   // PostgreSQL binaries paths (optional)
   PG_DUMP_PATH: Joi.string(),
   PSQL_PATH: Joi.string(),
