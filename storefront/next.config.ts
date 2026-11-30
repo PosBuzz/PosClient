@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
   htmlLimitedBots: /.*/,
   // Development shops live on *.localhost (PLAN 27.2)
   allowedDevOrigins: ['*.localhost'],
+  // A small build needs few workers; this also keeps CI and laptops calm
+  experimental: { cpus: 4 },
   typescript: { tsconfigPath: 'tsconfig.build.json' },
   async headers() {
     return [
