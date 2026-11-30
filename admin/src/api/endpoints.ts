@@ -56,6 +56,56 @@ export const endpoints = {
   supportTicket: (id: number) => `/admin/support/tickets/${id}`,
   supportTicketMessages: (id: number) =>
     `/admin/support/tickets/${id}/messages`,
+  messagingPrices: "/admin/messaging/prices",
+  messagingPrice: (route: string) => `/admin/messaging/prices/${route}`,
+  messagingShopPrices: (shopId: number) =>
+    `/admin/messaging/shops/${shopId}/prices`,
+  messagingShopPrice: (shopId: number, route: string) =>
+    `/admin/messaging/shops/${shopId}/prices/${route}`,
+  messagingFees: "/admin/messaging/fees",
+  messagingFee: (code: string) => `/admin/messaging/fees/${code}`,
+  messagingBalance: (shopId: number) =>
+    `/admin/messaging/shops/${shopId}/balance`,
+  messagingStatement: (shopId: number) =>
+    `/admin/messaging/shops/${shopId}/statement`,
+  messagingCredits: (shopId: number) =>
+    `/admin/messaging/shops/${shopId}/credits`,
+  messagingFreeCreditRun: "/admin/messaging/free-credit/run",
+  messagingAudit: "/admin/messaging/audit",
+  messagingControls: "/admin/messaging/controls",
+  messagingWindow: "/admin/messaging/controls/window",
+  messagingShopControl: (shopId: number) =>
+    `/admin/messaging/shops/${shopId}/control`,
+  messagingProviderBalance: "/admin/messaging/provider-balance",
+  messagingMasterMonitor: "/admin/messaging/master-monitor",
+  messagingMasterMonitorRun: "/admin/messaging/master-monitor/run",
+  messagingLedgerVerify: "/admin/messaging/ledger/verify",
+  messagingDeliveryRun: "/admin/messaging/delivery/run",
+  messagingSenderIds: "/admin/messaging/sender-ids",
+  messagingSenderId: (id: number) => `/admin/messaging/sender-ids/${id}`,
+  messagingShopSenderIds: (shopId: number) =>
+    `/admin/messaging/shops/${shopId}/sender-ids`,
+  messagingShopSenderId: (shopId: number, senderId: number) =>
+    `/admin/messaging/shops/${shopId}/sender-ids/${senderId}`,
+  messagingMaskingRequests: "/admin/messaging/masking-requests",
+  messagingMaskingRequest: (id: number) =>
+    `/admin/messaging/masking-requests/${id}`,
+  messagingMaskingForward: (id: number) =>
+    `/admin/messaging/masking-requests/${id}/forward`,
+  messagingMaskingApprove: (id: number) =>
+    `/admin/messaging/masking-requests/${id}/approve`,
+  messagingMaskingReject: (id: number) =>
+    `/admin/messaging/masking-requests/${id}/reject`,
+  messagingFlagged: "/admin/messaging/flagged",
+  messagingFlaggedApprove: (id: string) =>
+    `/admin/messaging/flagged/${id}/approve`,
+  messagingFlaggedReject: (id: string) =>
+    `/admin/messaging/flagged/${id}/reject`,
+  messagingKeywords: "/admin/messaging/keywords",
+  messagingKeyword: (id: number) => `/admin/messaging/keywords/${id}`,
+  messagingMessages: "/admin/messaging/messages",
+  messagingStats: "/admin/messaging/stats",
+  messagingStatsRollup: "/admin/messaging/stats/rollup",
   backup: "/admin/backup",
   restore: "/admin/restore",
   downloadBillingInvoice: `${baseUrlWithPrefix}/admin/billing/invoice/pdf`,

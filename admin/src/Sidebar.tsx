@@ -3,6 +3,7 @@ import {
   CustomerServiceOutlined,
   DashboardOutlined,
   GlobalOutlined,
+  MessageOutlined,
   UserOutlined,
 } from "@ant-design/icons";
 import { Menu } from "antd";
@@ -82,6 +83,12 @@ const SideBar: React.FC = () => {
       icon: <GlobalOutlined />,
       label: <span title="Portfolio Site & Leads">Portfolio Site</span>,
       permissions: [AdminPermission.portfolio],
+    },
+    {
+      key: "/messaging",
+      icon: <MessageOutlined />,
+      label: <span title="Messaging (SMS)">Messaging</span>,
+      permissions: [AdminPermission.messaging],
     },
     {
       key: "/support",
