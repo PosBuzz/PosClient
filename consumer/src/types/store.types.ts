@@ -197,3 +197,11 @@ export interface UploadedSiteImage {
   url_template: string;
   alt: string | null;
 }
+
+/** A phone number the web checkout refuses (01XXXXXXXXX) */
+export interface BlockedPhone {
+  id: number;
+  phone: string;
+  reason: string | null;
+  created_at: string;
+}
