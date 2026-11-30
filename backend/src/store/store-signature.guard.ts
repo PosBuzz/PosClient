@@ -48,8 +48,12 @@ export class StoreSignatureGuard implements CanActivate {
   }
 }
 
+/** The host the storefront signed, once `StoreSignatureGuard` accepted the request */
+export const signedHostOf = (request: Request): string =>
+  (request as SignedRequest)[SIGNED_HOST] as string;
+
 /** The host the storefront signed (only on a route behind `StoreSignatureGuard`) */
 export const SignedStoreHost = createParamDecorator(
   (_data: unknown, context: ExecutionContext): string =>
-    context.switchToHttp().getRequest<SignedRequest>()[SIGNED_HOST] as string,
+    signedHostOf(context.switchToHttp().getRequest<Request>()),
 );

@@ -3272,10 +3272,66 @@
     "consumerId": false
   },
   {
+    "service": "StoreCatalogService",
+    "method": "categories",
+    "file": "src/store/store-catalog.service.ts",
+    "line": 201,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "StoreCatalogService",
+    "method": "detail",
+    "file": "src/store/store-catalog.service.ts",
+    "line": 380,
+    "throws": 2,
+    "consumerId": false
+  },
+  {
+    "service": "StoreCatalogService",
+    "method": "list",
+    "file": "src/store/store-catalog.service.ts",
+    "line": 291,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "StoreCatalogService",
+    "method": "liveShop",
+    "file": "src/store/store-catalog.service.ts",
+    "line": 173,
+    "throws": 2,
+    "consumerId": false
+  },
+  {
+    "service": "StoreCatalogService",
+    "method": "redirect",
+    "file": "src/store/store-catalog.service.ts",
+    "line": 494,
+    "throws": 1,
+    "consumerId": false
+  },
+  {
+    "service": "StoreCatalogService",
+    "method": "sitemap",
+    "file": "src/store/store-catalog.service.ts",
+    "line": 440,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "StoreCatalogService",
+    "method": "tags",
+    "file": "src/store/store-catalog.service.ts",
+    "line": 232,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
     "service": "StorePublicService",
     "method": "config",
     "file": "src/store/store-public.service.ts",
-    "line": 75,
+    "line": 100,
     "throws": 0,
     "consumerId": false
   },
@@ -3283,8 +3339,32 @@
     "service": "StorePublicService",
     "method": "resolve",
     "file": "src/store/store-public.service.ts",
-    "line": 25,
+    "line": 29,
     "throws": 1,
+    "consumerId": false
+  },
+  {
+    "service": "StorePublicService",
+    "method": "site",
+    "file": "src/store/store-public.service.ts",
+    "line": 82,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "StoreQuoteService",
+    "method": "price",
+    "file": "src/store/store-quote.service.ts",
+    "line": 62,
+    "throws": 1,
+    "consumerId": false
+  },
+  {
+    "service": "StoreQuoteService",
+    "method": "quote",
+    "file": "src/store/store-quote.service.ts",
+    "line": 56,
+    "throws": 0,
     "consumerId": false
   },
   {

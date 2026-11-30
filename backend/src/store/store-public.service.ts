@@ -1,8 +1,11 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { FeatureService } from '../common/features/feature.service';
 import { FEATURE_KEYS } from '../common/features/feature-keys';
+import { ConfigService } from '../config/config.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { normalizeHost } from './store-host';
+import { StoreImage, toStoreImage } from './store-image';
+import { siteMediaIds } from './store-site-media';
 
 export const STORE_NOT_FOUND = 'Store not found.';
 
@@ -15,6 +18,7 @@ export class StorePublicService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly features: FeatureService,
+    private readonly appConfig: ConfigService,
   ) {}
 
   /**
@@ -69,6 +73,27 @@ export class StorePublicService {
             }
           : null,
     };
+  }
+
+  /**
+   * What `GET /public/store/resolve` answers: `resolve`, plus the pictures the published version names as
+   * `published_version.media[id]`. Only the shop's own pictures are resolved, whatever the version data says.
+   */
+  async site(rawHost: string) {
+    const resolved = await this.resolve(rawHost);
+    const version = resolved.published_version;
+    if (!version) return { ...resolved, published_version: null };
+    const ids = siteMediaIds(version.data);
+    const rows = ids.length
+      ? await this.prisma.storeMedia.findMany({
+          where: { id: { in: ids }, consumer_id: resolved.shop_id },
+        })
+      : [];
+    const media: Record<string, StoreImage> = {};
+    for (const row of rows) {
+      media[row.id] = toStoreImage(row, this.appConfig.cloudinaryCloudName);
+    }
+    return { ...resolved, published_version: { ...version, media } };
   }
 
   /** The shop facts a storefront page and checkout need that are public by nature: name, currency, delivery and payment choices */

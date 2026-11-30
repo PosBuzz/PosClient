@@ -4687,11 +4687,56 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/public/store/categories",
+    "controller": "StoreCatalogController",
+    "handler": "categories",
+    "guards": [
+      "StoreSignatureGuard",
+      "StoreRateLimitGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/public/store/config",
     "controller": "StorePublicController",
     "handler": "config",
     "guards": [
-      "StoreSignatureGuard"
+      "StoreSignatureGuard",
+      "StoreRateLimitGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/public/store/products",
+    "controller": "StoreCatalogController",
+    "handler": "products",
+    "guards": [
+      "StoreSignatureGuard",
+      "StoreRateLimitGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/public/store/products/:slug",
+    "controller": "StoreCatalogController",
+    "handler": "product",
+    "guards": [
+      "StoreSignatureGuard",
+      "StoreRateLimitGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/public/store/quote",
+    "controller": "StoreCatalogController",
+    "handler": "quote",
+    "guards": [
+      "StoreSignatureGuard",
+      "StoreRateLimitGuard"
     ],
     "permissions": []
   },
@@ -4701,7 +4746,41 @@
     "controller": "StorePublicController",
     "handler": "resolve",
     "guards": [
-      "StoreSignatureGuard"
+      "StoreSignatureGuard",
+      "StoreRateLimitGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/public/store/sitemap-data",
+    "controller": "StoreCatalogController",
+    "handler": "sitemap",
+    "guards": [
+      "StoreSignatureGuard",
+      "StoreRateLimitGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/public/store/slug-redirects/:entity/:slug",
+    "controller": "StoreCatalogController",
+    "handler": "redirect",
+    "guards": [
+      "StoreSignatureGuard",
+      "StoreRateLimitGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/public/store/tags",
+    "controller": "StoreCatalogController",
+    "handler": "tags",
+    "guards": [
+      "StoreSignatureGuard",
+      "StoreRateLimitGuard"
     ],
     "permissions": []
   },
