@@ -89,6 +89,7 @@ Changing `JWT_SECRET_KEY` logs everyone out. After any secret change, make a fre
 | Deploy red at "Resolve commit" | CI was not green or was cancelled for that commit | fix CI, or re-run CI; do not bypass |
 | Browser shows a CORS error on `/auth/…` with status 429 | Cloudflare's rate-limit rule (`server: cloudflare`, `error code: 1015`), not the app: it answers without CORS headers | wait 10 s; the rule only covers `/auth/login*` (10 per 10 s per IP); check or loosen it in Cloudflare -> Security -> WAF -> Rate limiting rules |
 | Page still shows an old version | should not happen: `index.html` and `sw.js` are never cached | hard refresh once, check `curl -I https://posbuzz.xyz/sw.js` shows `no-store` |
+| A super-admin cannot sign in: asks for a code that never arrives | email not delivered (bounced address, `EMAIL_PROVIDER`/`RESEND_API_KEY` wrong) or the email address on the account is a placeholder | another super-admin: admin app → Security → reset their two-step login. The last super-admin: on the server, in `backend/`, `npm run superadmin:reset-2fa -- --email <address>` (needs `DATABASE_URL`; it marks the email unconfirmed so the password alone signs in once, then the person confirms the email again in Account & Security). It is audited |
 | Disk filling | old images/dumps | `docker image prune -af --filter until=72h`; check `/opt/*/predeploy`, `/root/manual-dumps` |
 
 ## 5. Monitoring in one place
