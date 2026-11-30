@@ -240,12 +240,12 @@ export class AutomationService {
     },
   ): Promise<AutomationInput> {
     let body = draft.body;
-    if ((body === undefined || !body.trim()) && draft.template_id) {
+    if (draft.template_id) {
       const template = await this.prisma.messageTemplate.findFirst({
         where: { id: draft.template_id, consumer_id: consumerId },
       });
       if (!template) throw new NotFoundException('Template not found.');
-      body = template.body;
+      if (body === undefined || !body.trim()) body = template.body;
     }
     const { params, problems } = parseTriggerParams(
       draft.trigger,

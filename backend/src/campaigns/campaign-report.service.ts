@@ -125,7 +125,7 @@ export class CampaignReportService {
         SELECT s.id, s.total_amount
           FROM short_links l JOIN sales s ON s.customer_id = l.customer_id AND s.consumer_id = l.consumer_id
          WHERE l.${column} = ${id} AND l.consumer_id = ${consumerId} AND l.kind = 'OFFER' AND l.first_clicked_at IS NOT NULL
-           AND s.sale_date >= l.first_clicked_at AND s.sale_date < l.first_clicked_at + make_interval(days => ${days})
+           AND s.sale_date >= l.first_clicked_at AND s.sale_date < l.first_clicked_at + make_interval(days => ${days}::int)
            AND ${COUNTED}
         UNION
         SELECT s.id, s.total_amount

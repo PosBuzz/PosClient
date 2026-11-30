@@ -260,11 +260,16 @@ export class CampaignService {
         }),
       ]);
       await this.runner.enqueueRun(paused.id, now);
+      this.processHere(paused.id);
       return this.get(consumerId, id);
     }
     const input = this.toInput(campaign);
     const next =
-      input.kind === 'ONE_TIME' ? now : nextRunAt(this.schedule(input), now);
+      input.kind === 'ONE_TIME'
+        ? input.start_at && input.start_at.getTime() > now.getTime()
+          ? input.start_at
+          : now
+        : nextRunAt(this.schedule(input), now);
     if (!next) {
       await this.prisma.campaign.update({
         where: { id },
@@ -283,8 +288,8 @@ export class CampaignService {
   /** Stops the campaign for good and gives back the credit of messages still waiting (PLAN 23.5) */
   async cancel(consumerId: number, id: number) {
     const campaign = await this.get(consumerId, id);
-    if (['COMPLETED', 'CANCELLED'].includes(campaign.status)) {
-      throw new ConflictException('This campaign is already finished.');
+    if (campaign.status === 'CANCELLED') {
+      throw new ConflictException('This campaign is already cancelled.');
     }
     await this.prisma.$transaction([
       this.prisma.campaign.update({
@@ -299,8 +304,9 @@ export class CampaignService {
         data: { status: 'CANCELLED', finished_at: new Date() },
       }),
     ]);
+    // Every run, finished ones too: messages of an earlier run may still wait in the SMS queue
     const runs = await this.prisma.campaignRun.findMany({
-      where: { campaign_id: id, status: 'CANCELLED' },
+      where: { campaign_id: id },
       select: { id: true },
     });
     let released = 0;
@@ -397,13 +403,17 @@ export class CampaignService {
   /** Hands a run that is due right now to the worker (or runs it here when there is no queue) */
   private async kick(id: number, now: Date) {
     const run = await this.runner.startRun(id, now);
-    if (run && !this.queue.isEnabled()) {
-      void this.runner
-        .processRun(run.id)
-        .catch((error) =>
-          this.logger.error(`Campaign run ${run.id} failed: ${String(error)}`),
-        );
-    }
+    if (run) this.processHere(run.id);
+  }
+
+  /** Without a queue (development) nothing else would send the run, so it is processed here, in the background */
+  private processHere(runId: number) {
+    if (this.queue.isEnabled()) return;
+    void this.runner
+      .processRun(runId)
+      .catch((error: unknown) =>
+        this.logger.error(`Campaign run ${runId} failed: ${String(error)}`),
+      );
   }
 
   private schedule(input: CampaignInput) {
@@ -474,12 +484,12 @@ export class CampaignService {
   ): Promise<CampaignInput> {
     let body = draft.body;
     const templateId = draft.template_id ?? null;
-    if ((body === undefined || !body.trim()) && templateId !== null) {
+    if (templateId !== null) {
       const template = await this.prisma.messageTemplate.findFirst({
         where: { id: templateId, consumer_id: consumerId },
       });
       if (!template) throw new NotFoundException('Template not found.');
-      body = template.body;
+      if (body === undefined || !body.trim()) body = template.body;
     }
     const input: CampaignInput = {
       name: draft.name,
