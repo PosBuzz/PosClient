@@ -92,7 +92,13 @@ function setup() {
   prisma.productVariant.findFirst.mockResolvedValue({ id: 30 });
   prisma.$queryRaw.mockResolvedValue([{ quantity: 4, reserved_quantity: 0 }]);
   prisma.rewardsPointTransaction.findMany.mockResolvedValue([]);
-  return { prisma, rewards, service: new ReturnService(prisma, rewards) };
+  const outbox: any = { record: jest.fn() };
+  return {
+    prisma,
+    rewards,
+    outbox,
+    service: new ReturnService(prisma, rewards, outbox),
+  };
 }
 
 const dto = (extra: object = {}): any => ({
@@ -367,6 +373,20 @@ describe('ReturnService.create validation (unit)', () => {
 });
 
 describe('ReturnService.create writes (unit)', () => {
+  it('[BE-INV-044] a return records sale.returned in its own transaction, once per return', async () => {
+    jest.useFakeTimers().setSystemTime(NOW);
+    const { prisma, outbox, service } = setup();
+    await service.create(5, 8, dto());
+    expect(outbox.record).toHaveBeenCalledTimes(1);
+    expect(outbox.record).toHaveBeenCalledWith(prisma, {
+      consumerId: 5,
+      type: 'sale.returned',
+      aggregateId: 77,
+      payload: { return_id: 77, sale_id: 1, branch_id: 2, customer_id: 4 },
+      idempotencyKey: 'sale.returned:77',
+    });
+  });
+
   it('[BE-MUT-531] a return is recorded under a locked, sequential RET number with refund and exchange totals', async () => {
     jest.useFakeTimers().setSystemTime(NOW);
     const { prisma, service } = setup();

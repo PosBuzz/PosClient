@@ -90,6 +90,13 @@ export function setupSales() {
   prisma.deliveryPartnerSettlement.groupBy.mockResolvedValue([]);
   prisma.deliveryPartnerTransaction.groupBy.mockResolvedValue([]);
   prisma.deliveryPartner.findMany.mockResolvedValue([]);
-  const service = new SalesService(prisma, rewards, {} as any, promotions);
-  return { prisma, tx, rewards, promotions, service };
+  const outbox: any = mk('record');
+  const service = new SalesService(
+    prisma,
+    rewards,
+    {} as any,
+    promotions,
+    outbox,
+  );
+  return { prisma, tx, rewards, promotions, outbox, service };
 }

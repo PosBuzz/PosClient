@@ -119,6 +119,12 @@ export const configValidationSchema = Joi.object({
   // Used only with SMS_PROVIDER=mock when no sender ID has been created yet (development); with a real provider a shop sends
   // only from the sender IDs super-admin created and assigned (PLAN 22.3)
   SMS_DEFAULT_SENDER_ID: Joi.string().default('PosBuzz'),
+  // Where the public invoice page lives (PLAN 24, Step 4): invoice links are `<INVOICE_BASE_URL>/i/<token>`. No trailing slash.
+  // Today the API serves the page itself; when the storefront (Step 5) takes `/i/<token>` over, or a short domain is bought
+  // (PLAN Q12), only this value changes.
+  INVOICE_BASE_URL: Joi.string()
+    .uri({ scheme: ['http', 'https'] })
+    .default('http://localhost:8000'),
   // Calls per second to the SMS provider across every worker (MiMSMS's real limit is undocumented: set it from what they
   // tell us). 0 turns the limiter off.
   SMS_PROVIDER_RATE_PER_SECOND: Joi.number()

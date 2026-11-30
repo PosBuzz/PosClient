@@ -259,6 +259,14 @@ export class ConfigService {
     return Number(this.configService.get<number>('MIMSMS_TIMEOUT_MS') ?? 15000);
   }
 
+  /** Base of the public invoice links, without a trailing slash */
+  get invoiceBaseUrl(): string {
+    const value =
+      this.configService.get<string>('INVOICE_BASE_URL') ||
+      'http://localhost:8000';
+    return value.replace(/\/+$/, '');
+  }
+
   get smsDefaultSenderId(): string {
     return this.configService.get<string>('SMS_DEFAULT_SENDER_ID') || 'PosBuzz';
   }

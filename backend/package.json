@@ -152,6 +152,10 @@
       "src/sms/sms-compliance.ts",
       "src/sms/sms-delivery.constants.ts",
       "src/sms/sms-rate-limiter.ts",
+      "src/invoice/invoice-token.ts",
+      "src/invoice/invoice-template.ts",
+      "src/invoice/invoice-rules.ts",
+      "src/invoice/invoice-page.ts",
       "prisma-client-exception/**/*.ts",
       "!prisma-client-exception/**/*.spec.ts"
     ],
@@ -252,6 +256,22 @@
         "lines": 100
       },
       "./src/sms/sms-rate-limiter.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/invoice/invoice-token.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/invoice/invoice-template.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/invoice/invoice-rules.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/invoice/invoice-page.ts": {
         "branches": 100,
         "lines": 100
       }

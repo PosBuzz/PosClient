@@ -268,6 +268,28 @@ describe('SalesService.convertQuotationToSale (unit)', () => {
     return ctx;
   };
 
+  it('[BE-INV-043] a converted quotation records sale.created like any other sale', async () => {
+    jest.useFakeTimers().setSystemTime(new Date(2026, 4, 5, 10));
+    const { tx, outbox, service } = arrange();
+    tx.sale.create.mockResolvedValue({
+      id: 99,
+      consumer_id: 5,
+      branch_id: 2,
+      customer_id: 4,
+      is_online_order: false,
+      promotion_id: null,
+    });
+    await service.convertQuotationToSale(1, 5, 8);
+    expect(outbox.record).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({
+        type: 'sale.created',
+        aggregateId: 99,
+        idempotencyKey: 'sale.created:99',
+      }),
+    );
+  });
+
   it('[BE-MUT-775] a quotation becomes a due sale copying its amounts, with items taken from the oldest batch that has stock and a SALE_OUT audit row', async () => {
     jest.useFakeTimers().setSystemTime(new Date(2026, 4, 5, 10));
     const { prisma, tx, promotions, service } = arrange(quotation(), [

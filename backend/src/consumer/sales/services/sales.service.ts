@@ -18,6 +18,7 @@ import {
   sellableBatchesFifo,
 } from '../utils/batch-allocation.util';
 import { Prisma } from '@prisma/client';
+import { OutboxService } from '../../../outbox/outbox.service';
 import {
   CreateSaleDto,
   PaymentStatus,
@@ -86,7 +87,33 @@ export class SalesService {
     private rewardsService: RewardsService,
     _quotationPdfService: QuotationPdfService,
     private promotionsService: PromotionsService,
+    private outbox: OutboxService,
   ) {}
+  /** Writes `sale.created` in the sale's own transaction, so the invoice message and the sale commit or roll back together */
+  private async recordSaleCreated(
+    tx: Prisma.TransactionClient,
+    sale: {
+      id: number;
+      consumer_id: number;
+      branch_id: number;
+      customer_id: number | null;
+      is_online_order: boolean;
+    },
+  ) {
+    await this.outbox.record(tx, {
+      consumerId: sale.consumer_id,
+      type: 'sale.created',
+      aggregateId: sale.id,
+      payload: {
+        sale_id: sale.id,
+        branch_id: sale.branch_id,
+        customer_id: sale.customer_id,
+        is_online_order: sale.is_online_order,
+      },
+      idempotencyKey: `sale.created:${sale.id}`,
+    });
+  }
+
   private async attachAppliedPromotions<T extends { items?: any[] }>(
     sale: T,
     consumerId: number,
@@ -689,6 +716,10 @@ export class SalesService {
               });
             }
           }
+        }
+
+        if (sale.sale_type === SaleType.SALE) {
+          await this.recordSaleCreated(tx, sale);
         }
 
         return sale;
@@ -3229,6 +3260,8 @@ export class SalesService {
             'Quotation has already been converted to a sale',
           );
         }
+
+        await this.recordSaleCreated(tx, sale);
 
         return sale;
       });

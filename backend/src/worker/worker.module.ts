@@ -3,6 +3,8 @@ import { ConfigService } from '../config/config.service';
 import { ConfigModule } from '../config/config.module';
 import { EmailModule } from '../email/email.module';
 import { EmailService } from '../email/email.service';
+import { InvoiceCoreModule } from '../invoice/invoice-core.module';
+import { InvoiceDispatchService } from '../invoice/invoice-dispatch.service';
 import { OutboxModule } from '../outbox/outbox.module';
 import { OutboxRetentionService } from '../outbox/outbox-retention.service';
 import { PrismaModule } from '../prisma/prisma.module';
@@ -28,6 +30,7 @@ import { WorkerRuntimeService } from './worker-runtime.service';
     OutboxModule,
     EmailModule,
     SmsCoreModule,
+    InvoiceCoreModule,
   ],
   providers: [
     {
@@ -41,6 +44,7 @@ import { WorkerRuntimeService } from './worker-runtime.service';
         SmsDeliveryService,
         SmsMonitorService,
         SmsLogService,
+        InvoiceDispatchService,
       ],
       useFactory: (
         config: ConfigService,
@@ -51,6 +55,7 @@ import { WorkerRuntimeService } from './worker-runtime.service';
         delivery: SmsDeliveryService,
         monitor: SmsMonitorService,
         log: SmsLogService,
+        invoices: InvoiceDispatchService,
       ) =>
         buildProcessors({
           noop: config.workerNoopProcessors,
@@ -58,6 +63,8 @@ import { WorkerRuntimeService } from './worker-runtime.service';
           email: email.isConfigured() ? email : undefined,
           sms: sms.isConfigured() ? sms : undefined,
           freeCredit: sms.isConfigured() ? freeCredit : undefined,
+          invoices:
+            sms.isConfigured() || email.isConfigured() ? invoices : undefined,
           smsOps: {
             delivery,
             monitor,

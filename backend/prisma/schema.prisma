@@ -282,6 +282,9 @@ model Consumer {
   sms_masking_requests     SmsMaskingRequest[]
   sms_opt_outs             SmsOptOut[]
   sms_shop_settings        SmsShopSettings?
+  invoice_settings         InvoiceSettings?
+  invoice_links            InvoiceLink[]
+  invoice_deliveries       InvoiceDelivery[]
   message_daily_stats      MessageDailyStat[]
   deleted_by               SuperAdmin?               @relation("ConsumerDeletedBy", fields: [deleted_by_id], references: [id], onDelete: SetNull)
   users                    User[]
@@ -1407,6 +1410,8 @@ model Sale {
   delivery_partner_ref       DeliveryPartner?             @relation(fields: [delivery_partner_id], references: [id], onDelete: SetNull)
   partner_settlement         DeliveryPartnerSettlement?   @relation(fields: [partner_settlement_id], references: [id], onDelete: SetNull)
   partner_transactions       DeliveryPartnerTransaction[]
+  invoice_link               InvoiceLink?
+  invoice_deliveries         InvoiceDelivery[]
 
   @@unique([sale_number, consumer_id])
   @@index([consumer_id, sale_date]) // Sales report for tenant over period — primary query
@@ -2747,4 +2752,72 @@ model SmsMasterSnapshot {
 
   @@index([checked_at])
   @@map("sms_master_snapshots")
+}
+
+// ============================================
+// Digital invoice to the customer's phone (docs/online-store/PLAN.md section 24, Step 4)
+// ============================================
+
+enum InvoiceChannel {
+  SMS
+  EMAIL
+  BOTH
+}
+
+/// A shop's digital-invoice rules. `enabled` null is the default rule of PLAN 24: on while the shop has SMS credit. A row
+/// exists only after the shop has saved the screen once.
+model InvoiceSettings {
+  consumer_id         Int            @id
+  enabled             Boolean?
+  channel             InvoiceChannel @default(SMS)
+  /// Skip a sale that has no customer record and no name (a walk-in)
+  exclude_walk_in     Boolean        @default(false)
+  /// Branches where invoices are switched off
+  disabled_branch_ids Int[]          @default([])
+  /// null: the system default text. Placeholders {shop} {link} {number} {total}.
+  template            String?
+  /// null: the shop's default transactional sender
+  sender_id           String?
+  /// Also message the customer when a return or exchange changes the invoice
+  send_on_return      Boolean        @default(false)
+  updated_at          DateTime       @updatedAt
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@map("invoice_settings")
+}
+
+/// The unguessable link of one sale's invoice page: `/i/<token>`. One per sale; the token is random base62 and never the
+/// sale id. The page also refuses a link whose sale was deleted.
+model InvoiceLink {
+  id          Int       @id @default(autoincrement())
+  consumer_id Int
+  sale_id     Int       @unique
+  token       String    @unique
+  created_at  DateTime  @default(now())
+  expires_at  DateTime
+  revoked_at  DateTime?
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  sale     Sale     @relation(fields: [sale_id], references: [id], onDelete: Cascade)
+
+  @@index([consumer_id])
+  @@map("invoice_links")
+}
+
+/// Claims one invoice mail so a repeated event or retry never sends it twice (the SMS side uses the unique key of
+/// `sms_messages`). Key: `invoice:<sale_id>:email` or `invoice:<sale_id>:return:<return_id>:email`.
+model InvoiceDelivery {
+  id              Int      @id @default(autoincrement())
+  consumer_id     Int
+  sale_id         Int
+  idempotency_key String   @unique
+  channel         String
+  created_at      DateTime @default(now())
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  sale     Sale     @relation(fields: [sale_id], references: [id], onDelete: Cascade)
+
+  @@index([consumer_id, sale_id])
+  @@map("invoice_deliveries")
 }

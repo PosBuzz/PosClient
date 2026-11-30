@@ -2800,6 +2800,48 @@
     ]
   },
   {
+    "method": "POST",
+    "path": "/api/v1/consumer/messaging/invoice/sales/:saleId/send",
+    "controller": "InvoiceController",
+    "handler": "resend",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.send"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/messaging/invoice/settings",
+    "controller": "InvoiceController",
+    "handler": "getSettings",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.view"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/consumer/messaging/invoice/settings",
+    "controller": "InvoiceController",
+    "handler": "updateSettings",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.settings"
+    ]
+  },
+  {
     "method": "GET",
     "path": "/api/v1/consumer/messaging/sms/balance",
     "controller": "SmsController",
@@ -4491,6 +4533,16 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/public/invoices/:token",
+    "controller": "InvoicePublicApiController",
+    "handler": "get",
+    "guards": [
+      "ThrottlerGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/public/portfolio/content",
     "controller": "PublicPortfolioController",
     "handler": "allContent",
@@ -4740,6 +4792,26 @@
     "controller": "EmailWebhookController",
     "handler": "resend",
     "guards": [],
+    "permissions": []
+  },
+  {
+    "method": "GET",
+    "path": "/i/:token",
+    "controller": "InvoicePageController",
+    "handler": "page",
+    "guards": [
+      "ThrottlerGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "GET",
+    "path": "/i/:token/pdf",
+    "controller": "InvoicePageController",
+    "handler": "pdf",
+    "guards": [
+      "ThrottlerGuard"
+    ],
     "permissions": []
   }
 ]

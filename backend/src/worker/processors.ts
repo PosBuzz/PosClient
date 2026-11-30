@@ -1,8 +1,13 @@
 import { DelayedError, Job, Processor, UnrecoverableError } from 'bullmq';
 import { EmailService } from '../email/email.service';
 import { EmailJobData, EmailSendError } from '../email/email.types';
+import { InvoiceDispatchService } from '../invoice/invoice-dispatch.service';
 import { OutboxRetentionService } from '../outbox/outbox-retention.service';
-import { AnyQueueName, QUEUE_NAMES } from '../queue/queue-registry';
+import {
+  AnyQueueName,
+  OutboxJobData,
+  QUEUE_NAMES,
+} from '../queue/queue-registry';
 import {
   dhakaMonth,
   SmsFreeCreditService,
@@ -59,6 +64,8 @@ export function buildProcessors(options: {
   sms?: Pick<SmsService, 'processMessage'>;
   /** Present with the SMS provider: the monthly free-credit job on `system.maintenance` */
   freeCredit?: Pick<SmsFreeCreditService, 'grantForAllShops'>;
+  /** Present with the SMS or email provider: `sale.created` and `sale.returned` on `automation.evaluate` then send the digital invoice (PLAN 24) */
+  invoices?: Pick<InvoiceDispatchService, 'onSaleCreated' | 'onSaleReturned'>;
   /** Delivery reports, the hourly master-balance monitor, the nightly ledger check, the daily roll-up and log retention */
   smsOps?: SmsOperations;
 }): ProcessorMap {
@@ -108,6 +115,29 @@ export function buildProcessors(options: {
         }
         throw error;
       }
+    };
+  }
+  const invoices = options.invoices;
+  if (invoices) {
+    // One queue carries every outbox event for now (OUTBOX_EVENT_QUEUE); this routes by event type. Step 7 adds the
+    // automation events next to the invoice ones. An event nobody handles yet finishes without doing anything.
+    processors['automation.evaluate'] = async (job: Job) => {
+      const data = job.data as OutboxJobData;
+      const payload = data.payload;
+      if (data.event_type === 'sale.created') {
+        return invoices.onSaleCreated(
+          data.consumer_id,
+          Number(payload.sale_id),
+        );
+      }
+      if (data.event_type === 'sale.returned') {
+        return invoices.onSaleReturned(
+          data.consumer_id,
+          Number(payload.sale_id),
+          Number(payload.return_id),
+        );
+      }
+      return { handled: false, event_type: data.event_type };
     };
   }
   const sms = options.sms;

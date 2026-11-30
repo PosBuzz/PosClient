@@ -503,10 +503,13 @@ describe('queues, outbox and worker (real Postgres + Redis)', () => {
         const found = await queue.getJob(m.jobIdFromKey(key));
         return found && (await found.isCompleted()) ? found : undefined;
       }, 'the no-op processor to consume the job');
+      // Since Step 4 the worker's SMS provider (the mock here) gives `automation.evaluate` the invoice handler, which finds no
+      // sale 1 for this shop and does nothing; the event still travelled Postgres, relay, queue and processor
       expect(job.returnvalue).toEqual({
-        noop: true,
-        queue: 'automation.evaluate',
-        job_id: m.jobIdFromKey(key),
+        skipped: 'sale_missing',
+        sms: null,
+        email: null,
+        link: null,
       });
       expect(job.data).toMatchObject({
         event_type: 'sale.created',

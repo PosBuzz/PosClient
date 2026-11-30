@@ -15,6 +15,7 @@ import { lockDocumentNumbering } from '../../../common/utils/document-number-loc
 import { takeAvailableStock } from '../../inventory/utils/stock-mutation.util';
 import { isBatchExpired } from '../../inventory/utils/batch-location.util';
 import { isClientError } from '../../../common/errors/client-error';
+import { OutboxService } from '../../../outbox/outbox.service';
 
 @Injectable()
 export class ReturnService {
@@ -22,6 +23,7 @@ export class ReturnService {
   constructor(
     private prisma: PrismaService,
     private rewardsService: RewardsService,
+    private outbox: OutboxService,
   ) {}
 
   async create(consumerId: number, userId: number, dto: CreateReturnDto) {
@@ -673,6 +675,20 @@ export class ReturnService {
             }
           }
         }
+
+        // Recorded with the return: the invoice page and the "updated invoice" message follow it (PLAN section 24)
+        await this.outbox.record(prisma, {
+          consumerId,
+          type: 'sale.returned',
+          aggregateId: returnRecord.id,
+          payload: {
+            return_id: returnRecord.id,
+            sale_id: originalSale.id,
+            branch_id: dto.branch_id,
+            customer_id: originalSale.customer_id,
+          },
+          idempotencyKey: `sale.returned:${returnRecord.id}`,
+        });
 
         return {
           ...returnRecord,

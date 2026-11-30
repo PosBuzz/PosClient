@@ -31,6 +31,12 @@ export const PUBLIC_ROUTES: Record<string, string> = {
   'GET /api/v1/public/portfolio/settings': 'marketing site content',
   'GET /api/v1/public/portfolio/solutions': 'marketing site content',
   'GET /api/v1/public/portfolio/testimonials': 'marketing site content',
+  'GET /i/:token':
+    'public invoice page (PLAN 24): the unguessable 24-character token is the key, noindex, rate limited per IP (ThrottlerGuard), every refusal is the same 404',
+  'GET /i/:token/pdf':
+    'the same invoice as a PDF (same token rules, 20 requests a minute per IP)',
+  'GET /api/v1/public/invoices/:token':
+    'the same invoice as JSON for the storefront (same token rules, 60 requests a minute per IP)',
   'POST /api/v1/public/portfolio/leads':
     'marketing site contact form (ThrottlerGuard)',
 };

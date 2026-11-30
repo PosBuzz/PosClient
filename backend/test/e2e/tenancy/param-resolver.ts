@@ -28,6 +28,10 @@ const RULES: Array<[RegExp, Record<string, Resolve>]> = [
   ],
   [/^consumer\/messaging\/sms\/messages\/:id/, { id: (s) => s.ids.smsMessage }],
   [
+    /^consumer\/messaging\/invoice\/sales\/:saleId/,
+    { saleId: (s) => s.ids.sale },
+  ],
+  [
     /^consumer\/messaging\/sms\/opt-outs\/:phone/,
     { phone: () => '8801712345678' },
   ],

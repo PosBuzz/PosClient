@@ -79,6 +79,58 @@ function arrange(batches: any[] = [batch(30, 10)]) {
   return ctx;
 }
 
+describe('SalesService.create writes sale.created to the outbox (unit)', () => {
+  it('[BE-INV-040] a sale records sale.created in its own transaction with a key that cannot repeat', async () => {
+    const { tx, outbox, service } = arrange();
+    tx.sale.create.mockResolvedValue({
+      id: 99,
+      consumer_id: 5,
+      branch_id: 2,
+      customer_id: 4,
+      is_online_order: false,
+      payment_status: 'paid',
+      sale_type: 'sale',
+      total_amount: 21,
+    });
+    await service.create(dto(), 5, 8);
+    expect(outbox.record).toHaveBeenCalledTimes(1);
+    expect(outbox.record).toHaveBeenCalledWith(tx, {
+      consumerId: 5,
+      type: 'sale.created',
+      aggregateId: 99,
+      payload: {
+        sale_id: 99,
+        branch_id: 2,
+        customer_id: 4,
+        is_online_order: false,
+      },
+      idempotencyKey: 'sale.created:99',
+    });
+  });
+
+  it('[BE-INV-041] a quotation is not a sale: no event', async () => {
+    const { tx, outbox, service } = arrange();
+    tx.sale.create.mockResolvedValue({
+      id: 99,
+      consumer_id: 5,
+      branch_id: 2,
+      customer_id: null,
+      is_online_order: false,
+      payment_status: 'due',
+      sale_type: 'quotation',
+      total_amount: 21,
+    });
+    await service.create(dto({ sale_type: 'quotation' }), 5, 8);
+    expect(outbox.record).not.toHaveBeenCalled();
+  });
+
+  it('[BE-INV-042] when the event cannot be written the whole sale fails (nothing is committed without its invoice event)', async () => {
+    const { outbox, service } = arrange();
+    outbox.record.mockRejectedValue(new Error('outbox down'));
+    await expect(service.create(dto(), 5, 8)).rejects.toBeDefined();
+  });
+});
+
 describe('SalesService.create validation (unit)', () => {
   it('[BE-MUT-850] a sale needs at least one item', async () => {
     const { service } = arrange();

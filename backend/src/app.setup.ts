@@ -177,7 +177,8 @@ export function configureApp(
   );
 
   // Set API prefix
-  app.setGlobalPrefix('api/v1');
+  // The public invoice page lives at `/i/<token>`, outside the API prefix (PLAN 24, Step 4): the address in the SMS stays short
+  app.setGlobalPrefix('api/v1', { exclude: ['i/:token', 'i/:token/pdf'] });
 
   // Enable shutdown hooks
   app.enableShutdownHooks();

@@ -301,4 +301,67 @@ describe('worker processors', () => {
       );
     });
   });
+
+  describe('invoice events on automation.evaluate', () => {
+    const invoices = {
+      onSaleCreated: jest.fn().mockResolvedValue({ sms: 'queued' }),
+      onSaleReturned: jest.fn().mockResolvedValue({ sms: 'queued' }),
+    };
+    const event = (event_type: string, payload: object) =>
+      ({
+        id: '9',
+        name: event_type,
+        queueName: 'automation.evaluate',
+        data: { consumer_id: 5, event_type, payload },
+      }) as unknown as Job;
+    beforeEach(() => {
+      invoices.onSaleCreated.mockClear();
+      invoices.onSaleReturned.mockClear();
+    });
+
+    it('[BE-INV-070] sale.created sends the invoice for that sale and shop', async () => {
+      const processors = buildProcessors({ noop: true, retention, invoices });
+      await processors['automation.evaluate']?.(
+        event('sale.created', { sale_id: 12 }),
+        't',
+      );
+      expect(invoices.onSaleCreated).toHaveBeenCalledWith(5, 12);
+    });
+
+    it('[BE-INV-071] sale.returned sends the updated invoice for the return', async () => {
+      const processors = buildProcessors({ noop: true, retention, invoices });
+      await processors['automation.evaluate']?.(
+        event('sale.returned', { sale_id: 12, return_id: 3 }),
+        't',
+      );
+      expect(invoices.onSaleReturned).toHaveBeenCalledWith(5, 12, 3);
+    });
+
+    it('[BE-INV-072] an event nobody handles yet finishes without doing anything', async () => {
+      const processors = buildProcessors({ noop: true, retention, invoices });
+      await expect(
+        processors['automation.evaluate']?.(
+          event('customer.created', { customer_id: 1 }),
+          't',
+        ),
+      ).resolves.toEqual({ handled: false, event_type: 'customer.created' });
+      expect(invoices.onSaleCreated).not.toHaveBeenCalled();
+    });
+
+    it('[BE-INV-073] a failure is thrown, so the queue retries it', async () => {
+      invoices.onSaleCreated.mockRejectedValueOnce(new Error('db down'));
+      const processors = buildProcessors({ noop: true, retention, invoices });
+      await expect(
+        processors['automation.evaluate']?.(
+          event('sale.created', { sale_id: 12 }),
+          't',
+        ),
+      ).rejects.toThrow('db down');
+    });
+
+    it('[BE-INV-074] without a message provider the queue keeps its no-op processor', () => {
+      const processors = buildProcessors({ noop: true, retention });
+      expect(processors['automation.evaluate']).toBe(noopProcessor);
+    });
+  });
 });
