@@ -21,8 +21,13 @@ The shop is always found from the signed host; nothing in a path, query or body 
 shop without a store, a store that is not LIVE (DRAFT, SUSPENDED) answers every catalogue and order route with
 `404 "Store not found."` (the storefront shows its own "coming soon" or "closed" page, using `resolve`, which keeps working).
 
-For an order to be accepted from a browser, the storefront route handler forwards the visitor's IP in `X-Forwarded-For`
-(the backend trusts the proxy hop it already trusts) so the per-IP limit sees the visitor, not the storefront.
+The storefront route handler that calls `quote` (and later `orders`, `orders/track`) sends the visitor's IP in `X-Forwarded-For`, so
+the per-visitor limit sees the visitor, not the storefront. Send **one address, the one your own proxy saw** (never a header the
+browser sent): the backend reads the first entry and, because the call is signed, believes it. Without it every visitor of every
+shop shares the storefront's own bucket.
+
+Limits per minute (429 beyond them, with `Retry-After`): `quote` 30 per visitor and 600 per host; catalogue reads (categories, tags,
+products, sitemap, redirects) 3000 per host, counted together; `resolve` and `config` 3000 per host, counted together.
 
 ## 2. Conventions
 
@@ -38,9 +43,15 @@ For an order to be accepted from a browser, the storefront route handler forward
   Send it back as `?cursor=`. A cursor is only valid with the same `sort` and filters it came from. A bad cursor is 400 "That page link is not valid."
 - **Caching hints** (the API sets `Cache-Control`; the storefront should tag its fetches and revalidate on publish):
   catalogue reads `public, max-age=30, stale-while-revalidate=120`; `config`/`resolve` `public, max-age=15`; `quote`, `orders`, `orders/track`
-  `no-store`. Stock changes with every sale, so product pages should not be cached for longer than the hint.
-- **What is never exposed:** wholesale price, cost price, batch numbers, exact stock above the few-left threshold, `consumer_id`, user ids, the
-  Cloudinary public id, internal ids of promotions. Draft or unpublished products, hidden categories and hidden tags are 404 or left out.
+  and every error from a handler `no-store`. Stock changes with every sale, so product pages should not be cached for longer than the hint.
+  Every shop uses the same URLs, so answers say `Vary: X-Store-Host`; **any cache must be keyed by the host**. The signature and
+  timestamp headers change every second, so a cache keyed on all request headers never hits: key on host + path + query.
+- **What is never exposed:** wholesale price, cost price, product codes, barcodes, batch numbers, `consumer_id` (`resolve` alone gives
+  `shop_id` for cache tags), user ids, a Cloudinary public id field, internal ids of promotions. Draft or unpublished products, hidden
+  categories and hidden tags are 404 or left out.
+- **What stock reveals:** `label` and `left` show a count only at or below the few-left threshold. `max_per_order`, and `max_qty` in a
+  quote, are the sellable quantity capped at 20 because a cart needs them, so counts below 20 can be learnt from them. Show `label`, not
+  `max_per_order`.
 
 ## 3. Shared shapes
 
@@ -102,7 +113,7 @@ of the lists (the product page still shows its own tags that are visible).
 ## 4. Routes
 
 ### 4.1 `GET /resolve?host=<host>` [live]
-Shop id, primary host, status, currency and, only while LIVE, the published storefront version `{id, published_at, data}`. `data` is the
+Shop id, primary host, status, currency and, only while LIVE, the published storefront version `{id, published_at, data, media}`. `data` is the
 theme/site content validated by `storefront-schema.ts` (see section 6). `host` must equal `X-Store-Host`, else 400.
 
 ### 4.2 `GET /config` [live]
@@ -117,8 +128,11 @@ theme/site content validated by `storefront-schema.ts` (see section 6). `host` m
 
 ### 4.5 `GET /products` [5c]
 Query: `category=<slug>`, `tag=<slug>`, `q=<text>` (2 to 80 chars; matches name, SKU and tag names, case-insensitive), `sort=newest|price_asc|price_desc`
-(default `newest`), `cursor`, `limit` (1 to 48, default 24).
+(default `newest`), `cursor`, `limit` (1 to 48, default 24). Search covers product names, variant SKUs and the names of visible tags;
+`%` and `_` are ordinary letters. Unknown query parameters are ignored.
 Response `{ items: ProductCard[], next_cursor: string | null }`.
+`max_per_order` of a card is that of its best-stocked variant: add to cart by variant, from the product page when `has_variants`.
+A different `sort` with an old cursor is a 400; when a filter changes, start again without a cursor.
 Sort keys: `newest` = published_at desc then id desc; `price_asc`/`price_desc` = lowest variant price then id. An unknown `category`/`tag` slug is an
 empty list with `redirect: null`; use `slug-redirects` for old slugs. Products without sellable stock are included (sorted like the rest) with `OUT_OF_STOCK`.
 
@@ -139,9 +153,9 @@ The server re-prices the cart. Prices sent by the browser do not exist in this c
 ```ts
 interface QuoteRequest {
   items: Array<{ variant_id: number; qty: number }>;   // 1 to 30 lines, qty 1 to 99; a repeated variant_id is merged
-  area: 'INSIDE_DHAKA' | 'OUTSIDE_DHAKA';              // default INSIDE_DHAKA
+  area?: 'INSIDE_DHAKA' | 'OUTSIDE_DHAKA';             // default INSIDE_DHAKA
   promo_code?: string;                                 // reserved: promo codes are not built yet, a code answers a message in `messages`
-  phone?: string;                                      // optional: lets customer-only promotions apply
+  phone?: string;                                      // optional: lets customer-only promotions apply; one that is not a BD mobile is ignored
 }
 interface QuoteLine {
   variant_id: number; product_slug: string; product_name: string; variant_name: string;
@@ -152,7 +166,7 @@ interface QuoteLine {
 }
 interface QuoteResponse {
   lines: QuoteLine[];
-  subtotal: Money;
+  subtotal: Money;                    // sum of line_total
   discount: Money;                    // "0.00" when none
   discount_label: string | null;      // the promotion's name
   delivery: Money;                    // "0.00" when free
@@ -163,6 +177,11 @@ interface QuoteResponse {
   messages: Array<{ kind: 'info' | 'warning' | 'error'; text: string; variant_id?: number }>;
 }
 ```
+The answer is 200. Only the fields above are accepted: any other field (a price, a total, a discount) is a 400. `line_total` is
+`unit_price × qty` plus the product's tax when the shop adds tax on top (as at the counter); then an `info` message says
+"Item totals include ৳X tax.", and the storefront should not compute line totals itself. `total` = `subtotal - discount + delivery`.
+No promotion is worked out while any line is unavailable.
+
 Messages are plain language, for example "Only 2 left of Classic Tee (M).", "Spend ৳350 more for free delivery.", "Classic Tee (M) is out of stock.",
 "Eid offer: 10% off applied.", "Spend ৳500 more to get Eid offer." A line with more than the sellable quantity is returned with `available: false`,
 `max_qty` set and an `error` message; the request itself is still 200 so the cart can show it. Unknown, unpublished or foreign variants are 400
@@ -230,7 +249,10 @@ Never returned: customer id, full address, phone, cost, branch, staff names, int
 `published_version.data` follows `backend/src/store/storefront-schema.ts` (`schema_version`, `site`, `theme`, `header`, `menu`, `home.sections`, `about`, `footer`,
 `chat`, `seo`). Section `type` is one of `hero | products | categories | banner | text | image_text`; each section `{ id, type, enabled, settings }`. Pictures in the
 site data are media ids (`logo_media_id`, `og_media_id`, and `media_id` inside section settings); the storefront asks the `media` map returned next to the data:
-`resolve` adds `published_version.media: { [media_id]: Image }` for every media id found in the data.
+`resolve` adds `published_version.media: { [media_id]: Image }` for every media id found in the data (keys `media_id` or
+`*_media_id`, or arrays under `media_ids` / `*_media_ids`; only the shop's own pictures, so an id may be missing from the map).
 
 ## 7. Changes log
 - 2026-11-30: first version (Step 5c).
+- 2026-11-30: as built (D-090): `resolve` media map, limits, `Vary: X-Store-Host`, what stock reveals, tax in `line_total`, unknown quote
+  fields refused. `orders` and `orders/track` (5c-2) are not built.
