@@ -15,6 +15,9 @@ rmSync(resolve(e2e, '.cache/login-budget.json'), {force: true});
 rmSync(resolve(e2e, '.cache/login-budget.json.lock'), {force: true});
 const run = (command, args, cwd, extra = {}) => execFileSync(command, args, {cwd, env:{...env,...extra},stdio:"inherit"});
 run("docker", ["compose", "-f", "docker-compose.e2e.yml", "up", "-d", "--wait"], root);
+// The database is reset below, so ids start again at 1; queue jobs are named by id (`sale.created:1`) and BullMQ keeps finished ones for a day,
+// which would swallow the new events as duplicates. Start every run with an empty queue Redis.
+run("docker", ["compose", "-f", "docker-compose.e2e.yml", "exec", "-T", "redis", "redis-cli", "flushall"], root);
 for (const app of ["backend", "consumer", "admin"]) {
   const cwd = resolve(root, app);
   if (process.argv.includes("--install")) run("npm", ["ci"], cwd);
