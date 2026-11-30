@@ -10,6 +10,7 @@ export const OUTBOX_EVENT_TYPES = [
   'sale.created',
   'sale.returned',
   'online_order.status_changed',
+  'online_order.placed',
   'customer.created',
   'payment.paid',
   'sms.balance_low',
@@ -34,6 +35,12 @@ export interface OutboxPayloads {
     from_status: string | null;
     to_status: string;
   };
+  /** A web order was placed (PENDING, stock held); it counts as a sale only once confirmed (D-091) */
+  'online_order.placed': {
+    sale_id: number;
+    branch_id: number;
+    customer_id: number | null;
+  };
   'customer.created': {
     customer_id: number;
   };
@@ -55,6 +62,7 @@ export const OUTBOX_AGGREGATE_TYPES: Record<OutboxEventType, string> = {
   'sale.created': 'sale',
   'sale.returned': 'return',
   'online_order.status_changed': 'sale',
+  'online_order.placed': 'sale',
   'customer.created': 'customer',
   'payment.paid': 'payment',
   'sms.balance_low': 'credit',
@@ -71,6 +79,7 @@ export const OUTBOX_EVENT_QUEUE: Record<OutboxEventType, OutboxQueueName> = {
   'sale.created': 'automation.evaluate',
   'sale.returned': 'automation.evaluate',
   'online_order.status_changed': 'automation.evaluate',
+  'online_order.placed': 'automation.evaluate',
   'customer.created': 'automation.evaluate',
   'payment.paid': 'payment.reconcile',
   'sms.balance_low': 'automation.evaluate',

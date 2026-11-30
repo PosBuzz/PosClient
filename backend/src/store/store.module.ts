@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { SalesModule } from '../consumer/sales/sales.module';
+import { OutboxWriterModule } from '../outbox/outbox-writer.module';
 import { PromotionsModule } from '../consumer/promotions/promotions.module';
 import { PrismaModule } from '../prisma/prisma.module';
 import { StoreCatalogController } from './store-catalog.controller';
@@ -15,6 +17,9 @@ import { StoreProductsService } from './store-products.service';
 import { StoreSiteService } from './store-site.service';
 import { StorePublicController } from './store-public.controller';
 import { StorePublicService } from './store-public.service';
+import { StoreOrdersController } from './store-orders.controller';
+import { StoreOrdersService } from './store-orders.service';
+import { TurnstileService } from './turnstile.service';
 import { StoreQuoteService } from './store-quote.service';
 import { StoreRateLimitGuard } from './store-rate-limit.guard';
 import { StoreRateLimiter } from './store-rate-limiter';
@@ -23,7 +28,7 @@ import { StoreSignatureGuard } from './store-signature.guard';
 
 /** The Online Store's backend (docs/online-store/PLAN.md, Step 5). The worker does not need it yet. */
 @Module({
-  imports: [PrismaModule, PromotionsModule],
+  imports: [PrismaModule, PromotionsModule, SalesModule, OutboxWriterModule],
   controllers: [
     StoreController,
     StoreProductsController,
@@ -31,6 +36,7 @@ import { StoreSignatureGuard } from './store-signature.guard';
     StoreSiteController,
     StorePublicController,
     StoreCatalogController,
+    StoreOrdersController,
   ],
   providers: [
     StoreService,
@@ -41,6 +47,8 @@ import { StoreSignatureGuard } from './store-signature.guard';
     StorePublicService,
     StoreCatalogService,
     StoreQuoteService,
+    StoreOrdersService,
+    TurnstileService,
     StoreSignatureGuard,
     StoreRateLimitGuard,
     { provide: StoreRateLimiter, useFactory: () => new StoreRateLimiter() },

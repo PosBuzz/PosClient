@@ -69,19 +69,31 @@ export class StoreRateLimitGuard implements CanActivate {
   }
 
   private count(context: ExecutionContext, key: string, limit: number) {
-    const result = this.limiter.hit(key, limit);
-    if (result.allowed) return;
-    context
-      .switchToHttp()
-      .getResponse<Response>()
-      .setHeader('Retry-After', String(result.retryAfter));
-    throw new HttpException(
-      {
-        statusCode: HttpStatus.TOO_MANY_REQUESTS,
-        message: TOO_MANY_REQUESTS,
-        error: 'Too Many Requests',
-      },
-      HttpStatus.TOO_MANY_REQUESTS,
+    hitLimit(
+      this.limiter,
+      context.switchToHttp().getResponse<Response>(),
+      key,
+      limit,
     );
   }
+}
+
+/** Counts one call and answers 429 with `Retry-After` when over; the guard and routes with their own keys (a phone) share it */
+export function hitLimit(
+  limiter: StoreRateLimiter,
+  response: Response,
+  key: string,
+  limit: number,
+) {
+  const result = limiter.hit(key, limit);
+  if (result.allowed) return;
+  response.setHeader('Retry-After', String(result.retryAfter));
+  throw new HttpException(
+    {
+      statusCode: HttpStatus.TOO_MANY_REQUESTS,
+      message: TOO_MANY_REQUESTS,
+      error: 'Too Many Requests',
+    },
+    HttpStatus.TOO_MANY_REQUESTS,
+  );
 }

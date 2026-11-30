@@ -16,6 +16,7 @@ describe('outbox event definitions', () => {
       'sale.created',
       'sale.returned',
       'online_order.status_changed',
+      'online_order.placed',
       'customer.created',
       'payment.paid',
       'sms.balance_low',
