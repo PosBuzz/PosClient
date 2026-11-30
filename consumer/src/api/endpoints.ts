@@ -16,6 +16,25 @@ export const endpoints = {
   updateConsumerProfile: "/consumer/profile/update",
   planPermissions: "/consumer/users/plan-permissions",
   features: "/consumer/features",
+
+  // Messaging (SMS): credit, sender IDs, compliance and the message log
+  smsBalance: "/consumer/messaging/sms/balance",
+  smsPrices: "/consumer/messaging/sms/prices",
+  smsQuote: "/consumer/messaging/sms/quote",
+  smsStatement: "/consumer/messaging/sms/statement",
+  smsSettings: "/consumer/messaging/sms/settings",
+  smsSend: "/consumer/messaging/sms/send",
+  smsSenderIds: "/consumer/messaging/sms/sender-ids",
+  smsMaskingRequests: "/consumer/messaging/sms/masking-requests",
+  smsCancelMaskingRequest: (id: number) =>
+    `/consumer/messaging/sms/masking-requests/${id}/cancel`,
+  smsOptOuts: "/consumer/messaging/sms/opt-outs",
+  smsOptOut: (phone: string) =>
+    `/consumer/messaging/sms/opt-outs/${encodeURIComponent(phone)}`,
+  smsComplianceSettings: "/consumer/messaging/sms/compliance-settings",
+  smsMessages: "/consumer/messaging/sms/messages",
+  smsMessage: (id: string) => `/consumer/messaging/sms/messages/${id}`,
+  smsStats: "/consumer/messaging/sms/stats",
   uploadSignature: "/consumer/uploads/signature",
   operationalCosts: "/consumer/operational-costs",
   operationalCost: (id: number) => `/consumer/operational-costs/${id}`,

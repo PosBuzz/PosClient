@@ -1,0 +1,34 @@
+import { describe, expect, it } from "vitest";
+import { MENU_ITEMS, visibleMenuItems } from "./menuItems";
+import { featureHelpers } from "./hooks/usePlanFeatures";
+
+const keysOf = (items: ReturnType<typeof visibleMenuItems>) =>
+  items.flatMap((i) => [i.key, ...(i.children?.map((c) => c.key) ?? [])]);
+const withSms = featureHelpers([
+  { key: "messaging.sms", label: "SMS", limit: null },
+]);
+
+describe("Messaging menu", () => {
+  it("[CO-SMS-012] is hidden when the plan lacks messaging.sms, or the features have not loaded", () => {
+    const all = ["messaging.view", "messaging.send", "messaging.settings"];
+    expect(keysOf(visibleMenuItems(MENU_ITEMS, all))).not.toContain(
+      "/messaging",
+    );
+    expect(
+      keysOf(visibleMenuItems(MENU_ITEMS, all, featureHelpers([]))),
+    ).not.toContain("/messaging-menu");
+  });
+
+  it("[CO-SMS-013] shows only the entries the role has a permission for", () => {
+    const keys = keysOf(
+      visibleMenuItems(MENU_ITEMS, ["messaging.view"], withSms),
+    );
+    expect(keys).toContain("/messaging");
+    expect(keys).toContain("/messaging/log");
+    expect(keys).not.toContain("/messaging/send");
+    expect(keys).not.toContain("/messaging/settings");
+    expect(
+      keysOf(visibleMenuItems(MENU_ITEMS, ["sales"], withSms)),
+    ).not.toContain("/messaging-menu");
+  });
+});

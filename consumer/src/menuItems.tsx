@@ -6,11 +6,13 @@ import {
   ShoppingCartOutlined,
   UserOutlined,
   FileTextOutlined,
+  MessageOutlined,
 } from "@ant-design/icons";
 import React from "react";
 import { MdOutlineInventory } from "react-icons/md";
 import { TbCurrencyTaka } from "react-icons/tb";
 import { Permissions } from "./constants/permissions";
+import { PlanFeatures } from "./constants/planFeatures";
 
 // Define menu items with required permissions
 export interface MenuItem {
@@ -19,6 +21,8 @@ export interface MenuItem {
   label: React.ReactNode;
   children?: MenuItem[];
   permissions?: string[];
+  /** Plan feature the shop must have (hidden otherwise, like a missing permission) */
+  feature?: string;
 }
 
 export const MENU_ITEMS: MenuItem[] = [
@@ -288,6 +292,39 @@ export const MENU_ITEMS: MenuItem[] = [
     ],
   },
   {
+    label: <span title="Messaging">Messaging</span>,
+    key: "/messaging-menu",
+    icon: <MessageOutlined />,
+    feature: PlanFeatures.messagingSms,
+    children: [
+      {
+        label: <span title="Credit and prices">Credit</span>,
+        key: "/messaging",
+        permissions: [Permissions.messaging_view],
+      },
+      {
+        label: <span title="Send SMS">Send SMS</span>,
+        key: "/messaging/send",
+        permissions: [Permissions.messaging_send],
+      },
+      {
+        label: <span title="Message log">Message log</span>,
+        key: "/messaging/log",
+        permissions: [Permissions.messaging_view],
+      },
+      {
+        label: <span title="Sender IDs">Sender IDs</span>,
+        key: "/messaging/sender-ids",
+        permissions: [Permissions.messaging_view],
+      },
+      {
+        label: <span title="Messaging settings">Messaging settings</span>,
+        key: "/messaging/settings",
+        permissions: [Permissions.messaging_settings],
+      },
+    ],
+  },
+  {
     key: "/support",
     icon: <CustomerServiceOutlined />,
     label: <span title="Support">Support</span>,
@@ -295,19 +332,29 @@ export const MENU_ITEMS: MenuItem[] = [
   },
 ];
 
-/** A menu entry is shown when the user holds ANY of its permissions; parents with no visible child disappear. */
+/**
+ * A menu entry is shown when the user holds ANY of its permissions and, if it names a plan feature, the shop has that
+ * feature (`features` undefined = not loaded yet, so feature-gated entries stay hidden); parents with no visible child
+ * disappear.
+ */
 export const visibleMenuItems = (
   items: MenuItem[],
   permissions: string[] | undefined,
+  features?: { hasFeature: (key: string) => boolean },
 ) => {
   const hasPermission = (required: string[] = []) =>
     !required.length || required.some((perm) => permissions?.includes(perm));
+  const hasFeature = (required?: string) =>
+    !required || features?.hasFeature(required) === true;
   return items
-    .filter((item) => hasPermission(item.permissions))
+    .filter((item) => hasFeature(item.feature) && hasPermission(item.permissions))
     .map((item) => ({
       ...item,
       children: item.children
-        ? item.children.filter((child) => hasPermission(child.permissions))
+        ? item.children.filter(
+            (child) =>
+              hasFeature(child.feature) && hasPermission(child.permissions),
+          )
         : undefined,
     }))
     .filter((item) => !item.children || item.children.length > 0);

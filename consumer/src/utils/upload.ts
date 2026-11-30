@@ -7,7 +7,11 @@ import { getErrorMessage } from "./api-error";
  * permission check (POST /consumer/uploads/signature). The signature fixes the shop's folder, the allowed formats and
  * the timestamp, so the browser cannot upload anywhere else; there is no unsigned upload preset any more.
  */
-export type UploadPurpose = "shop_logo" | "brand_logo" | "product_image";
+export type UploadPurpose =
+  | "shop_logo"
+  | "brand_logo"
+  | "product_image"
+  | "masking_document";
 
 /** Same limits as the server's answer (`max_bytes`, `allowed_formats`); checked before anything is sent. */
 export const IMAGE_MAX_BYTES = 3 * 1024 * 1024;

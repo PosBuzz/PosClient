@@ -15,6 +15,8 @@ export const defaultHandlers = [
       canDisable: true,
     }),
   ),
+  // The sidebar asks for the shop's plan features once signed in; tests that need features override this
+  http.get(`${API}${endpoints.features}`, () => ok({ features: [] })),
   http.get(`${API}${endpoints.getMe}`, () => ok(fixtures.authClient)),
   http.get(`${API}${endpoints.validateSubdomain}`, () =>
     ok(fixtures.subdomain),

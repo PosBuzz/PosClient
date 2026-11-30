@@ -1,7 +1,9 @@
 import { lazy } from "react";
 import RequireAuth from "./components/RequireAuth";
+import RequireFeature from "./components/RequireFeature";
 import RequirePermission from "./components/RequirePermission";
 import { Permissions } from "./constants/permissions";
+import { PlanFeatures } from "./constants/planFeatures";
 import AppLayout from "./layout";
 
 const NotFound = lazy(() => import("./pages/NotFound"));
@@ -63,6 +65,11 @@ const DailyTargetReport = lazy(() => import("./pages/daily-target"));
 const BusinessReport = lazy(() => import("./pages/eod"));
 const OperationalCosts = lazy(() => import("./pages/operational-costs"));
 const Support = lazy(() => import("./pages/support"));
+const MessagingCredit = lazy(() => import("./pages/messaging"));
+const MessagingSend = lazy(() => import("./pages/messaging/send"));
+const MessagingLog = lazy(() => import("./pages/messaging/log"));
+const MessagingSenderIds = lazy(() => import("./pages/messaging/sender-ids"));
+const MessagingSettings = lazy(() => import("./pages/messaging/settings"));
 const POSPage = lazy(() => import("./pages/pos"));
 const BarcodePrinting = lazy(() => import("./pages/barcode-printing"));
 const Returns = lazy(() => import("./pages/returns"));
@@ -141,6 +148,56 @@ export const routes = [
         element: (
           <RequirePermission permission={Permissions.companyProfile}>
             <Profile />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "messaging",
+        element: (
+          <RequirePermission permission={Permissions.messaging_view}>
+            <RequireFeature feature={PlanFeatures.messagingSms}>
+              <MessagingCredit />
+            </RequireFeature>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "messaging/send",
+        element: (
+          <RequirePermission permission={Permissions.messaging_send}>
+            <RequireFeature feature={PlanFeatures.messagingSms}>
+              <MessagingSend />
+            </RequireFeature>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "messaging/log",
+        element: (
+          <RequirePermission permission={Permissions.messaging_view}>
+            <RequireFeature feature={PlanFeatures.messagingSms}>
+              <MessagingLog />
+            </RequireFeature>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "messaging/sender-ids",
+        element: (
+          <RequirePermission permission={Permissions.messaging_view}>
+            <RequireFeature feature={PlanFeatures.messagingSms}>
+              <MessagingSenderIds />
+            </RequireFeature>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "messaging/settings",
+        element: (
+          <RequirePermission permission={Permissions.messaging_settings}>
+            <RequireFeature feature={PlanFeatures.messagingSms}>
+              <MessagingSettings />
+            </RequireFeature>
           </RequirePermission>
         ),
       },

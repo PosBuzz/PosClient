@@ -2,6 +2,7 @@ import { Menu } from "antd";
 import React, { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import useDarkMode from "./hooks/useDarkMode";
+import { usePlanFeatures } from "./hooks/usePlanFeatures";
 import { useAuthStore } from "./stores/authStore";
 import { MENU_ITEMS, visibleMenuItems } from "./menuItems";
 
@@ -13,6 +14,7 @@ const SideBar: React.FC = () => {
   const isDarkMode = useDarkMode();
 
   const { user } = useAuthStore();
+  const planFeatures = usePlanFeatures();
 
   useEffect(() => {
     const currentPath = location.pathname;
@@ -48,7 +50,11 @@ const SideBar: React.FC = () => {
     setOpenKeys(keys);
   };
 
-  const filteredMenuItems = visibleMenuItems(MENU_ITEMS, user?.permissions);
+  const filteredMenuItems = visibleMenuItems(
+    MENU_ITEMS,
+    user?.permissions,
+    planFeatures,
+  );
 
   return (
     <Menu
