@@ -80,7 +80,7 @@ describe('web order helpers', () => {
 describe('Turnstile adapter', () => {
   afterEach(() => jest.restoreAllMocks());
 
-  it('[BE-SORD-U10] off while no secret is set: every order passes without a token', async () => {
+  it('[BE-SORD-U10] {TurnstileService.verify} (happy-path) off while no secret is set: every order passes without a token', async () => {
     const spy = jest.spyOn(global, 'fetch');
     const service = new TurnstileService(configWith(''));
     expect(service.enabled).toBe(false);
@@ -88,7 +88,7 @@ describe('Turnstile adapter', () => {
     expect(spy).not.toHaveBeenCalled();
   });
 
-  it('[BE-SORD-U11] on: only a verifier answer of success true passes; a refusal, an error status, junk and an outage fail closed', async () => {
+  it('[BE-SORD-U11] {TurnstileService.verify} (failure) on: only a verifier answer of success true passes; a refusal, an error status, junk and an outage fail closed', async () => {
     const service = new TurnstileService(configWith('secret-value'));
     const answer = (body: unknown, status = 200) =>
       jest

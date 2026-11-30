@@ -2483,7 +2483,7 @@
     "service": "SalesService",
     "method": "cancelPendingDelivery",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 4601,
+    "line": 4613,
     "throws": 2,
     "consumerId": true
   },
@@ -2491,7 +2491,7 @@
     "service": "SalesService",
     "method": "completePendingDelivery",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 4539,
+    "line": 4551,
     "throws": 3,
     "consumerId": true
   },
@@ -2499,7 +2499,7 @@
     "service": "SalesService",
     "method": "convertQuotationToSale",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 3319,
+    "line": 3329,
     "throws": 7,
     "consumerId": true
   },
@@ -2507,7 +2507,7 @@
     "service": "SalesService",
     "method": "create",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 272,
+    "line": 282,
     "throws": 19,
     "consumerId": true
   },
@@ -2515,7 +2515,7 @@
     "service": "SalesService",
     "method": "findAll",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 855,
+    "line": 865,
     "throws": 1,
     "consumerId": true
   },
@@ -2523,7 +2523,7 @@
     "service": "SalesService",
     "method": "findAllOnlineOrders",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 4210,
+    "line": 4220,
     "throws": 1,
     "consumerId": true
   },
@@ -2531,7 +2531,7 @@
     "service": "SalesService",
     "method": "findAllQuotations",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 3139,
+    "line": 3149,
     "throws": 1,
     "consumerId": true
   },
@@ -2539,7 +2539,7 @@
     "service": "SalesService",
     "method": "findBySaleNumber",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 1496,
+    "line": 1506,
     "throws": 2,
     "consumerId": true
   },
@@ -2547,7 +2547,7 @@
     "service": "SalesService",
     "method": "findOne",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 997,
+    "line": 1007,
     "throws": 2,
     "consumerId": true
   },
@@ -2555,7 +2555,7 @@
     "service": "SalesService",
     "method": "findOneQuotation",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 3262,
+    "line": 3272,
     "throws": 2,
     "consumerId": true
   },
@@ -2563,7 +2563,7 @@
     "service": "SalesService",
     "method": "getDailyTargetReport",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 4635,
+    "line": 4647,
     "throws": 0,
     "consumerId": true
   },
@@ -2571,7 +2571,7 @@
     "service": "SalesService",
     "method": "getEODReport",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 1958,
+    "line": 1968,
     "throws": 2,
     "consumerId": true
   },
@@ -2579,7 +2579,7 @@
     "service": "SalesService",
     "method": "getOnlineOrderStats",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 4405,
+    "line": 4417,
     "throws": 1,
     "consumerId": true
   },
@@ -2587,7 +2587,7 @@
     "service": "SalesService",
     "method": "getPendingDeliveries",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 4496,
+    "line": 4508,
     "throws": 0,
     "consumerId": true
   },
@@ -2595,7 +2595,7 @@
     "service": "SalesService",
     "method": "getProductByBarcode",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 1758,
+    "line": 1768,
     "throws": 1,
     "consumerId": true
   },
@@ -2603,7 +2603,7 @@
     "service": "SalesService",
     "method": "getProductsForSale",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 1675,
+    "line": 1685,
     "throws": 1,
     "consumerId": true
   },
@@ -2611,7 +2611,7 @@
     "service": "SalesService",
     "method": "getSalesStats",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 1828,
+    "line": 1838,
     "throws": 1,
     "consumerId": true
   },
@@ -2619,7 +2619,7 @@
     "service": "SalesService",
     "method": "getUserSalesDetail",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 4060,
+    "line": 4070,
     "throws": 1,
     "consumerId": true
   },
@@ -2627,7 +2627,7 @@
     "service": "SalesService",
     "method": "getUsersSalesStats",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 3928,
+    "line": 3938,
     "throws": 0,
     "consumerId": true
   },
@@ -2635,7 +2635,7 @@
     "service": "SalesService",
     "method": "getVariantSalesDetail",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 3688,
+    "line": 3698,
     "throws": 2,
     "consumerId": true
   },
@@ -2643,7 +2643,7 @@
     "service": "SalesService",
     "method": "getVariantSalesStats",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 3509,
+    "line": 3519,
     "throws": 1,
     "consumerId": true
   },
@@ -2651,7 +2651,7 @@
     "service": "SalesService",
     "method": "restore",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 1346,
+    "line": 1356,
     "throws": 5,
     "consumerId": true
   },
@@ -2659,7 +2659,7 @@
     "service": "SalesService",
     "method": "softDelete",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 1186,
+    "line": 1196,
     "throws": 8,
     "consumerId": true
   },
@@ -2667,7 +2667,7 @@
     "service": "SalesService",
     "method": "updateNote",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 1080,
+    "line": 1090,
     "throws": 2,
     "consumerId": true
   },
@@ -2675,7 +2675,7 @@
     "service": "SalesService",
     "method": "updateOnlineOrderStatus",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 4361,
+    "line": 4372,
     "throws": 1,
     "consumerId": true
   },
@@ -3352,6 +3352,30 @@
     "consumerId": true
   },
   {
+    "service": "StoreOrdersService",
+    "method": "nationalPhone",
+    "file": "src/store/store-orders.service.ts",
+    "line": 104,
+    "throws": 1,
+    "consumerId": false
+  },
+  {
+    "service": "StoreOrdersService",
+    "method": "place",
+    "file": "src/store/store-orders.service.ts",
+    "line": 111,
+    "throws": 6,
+    "consumerId": false
+  },
+  {
+    "service": "StoreOrdersService",
+    "method": "track",
+    "file": "src/store/store-orders.service.ts",
+    "line": 481,
+    "throws": 3,
+    "consumerId": false
+  },
+  {
     "service": "StoreProductsService",
     "method": "detail",
     "file": "src/store/store-products.service.ts",
@@ -3662,6 +3686,14 @@
     "line": 20,
     "throws": 0,
     "consumerId": true
+  },
+  {
+    "service": "TurnstileService",
+    "method": "verify",
+    "file": "src/store/turnstile.service.ts",
+    "line": 19,
+    "throws": 0,
+    "consumerId": false
   },
   {
     "service": "TwoFactorService",
