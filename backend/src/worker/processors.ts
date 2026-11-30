@@ -2,6 +2,7 @@ import { DelayedError, Job, Processor, UnrecoverableError } from 'bullmq';
 import { EmailService } from '../email/email.service';
 import { EmailJobData, EmailSendError } from '../email/email.types';
 import { InvoiceDispatchService } from '../invoice/invoice-dispatch.service';
+import { OnlineOrderStockService } from '../consumer/sales/online-order-stock.service';
 import { OutboxRetentionService } from '../outbox/outbox-retention.service';
 import {
   AnyQueueName,
@@ -33,6 +34,8 @@ export const SMS_MASTER_MONITOR_JOB = 'sms.master-monitor';
 export const SMS_VERIFY_LEDGER_JOB = 'sms.verify-ledger';
 export const SMS_DAILY_STATS_JOB = 'sms.daily-stats';
 export const SMS_LOG_RETENTION_JOB = 'sms.log-retention';
+/** The scheduled job on `system.maintenance` that gives back the stock hold of web orders left PENDING too long (PLAN 27.9) */
+export const ONLINE_HOLD_EXPIRY_JOB = 'online.release-expired-holds';
 /** The job on `dlr.poll` that settles delivery reports and sweeps stuck messages */
 export const DLR_POLL_JOB = 'dlr.poll';
 
@@ -66,6 +69,8 @@ export function buildProcessors(options: {
   freeCredit?: Pick<SmsFreeCreditService, 'grantForAllShops'>;
   /** Present with the SMS or email provider: `sale.created` and `sale.returned` on `automation.evaluate` then send the digital invoice (PLAN 24) */
   invoices?: Pick<InvoiceDispatchService, 'onSaleCreated' | 'onSaleReturned'>;
+  /** Releases the holds of PENDING online orders older than the shop's hold_expiry_hours */
+  onlineHolds?: Pick<OnlineOrderStockService, 'releaseExpiredHolds'>;
   /** Delivery reports, the hourly master-balance monitor, the nightly ledger check, the daily roll-up and log retention */
   smsOps?: SmsOperations;
 }): ProcessorMap {
@@ -76,6 +81,9 @@ export function buildProcessors(options: {
       }
       if (job.name === SMS_FREE_CREDIT_JOB && options.freeCredit) {
         return options.freeCredit.grantForAllShops(dhakaMonth(new Date()));
+      }
+      if (options.onlineHolds && job.name === ONLINE_HOLD_EXPIRY_JOB) {
+        return options.onlineHolds.releaseExpiredHolds();
       }
       const ops = options.smsOps;
       if (ops && job.name === SMS_MASTER_MONITOR_JOB) {

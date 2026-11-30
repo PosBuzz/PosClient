@@ -93,12 +93,25 @@ describe('invariant net self-test', () => {
 
   it('[BE-NET-005] a negative or over-reserved batch is reported (INV-02/03)', async () => {
     const { variant } = await scenario();
+    // the database CHECK refuses this write; lift it for the self-test and put it back
     await db.$executeRawUnsafe(
-      `UPDATE inventory_batches SET reserved_quantity = quantity + 1 WHERE variant_id = ${variant.id}`,
+      'ALTER TABLE inventory_batches DROP CONSTRAINT inventory_batches_reserved_within_quantity',
     );
-    expect((await findViolations(db)).some((v) => v.id === 'INV-03')).toBe(
-      true,
-    );
+    try {
+      await db.$executeRawUnsafe(
+        `UPDATE inventory_batches SET reserved_quantity = quantity + 1 WHERE variant_id = ${variant.id}`,
+      );
+      expect((await findViolations(db)).some((v) => v.id === 'INV-03')).toBe(
+        true,
+      );
+      await db.$executeRawUnsafe(
+        `UPDATE inventory_batches SET reserved_quantity = 0 WHERE variant_id = ${variant.id}`,
+      );
+    } finally {
+      await db.$executeRawUnsafe(
+        'ALTER TABLE inventory_batches ADD CONSTRAINT inventory_batches_reserved_within_quantity CHECK (reserved_quantity >= 0 AND reserved_quantity <= quantity) NOT VALID',
+      );
+    }
   });
 
   it('[BE-NET-006] a rewards balance that disagrees with its ledger is reported (INV-11)', async () => {

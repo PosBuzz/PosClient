@@ -1,7 +1,13 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { getPrisma, disconnect } from '../helpers/db';
-import { Boot, World, bootDomain, newWorld } from '../helpers/domain';
+import {
+  Boot,
+  World,
+  bootDomain,
+  newWorld,
+  plantReservation,
+} from '../helpers/domain';
 import { createVendor } from '../factories';
 import { InventoryBatchService } from '../../src/consumer/inventory/services/inventory-batch.service';
 import { InventoryAdjustmentService } from '../../src/consumer/inventory/services/inventory-adjustment.service';
@@ -202,10 +208,7 @@ describe('inventory', () => {
     it('[BE-INV-021] removing more than the available quantity is a 400, not a 500', async () => {
       const v = await stocked(5);
       const b = await batchOf(v.id);
-      await db.inventoryBatch.update({
-        where: { id: b.id },
-        data: { reserved_quantity: 2 },
-      });
+      await plantReservation(db, b.id, 2);
       const error = await failure(adjust(v, b.id, -4));
       expect(error).toBeInstanceOf(BadRequestException);
       expect(error.message).toMatch(/Insufficient available quantity/);
@@ -333,10 +336,7 @@ describe('inventory', () => {
     it('[BE-INV-035] transferring more than is available is refused', async () => {
       const v = await stocked(5);
       const b = await batchOf(v.id);
-      await db.inventoryBatch.update({
-        where: { id: b.id },
-        data: { reserved_quantity: 2 },
-      });
+      await plantReservation(db, b.id, 2);
       const error = await failure(transfer([{ batch_id: b.id, quantity: 4 }]));
       expect(error.message).toMatch(/Insufficient available quantity/);
     });
@@ -408,10 +408,11 @@ describe('inventory', () => {
         { qty: 6, cost: 12 },
       ],
     });
-    await db.inventoryBatch.updateMany({
+    for (const batch of await db.inventoryBatch.findMany({
       where: { variant_id: a.id },
-      data: { reserved_quantity: 3 },
-    });
+    })) {
+      await plantReservation(db, batch.id, 3);
+    }
     await db.productVariant.update({
       where: { id: b.id },
       data: { alert_quantity: 20 },
@@ -490,10 +491,7 @@ describe('inventory', () => {
       expect(
         (await failure(adj(v, b.id, 1, { branch_id: second() }))).message,
       ).toBe('Batch not found for the specified variant and branch');
-      await db.inventoryBatch.update({
-        where: { id: b.id },
-        data: { reserved_quantity: 2 },
-      });
+      await plantReservation(db, b.id, 2);
       expect((await failure(adj(v, b.id, -4))).message).toBe(
         'Insufficient available quantity in batch. Available: 3, Requested: 4',
       );
@@ -663,10 +661,7 @@ describe('inventory', () => {
       expect(
         (await failure(xfer([{ batch_id: inSecond.id, quantity: 1 }]))).message,
       ).toMatch(/not found in/);
-      await db.inventoryBatch.update({
-        where: { id: b.id },
-        data: { reserved_quantity: 4 },
-      });
+      await plantReservation(db, b.id, 4);
       expect((await f({}, [{ batch_id: b.id, quantity: 7 }])).message).toBe(
         `Insufficient available quantity in batch ${b.id}. Available: 6, Requested: 7`,
       );
@@ -836,11 +831,9 @@ describe('inventory', () => {
       const day = 24 * 3600 * 1000;
       await db.inventoryBatch.update({
         where: { id: b.id },
-        data: {
-          reserved_quantity: 2,
-          expiry_date: new Date(Date.now() + 10 * day),
-        },
+        data: { expiry_date: new Date(Date.now() + 10 * day) },
       });
+      await plantReservation(db, b.id, 2);
       const sec = await mk({
         data: {
           variant_id: v.id,
@@ -936,8 +929,9 @@ describe('inventory', () => {
       const b = await batchOf(v.id);
       await db.inventoryBatch.update({
         where: { id: b.id },
-        data: { reserved_quantity: 3, location: ' Rack 9 ' },
+        data: { location: ' Rack 9 ' },
       });
+      await plantReservation(db, b.id, 3);
       await mk({
         data: {
           variant_id: v.id,
@@ -1086,10 +1080,7 @@ describe('inventory', () => {
     it('[BE-INV-060] {InventoryService.getVariantStock} {InventoryService.getLowStockItems} branch scoping, shape and low-stock rules', async () => {
       const v = await stocked(10);
       const b = await batchOf(v.id);
-      await db.inventoryBatch.update({
-        where: { id: b.id },
-        data: { reserved_quantity: 4 },
-      });
+      await plantReservation(db, b.id, 4);
       await mk({
         data: {
           variant_id: v.id,

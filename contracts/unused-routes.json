@@ -3,5 +3,10 @@
   "POST /api/v1/consumer/rewards/customers/:id/process-credit": "credit is redeemed inside POST /consumer/sales; QUESTION: remove, it lets a customers-permission user burn points without a sale",
   "POST /api/v1/consumer/rewards/customers/:id/process-credit-refund": "credit is refunded inside POST /consumer/returns; QUESTION: remove, it lets a customers-permission user add points without a refund",
   "GET /api/v1/consumer/rewards/customers/:id/validate-credit/:amount": "credit is validated inside POST /consumer/sales",
-  "GET /api/v1/consumer/messaging/sms/masking-requests/:id": "the Sender IDs page lists every request with its status from GET /consumer/messaging/sms/masking-requests, so it never fetches one alone"
+  "GET /api/v1/consumer/messaging/sms/masking-requests/:id": "the Sender IDs page lists every request with its status from GET /consumer/messaging/sms/masking-requests, so it never fetches one alone",
+  "PUT /api/v1/consumer/store/online-branch": "Online Store API (Step 5a/5b, D-088, D-089): its POS screens arrive later in Step 5; remove this entry when the screen calls it",
+  "POST /api/v1/consumer/store/publish": "Online Store API (Step 5a/5b, D-088, D-089): its POS screens arrive later in Step 5; remove this entry when the screen calls it",
+  "GET /api/v1/consumer/store/settings": "Online Store API (Step 5a/5b, D-088, D-089): its POS screens arrive later in Step 5; remove this entry when the screen calls it",
+  "PATCH /api/v1/consumer/store/settings": "Online Store API (Step 5a/5b, D-088, D-089): its POS screens arrive later in Step 5; remove this entry when the screen calls it",
+  "POST /api/v1/consumer/store/unpublish": "Online Store API (Step 5a/5b, D-088, D-089): its POS screens arrive later in Step 5; remove this entry when the screen calls it"
 }

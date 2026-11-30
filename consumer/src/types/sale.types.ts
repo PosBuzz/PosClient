@@ -168,6 +168,11 @@ export interface Sale {
   cod_fee?: number | string;
   partner_settlement_id?: number | null;
   online_order_status?: OnlineOrderStatus | string | null;
+  /** Web and POS online orders in a shop with an Online branch hold their stock until Out for delivery */
+  stock_mode?: "LEGACY_DEDUCTED" | "HOLD_THEN_DEDUCT";
+  stock_state?: "HELD" | "OUT" | "NONE" | null;
+  /** Set when a Pending order's stock hold ran out ("Hold expired"); confirming it holds the stock again */
+  hold_expired_at?: string | null;
   is_delivery_later?: boolean;
   delivery_status?: "PENDING" | "DELIVERED" | "CANCELLED" | null;
   delivered_at?: string | null;

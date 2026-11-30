@@ -7,6 +7,7 @@ import { SmsSendError } from '../sms/sms.types';
 import { heartbeatKey, heartbeatPattern } from './heartbeat';
 import {
   DLR_POLL_JOB,
+  ONLINE_HOLD_EXPIRY_JOB,
   OUTBOX_RETENTION_JOB,
   SMS_DAILY_STATS_JOB,
   SMS_FREE_CREDIT_JOB,
@@ -67,6 +68,31 @@ describe('worker processors', () => {
       ),
     ).rejects.toBeInstanceOf(UnrecoverableError);
     expect(retention.purgePublished).not.toHaveBeenCalled();
+  });
+
+  it('[BE-WRK-007] the hold-expiry job releases the holds of Pending web orders, and is unknown to a worker without the stock service', async () => {
+    const releaseExpiredHolds = jest
+      .fn()
+      .mockResolvedValue({ released: 2, failed: 0 });
+    const withHolds = buildProcessors({
+      noop: false,
+      retention,
+      onlineHolds: { releaseExpiredHolds },
+    });
+    await expect(
+      withHolds['system.maintenance']?.(
+        job(ONLINE_HOLD_EXPIRY_JOB, 'system.maintenance'),
+        't',
+      ),
+    ).resolves.toEqual({ released: 2, failed: 0 });
+    expect(releaseExpiredHolds).toHaveBeenCalledTimes(1);
+    const without = buildProcessors({ noop: false, retention });
+    await expect(
+      without['system.maintenance']?.(
+        job(ONLINE_HOLD_EXPIRY_JOB, 'system.maintenance'),
+        't',
+      ),
+    ).rejects.toBeInstanceOf(UnrecoverableError);
   });
 
   it('[BE-WRK-006] heartbeat keys sit under the Redis prefix and the pattern matches them', () => {

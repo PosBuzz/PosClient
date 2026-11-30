@@ -6,7 +6,7 @@ import {
   HttpException,
   HttpStatus,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, SaleStockMode, SaleStockState } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { CreateReturnDto } from '../dto/create-return.dto';
 import { RewardsService } from '../../rewards/services/rewards.service';
@@ -25,6 +25,24 @@ export class ReturnService {
     private rewardsService: RewardsService,
     private outbox: OutboxService,
   ) {}
+
+  /**
+   * A web order holds its stock until Out for delivery, and puts it back itself when cancelled or returned from the
+   * Online Orders screen. A return here would add units that never left, or add them twice (PLAN 27.10 C3).
+   */
+  private assertOrderStockIsOut(sale: {
+    stock_mode: SaleStockMode;
+    stock_state: SaleStockState | null;
+  }) {
+    if (sale.stock_mode !== 'HOLD_THEN_DEDUCT' || sale.stock_state === 'OUT') {
+      return;
+    }
+    throw new BadRequestException(
+      sale.stock_state === 'HELD'
+        ? "This order hasn't left the shop yet. Cancel it instead of returning it."
+        : 'This order is cancelled or its stock is already back on the shelf, so it cannot be returned again.',
+    );
+  }
 
   async create(consumerId: number, userId: number, dto: CreateReturnDto) {
     try {
@@ -57,6 +75,10 @@ export class ReturnService {
           "This order hasn't left the shop yet. Cancel the delivery instead of returning it.",
         );
       }
+
+      // A web order holds its stock until Out for delivery, and puts it back itself when cancelled or returned from the
+      // Online Orders screen. A return here would add units that never left, or add them twice (PLAN 27.10 C3).
+      this.assertOrderStockIsOut(originalSale);
 
       // Verify branch belongs to consumer
       const branch = await this.prisma.branch.findFirst({
@@ -316,6 +338,15 @@ export class ReturnService {
         // Serializes this tenant's returns: keeps return numbers unique and
         // makes the re-check below see every committed return
         await lockDocumentNumbering(prisma, 'return', consumerId);
+
+        // A web order's stock moves with its status: lock the order and look again, or a cancellation saved since
+        // would have put the same units back already
+        if (originalSale.stock_mode === 'HOLD_THEN_DEDUCT') {
+          const [order] = await prisma.$queryRaw<
+            Array<{ stock_state: SaleStockState }>
+          >`SELECT "stock_state" FROM "sales" WHERE "id" = ${originalSale.id} FOR UPDATE`;
+          this.assertOrderStockIsOut({ ...originalSale, ...order });
+        }
 
         // Quantities and amounts were validated outside this transaction; a
         // return committed since then would let this one over-refund

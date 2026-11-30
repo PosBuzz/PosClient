@@ -47,6 +47,13 @@ export class UpdateStoreSettingsDto {
   @Max(1000)
   few_left_threshold?: number;
 
+  /** A Pending web order gives its stock hold back after this many hours (default 48) */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(720)
+  hold_expiry_hours?: number;
+
   @IsOptional()
   @IsBoolean()
   cod_enabled?: boolean;

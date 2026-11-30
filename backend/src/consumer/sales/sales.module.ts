@@ -4,6 +4,7 @@ import { PromotionsModule } from '../promotions/promotions.module';
 import { ReceiptModule } from '../receipt-pdf/receipt.module';
 import { RewardsModule } from '../rewards/rewards.module';
 import { SalesController } from './controllers/sales.controller';
+import { OnlineOrderStockService } from './online-order-stock.service';
 import { SalesService } from './services/sales.service';
 import { BusinessReportPdfService } from './services/business-report-pdf.service';
 
@@ -15,7 +16,7 @@ import { BusinessReportPdfService } from './services/business-report-pdf.service
     forwardRef(() => ReceiptModule),
   ],
   controllers: [SalesController],
-  providers: [SalesService, BusinessReportPdfService],
-  exports: [SalesService],
+  providers: [SalesService, BusinessReportPdfService, OnlineOrderStockService],
+  exports: [SalesService, OnlineOrderStockService],
 })
 export class SalesModule {}

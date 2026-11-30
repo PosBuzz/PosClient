@@ -168,6 +168,7 @@ describe('online store foundation (real Postgres)', () => {
     ).toMatchObject({
       free_over: null,
       few_left_threshold: 5,
+      hold_expiry_hours: 48,
     });
     expect(
       await db.storePaymentMethod.findMany({ where: { consumer_id: id } }),
@@ -441,6 +442,7 @@ describe('online store foundation (real Postgres)', () => {
         free_over: null,
         free_over_scope: 'ALL',
         few_left_threshold: 5,
+        hold_expiry_hours: 48,
       },
       payment_methods: [{ method: 'COD', enabled: true, instructions: null }],
     });
@@ -536,6 +538,7 @@ describe('online store foundation (real Postgres)', () => {
       free_over: 2500,
       free_over_scope: 'INSIDE_DHAKA',
       few_left_threshold: 3,
+      hold_expiry_hours: 24,
       cod_enabled: false,
       cod_instructions: 'Pay the rider in cash.',
       online_branch_name: 'Web warehouse',
@@ -547,6 +550,7 @@ describe('online store foundation (real Postgres)', () => {
       free_over: 2500,
       free_over_scope: 'INSIDE_DHAKA',
       few_left_threshold: 3,
+      hold_expiry_hours: 24,
     });
     expect(response.body.payment_methods).toEqual([
       { method: 'COD', enabled: false, instructions: 'Pay the rider in cash.' },
@@ -562,6 +566,7 @@ describe('online store foundation (real Postgres)', () => {
       free_over: [null, 2500],
       free_over_scope: ['ALL', 'INSIDE_DHAKA'],
       few_left_threshold: [5, 3],
+      hold_expiry_hours: [48, 24],
       cod_enabled: [true, false],
       cod_instructions: [null, 'Pay the rider in cash.'],
       online_branch_name: ['Online', 'Web warehouse'],
@@ -592,6 +597,9 @@ describe('online store foundation (real Postgres)', () => {
     ['text for a fee', { inside_dhaka: 'free' }],
     ['an unknown free-over scope', { free_over_scope: 'MARS' }],
     ['a fractional threshold', { few_left_threshold: 2.5 }],
+    ['a hold limit of zero hours', { hold_expiry_hours: 0 }],
+    ['a hold limit above 720 hours', { hold_expiry_hours: 721 }],
+    ['a fractional hold limit', { hold_expiry_hours: 1.5 }],
     ['an empty branch name', { online_branch_name: '' }],
     ['a branch name that is too long', { online_branch_name: 'x'.repeat(81) }],
     ['instructions that are too long', { cod_instructions: 'x'.repeat(501) }],
@@ -867,6 +875,7 @@ describe('online store foundation (real Postgres)', () => {
         is_online_order: true,
         online_order_status: 'CONFIRMED',
         stock_mode: 'HOLD_THEN_DEDUCT',
+        stock_state: 'HELD',
       },
     });
     const refused = await (
@@ -879,7 +888,7 @@ describe('online store foundation (real Postgres)', () => {
     // once the order is out for delivery its stock has left, so the change is allowed
     await db.sale.update({
       where: { id: sale.id },
-      data: { online_order_status: 'OUT_FOR_DELIVERY' },
+      data: { online_order_status: 'OUT_FOR_DELIVERY', stock_state: 'OUT' },
     });
     const allowed = await (
       await session(tenant)
@@ -918,7 +927,7 @@ describe('online store foundation (real Postgres)', () => {
     ).rejects.toThrow(/sales_hold_only_online/);
     const held = await db.sale.update({
       where: { id: legacyOnline.id },
-      data: { stock_mode: 'HOLD_THEN_DEDUCT' },
+      data: { stock_mode: 'HOLD_THEN_DEDUCT', stock_state: 'HELD' },
     });
     expect(held.stock_mode).toBe('HOLD_THEN_DEDUCT');
   });

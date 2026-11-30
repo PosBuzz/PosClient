@@ -1,6 +1,12 @@
 import { Logger } from '@nestjs/common';
 import { getPrisma, disconnect } from '../helpers/db';
-import { Boot, World, bootDomain, newWorld } from '../helpers/domain';
+import {
+  Boot,
+  World,
+  bootDomain,
+  newWorld,
+  plantReservation,
+} from '../helpers/domain';
 import { createBatch, createTenant, createVendor } from '../factories';
 import { InventoryBatchService } from '../../src/consumer/inventory/services/inventory-batch.service';
 import { InventoryTransferService } from '../../src/consumer/inventory/services/inventory-transfer.service';
@@ -240,9 +246,9 @@ describe('inventory transfers (extra mutation hardening)', () => {
       data: {
         vendor_id: vendorA.id,
         expiry_date: new Date('2032-05-05'),
-        reserved_quantity: 2,
       },
     });
+    await plantReservation(db, b1.id, 2);
     const seed = async (extra: {
       quantity: number;
       vendor_id: number;
