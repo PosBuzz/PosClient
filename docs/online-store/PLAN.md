@@ -1211,7 +1211,7 @@ Each question shows my recommendation in brackets, so you can just answer "yes" 
 |---|---|---|---|
 | 1 | **Foundations in code:** Redis + worker + BullMQ + outbox (local); feature system (`plan_features`, overrides; Enterprise gets all); permission groups; plan-change bug fix; signed Cloudinary uploads | 3–4 | Bug fix and signed uploads: yes |
 | 2 | **Email (Resend adapter) + two-step login** (2a adapter, 2b backend, 2c frontend + J22 e2e: done on `feat/online-store`, local only) | 2 | Yes |
-| 3 | **SMS core:** MiMSMS adapter + mock; credit balances and ledger; super-admin price table and crediting; sender IDs and masking requests; compliance rules; delivery reports; message log; shop Messaging screens | 4–5 | Yes, once the MiMSMS account is live |
+| 3 | **SMS core:** MiMSMS adapter + mock; credit balances and ledger; super-admin price table and crediting; sender IDs and masking requests; compliance rules; delivery reports; message log; shop Messaging screens (**3a done on `feat/online-store`, local only, backend only:** adapter + mock, credits and ledger, price table, crediting, kill switches, send pipeline; **3b** sender IDs, compliance, delivery reports, message log and **3c** screens + e2e still to do) | 4–5 | Yes, once the MiMSMS account is live |
 | 4 | **Digital invoice by SMS/email** | 1–2 | Yes |
 | 5 | **Storefront MVP:** catalogue, publish, theme tabs, cart, COD checkout with stock hold, web orders in Online Orders, basic SEO (on `*.localhost`) | 6–7 | — |
 | 6 | **Payments I:** pipeline, settings, staff-assisted setup, manual bKash/Nagad, **bKash**, **SSLCommerz**, refunds in Returns | 4–5 | — |
