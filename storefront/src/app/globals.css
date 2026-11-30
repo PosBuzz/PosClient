@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 
-@theme {
+@theme inline {
   --color-brand: var(--brand, #111827);
   --color-on-brand: var(--on-brand, #ffffff);
   --color-accent: var(--accent, #2563eb);
