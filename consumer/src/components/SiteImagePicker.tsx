@@ -3,11 +3,12 @@ import { Button, Space, Upload } from "antd";
 import { useState } from "react";
 import { storeApi } from "../api/store-api";
 import { useMessageStore } from "../stores/messageStore";
+import { getErrorMessage } from "../utils/api-error";
 import type { UploadedSiteImage } from "../types/store.types";
 import {
   IMAGE_MAX_BYTES,
   IMAGE_MIME_TYPES,
-  uploadErrorMessage,
+  UploadError,
 } from "../utils/upload";
 
 interface Props {
@@ -46,7 +47,9 @@ export default function SiteImagePicker({
       onPicked(await storeApi.uploadImage(file, kind));
     } catch (error) {
       messageApi?.error(
-        uploadErrorMessage(error, "The picture could not be added."),
+        error instanceof UploadError
+          ? error.message
+          : getErrorMessage(error, "The picture could not be added."),
       );
     } finally {
       setBusy(false);
