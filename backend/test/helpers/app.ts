@@ -27,6 +27,10 @@ export async function createTestApp(opts?: {
   configureApp(app, app.get(ConfigService));
   try {
     await app.init();
+    // One listener on 127.0.0.1 for supertest. Left to itself it listens on a wildcard port for every request, and on
+    // macOS that can be a port another local program already holds on 127.0.0.1, which then receives the request (random
+    // 404s, "socket hang up", timeouts).
+    await app.listen(0, '127.0.0.1');
     return { app, moduleRef, prisma: app.get(PrismaService) };
   } catch (error) {
     await app.close();
