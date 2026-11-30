@@ -256,3 +256,5 @@ site data are media ids (`logo_media_id`, `og_media_id`, and `media_id` inside s
 - 2026-11-30: first version (Step 5c).
 - 2026-11-30: as built (D-090): `resolve` media map, limits, `Vary: X-Store-Host`, what stock reveals, tax in `line_total`, unknown quote
   fields refused. `orders` and `orders/track` (5c-2) are not built.
+- 2026-12-01: the storefront app (Step 5e, D-092) is built on this contract. `contracts/storefront/responses.json` records the
+  real answers and both sides test against it (`UPDATE_CONTRACTS=1` rewrites it). No route changed.

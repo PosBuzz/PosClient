@@ -6,6 +6,8 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(process.cwd(), './'),
   reactStrictMode: true,
   poweredByHeader: false,
+  // `next dev` would otherwise write an AGENTS.md into this folder
+  agentRules: false,
   // Every visitor and crawler gets title, description and canonical in <head>, not streamed in later
   htmlLimitedBots: /.*/,
   // Development shops live on *.localhost (PLAN 27.2)

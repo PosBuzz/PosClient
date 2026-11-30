@@ -18,9 +18,9 @@
     "branches": 45
   },
   "storefront": {
-    "lines": 94.42,
-    "statements": 94.05,
-    "functions": 90.55,
-    "branches": 87.21
+    "lines": 94.97,
+    "statements": 94.5,
+    "functions": 92.12,
+    "branches": 87.57
   }
 }
