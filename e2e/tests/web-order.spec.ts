@@ -63,6 +63,7 @@ test('[E2E-J26] web order: the customer orders on the website, tracks it, and th
   await site.getByLabel(/I agree/).check();
   const total = site.getByRole('complementary', { name: 'Order summary' });
   await expect(total).toContainText('৳1,380');
+  await expect(site.getByRole('button', { name: /Place order/ })).toBeEnabled();
   if (SHOTS) await site.screenshot({ path: `${SHOTS}/web-checkout-desktop.png`, fullPage: true });
   await site.getByRole('button', { name: /Place order/ }).click();
   await expect(site.getByRole('heading', { name: 'Thank you, your order is placed' })).toBeVisible();
