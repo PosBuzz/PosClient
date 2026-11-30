@@ -5,17 +5,15 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { FEATURE_KEYS } from '../common/features/feature-keys';
-import { FeatureService } from '../common/features/feature.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { generateCode, isValidCode, normalizeCode } from './promo-code';
 import {
-  CODE_PROBLEM_MESSAGE,
-  CodeFacts,
-  codeProblem,
-  generateCode,
-  isValidCode,
-  normalizeCode,
-} from './promo-code';
+  RedeemInput,
+  redeemPromoCode,
+  releasePromoCode,
+  usablePromoCode,
+  withPromotion,
+} from './promo-code-redeem';
 
 type Db = Prisma.TransactionClient | PrismaService;
 
@@ -23,43 +21,10 @@ const isUnique = (error: unknown) =>
   error instanceof Prisma.PrismaClientKnownRequestError &&
   error.code === 'P2002';
 
-const withPromotion = {
-  promotion: {
-    select: {
-      id: true,
-      name: true,
-      discount_type: true,
-      discount_value: true,
-      is_active: true,
-      start_date: true,
-      end_date: true,
-    },
-  },
-} satisfies Prisma.PromoCodeInclude;
-
-type CodeWithPromotion = Prisma.PromoCodeGetPayload<{
-  include: typeof withPromotion;
-}>;
-
-const facts = (code: CodeWithPromotion): CodeFacts => ({
-  active: code.active,
-  expires_at: code.expires_at,
-  max_redemptions: code.max_redemptions,
-  redeemed_count: code.redeemed_count,
-  customer_id: code.customer_id,
-  phone: code.phone,
-  promotion_active: code.promotion.is_active,
-  promotion_starts_at: code.promotion.start_date,
-  promotion_ends_at: code.promotion.end_date,
-});
-
 /** Promo codes (PLAN 23.4 and 25 P5): a code points at a promotion; it decides who may use it, how often and until when */
 @Injectable()
 export class PromoCodeService {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly features: FeatureService,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   async list(
     consumerId: number,
@@ -205,7 +170,13 @@ export class PromoCodeService {
     buyer: { customerId?: number | null; phone?: string | null } = {},
     now: Date = new Date(),
   ) {
-    const code = await this.usable(consumerId, rawCode, buyer, now);
+    const code = await usablePromoCode(
+      this.prisma,
+      consumerId,
+      rawCode,
+      buyer,
+      now,
+    );
     return {
       code: code.code,
       kind: code.kind,
@@ -258,96 +229,18 @@ export class PromoCodeService {
     throw new ConflictException('Could not make a unique code. Try again.');
   }
 
-  /**
-   * Uses a code on a sale, in the sale's own transaction: the use is counted with a conditional update, so two sales racing
-   * for the last use of a code cannot both win. Throws a readable 400 when the code cannot be used.
-   */
-  async redeem(
+  /** Uses a code on a sale, in the sale's own transaction (see `redeemPromoCode`) */
+  redeem(
     tx: Prisma.TransactionClient,
-    input: {
-      consumerId: number;
-      code: string;
-      saleId: number;
-      promotionId: number | null;
-      customerId: number | null;
-      phone: string | null;
-      discount: number;
-    },
+    input: RedeemInput,
     now: Date = new Date(),
   ) {
-    const row = await this.usable(
-      input.consumerId,
-      input.code,
-      { customerId: input.customerId, phone: input.phone },
-      now,
-      tx,
-    );
-    if (input.promotionId !== row.promotion_id) {
-      throw new BadRequestException(
-        'This code is for a different offer than the one on the sale.',
-      );
-    }
-    const claimed = await tx.promoCode.updateMany({
-      where: {
-        id: row.id,
-        active: true,
-        ...(row.max_redemptions !== null && {
-          redeemed_count: { lt: row.max_redemptions },
-        }),
-      },
-      data: { redeemed_count: { increment: 1 } },
-    });
-    if (!claimed.count) {
-      throw new BadRequestException(CODE_PROBLEM_MESSAGE.used_up);
-    }
-    await tx.promoCodeRedemption.create({
-      data: {
-        consumer_id: input.consumerId,
-        promo_code_id: row.id,
-        sale_id: input.saleId,
-        customer_id: input.customerId,
-        discount: input.discount,
-      },
-    });
-    return row.id;
+    return redeemPromoCode(tx, input, now);
   }
 
   /** Gives a use back when the sale that took it is deleted */
-  async release(tx: Prisma.TransactionClient, saleId: number): Promise<void> {
-    const redemption = await tx.promoCodeRedemption.findUnique({
-      where: { sale_id: saleId },
-    });
-    if (!redemption) return;
-    await tx.promoCodeRedemption.delete({ where: { id: redemption.id } });
-    await tx.promoCode.updateMany({
-      where: { id: redemption.promo_code_id, redeemed_count: { gt: 0 } },
-      data: { redeemed_count: { decrement: 1 } },
-    });
-  }
-
-  private async usable(
-    consumerId: number,
-    rawCode: string,
-    buyer: { customerId?: number | null; phone?: string | null },
-    now: Date,
-    db: Db = this.prisma,
-  ) {
-    if (!(await this.features.has(consumerId, FEATURE_KEYS.campaigns))) {
-      throw new BadRequestException(CODE_PROBLEM_MESSAGE.not_found);
-    }
-    const row = await db.promoCode.findUnique({
-      where: {
-        consumer_id_code: {
-          consumer_id: consumerId,
-          code: normalizeCode(rawCode),
-        },
-      },
-      include: withPromotion,
-    });
-    if (!row) throw new BadRequestException(CODE_PROBLEM_MESSAGE.not_found);
-    const problem = codeProblem(facts(row), now, buyer);
-    if (problem) throw new BadRequestException(CODE_PROBLEM_MESSAGE[problem]);
-    return row;
+  release(tx: Prisma.TransactionClient, saleId: number): Promise<void> {
+    return releasePromoCode(tx, saleId);
   }
 
   private async requirePromotion(consumerId: number, id: number) {

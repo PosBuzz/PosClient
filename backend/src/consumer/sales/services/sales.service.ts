@@ -72,6 +72,11 @@ import {
 } from '../../inventory/utils/stock-mutation.util';
 import { isClientError } from '../../../common/errors/client-error';
 import { UpdateOnlineOrderStatusDto } from '../dto/update-online-order-status.dto';
+import {
+  redeemPromoCode,
+  releasePromoCode,
+} from '../../../campaigns/promo-code-redeem';
+import { normalizeBdMobile } from '../../../sms/sms-phone';
 import { applyOnlineOrderUpdate } from '../../delivery-partners/ledger/order-update';
 import { syncPartnerOrder } from '../../delivery-partners/ledger/partner-ledger';
 import { unsettledOrderWhere } from '../../delivery-partners/services/delivery-partners.service';
@@ -767,6 +772,23 @@ export class SalesService {
           }
         }
 
+        // A promo code the customer gave: its use is counted in this transaction, so a refused code refuses the sale
+        if (createSaleDto.promo_code?.trim()) {
+          await redeemPromoCode(
+            tx,
+            {
+              consumerId,
+              code: createSaleDto.promo_code,
+              saleId: sale.id,
+              promotionId,
+              customerId: createSaleDto.customer_id ?? null,
+              phone: normalizeBdMobile(createSaleDto.customer_phone ?? ''),
+              discount: promotionDiscountAmount,
+            },
+            sale.sale_date,
+          );
+        }
+
         // An online order of the Online Store counts, earns points and is announced only once confirmed (D-091);
         // staff may create it already confirmed, which counts from its sale date
         if (holdOnline) {
@@ -1262,6 +1284,8 @@ export class SalesService {
         }
         // A deleted online order no longer counts in its delivery partner's balance
         if (sale.is_online_order) await syncPartnerOrder(tx, sale.id, userId);
+        // A promo code the sale used becomes usable again
+        await releasePromoCode(tx, sale.id);
 
         const isPendingDelivery =
           sale.is_delivery_later && sale.delivery_status === 'PENDING';

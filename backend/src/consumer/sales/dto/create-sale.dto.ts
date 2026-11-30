@@ -8,6 +8,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  MaxLength,
   Min,
   ValidateIf,
   ValidateNested,
@@ -200,6 +201,12 @@ export class CreateSaleDto {
   @IsInt()
   @Min(1)
   applied_promotion_id?: number;
+
+  /** A promo code the customer gave (PLAN 23.4). The sale uses one of its redemptions, in the same transaction. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  promo_code?: string;
 
   @IsInt()
   @Min(1)

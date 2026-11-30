@@ -216,6 +216,20 @@ export async function applyOnlineOrderUpdate(
     },
   });
   await syncPartnerOrder(tx, saleId, userId);
+  // The customer's order-status message (PLAN 23.2) listens to this; the automation keeps one message per sale and status
+  if (sale.online_order_status !== dto.status) {
+    await outbox.record(tx, {
+      consumerId,
+      type: 'online_order.status_changed',
+      aggregateId: saleId,
+      payload: {
+        sale_id: saleId,
+        from_status: sale.online_order_status,
+        to_status: dto.status,
+      },
+      idempotencyKey: `online_order.status_changed:${saleId}:${dto.status}:${Date.now()}`,
+    });
+  }
   // Counted from Confirmed: sales spells, reward points and the invoice event follow the status (D-091)
   await syncOrderRevenue(tx, saleId, { userId, outbox });
 }

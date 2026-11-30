@@ -33,6 +33,8 @@ export function setupSales() {
     user: mk('findFirst'),
     promotion: mk('findFirst'),
     pendingDelivery: mk('create', 'update', 'findFirst'),
+    promoCodeRedemption: mk('findUnique', 'delete'),
+    promoCode: mk('updateMany'),
     return: mk('count', 'findMany'),
     $executeRaw: jest.fn(),
     $queryRaw: jest.fn(),
