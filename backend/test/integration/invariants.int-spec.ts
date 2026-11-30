@@ -162,4 +162,147 @@ describe('invariant net self-test', () => {
       false,
     );
   });
+
+  it('[BE-NET-008] a published product without a category is reported (INV-14W); with a category it is clean', async () => {
+    const { tenant } = await scenario();
+    const loose = await db.product.create({
+      data: { consumer_id: tenant.consumer.id, name: 'Loose product' },
+    });
+    await db.productWeb.create({
+      data: {
+        consumer_id: tenant.consumer.id,
+        product_id: loose.id,
+        slug: 'loose-product',
+        is_published: true,
+        published_at: new Date(),
+      },
+    });
+    const violations = (await findViolations(db)).filter(
+      (v) => v.id === 'INV-14W',
+    );
+    expect(violations).toHaveLength(1);
+    expect(JSON.parse(violations[0].detail)).toMatchObject({
+      product_id: loose.id,
+    });
+    const category = await db.category.create({
+      data: { consumer_id: tenant.consumer.id, name: 'Shirts' },
+    });
+    await db.product.update({
+      where: { id: loose.id },
+      data: { category_id: category.id },
+    });
+    expect((await findViolations(db)).some((v) => v.id === 'INV-14W')).toBe(
+      false,
+    );
+  });
+
+  it('[BE-NET-009] a hostname in capitals, or two that differ only by case, is reported (INV-15)', async () => {
+    const { tenant, bystander } = await scenario();
+    // The CHECK constraint would refuse these rows, so lift it for the probe only
+    await db.$executeRawUnsafe(
+      'ALTER TABLE store_domains DROP CONSTRAINT store_domains_hostname_lowercase, DROP CONSTRAINT store_domains_hostname_shape',
+    );
+    try {
+      await db.storeDomain.createMany({
+        data: [
+          {
+            consumer_id: tenant.consumer.id,
+            hostname: 'Shop.localhost',
+            kind: 'CUSTOM',
+          },
+          {
+            consumer_id: bystander.consumer.id,
+            hostname: 'shop.localhost',
+            kind: 'CUSTOM',
+          },
+        ],
+      });
+      const rows = (await findViolations(db)).filter((v) => v.id === 'INV-15');
+      expect(rows.map((v) => JSON.parse(v.detail))).toEqual(
+        expect.arrayContaining([
+          { hostname: 'Shop.localhost' },
+          { hostname: 'shop.localhost' },
+        ]),
+      );
+    } finally {
+      await db.storeDomain.deleteMany({});
+      await db.$executeRawUnsafe(
+        'ALTER TABLE store_domains ADD CONSTRAINT store_domains_hostname_lowercase CHECK ("hostname" = lower("hostname")), ADD CONSTRAINT store_domains_hostname_shape CHECK (char_length("hostname") <= 253 AND "hostname" ~ \'^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$\')',
+      );
+    }
+    expect((await findViolations(db)).some((v) => v.id === 'INV-15')).toBe(
+      false,
+    );
+  });
+
+  it('[BE-NET-010] online-store rows that point at another shop’s product, picture, category or sale are reported (INV-16)', async () => {
+    const { tenant, bystander, sale } = await scenario();
+    const mine = await db.product.create({
+      data: { consumer_id: tenant.consumer.id, name: 'Mine' },
+    });
+    const theirs = await db.product.create({
+      data: { consumer_id: bystander.consumer.id, name: 'Theirs' },
+    });
+    const theirCategory = await db.category.create({
+      data: { consumer_id: bystander.consumer.id, name: 'Theirs' },
+    });
+    const theirMedia = await db.storeMedia.create({
+      data: {
+        consumer_id: bystander.consumer.id,
+        kind: 'PRODUCT',
+        cloudinary_public_id: 'consumers/x/p1',
+      },
+    });
+    const other = await db.product.create({
+      data: { consumer_id: tenant.consumer.id, name: 'Mine 2' },
+    });
+    // a clean web row of mine, then each way of pointing at someone else's data
+    await db.productWeb.create({
+      data: {
+        consumer_id: tenant.consumer.id,
+        product_id: mine.id,
+        slug: 'mine',
+        goes_well_with: [theirs.id],
+      },
+    });
+    await db.productWeb.create({
+      data: {
+        consumer_id: bystander.consumer.id,
+        product_id: other.id,
+        slug: 'wrong-owner',
+      },
+    });
+    await db.productWebImage.create({
+      data: {
+        consumer_id: tenant.consumer.id,
+        product_id: mine.id,
+        media_id: theirMedia.id,
+      },
+    });
+    await db.categoryWeb.create({
+      data: {
+        consumer_id: tenant.consumer.id,
+        category_id: theirCategory.id,
+        slug: 'theirs',
+      },
+    });
+    await db.onlineOrderMeta.create({
+      data: {
+        consumer_id: bystander.consumer.id,
+        sale_id: sale.id,
+        idempotency_key: 'key-12345678',
+      },
+    });
+    const links = (await findViolations(db))
+      .filter((v) => v.id === 'INV-16')
+      .map((v) => JSON.parse(v.detail).link)
+      .sort();
+    expect(links).toEqual([
+      'category_web.category',
+      'online_order_meta.sale',
+      'product_web.goes_well_with',
+      'product_web.product',
+      'product_web_images.media',
+    ]);
+  });
 });

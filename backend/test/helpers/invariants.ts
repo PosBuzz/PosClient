@@ -295,6 +295,77 @@ export async function findViolations(db: PrismaClient): Promise<Violation[]> {
        )`,
     ),
   );
+  // INV-14W (PLAN 4.1 "INV-14"; the number is taken by the delivery-partner ledger above) no published product without a category
+  add(
+    'INV-14W',
+    await q(
+      db,
+      `SELECT pw.consumer_id, pw.product_id FROM product_web pw
+       JOIN products p ON p.id = pw.product_id
+       WHERE pw.is_published AND p.category_id IS NULL`,
+    ),
+  );
+  // INV-15 every store hostname is lowercase, well formed and unique even when case is ignored
+  add(
+    'INV-15',
+    await q(
+      db,
+      `SELECT hostname FROM store_domains
+       WHERE hostname <> lower(hostname) OR hostname !~ '^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$'
+       UNION ALL
+       SELECT lower(hostname) FROM store_domains GROUP BY lower(hostname) HAVING COUNT(*) > 1`,
+    ),
+  );
+  // INV-16 no row of an online-store table points at another shop's product, category, tag, sale, picture, user or version
+  add(
+    'INV-16',
+    await q(
+      db,
+      `SELECT 'product_web.product' AS link, pw.id::text AS row_id FROM product_web pw
+         JOIN products p ON p.id = pw.product_id WHERE p.consumer_id <> pw.consumer_id
+       UNION ALL
+       SELECT 'product_web.goes_well_with', pw.id::text AS row_id FROM product_web pw
+         CROSS JOIN LATERAL unnest(pw.goes_well_with) AS g(product_id)
+         JOIN products gp ON gp.id = g.product_id WHERE gp.consumer_id <> pw.consumer_id
+       UNION ALL
+       SELECT 'product_web_images.product', i.id::text AS row_id FROM product_web_images i
+         JOIN products p ON p.id = i.product_id WHERE p.consumer_id <> i.consumer_id
+       UNION ALL
+       SELECT 'product_web_images.media', i.id::text AS row_id FROM product_web_images i
+         JOIN store_media m ON m.id = i.media_id WHERE m.consumer_id <> i.consumer_id
+       UNION ALL
+       SELECT 'product_web_images.variant', i.id::text AS row_id FROM product_web_images i
+         JOIN product_variants v ON v.id = i.variant_id
+         JOIN products p ON p.id = v.product_id WHERE p.consumer_id <> i.consumer_id
+       UNION ALL
+       SELECT 'category_web.category', c.id::text AS row_id FROM category_web c
+         JOIN categories x ON x.id = c.category_id WHERE x.consumer_id <> c.consumer_id
+       UNION ALL
+       SELECT 'category_web.cover', c.id::text AS row_id FROM category_web c
+         JOIN store_media m ON m.id = c.cover_media_id WHERE m.consumer_id <> c.consumer_id
+       UNION ALL
+       SELECT 'tag_web.tag', t.id::text AS row_id FROM tag_web t
+         JOIN tags x ON x.id = t.tag_id WHERE x.consumer_id <> t.consumer_id
+       UNION ALL
+       SELECT 'tag_web.cover', t.id::text AS row_id FROM tag_web t
+         JOIN store_media m ON m.id = t.cover_media_id WHERE m.consumer_id <> t.consumer_id
+       UNION ALL
+       SELECT 'online_order_meta.sale', o.id::text AS row_id FROM online_order_meta o
+         JOIN sales s ON s.id = o.sale_id WHERE s.consumer_id <> o.consumer_id
+       UNION ALL
+       SELECT 'stores.published_version', st.id::text AS row_id FROM stores st
+         JOIN storefront_versions v ON v.id = st.published_version_id WHERE v.consumer_id <> st.consumer_id
+       UNION ALL
+       SELECT 'storefront_versions.author', v.id::text AS row_id FROM storefront_versions v
+         JOIN users u ON u.id = v.created_by WHERE u.consumer_id <> v.consumer_id
+       UNION ALL
+       SELECT 'store_media.author', m.id::text AS row_id FROM store_media m
+         JOIN users u ON u.id = m.created_by WHERE u.consumer_id <> m.consumer_id
+       UNION ALL
+       SELECT 'store_audit_logs.user', a.id::text AS row_id FROM store_audit_logs a
+         JOIN users u ON u.id = a.user_id WHERE u.consumer_id <> a.consumer_id`,
+    ),
+  );
   return out;
 }
 

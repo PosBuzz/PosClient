@@ -283,6 +283,19 @@ model Consumer {
   sms_opt_outs             SmsOptOut[]
   sms_shop_settings        SmsShopSettings?
   invoice_settings         InvoiceSettings?
+  store                    Store?
+  store_domains            StoreDomain[]
+  storefront_versions      StorefrontVersion[]
+  store_media              StoreMedia[]
+  product_web              ProductWeb[]
+  product_web_images       ProductWebImage[]
+  category_web             CategoryWeb[]
+  tag_web                  TagWeb[]
+  slug_redirects           SlugRedirect[]
+  store_delivery_setting   StoreDeliverySetting?
+  store_payment_methods    StorePaymentMethod[]
+  online_order_metas       OnlineOrderMeta[]
+  store_audit_logs         StoreAuditLog[]
   invoice_links            InvoiceLink[]
   invoice_deliveries       InvoiceDelivery[]
   message_daily_stats      MessageDailyStat[]
@@ -609,6 +622,9 @@ model User {
   Sales                        Sale[]
   served_by_sales              Sale[]                    @relation("ServedBy")
   deleted_sales                Sale[]                    @relation("SaleDeletedBy")
+  storefront_versions          StorefrontVersion[]
+  store_media                  StoreMedia[]
+  store_audit_logs             StoreAuditLog[]
   Returns                      Return[]
   created_rewards_transactions RewardsPointTransaction[]
   inventory_audit_logs         InventoryAuditLog[]
@@ -711,10 +727,12 @@ model Product {
   created_at   DateTime       @default(now())
   updated_at   DateTime       @updatedAt
 
-  consumer Consumer         @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
-  category Category?        @relation(fields: [category_id], references: [id], onDelete: SetNull)
-  brand    Brand?           @relation(fields: [brand_id], references: [id], onDelete: SetNull)
-  variants ProductVariant[]
+  consumer   Consumer          @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  category   Category?         @relation(fields: [category_id], references: [id], onDelete: SetNull)
+  brand      Brand?            @relation(fields: [brand_id], references: [id], onDelete: SetNull)
+  variants   ProductVariant[]
+  web        ProductWeb?
+  web_images ProductWebImage[]
 
   @@unique([consumer_id, name])
   @@unique([consumer_id, code])
@@ -754,6 +772,7 @@ model ProductVariant {
   ReturnItems          ReturnItem[]
   ReturnExchanges      ReturnExchange[]
   inventory_audit_logs InventoryAuditLog[]
+  web_images           ProductWebImage[]
 
   @@index([product_id, name])
   @@index([sku])
@@ -807,8 +826,9 @@ model Category {
   created_at  DateTime @default(now())
   updated_at  DateTime @updatedAt
 
-  consumer Consumer  @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  consumer Consumer     @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
   products Product[]
+  web      CategoryWeb?
 
   @@unique([consumer_id, name])
   @@map("categories")
@@ -840,6 +860,7 @@ model Tag {
 
   consumer Consumer       @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
   products TagOnProduct[]
+  web      TagWeb?
 
   @@unique([consumer_id, name])
   @@map("tags")
@@ -884,6 +905,9 @@ model Branch {
   vat_registration_number String?
   is_main                 Boolean  @default(false)
   is_warehouse            Boolean  @default(false)
+  /// The one branch whose stock the online store sells (PLAN 27.9). At most one per shop (partial unique index
+  /// `branches_one_online_per_consumer` in the migration); it does not count against `consumers.max_branch`.
+  is_online               Boolean  @default(false)
   created_at              DateTime @default(now())
   updated_at              DateTime @updatedAt
 
@@ -1344,7 +1368,7 @@ model ConsumerImportMapping {
 // ============================================
 
 model Sale {
-  id                    Int       @id @default(autoincrement())
+  id                    Int           @id @default(autoincrement())
   sale_number           String
   consumer_id           Int
   customer_id           Int?
@@ -1355,43 +1379,46 @@ model Sale {
   branch_id             Int
   user_id               Int?
   served_by_id          Int?
-  sale_date             DateTime  @default(now())
-  sale_type             String    @default("sale")
-  price_type            String    @default("regular")
-  subtotal              Decimal   @db.Decimal(10, 2)
-  discount_amount       Decimal   @default(0) @db.Decimal(10, 2)
-  promotion_discount    Decimal   @default(0) @db.Decimal(10, 2)
-  shipping_cost         Decimal   @default(0) @db.Decimal(10, 2)
-  tax_amount            Decimal   @default(0) @db.Decimal(10, 2)
-  total_amount          Decimal   @db.Decimal(10, 2)
-  payment_status        String    @default("paid")
-  received_amount       Decimal   @default(0) @db.Decimal(10, 2)
+  sale_date             DateTime      @default(now())
+  sale_type             String        @default("sale")
+  price_type            String        @default("regular")
+  subtotal              Decimal       @db.Decimal(10, 2)
+  discount_amount       Decimal       @default(0) @db.Decimal(10, 2)
+  promotion_discount    Decimal       @default(0) @db.Decimal(10, 2)
+  shipping_cost         Decimal       @default(0) @db.Decimal(10, 2)
+  tax_amount            Decimal       @default(0) @db.Decimal(10, 2)
+  total_amount          Decimal       @db.Decimal(10, 2)
+  payment_status        String        @default("paid")
+  received_amount       Decimal       @default(0) @db.Decimal(10, 2)
   // REMOVED: change_amount — always computed as (received_amount - total_amount) at read time
   notes                 String?
   converted_to_sale_id  Int?
   converted_at          DateTime?
-  is_online_order       Boolean   @default(false)
-  online_order_status   String?   @default("PENDING")
+  is_online_order       Boolean       @default(false)
+  online_order_status   String?       @default("PENDING")
+  /// How the sale moves stock. LEGACY_DEDUCTED: out at once (every sale before the web store, and every POS sale).
+  /// HOLD_THEN_DEDUCT: held at placement, taken out at Out for delivery (web orders only; CHECK `sales_hold_only_online`).
+  stock_mode            SaleStockMode @default(LEGACY_DEDUCTED)
   // Display name of the partner; kept in step with delivery_partner_id
   delivery_partner      String?
   delivery_partner_id   Int?
   // What the partner collects from the customer (cash on delivery)
-  cod_amount            Decimal   @default(0) @db.Decimal(10, 2)
+  cod_amount            Decimal       @default(0) @db.Decimal(10, 2)
   // What the partner charges the shop for this order (delivery or return charge)
-  delivery_charge       Decimal   @default(0) @db.Decimal(10, 2)
-  cod_fee               Decimal   @default(0) @db.Decimal(10, 2)
+  delivery_charge       Decimal       @default(0) @db.Decimal(10, 2)
+  cod_fee               Decimal       @default(0) @db.Decimal(10, 2)
   // The payout that settled this order with the partner; null while unsettled
   partner_settlement_id Int?
   // Never both: the CHECK constraint sales_not_online_and_delivery_later (raw SQL, Prisma cannot model it)
   // rejects a sale with is_online_order and is_delivery_later set together
-  is_delivery_later     Boolean   @default(false)
+  is_delivery_later     Boolean       @default(false)
   delivery_status       String?
   delivered_at          DateTime?
   deleted_at            DateTime?
   deleted_by_id         Int?
   delete_reason         String?
-  created_at            DateTime  @default(now())
-  updated_at            DateTime  @updatedAt
+  created_at            DateTime      @default(now())
+  updated_at            DateTime      @updatedAt
 
   consumer                   Consumer                     @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
   customer                   Customer?                    @relation(fields: [customer_id], references: [id], onDelete: SetNull)
@@ -1412,6 +1439,7 @@ model Sale {
   partner_transactions       DeliveryPartnerTransaction[]
   invoice_link               InvoiceLink?
   invoice_deliveries         InvoiceDelivery[]
+  online_order_meta          OnlineOrderMeta?
 
   @@unique([sale_number, consumer_id])
   @@index([consumer_id, sale_date]) // Sales report for tenant over period — primary query
@@ -2820,4 +2848,336 @@ model InvoiceDelivery {
 
   @@index([consumer_id, sale_id])
   @@map("invoice_deliveries")
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Online Store (docs/online-store/PLAN.md sections 4, 5, 27.9; Step 5a). Every table is tenant scoped with `consumer_id`.
+// Prisma cannot model CHECKs or partial indexes; the migration adds them (hostname lowercase, one primary host per shop,
+// one draft and one published version per shop, slug shape, ...).
+// ---------------------------------------------------------------------------------------------------------------------
+
+enum SaleStockMode {
+  LEGACY_DEDUCTED
+  HOLD_THEN_DEDUCT
+}
+
+enum StoreStatus {
+  DRAFT
+  LIVE
+  SUSPENDED
+}
+
+enum StoreSuspendedReason {
+  /// The shop's plan no longer includes the Online Store (PLAN 8.4); lifted when the feature comes back
+  PLAN
+  /// Switched off by a super-admin; only a super-admin lifts it
+  ADMIN
+}
+
+enum StoreDomainKind {
+  SUBDOMAIN
+  CUSTOM
+}
+
+enum StoreDomainStatus {
+  WAITING_DNS
+  CHECKING
+  LIVE
+  NEEDS_ATTENTION
+}
+
+enum StorefrontVersionStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum StoreMediaKind {
+  PRODUCT
+  CATEGORY
+  SITE
+}
+
+enum SlugEntity {
+  PRODUCT
+  CATEGORY
+  TAG
+}
+
+enum StoreFreeOverScope {
+  ALL
+  INSIDE_DHAKA
+}
+
+/// Offline methods only for now; the online gateways of Step 6 add their own values.
+enum StorePaymentMethodKind {
+  COD
+}
+
+/// One per shop, created when the shop gets the Online Store feature (`ensureStore`). The Online branch is
+/// `branches.is_online`, not a column here.
+model Store {
+  id                   Int                   @id @default(autoincrement())
+  consumer_id          Int                   @unique
+  status               StoreStatus           @default(DRAFT)
+  suspended_reason     StoreSuspendedReason?
+  /// The version the public site shows; null until the first publish and again after unpublish
+  published_version_id Int?                  @unique
+  currency             String                @default("BDT")
+  created_at           DateTime              @default(now())
+  updated_at           DateTime              @updatedAt
+
+  consumer          Consumer           @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  published_version StorefrontVersion? @relation("PublishedVersion", fields: [published_version_id], references: [id], onDelete: SetNull)
+
+  @@map("stores")
+}
+
+/// A host the storefront answers on. `hostname` is unique across all shops and always lowercase (CHECK). One primary
+/// host per shop (partial unique index); the free subdomain is `<pos subdomain>.<STORE_BASE_DOMAIN>`.
+model StoreDomain {
+  id              Int               @id @default(autoincrement())
+  consumer_id     Int
+  hostname        String            @unique
+  kind            StoreDomainKind
+  is_primary      Boolean           @default(false)
+  cf_hostname_id  String?
+  status          StoreDomainStatus @default(WAITING_DNS)
+  ssl_status      String?
+  verification    Json?
+  last_checked_at DateTime?
+  created_at      DateTime          @default(now())
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@index([consumer_id])
+  @@map("store_domains")
+}
+
+/// The site's content (home page, header, menu, look, about, footer, SEO). At most one DRAFT and one PUBLISHED per
+/// shop (partial unique indexes); a version that was published and then replaced is ARCHIVED. The last 20 are kept.
+model StorefrontVersion {
+  id           Int                     @id @default(autoincrement())
+  consumer_id  Int
+  status       StorefrontVersionStatus @default(DRAFT)
+  /// Validated by `storefront-schema.ts` before every write
+  data         Json
+  created_by   Int?
+  created_at   DateTime                @default(now())
+  published_at DateTime?
+
+  consumer      Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  author        User?    @relation(fields: [created_by], references: [id], onDelete: SetNull)
+  published_for Store?   @relation("PublishedVersion")
+
+  @@index([consumer_id, status, published_at])
+  @@map("storefront_versions")
+}
+
+model StoreMedia {
+  id                   Int            @id @default(autoincrement())
+  consumer_id          Int
+  kind                 StoreMediaKind
+  cloudinary_public_id String
+  width                Int?
+  height               Int?
+  bytes                Int?
+  mime                 String?
+  alt                  String?
+  focal_x              Float?
+  focal_y              Float?
+  created_by           Int?
+  created_at           DateTime       @default(now())
+
+  consumer     Consumer          @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  author       User?             @relation(fields: [created_by], references: [id], onDelete: SetNull)
+  product_uses ProductWebImage[]
+  category_web CategoryWeb[]
+  tag_web      TagWeb[]
+
+  @@unique([consumer_id, cloudinary_public_id])
+  @@map("store_media")
+}
+
+/// Web-only fields of a product. Products stay in `products`; a published product needs a category (INV-14W).
+model ProductWeb {
+  id                 Int       @id @default(autoincrement())
+  consumer_id        Int
+  product_id         Int       @unique
+  is_published       Boolean   @default(false)
+  published_at       DateTime?
+  slug               String
+  seo_title          String?
+  seo_description    String?
+  web_description    String?
+  size_chart_enabled Boolean   @default(false)
+  /// `{cols: string[], rows: string[][]}`
+  size_chart         Json?
+  ask_for_size       Boolean   @default(false)
+  goes_well_with     Int[]     @default([])
+  created_at         DateTime  @default(now())
+  updated_at         DateTime  @updatedAt
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  product  Product  @relation(fields: [product_id], references: [id], onDelete: Cascade)
+
+  @@unique([consumer_id, slug])
+  @@index([consumer_id, is_published])
+  @@map("product_web")
+}
+
+/// The gallery of a product; position 0 is the main picture.
+model ProductWebImage {
+  id          Int      @id @default(autoincrement())
+  consumer_id Int
+  product_id  Int
+  media_id    Int
+  position    Int      @default(0)
+  alt         String?
+  variant_id  Int?
+  created_at  DateTime @default(now())
+
+  consumer Consumer        @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  product  Product         @relation(fields: [product_id], references: [id], onDelete: Cascade)
+  media    StoreMedia      @relation(fields: [media_id], references: [id], onDelete: Cascade)
+  variant  ProductVariant? @relation(fields: [variant_id], references: [id], onDelete: SetNull)
+
+  @@unique([consumer_id, product_id, media_id])
+  @@index([consumer_id, product_id, position])
+  @@map("product_web_images")
+}
+
+model CategoryWeb {
+  id             Int      @id @default(autoincrement())
+  consumer_id    Int
+  category_id    Int      @unique
+  slug           String
+  is_visible     Boolean  @default(true)
+  position       Int      @default(0)
+  cover_media_id Int?
+  created_at     DateTime @default(now())
+  updated_at     DateTime @updatedAt
+
+  consumer Consumer    @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  category Category    @relation(fields: [category_id], references: [id], onDelete: Cascade)
+  cover    StoreMedia? @relation(fields: [cover_media_id], references: [id], onDelete: SetNull)
+
+  @@unique([consumer_id, slug])
+  @@map("category_web")
+}
+
+model TagWeb {
+  id             Int      @id @default(autoincrement())
+  consumer_id    Int
+  tag_id         Int      @unique
+  slug           String
+  is_visible     Boolean  @default(true)
+  position       Int      @default(0)
+  cover_media_id Int?
+  created_at     DateTime @default(now())
+  updated_at     DateTime @updatedAt
+
+  consumer Consumer    @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  tag      Tag         @relation(fields: [tag_id], references: [id], onDelete: Cascade)
+  cover    StoreMedia? @relation(fields: [cover_media_id], references: [id], onDelete: SetNull)
+
+  @@unique([consumer_id, slug])
+  @@map("tag_web")
+}
+
+/// Keeps an old link working (301) after a slug changes.
+model SlugRedirect {
+  id          Int        @id @default(autoincrement())
+  consumer_id Int
+  entity      SlugEntity
+  from_slug   String
+  to_slug     String
+  created_at  DateTime   @default(now())
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@unique([consumer_id, entity, from_slug])
+  @@map("slug_redirects")
+}
+
+model StoreDeliverySetting {
+  consumer_id        Int                @id
+  inside_dhaka       Decimal            @default(80) @db.Decimal(10, 2)
+  outside_dhaka      Decimal            @default(130) @db.Decimal(10, 2)
+  /// An order at or above this total ships free; null = never
+  free_over          Decimal?           @db.Decimal(10, 2)
+  free_over_scope    StoreFreeOverScope @default(ALL)
+  /// "Only N left" shows at or below this many sellable units
+  few_left_threshold Int                @default(5)
+  updated_at         DateTime           @updatedAt
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@map("store_delivery_settings")
+}
+
+model StorePaymentMethod {
+  id             Int                    @id @default(autoincrement())
+  consumer_id    Int
+  method         StorePaymentMethodKind
+  enabled        Boolean                @default(true)
+  instructions   String?
+  account_masked String?
+  position       Int                    @default(0)
+  updated_at     DateTime               @updatedAt
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@unique([consumer_id, method])
+  @@map("store_payment_methods")
+}
+
+/// The web data of an online order, written in the order's own transaction (replaces Flamingo's OrderAttribution).
+model OnlineOrderMeta {
+  id              Int                    @id @default(autoincrement())
+  consumer_id     Int
+  sale_id         Int                    @unique
+  source          String                 @default("WEB")
+  utm_source      String?
+  utm_medium      String?
+  utm_campaign    String?
+  utm_term        String?
+  utm_content     String?
+  fbclid          String?
+  fbc             String?
+  fbp             String?
+  consent         Json?
+  landing_path    String?
+  event_id        String?
+  payment_method  StorePaymentMethodKind @default(COD)
+  payment_ref     String?
+  /// Sent by the storefront with every order so a double click or retry places one order
+  idempotency_key String
+  created_at      DateTime               @default(now())
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  sale     Sale     @relation(fields: [sale_id], references: [id], onDelete: Cascade)
+
+  @@unique([consumer_id, idempotency_key])
+  @@index([consumer_id, created_at])
+  @@map("online_order_meta")
+}
+
+/// Who changed what in the web store; read-only in the POS. High volume (PLAN 20.3).
+model StoreAuditLog {
+  id          BigInt   @id @default(autoincrement())
+  consumer_id Int
+  user_id     Int?
+  action      String
+  entity      String
+  entity_id   String?
+  diff        Json?
+  ip          String?
+  created_at  DateTime @default(now())
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  user     User?    @relation(fields: [user_id], references: [id], onDelete: SetNull)
+
+  @@index([consumer_id, created_at])
+  @@map("store_audit_logs")
 }
