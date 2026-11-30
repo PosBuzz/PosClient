@@ -8,6 +8,7 @@ import {
   takeAvailableStock,
   takeReservedStock,
 } from '../inventory/utils/stock-mutation.util';
+import { startOfToday } from '../inventory/utils/batch-location.util';
 
 type Tx = Prisma.TransactionClient;
 
@@ -96,6 +97,8 @@ export interface MoveOptions {
   reason?: string;
   /** The error shown when a batch cannot cover the move */
   shortMessage?: string;
+  /** A status change that sets released stock aside again must not use a batch that has expired since */
+  refuseExpired?: boolean;
 }
 
 /**
@@ -142,6 +145,22 @@ export async function moveOnlineOrderStock(
         `Not enough stock left in the Online branch for order ${order.sale_number}. Add stock or edit the order first.`,
     );
   const why = options.reason ? ` (${options.reason})` : '';
+
+  // Setting released stock aside again is a new commitment, and an expired batch is never sold (D-077)
+  if (options.refuseExpired && from === 'NONE') {
+    const ids = order.items.flatMap((item) =>
+      legsOf(item).map((leg) => leg.batch_id),
+    );
+    const expired = await tx.inventoryBatch.findFirst({
+      where: { id: { in: ids }, expiry_date: { lt: startOfToday() } },
+      select: { id: true },
+    });
+    if (expired) {
+      throw new BadRequestException(
+        `A batch set aside for order ${order.sale_number} has expired. Place a new order for this customer.`,
+      );
+    }
+  }
 
   for (const item of order.items) {
     for (const leg of legsOf(item)) {

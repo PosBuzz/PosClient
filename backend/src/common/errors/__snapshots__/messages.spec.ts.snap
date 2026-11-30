@@ -2,6 +2,7 @@
 
 exports[`thrown client error messages [X-ERR-012] the full message list is reviewed in a snapshot 1`] = `
 [
+  "A batch set aside for order {value} has expired. Place a new order for this customer.",
   "A customer usage limit is required when the promotion is limited per customer.",
   "A delivery partner named "{value}" already exists",
   "A document reference does not belong to your shop.",
@@ -245,6 +246,7 @@ exports[`thrown client error messages [X-ERR-012] the full message list is revie
   "The order changed while it was saved. Try again.",
   "The password is wrong.",
   "The permission "{value}" needs {value}, which this plan does not include.",
+  "The quantity for product variant {value} must be a whole number of 1 or more.",
   "The sending window must start before it ends, within one day (minutes after midnight, Dhaka time).",
   "The setup fee is {value}. Add SMS credit first.",
   "The sheet has no data rows below the header.",

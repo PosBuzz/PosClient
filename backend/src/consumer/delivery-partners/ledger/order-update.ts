@@ -193,7 +193,9 @@ export async function applyOnlineOrderUpdate(
         );
       }
       await moveOnlineOrderStockById(tx, saleId, target, userId, {
-        reason: `status changed to ${dto.status}`,
+        // Read by staff on the product audit: "Out for delivery", not OUT_FOR_DELIVERY
+        reason: `status changed to ${dto.status[0]}${dto.status.slice(1).toLowerCase().replace(/_/g, ' ')}`,
+        refuseExpired: true,
       });
     }
   }

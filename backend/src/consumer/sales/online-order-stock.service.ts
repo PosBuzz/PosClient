@@ -118,6 +118,15 @@ export class OnlineOrderStockService {
     if (!input.items.length) {
       throw new BadRequestException('An order must contain at least one item');
     }
+    // The caller is a public endpoint: a bad quantity is a plain 400, never a crash or a negative hold
+    const bad = input.items.find(
+      (line) => !Number.isInteger(line.quantity) || line.quantity < 1,
+    );
+    if (bad) {
+      throw new BadRequestException(
+        `The quantity for product variant ${bad.variant_id} must be a whole number of 1 or more.`,
+      );
+    }
     const sale = await tx.sale.create({
       data: {
         ...input.sale,
@@ -206,11 +215,13 @@ export class OnlineOrderStockService {
    * (`sales.hold_expired_at`). Each order is its own transaction, so one failure never blocks the rest. Safe to run twice.
    */
   async releaseExpiredHolds(now = new Date(), batchSize = 200) {
+    // `created_at` is a UTC timestamp without a zone, and a Date parameter arrives as timestamptz: say UTC, or the
+    // database session's own zone would shift the cut-off by its offset
     const due = await this.prisma.$queryRaw<{ id: number }[]>`
       SELECT s."id" FROM "sales" s
       LEFT JOIN "store_delivery_settings" d ON d."consumer_id" = s."consumer_id"
       WHERE s."stock_state" = 'HELD' AND s."online_order_status" = 'PENDING' AND s."deleted_at" IS NULL
-        AND s."created_at" < ${now}::timestamp - make_interval(hours => COALESCE(d."hold_expiry_hours", ${DEFAULT_HOLD_EXPIRY_HOURS}::int))
+        AND s."created_at" < (${now}::timestamptz AT TIME ZONE 'UTC') - make_interval(hours => COALESCE(d."hold_expiry_hours", ${DEFAULT_HOLD_EXPIRY_HOURS}::int))
       ORDER BY s."created_at" ASC
       LIMIT ${batchSize}`;
     let released = 0;

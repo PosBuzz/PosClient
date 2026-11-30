@@ -1339,7 +1339,7 @@
     "service": "OnlineOrderStockService",
     "method": "changeStatus",
     "file": "src/consumer/sales/online-order-stock.service.ts",
-    "line": 192,
+    "line": 201,
     "throws": 0,
     "consumerId": true
   },
@@ -1364,14 +1364,14 @@
     "method": "placeOnlineOrder",
     "file": "src/consumer/sales/online-order-stock.service.ts",
     "line": 113,
-    "throws": 2,
+    "throws": 3,
     "consumerId": false
   },
   {
     "service": "OnlineOrderStockService",
     "method": "releaseExpiredHolds",
     "file": "src/consumer/sales/online-order-stock.service.ts",
-    "line": 208,
+    "line": 217,
     "throws": 0,
     "consumerId": false
   },
@@ -1867,7 +1867,7 @@
     "service": "ProductAuditPdfService",
     "method": "generatePdf",
     "file": "src/product-audit/services/product-audit-pdf.service.ts",
-    "line": 24,
+    "line": 25,
     "throws": 0,
     "consumerId": false
   },
@@ -2315,15 +2315,15 @@
     "service": "ReturnService",
     "method": "create",
     "file": "src/consumer/returns/services/return.service.ts",
-    "line": 29,
-    "throws": 25,
+    "line": 47,
+    "throws": 24,
     "consumerId": true
   },
   {
     "service": "ReturnService",
     "method": "findAll",
     "file": "src/consumer/returns/services/return.service.ts",
-    "line": 818,
+    "line": 836,
     "throws": 1,
     "consumerId": true
   },
@@ -2331,7 +2331,7 @@
     "service": "ReturnService",
     "method": "findOne",
     "file": "src/consumer/returns/services/return.service.ts",
-    "line": 993,
+    "line": 1011,
     "throws": 2,
     "consumerId": true
   },
