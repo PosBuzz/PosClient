@@ -31,7 +31,7 @@ export const UPLOAD_PURPOSES = {
     ],
   },
   /** A picture of the website: product gallery, collection cover, logo or page section (Online Store) */
-  store_media: {
+  site_image: {
     folder: 'store',
     permissions: [
       GroupPermission.onlineStoreProductsEdit,

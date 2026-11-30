@@ -168,7 +168,7 @@ describe('UploadsService', () => {
       GroupPermission.onlineStoreSeo,
     ]) {
       expect(
-        service.signUpload(user(4, [permission]), 'store_media', NOW).folder,
+        service.signUpload(user(4, [permission]), 'site_image', NOW).folder,
       ).toBe('consumers/4/store');
     }
     expect(() =>
@@ -177,7 +177,7 @@ describe('UploadsService', () => {
           ConsumerPermission.add_product,
           GroupPermission.onlineStoreView,
         ]),
-        'store_media',
+        'site_image',
         NOW,
       ),
     ).toThrow(ForbiddenException);

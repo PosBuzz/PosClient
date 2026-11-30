@@ -12,7 +12,7 @@ export type UploadPurpose =
   | "brand_logo"
   | "product_image"
   | "masking_document"
-  | "store_media";
+  | "site_image";
 
 /** Same limits as the server's answer (`max_bytes`, `allowed_formats`); checked before anything is sent. */
 export const IMAGE_MAX_BYTES = 3 * 1024 * 1024;

@@ -26,7 +26,7 @@ export class StoreMediaService {
   ) {}
 
   /**
-   * Records a picture the browser uploaded with a signature from `/consumer/uploads/signature` (purpose `store_media`).
+   * Records a picture the browser uploaded with a signature from `/consumer/uploads/signature` (purpose site_image).
    * Only an id inside this shop's own folder is accepted, so one shop can never name another's picture.
    */
   async register(
