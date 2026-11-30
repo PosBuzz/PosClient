@@ -28,6 +28,7 @@ import {
 } from './heartbeat';
 import {
   DLR_POLL_JOB,
+  ONLINE_HOLD_EXPIRY_JOB,
   OUTBOX_RETENTION_JOB,
   ProcessorMap,
   SMS_DAILY_STATS_JOB,
@@ -57,6 +58,12 @@ export const SMS_FREE_CREDIT_SCHEDULE = {
  * monitor hourly; the daily roll-up hourly (recent days still change while reports arrive); the ledger check at 02:30; log
  * retention at 03:45.
  */
+/** Web-order stock holds are checked every 10 minutes (PLAN 27.9); the limit itself is hours, so this only sets how late a release can be */
+export const ONLINE_HOLD_EXPIRY_SCHEDULE = {
+  id: 'online-hold-expiry',
+  pattern: '*/10 * * * *',
+  tz: 'Asia/Dhaka',
+} as const;
 export const DLR_POLL_SCHEDULE = { id: 'dlr-poll', everyMs: 60_000 } as const;
 export const SMS_MAINTENANCE_SCHEDULES = [
   {
@@ -150,6 +157,14 @@ export class WorkerRuntimeService
           { name: schedule.job, data: {} },
         );
     }
+    await this.queues.getQueue('system.maintenance').upsertJobScheduler(
+      ONLINE_HOLD_EXPIRY_SCHEDULE.id,
+      {
+        pattern: ONLINE_HOLD_EXPIRY_SCHEDULE.pattern,
+        tz: ONLINE_HOLD_EXPIRY_SCHEDULE.tz,
+      },
+      { name: ONLINE_HOLD_EXPIRY_JOB, data: {} },
+    );
     if (this.processors['dlr.poll']) {
       await this.queues
         .getQueue('dlr.poll')

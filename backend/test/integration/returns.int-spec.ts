@@ -1,6 +1,13 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { getPrisma, disconnect } from '../helpers/db';
-import { Boot, World, batchOf, bootDomain, newWorld } from '../helpers/domain';
+import {
+  Boot,
+  World,
+  batchOf,
+  bootDomain,
+  newWorld,
+  plantReservation,
+} from '../helpers/domain';
 import { createCustomer, createRewardsSettings } from '../factories';
 import { ReturnService } from '../../src/consumer/returns/services/return.service';
 import { SalesService } from '../../src/consumer/sales/services/sales.service';
@@ -518,10 +525,7 @@ describe('returns and exchanges', () => {
     it('[BE-RET-032] stock that is only reserved cannot be exchanged out', async () => {
       const s = await committedSale();
       const { c, batchC } = await exchangeFor(2);
-      await db.inventoryBatch.update({
-        where: { id: batchC.id },
-        data: { reserved_quantity: 2 },
-      });
+      await plantReservation(db, batchC.id, 2);
       const error = await failure(
         returnA(s, 1, {
           payments: [{ payment_method: 'EXCHANGE', amount: 100 }],

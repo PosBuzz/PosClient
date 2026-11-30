@@ -1,3 +1,4 @@
+import { HOLDING_STATUSES } from '../consumer/sales/online-order-stock';
 import {
   BadRequestException,
   ConflictException,
@@ -23,8 +24,11 @@ export interface StoreActor {
 /** Published and replaced versions kept per shop (PLAN section 5) */
 export const STORE_VERSIONS_KEPT = 20;
 
-/** Online order states that still hold stock in the online branch (PLAN 27.9); Out for delivery has taken it out */
-const OPEN_HOLD_STATUSES = ['PENDING', 'CONFIRMED', 'PROCESSING', 'READY'];
+/**
+ * Online order states that hold, or can still re-take, stock in the online branch (PLAN 27.9); Out for delivery has taken
+ * it out. A Pending order whose hold expired is included: confirming it holds the stock again in this branch.
+ */
+const OPEN_HOLD_STATUSES: string[] = [...HOLDING_STATUSES];
 
 const num = (value: Prisma.Decimal | null) =>
   value === null ? null : Number(value);
@@ -74,12 +78,15 @@ export class StoreService {
         'free_over',
         'free_over_scope',
         'few_left_threshold',
+        'hold_expiry_hours',
       ] as const;
       for (const field of deliveryFields) {
         const next = dto[field];
         if (next === undefined) continue;
         const before =
-          field === 'free_over_scope' || field === 'few_left_threshold'
+          field === 'free_over_scope' ||
+          field === 'few_left_threshold' ||
+          field === 'hold_expiry_hours'
             ? delivery[field]
             : num(delivery[field]);
         if (before !== next) diff[field] = [before, next];
@@ -393,6 +400,7 @@ export class StoreService {
         free_over: num(delivery.free_over),
         free_over_scope: delivery.free_over_scope,
         few_left_threshold: delivery.few_left_threshold,
+        hold_expiry_hours: delivery.hold_expiry_hours,
       },
       payment_methods: methods,
     };

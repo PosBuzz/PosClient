@@ -183,6 +183,7 @@ enum InventoryEventType {
   EXCHANGE_OUT // Stock given out via ReturnExchange
   SALE_DELETE_IN // Stock restocked because a sale was soft-deleted
   SALE_RESTORE_OUT // Stock deducted again because a deleted sale was restored
+  ONLINE_RESTOCK_IN // Stock put back because an online order that had gone out was cancelled, returned or moved back to a hold
 }
 
 // ============================================
@@ -1399,6 +1400,12 @@ model Sale {
   /// How the sale moves stock. LEGACY_DEDUCTED: out at once (every sale before the web store, and every POS sale).
   /// HOLD_THEN_DEDUCT: held at placement, taken out at Out for delivery (web orders only; CHECK `sales_hold_only_online`).
   stock_mode            SaleStockMode @default(LEGACY_DEDUCTED)
+  /// Where a HOLD_THEN_DEDUCT order's stock is now: HELD (reserved), OUT (taken out) or NONE (released or put back).
+  /// Null exactly for LEGACY_DEDUCTED sales (CHECK `sales_stock_state_matches_mode`). Step 5b.
+  stock_state           SaleStockState?
+  /// Set when the auto-release gave a still-PENDING order's hold back ("Hold expired"); cleared when the order is
+  /// confirmed and re-holds. Only on HOLD_THEN_DEDUCT orders.
+  hold_expired_at       DateTime?
   // Display name of the partner; kept in step with delivery_partner_id
   delivery_partner      String?
   delivery_partner_id   Int?
@@ -2861,6 +2868,13 @@ enum SaleStockMode {
   HOLD_THEN_DEDUCT
 }
 
+/// Where the stock of a HOLD_THEN_DEDUCT online order is (PLAN 27.9, Step 5b)
+enum SaleStockState {
+  HELD
+  OUT
+  NONE
+}
+
 enum StoreStatus {
   DRAFT
   LIVE
@@ -3109,6 +3123,8 @@ model StoreDeliverySetting {
   free_over_scope    StoreFreeOverScope @default(ALL)
   /// "Only N left" shows at or below this many sellable units
   few_left_threshold Int                @default(5)
+  /// A PENDING web order gives its stock hold back after this many hours (1 to 720); Step 5b
+  hold_expiry_hours  Int                @default(48)
   updated_at         DateTime           @updatedAt
 
   consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)

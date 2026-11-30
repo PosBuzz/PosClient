@@ -4,7 +4,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { getPrisma, disconnect } from '../helpers/db';
-import { Boot, World, bootDomain, newWorld } from '../helpers/domain';
+import {
+  Boot,
+  World,
+  bootDomain,
+  newWorld,
+  plantReservation,
+} from '../helpers/domain';
 import { InventoryAdjustmentService } from '../../src/consumer/inventory/services/inventory-adjustment.service';
 import * as stockUtil from '../../src/consumer/inventory/utils/stock-mutation.util';
 
@@ -155,10 +161,7 @@ describe('inventory adjustments (extra)', () => {
   it('[BE-INV-205] {InventoryAdjustmentService.create} a zero change is not a removal even when reservations exceed stock', async () => {
     const v = await stocked(5);
     const b = await batchOf(v.id);
-    await db.inventoryBatch.update({
-      where: { id: b.id },
-      data: { reserved_quantity: 5 },
-    });
+    await plantReservation(db, b.id, 5);
     const ok = await adj(v, b.id, 0);
     expect(ok.quantity_change).toBe(0);
     expect(Number((await batchOf(v.id)).quantity)).toBe(5);

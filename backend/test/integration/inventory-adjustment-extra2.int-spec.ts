@@ -1,6 +1,12 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { getPrisma, disconnect } from '../helpers/db';
-import { Boot, World, bootDomain, newWorld } from '../helpers/domain';
+import {
+  Boot,
+  World,
+  bootDomain,
+  newWorld,
+  plantReservation,
+} from '../helpers/domain';
 import { InventoryAdjustmentService } from '../../src/consumer/inventory/services/inventory-adjustment.service';
 
 describe('inventory adjustments (extra, boundaries)', () => {
@@ -57,10 +63,7 @@ describe('inventory adjustments (extra, boundaries)', () => {
   it('[BE-INV-260] {InventoryAdjustmentService.create} a positive change succeeds although reserved stock exceeds availability', async () => {
     const v = await stocked(5);
     const b = await batchOf(v.id);
-    await db.inventoryBatch.update({
-      where: { id: b.id },
-      data: { reserved_quantity: 5 },
-    });
+    await plantReservation(db, b.id, 5);
     const refused = await failure(adj(v, b.id, -1));
     expect(refused.message).toBe(
       'Insufficient available quantity in batch. Available: 0, Requested: 1',
@@ -80,10 +83,7 @@ describe('inventory adjustments (extra, boundaries)', () => {
   it('[BE-INV-261] {InventoryAdjustmentService.create} one past availability is refused with nothing written; exactly available leaves reserved alone', async () => {
     const v = await stocked(7);
     const b = await batchOf(v.id);
-    await db.inventoryBatch.update({
-      where: { id: b.id },
-      data: { reserved_quantity: 3 },
-    });
+    await plantReservation(db, b.id, 3);
     const e = await failure(adj(v, b.id, -5));
     expect(e).toBeInstanceOf(BadRequestException);
     expect(e.message).toBe(

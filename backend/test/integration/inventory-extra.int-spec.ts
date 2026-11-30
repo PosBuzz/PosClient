@@ -1,5 +1,11 @@
 import { getPrisma, disconnect } from '../helpers/db';
-import { Boot, World, bootDomain, newWorld } from '../helpers/domain';
+import {
+  Boot,
+  World,
+  bootDomain,
+  newWorld,
+  plantReservation,
+} from '../helpers/domain';
 import { createVariant, createVendor } from '../factories';
 import { InventoryBatchService } from '../../src/consumer/inventory/services/inventory-batch.service';
 import { InventoryAdjustmentService } from '../../src/consumer/inventory/services/inventory-adjustment.service';
@@ -290,10 +296,7 @@ describe('inventory reads (extra mutation hardening)', () => {
       quantity: 3,
       expiry_date: new Date(Date.now() + 2 * day),
     });
-    await db.inventoryBatch.update({
-      where: { id: reserved.id },
-      data: { reserved_quantity: 3 }, // fully reserved but still on the shelf
-    });
+    await plantReservation(db, reserved.id, 3); // fully reserved but still on the shelf
     const edge = await mk({
       variant_id: v.id,
       branch_id: second(),
@@ -454,10 +457,7 @@ describe('inventory reads (extra mutation hardening)', () => {
   it('[BE-INV-086] {InventoryService.getLowStockItems} reserved stock lowers availability, empty branches and tenant scope', async () => {
     const v = await w.stock({ price: 100, batches: [] });
     const b = await mk({ variant_id: v.id, branch_id: main(), quantity: 6 });
-    await db.inventoryBatch.update({
-      where: { id: b.id },
-      data: { reserved_quantity: 2 },
-    });
+    await plantReservation(db, b.id, 2);
     await db.productVariant.update({
       where: { id: v.id },
       data: { alert_quantity: 4 },
@@ -555,10 +555,7 @@ describe('inventory reads (extra mutation hardening)', () => {
     ).toBe(1);
 
     // everything left is reserved for a delivery: out of stock again
-    await db.inventoryBatch.update({
-      where: { id: fresh.id },
-      data: { reserved_quantity: 3 },
-    });
+    await plantReservation(db, fresh.id, 3);
     expect(await find()).toMatchObject({
       is_low_stock: false,
       is_out_of_stock: true,

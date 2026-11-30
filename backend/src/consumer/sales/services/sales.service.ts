@@ -1,4 +1,8 @@
 import {
+  desiredStockState,
+  moveOnlineOrderStockById,
+} from '../online-order-stock';
+import {
   Injectable,
   BadRequestException,
   NotFoundException,
@@ -273,6 +277,27 @@ export class SalesService {
         throw new BadRequestException(
           'A sale cannot be both an online order and a delivery-later sale. Choose one.',
         );
+      }
+
+      // A shop with an Online branch (the Online Store feature) sells online orders from it and holds their stock until
+      // Out for delivery (PLAN 27.9, D-089). A shop without one keeps the old behaviour: stock out at once.
+      let holdOnline = false;
+      if (
+        createSaleDto.is_online_order &&
+        createSaleDto.sale_type !== SaleType.QUOTATION
+      ) {
+        const onlineBranch = await this.prisma.branch.findFirst({
+          where: { consumer_id: consumerId, is_online: true },
+          select: { id: true, name: true },
+        });
+        if (onlineBranch) {
+          if (createSaleDto.branch_id !== onlineBranch.id) {
+            throw new BadRequestException(
+              `Online orders are sold from the Online branch (${onlineBranch.name}). Choose that branch.`,
+            );
+          }
+          holdOnline = true;
+        }
       }
 
       // If quotation_id is provided, validate and mark quotation as converted
@@ -578,6 +603,9 @@ export class SalesService {
               : null,
             is_delivery_later: createSaleDto.is_delivery_later || false,
             delivery_status: createSaleDto.is_delivery_later ? 'PENDING' : null,
+            ...(holdOnline
+              ? { stock_mode: 'HOLD_THEN_DEDUCT', stock_state: 'HELD' }
+              : {}),
           },
         });
 
@@ -687,9 +715,10 @@ export class SalesService {
             // Atomic check-and-update: the availability check above ran
             // outside this transaction, so a concurrent sale may have taken
             // the stock since then
-            const updatedBatch = createSaleDto.is_delivery_later
-              ? await reserveAvailableStock(tx, batch.id, quantity)
-              : await takeAvailableStock(tx, batch.id, quantity);
+            const updatedBatch =
+              createSaleDto.is_delivery_later || holdOnline
+                ? await reserveAvailableStock(tx, batch.id, quantity)
+                : await takeAvailableStock(tx, batch.id, quantity);
 
             if (!updatedBatch) {
               throw new BadRequestException(
@@ -697,7 +726,7 @@ export class SalesService {
               );
             }
 
-            if (!createSaleDto.is_delivery_later) {
+            if (!createSaleDto.is_delivery_later && !holdOnline) {
               await tx.inventoryAuditLog.create({
                 data: {
                   consumer_id: consumerId,
@@ -715,6 +744,16 @@ export class SalesService {
                 },
               });
             }
+          }
+        }
+
+        // Staff may place the order already past Pending; the stock goes where that status says
+        if (holdOnline) {
+          const target = desiredStockState(sale.online_order_status, null);
+          if (target !== 'HELD') {
+            await moveOnlineOrderStockById(tx, sale.id, target, userId, {
+              reason: 'order placed with this status',
+            });
           }
         }
 
@@ -1209,8 +1248,17 @@ export class SalesService {
         const isCancelledDelivery =
           sale.is_delivery_later && sale.delivery_status === 'CANCELLED';
 
+        // A held online order gives its stock back wherever it is (hold released, or units that went out restocked)
+        const heldOnline = sale.stock_mode === 'HOLD_THEN_DEDUCT';
+        if (heldOnline) {
+          await moveOnlineOrderStockById(tx, sale.id, 'NONE', userId, {
+            restockEvent: 'SALE_DELETE_IN',
+            reason: 'order deleted',
+          });
+        }
+
         for (const item of sale.items) {
-          if (isCancelledDelivery) continue;
+          if (isCancelledDelivery || heldOnline) continue;
 
           for (const leg of stockLegs(item)) {
             const updatedBatch = await tx.inventoryBatch.update({
@@ -1315,14 +1363,17 @@ export class SalesService {
       },
     });
 
-    const missing = isCancelledDelivery
-      ? []
-      : batches.filter((batch) => {
-          const required = requiredByBatch.get(batch.id) || 0;
-          return isPendingDelivery
-            ? batch.quantity - batch.reserved_quantity < required
-            : batch.quantity < required;
-        });
+    // A held online order is checked by the conditional stock moves inside the transaction
+    const heldOnline = sale.stock_mode === 'HOLD_THEN_DEDUCT';
+    const missing =
+      isCancelledDelivery || heldOnline
+        ? []
+        : batches.filter((batch) => {
+            const required = requiredByBatch.get(batch.id) || 0;
+            return isPendingDelivery
+              ? batch.quantity - batch.reserved_quantity < required
+              : batch.quantity < required;
+          });
 
     if (missing.length || batches.length !== requiredByBatch.size) {
       throw new BadRequestException(
@@ -1346,8 +1397,24 @@ export class SalesService {
         }
         if (sale.is_online_order) await syncPartnerOrder(tx, sale.id, userId);
 
+        if (heldOnline) {
+          // Back to where its status says: held, out or nothing (a cancelled order stays cancelled)
+          await moveOnlineOrderStockById(
+            tx,
+            sale.id,
+            desiredStockState(sale.online_order_status, sale.hold_expired_at),
+            userId,
+            {
+              takeEvent: 'SALE_RESTORE_OUT',
+              reason: 'order restored',
+              shortMessage:
+                'Cannot restore this sale: the stock it consumed is no longer available in the original batch(es).',
+            },
+          );
+        }
+
         for (const item of sale.items) {
-          if (isCancelledDelivery) continue;
+          if (isCancelledDelivery || heldOnline) continue;
 
           for (const leg of stockLegs(item)) {
             // Atomic check-and-update; the availability check above ran

@@ -5,6 +5,7 @@ import { EmailModule } from '../email/email.module';
 import { EmailService } from '../email/email.service';
 import { InvoiceCoreModule } from '../invoice/invoice-core.module';
 import { InvoiceDispatchService } from '../invoice/invoice-dispatch.service';
+import { OnlineOrderStockService } from '../consumer/sales/online-order-stock.service';
 import { OutboxModule } from '../outbox/outbox.module';
 import { OutboxRetentionService } from '../outbox/outbox-retention.service';
 import { PrismaModule } from '../prisma/prisma.module';
@@ -33,6 +34,7 @@ import { WorkerRuntimeService } from './worker-runtime.service';
     InvoiceCoreModule,
   ],
   providers: [
+    OnlineOrderStockService,
     {
       provide: WORKER_PROCESSORS,
       inject: [
@@ -45,6 +47,7 @@ import { WorkerRuntimeService } from './worker-runtime.service';
         SmsMonitorService,
         SmsLogService,
         InvoiceDispatchService,
+        OnlineOrderStockService,
       ],
       useFactory: (
         config: ConfigService,
@@ -56,10 +59,12 @@ import { WorkerRuntimeService } from './worker-runtime.service';
         monitor: SmsMonitorService,
         log: SmsLogService,
         invoices: InvoiceDispatchService,
+        onlineStock: OnlineOrderStockService,
       ) =>
         buildProcessors({
           noop: config.workerNoopProcessors,
           retention,
+          onlineHolds: onlineStock,
           email: email.isConfigured() ? email : undefined,
           sms: sms.isConfigured() ? sms : undefined,
           freeCredit: sms.isConfigured() ? freeCredit : undefined,

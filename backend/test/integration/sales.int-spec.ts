@@ -7,6 +7,7 @@ import {
   bootDomain,
   newWorld,
   saleDto,
+  plantReservation,
 } from '../helpers/domain';
 import {
   createCustomer,
@@ -110,10 +111,7 @@ describe('sales: create', () => {
       where: { variant_id: v.id },
       orderBy: { created_at: 'asc' },
     });
-    await db.inventoryBatch.update({
-      where: { id: oldest.id },
-      data: { reserved_quantity: 3 },
-    });
+    await plantReservation(db, oldest.id, 3);
     await w.sell([{ variant: v, qty: 1 }]);
     expect((await batchOf(db, oldest.id)).quantity).toBe(3);
     expect((await batchOf(db, newest.id)).quantity).toBe(4);
@@ -245,10 +243,7 @@ describe('sales: create', () => {
       where: { id: expired.id },
       data: { expiry_date: new Date(Date.now() - 2 * 24 * 3600 * 1000) },
     });
-    await db.inventoryBatch.update({
-      where: { id: reserved.id },
-      data: { reserved_quantity: 5 },
-    });
+    await plantReservation(db, reserved.id, 5);
     await w.sell([{ variant: v, qty: 4 }]);
     expect((await batchOf(db, expired.id)).quantity).toBe(5);
     expect((await batchOf(db, reserved.id)).quantity).toBe(5);
