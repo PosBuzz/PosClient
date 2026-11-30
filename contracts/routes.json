@@ -4071,6 +4071,48 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/consumer/store/blocked-phones",
+    "controller": "StoreBlockedPhonesController",
+    "handler": "list",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.orders"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/store/blocked-phones",
+    "controller": "StoreBlockedPhonesController",
+    "handler": "add",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.orders"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/consumer/store/blocked-phones/:id",
+    "controller": "StoreBlockedPhonesController",
+    "handler": "remove",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.orders"
+    ]
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/consumer/store/collections",
     "controller": "StoreCollectionsController",
     "handler": "list",
@@ -4883,6 +4925,28 @@
     "path": "/api/v1/public/store/config",
     "controller": "StorePublicController",
     "handler": "config",
+    "guards": [
+      "StoreSignatureGuard",
+      "StoreRateLimitGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/public/store/orders",
+    "controller": "StoreOrdersController",
+    "handler": "place",
+    "guards": [
+      "StoreSignatureGuard",
+      "StoreRateLimitGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/public/store/orders/track",
+    "controller": "StoreOrdersController",
+    "handler": "track",
     "guards": [
       "StoreSignatureGuard",
       "StoreRateLimitGuard"
