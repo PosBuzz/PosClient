@@ -180,3 +180,61 @@ it("[CO-ERR-030] an inactive subscription shows its message on the login page", 
   expect(await screen.findByText(message)).toBeInTheDocument();
   expect(useAuthStore.getState().isAuthenticated).toBe(false);
 });
+
+it("[CO-2FA-010] two-step login: the code form appears after the password, the user is not signed in until the code is verified, and the code goes with its challenge id", async () => {
+  let verified = false;
+  server.use(
+    http.get(`${API}${endpoints.getMe}`, () =>
+      verified
+        ? ok(responseContract("auth-client"))
+        : fail(401, "Unauthorized"),
+    ),
+  );
+  const login = captureRequests("post", endpoints.login, () =>
+    ok({ twoFactorRequired: true, challengeId: "ch-9" }),
+  );
+  const verify = captureRequests("post", endpoints.twoFactorVerify, () => {
+    verified = true;
+    return ok({ message: "Login successful" });
+  });
+  const { user } = renderWithProviders(app, { route: "/login", user: null });
+  await user.type(
+    await screen.findByPlaceholderText("Enter your email"),
+    "admin1@example.test",
+  );
+  await user.type(
+    screen.getByPlaceholderText("Enter your password"),
+    "pw-123456",
+  );
+  await user.click(screen.getByRole("button", { name: "Login" }));
+  await screen.findByText("Enter your code");
+  expect(login.calls).toHaveLength(1);
+  expect(useAuthStore.getState().isAuthenticated).toBe(false);
+  await user.type(screen.getByLabelText("Code"), "123456");
+  await user.click(screen.getByRole("button", { name: "Verify" }));
+  await screen.findByText("Home page");
+  expect(verify.calls[0].body).toEqual({ challengeId: "ch-9", code: "123456" });
+  expect(useAuthStore.getState().isAuthenticated).toBe(true);
+});
+
+it("[CO-2FA-011] a wrong code shows the server's message and leaves the user signed out", async () => {
+  captureRequests("post", endpoints.login, () =>
+    ok({ twoFactorRequired: true, challengeId: "ch-8" }),
+  );
+  captureRequests("post", endpoints.twoFactorVerify, () =>
+    fail(401, "The code is wrong or has expired."),
+  );
+  const { user } = renderWithProviders(<Login />, { user: null });
+  await user.type(
+    screen.getByPlaceholderText("Enter your email"),
+    "a@example.test",
+  );
+  await user.type(screen.getByPlaceholderText("Enter your password"), "pw");
+  await user.click(screen.getByRole("button", { name: "Login" }));
+  await user.type(await screen.findByLabelText("Code"), "000000");
+  await user.click(screen.getByRole("button", { name: "Verify" }));
+  expect(
+    await screen.findByText("The code is wrong or has expired."),
+  ).toBeVisible();
+  expect(useAuthStore.getState().isAuthenticated).toBe(false);
+});

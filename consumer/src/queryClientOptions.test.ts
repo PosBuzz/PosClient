@@ -30,6 +30,7 @@ const withMutations = walk(src)
 // that it cannot silently resend a sale, return, payment or stock movement (KI-010).
 const KNOWN_MUTATION_FILES = [
   "components/ImportModal.tsx",
+  "components/TwoFactorSettings.tsx",
   "components/VendorSelector.tsx",
   "pages/account-security/index.tsx",
   "pages/add-inventory-adjustment/index.tsx",
