@@ -36,7 +36,7 @@ test('[E2E-J26] web order: the customer orders on the website, tracks it, and th
   });
   const variant = product.variants[0];
   await api.post('/consumer/inventory/batches', {
-    variant_id: variant.id, branch_id: online.id, batch_number: `W-${STAMP}`, quantity: 5, cost_price: '700', regular_price: '1250', payments: [],
+    variant_id: variant.id, branch_id: online.id, batch_number: `W-${STAMP}`, quantity: 20, cost_price: '700', regular_price: '1250', payments: [],
   });
   await api.post('/consumer/store/products/publish', { product_ids: [product.id] });
 
@@ -85,7 +85,7 @@ test('[E2E-J26] web order: the customer orders on the website, tracks it, and th
   expect(Number(sale.total_amount)).toBe(1380);
   expect(Number(sale.shipping_cost)).toBe(130);
   const [held] = await db.rows('SELECT quantity, reserved_quantity FROM inventory_batches WHERE variant_id = $1 AND branch_id = $2', [variant.id, online.id]);
-  expect(held).toMatchObject({ quantity: 5, reserved_quantity: 1 });
+  expect(held).toMatchObject({ quantity: 20, reserved_quantity: 1 });
   expect(await db.rows('SELECT 1 FROM outbox_events WHERE idempotency_key = $1', [`sale.created:${sale.id}`])).toHaveLength(0);
   expect(await db.rows("SELECT 1 FROM outbox_events WHERE idempotency_key = $1", [`online_order.placed:${sale.id}`])).toHaveLength(1);
 
@@ -94,7 +94,7 @@ test('[E2E-J26] web order: the customer orders on the website, tracks it, and th
   await site.getByLabel('Order number').fill(orderNumber);
   await site.getByLabel('Mobile number').fill(OTHER_PHONE);
   await site.getByRole('button', { name: 'Find my order' }).click();
-  await expect(site.getByRole('alert')).toHaveText('We could not find that order. Check the number and phone.');
+  await expect(site.locator('p[role="alert"]')).toHaveText('We could not find that order. Check the number and phone.');
   await site.getByLabel('Mobile number').fill(PHONE);
   await site.getByRole('button', { name: 'Find my order' }).click();
   await expect(site.getByRole('status')).toHaveText('We received your order');
@@ -112,9 +112,10 @@ test('[E2E-J26] web order: the customer orders on the website, tracks it, and th
   await expect(row).toContainText('Stock held');
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/web-online-orders-desktop.png`, fullPage: true });
   await row.getByRole('button', { name: /Edit Order/ }).click();
-  await page.getByRole('dialog').getByRole('combobox').first().click();
-  await page.getByTitle('Confirmed', { exact: true }).click();
-  await page.getByRole('dialog').getByRole('button', { name: /OK|Update/ }).click();
+  const edit = page.getByRole('dialog').filter({ hasText: 'Edit Online Order' });
+  await edit.locator('.ant-select').first().click();
+  await page.locator('.ant-select-item-option').filter({ hasText: /^Confirmed$/ }).click();
+  await edit.getByRole('button', { name: 'OK' }).click();
   await expect(row).toContainText('Confirmed');
   expect(await db.rows('SELECT status FROM outbox_events WHERE idempotency_key = $1', [`sale.created:${sale.id}`])).toHaveLength(1);
   await site.goto(`${SHOP}/track?order=${orderNumber}&phone=${PHONE}`);
@@ -123,7 +124,7 @@ test('[E2E-J26] web order: the customer orders on the website, tracks it, and th
   // ---- Out for delivery takes the stock out; the page says so
   await api.patch(`/consumer/sales/online-orders/${sale.id}/status`, { status: 'OUT_FOR_DELIVERY' });
   const [out] = await db.rows('SELECT quantity, reserved_quantity FROM inventory_batches WHERE variant_id = $1 AND branch_id = $2', [variant.id, online.id]);
-  expect(out).toMatchObject({ quantity: 4, reserved_quantity: 0 });
+  expect(out).toMatchObject({ quantity: 19, reserved_quantity: 0 });
   await site.reload();
   await expect(site.getByRole('status')).toHaveText('Out for delivery');
 
@@ -138,7 +139,7 @@ test('[E2E-J26] web order: the customer orders on the website, tracks it, and th
   await site.getByLabel('Address', { exact: true }).fill('House 9, Road 1, Dhanmondi');
   await site.getByLabel(/I agree/).check();
   await site.getByRole('button', { name: /Place order/ }).click();
-  await expect(site.getByRole('alert')).toHaveText(REFUSED);
+  await expect(site.locator('p[role="alert"]')).toHaveText(REFUSED);
   expect(await db.rows("SELECT 1 FROM sales WHERE customer_phone = $1", [OTHER_PHONE])).toHaveLength(0);
 
   // ---- Phone width: the same pages stay usable

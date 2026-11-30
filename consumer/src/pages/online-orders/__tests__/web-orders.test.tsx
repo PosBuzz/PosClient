@@ -99,7 +99,12 @@ it("[CO-ONL-012] a web order's number is blocked from its row, after a confirmat
 
 it("[CO-ONL-013] the blocked numbers list adds, shows the server's refusal in words, and unblocks", async () => {
   serve([web]);
-  let rows = [
+  let rows: Array<{
+    id: number;
+    phone: string;
+    reason: string | null;
+    created_at: string;
+  }> = [
     { id: 5, phone: "01711111111", reason: "prank", created_at: "2026-12-01" },
   ];
   let removed: string | null = null;
