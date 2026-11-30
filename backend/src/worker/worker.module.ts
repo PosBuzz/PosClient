@@ -7,6 +7,9 @@ import { OutboxModule } from '../outbox/outbox.module';
 import { OutboxRetentionService } from '../outbox/outbox-retention.service';
 import { PrismaModule } from '../prisma/prisma.module';
 import { QueueModule } from '../queue/queue.module';
+import { SmsCoreModule } from '../sms/sms-core.module';
+import { SmsFreeCreditService } from '../sms/sms-free-credit.service';
+import { SmsService } from '../sms/sms.service';
 import { WORKER_PROCESSORS, buildProcessors } from './processors';
 import { WorkerRuntimeService } from './worker-runtime.service';
 
@@ -15,20 +18,37 @@ import { WorkerRuntimeService } from './worker-runtime.service';
  * place queue processors are registered. AppModule never imports it, so the API process cannot run jobs.
  */
 @Module({
-  imports: [ConfigModule, PrismaModule, QueueModule, OutboxModule, EmailModule],
+  imports: [
+    ConfigModule,
+    PrismaModule,
+    QueueModule,
+    OutboxModule,
+    EmailModule,
+    SmsCoreModule,
+  ],
   providers: [
     {
       provide: WORKER_PROCESSORS,
-      inject: [ConfigService, OutboxRetentionService, EmailService],
+      inject: [
+        ConfigService,
+        OutboxRetentionService,
+        EmailService,
+        SmsService,
+        SmsFreeCreditService,
+      ],
       useFactory: (
         config: ConfigService,
         retention: OutboxRetentionService,
         email: EmailService,
+        sms: SmsService,
+        freeCredit: SmsFreeCreditService,
       ) =>
         buildProcessors({
           noop: config.workerNoopProcessors,
           retention,
           email: email.isConfigured() ? email : undefined,
+          sms: sms.isConfigured() ? sms : undefined,
+          freeCredit: sms.isConfigured() ? freeCredit : undefined,
         }),
     },
     WorkerRuntimeService,

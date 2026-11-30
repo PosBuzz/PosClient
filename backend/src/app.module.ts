@@ -6,6 +6,7 @@ import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import { CommonModule } from './common/common.module';
 import { EmailModule } from './email/email.module';
+import { SmsModule } from './sms/sms.module';
 import { FeaturesModule } from './common/features/features.module';
 import { ConfigModule } from './config/config.module';
 import { ConsumerModule } from './consumer/consumer.module';
@@ -20,6 +21,7 @@ import { QueueModule } from './queue/queue.module';
     PrismaModule,
     QueueModule,
     EmailModule,
+    SmsModule,
     FeaturesModule,
     AdminModule,
     AuthModule,

@@ -272,6 +272,12 @@ model Consumer {
   plan                     Plan                      @relation(fields: [plan_id], references: [id], onDelete: Restrict)
   feature_overrides        ConsumerFeatureOverride[]
   outbox_events            OutboxEvent[]
+  credit_balances          CreditBalance[]
+  credit_ledger            CreditLedger[]
+  sms_messages             SmsMessage[]
+  sms_price_overrides      SmsPriceOverride[]
+  sms_shop_control         SmsShopControl?
+  sms_admin_audit          SmsAdminAudit[]
   deleted_by               SuperAdmin?               @relation("ConsumerDeletedBy", fields: [deleted_by_id], references: [id], onDelete: SetNull)
   users                    User[]
   roles                    Role[]
@@ -2305,4 +2311,201 @@ model PortfolioLead {
   @@index([type, created_at])
   @@index([email])
   @@map("portfolio_leads")
+}
+
+// ============================================
+// SMS core (docs/online-store/PLAN.md section 22, Step 3a)
+// Money is whole poisha (1 taka = 100 poisha) in Int columns: every price in the plan is a whole number of poisha, and
+// integers cannot drift. 2,147,483,647 poisha is about 21 million taka per balance, far above any shop's credit.
+// ============================================
+
+enum CreditChannel {
+  SMS
+  EMAIL
+}
+
+/// The four SMS price routes of PLAN section 22.2 (email is priced separately when it gets credits)
+enum SmsRoute {
+  MASKED_TRANSACTIONAL
+  MASKED_PROMOTIONAL
+  NONMASKED_TRANSACTIONAL
+  NONMASKED_PROMOTIONAL
+}
+
+enum CreditEntryKind {
+  TOPUP
+  ADJUSTMENT
+  FREE_MONTHLY
+  RESERVE
+  CONFIRM
+  RELEASE
+}
+
+enum SmsMessageStatus {
+  QUEUED
+  SENDING
+  SENT
+  UNKNOWN
+  REJECTED
+  FAILED
+  NO_BALANCE
+  BLOCKED
+}
+
+/// One row per shop and channel. `balance_poisha` is what can still be spent; `reserved_poisha` is held for messages not
+/// yet confirmed. Both are changed only by atomic conditional updates and both are explained by `credit_ledger` (a
+/// nightly check and INV-24 compare the sums). CHECK constraints in the migration keep both at 0 or more.
+model CreditBalance {
+  id                           Int           @id @default(autoincrement())
+  consumer_id                  Int
+  channel                      CreditChannel
+  balance_poisha               Int           @default(0)
+  reserved_poisha              Int           @default(0)
+  /// A "balance is low" event fires when the balance falls below this (default 100 taka)
+  low_balance_threshold_poisha Int           @default(10000)
+  /// Set when the low-balance event fired; cleared when a top-up lifts the balance back above the threshold
+  low_balance_notified_at      DateTime?
+  updated_at                   DateTime      @updatedAt
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@unique([consumer_id, channel])
+  @@map("credit_balances")
+}
+
+/// Append-only: rows are never updated (a trigger in the migration refuses it) and the application never deletes them;
+/// only erasing the whole shop (the tenant purge, or a cascade from the shop) removes them. `delta_poisha` changes
+/// `balance_poisha`, `reserved_delta_poisha` changes `reserved_poisha`.
+model CreditLedger {
+  id                    BigInt          @id @default(autoincrement())
+  consumer_id           Int
+  channel               CreditChannel
+  kind                  CreditEntryKind
+  delta_poisha          Int
+  reserved_delta_poisha Int             @default(0)
+  balance_after_poisha  Int
+  /// Payment reference for a top-up (bank, bKash, invoice number)
+  reference             String?
+  note                  String?
+  /// The message a reserve, confirm or release belongs to
+  sms_message_id        BigInt?
+  /// The super-admin who credited or adjusted
+  actor_admin_id        Int?
+  /// Makes a retry harmless: `topup:<ref>`, `free:<consumer>:<yyyy-mm>`, `sms:<message>:reserve`
+  idempotency_key       String?         @unique
+  created_at            DateTime        @default(now())
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@index([consumer_id, channel, id])
+  @@index([sms_message_id])
+  @@map("credit_ledger")
+}
+
+/// What a super-admin charges per segment on each route, plus MiMSMS's central platform fee (shown separately)
+model SmsPrice {
+  route               SmsRoute @id
+  price_poisha        Int
+  platform_fee_poisha Int      @default(0)
+  updated_by_admin_id Int?
+  updated_at          DateTime @updatedAt
+
+  @@map("sms_prices")
+}
+
+/// A per-shop price for one route; it replaces the table price for that shop
+model SmsPriceOverride {
+  id                  Int      @id @default(autoincrement())
+  consumer_id         Int
+  route               SmsRoute
+  price_poisha        Int
+  platform_fee_poisha Int      @default(0)
+  updated_by_admin_id Int?
+  updated_at          DateTime @updatedAt
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@unique([consumer_id, route])
+  @@map("sms_price_overrides")
+}
+
+/// One row (id = 1): the platform-wide kill switches of PLAN section 20.2
+model SmsPlatformControl {
+  id                   Int      @id @default(1)
+  /// Pauses all promotional sending; queued promotional messages wait
+  promotional_paused   Boolean  @default(false)
+  /// Pauses transactional sending too (the whole SMS channel)
+  transactional_paused Boolean  @default(false)
+  reason               String?
+  updated_by_admin_id  Int?
+  updated_at           DateTime @updatedAt
+
+  @@map("sms_platform_controls")
+}
+
+/// Pauses one shop's SMS (a missing row means not paused)
+model SmsShopControl {
+  consumer_id         Int      @id
+  paused              Boolean  @default(false)
+  reason              String?
+  updated_by_admin_id Int?
+  updated_at          DateTime @updatedAt
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@map("sms_shop_controls")
+}
+
+/// Who changed a price, a kill switch or a shop's credit, and what they changed it to
+model SmsAdminAudit {
+  id             BigInt   @id @default(autoincrement())
+  actor_admin_id Int?
+  action         String
+  consumer_id    Int?
+  details        Json
+  created_at     DateTime @default(now())
+
+  /// Optional: platform-wide actions (a price, a global kill switch) belong to no shop
+  consumer Consumer? @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@index([consumer_id, id])
+  @@map("sms_admin_audit")
+}
+
+/// The pipeline record of one SMS to one recipient. Step 3b adds delivery reports and the searchable, partitioned
+/// message log on top of it. `idempotency_key` is the authority against sending the same message twice.
+model SmsMessage {
+  id                 BigInt           @id @default(autoincrement())
+  consumer_id        Int
+  idempotency_key    String           @unique
+  route              SmsRoute
+  /// T (transactional) or P (promotional); decided by the caller's message type, never by the user
+  transaction_type   String
+  sender_id          String
+  to_number          String
+  body               String
+  encoding           String
+  segments_estimated Int
+  unit_price_poisha  Int
+  reserved_poisha    Int              @default(0)
+  charged_poisha     Int              @default(0)
+  status             SmsMessageStatus @default(QUEUED)
+  provider           String?
+  /// MiMSMS batch id, per-recipient tracking id, billed segments and language type: stored as returned
+  trxn_id            String?
+  tracking_id        String?
+  sms_count          Int?
+  lang_type          String?
+  error              String?
+  attempts           Int              @default(0)
+  created_at         DateTime         @default(now())
+  sent_at            DateTime?
+  updated_at         DateTime         @updatedAt
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@index([consumer_id, created_at])
+  @@index([status, updated_at])
+  @@index([tracking_id])
+  @@map("sms_messages")
 }

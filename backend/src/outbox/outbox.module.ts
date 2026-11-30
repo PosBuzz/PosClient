@@ -4,22 +4,21 @@ import { QueueModule } from '../queue/queue.module';
 import { OutboxPublisher, QueueOutboxPublisher } from './outbox-publisher';
 import { OutboxRelayService } from './outbox-relay.service';
 import { OutboxRetentionService } from './outbox-retention.service';
-import { OutboxService } from './outbox.service';
+import { OutboxWriterModule } from './outbox-writer.module';
 
 /**
  * `OutboxService` is all the API needs (it only writes rows). The relay and the retention job run in the worker:
  * only WorkerModule starts them.
  */
 @Module({
-  imports: [PrismaModule, QueueModule],
+  imports: [PrismaModule, QueueModule, OutboxWriterModule],
   providers: [
-    OutboxService,
     OutboxRelayService,
     OutboxRetentionService,
     { provide: OutboxPublisher, useClass: QueueOutboxPublisher },
   ],
   exports: [
-    OutboxService,
+    OutboxWriterModule,
     OutboxRelayService,
     OutboxRetentionService,
     OutboxPublisher,

@@ -1,10 +1,13 @@
-import { UnrecoverableError } from 'bullmq';
+import { DelayedError, UnrecoverableError } from 'bullmq';
 import type { Job } from 'bullmq';
 import { EmailSendError } from '../email/email.types';
 import { QUEUE_NAMES } from '../queue/queue-registry';
+import { SMS_PAUSE_RECHECK_MS } from '../sms/sms.service';
+import { SmsSendError } from '../sms/sms.types';
 import { heartbeatKey, heartbeatPattern } from './heartbeat';
 import {
   OUTBOX_RETENTION_JOB,
+  SMS_FREE_CREDIT_JOB,
   buildProcessors,
   noopProcessor,
 } from './processors';
@@ -103,5 +106,119 @@ describe('worker processors', () => {
     await expect(run()).rejects.toBeInstanceOf(UnrecoverableError);
     deliver.mockRejectedValueOnce(new EmailSendError('timeout', true));
     await expect(run()).rejects.not.toBeInstanceOf(UnrecoverableError);
+  });
+
+  describe('SMS queues', () => {
+    const smsJob = (
+      attemptsMade = 0,
+      attempts: number | null = 5,
+      moveToDelayed = jest.fn().mockResolvedValue(undefined),
+    ) =>
+      ({
+        ...job('send', 'sms.transactional'),
+        data: { message_id: '42' },
+        attemptsMade,
+        opts: attempts === null ? {} : { attempts },
+        moveToDelayed,
+      }) as unknown as Job;
+
+    it('[BE-SMS-060] with an SMS provider both SMS queues send for real and the no-op only fills the other queues', async () => {
+      const processMessage = jest.fn().mockResolvedValue({ result: 'sent' });
+      const processors = buildProcessors({
+        noop: true,
+        retention,
+        sms: { processMessage },
+      });
+      expect(processors['sms.transactional']).not.toBe(noopProcessor);
+      expect(processors['sms.promotional']).not.toBe(noopProcessor);
+      expect(processors['dlr.poll']).toBe(noopProcessor);
+      await expect(
+        processors['sms.promotional']?.(smsJob(), 't'),
+      ).resolves.toEqual({ result: 'sent' });
+      expect(processMessage).toHaveBeenCalledWith('42', { lastAttempt: false });
+    });
+
+    it('[BE-SMS-061] a platform kill switch moves the job back to delayed without using an attempt', async () => {
+      const processMessage = jest.fn().mockResolvedValue({ result: 'paused' });
+      const processors = buildProcessors({
+        noop: false,
+        retention,
+        sms: { processMessage },
+      });
+      const moveToDelayed = jest.fn().mockResolvedValue(undefined);
+      const before = Date.now();
+      await expect(
+        processors['sms.transactional']?.(smsJob(0, 5, moveToDelayed), 'tok'),
+      ).rejects.toBeInstanceOf(DelayedError);
+      const [when, token] = moveToDelayed.mock.calls[0] as [number, string];
+      expect(token).toBe('tok');
+      expect(when).toBeGreaterThanOrEqual(before + SMS_PAUSE_RECHECK_MS);
+    });
+
+    it('[BE-SMS-062] a send that never reached MiMSMS is rethrown for a retry, and goes to the dead letters on the last attempt', async () => {
+      const processMessage = jest
+        .fn()
+        .mockRejectedValue(new SmsSendError('refused', 'transient'));
+      const processors = buildProcessors({
+        noop: false,
+        retention,
+        sms: { processMessage },
+      });
+      const early = processors['sms.transactional']?.(smsJob(1, 5), 't');
+      await expect(early).rejects.toBeInstanceOf(SmsSendError);
+      await expect(early).rejects.not.toBeInstanceOf(UnrecoverableError);
+      expect(processMessage).toHaveBeenLastCalledWith('42', {
+        lastAttempt: false,
+      });
+      await expect(
+        processors['sms.transactional']?.(smsJob(4, 5), 't'),
+      ).rejects.toBeInstanceOf(UnrecoverableError);
+      expect(processMessage).toHaveBeenLastCalledWith('42', {
+        lastAttempt: true,
+      });
+      // A job without an attempts setting counts as a single attempt
+      await expect(
+        processors['sms.transactional']?.(smsJob(0, null), 't'),
+      ).rejects.toBeInstanceOf(UnrecoverableError);
+    });
+
+    it('[BE-SMS-063] any other error is rethrown as it is', async () => {
+      const processMessage = jest.fn().mockRejectedValue(new Error('db down'));
+      const processors = buildProcessors({
+        noop: false,
+        retention,
+        sms: { processMessage },
+      });
+      await expect(
+        processors['sms.transactional']?.(smsJob(4, 5), 't'),
+      ).rejects.toThrow('db down');
+    });
+
+    it('[BE-SMS-064] the monthly free-credit job grants the credit for this Dhaka month, and is unknown without the SMS provider', async () => {
+      const grantForAllShops = jest
+        .fn()
+        .mockResolvedValue({ granted: 2, failed: 0 });
+      const withCredit = buildProcessors({
+        noop: false,
+        retention,
+        freeCredit: { grantForAllShops },
+      });
+      await expect(
+        withCredit['system.maintenance']?.(
+          job(SMS_FREE_CREDIT_JOB, 'system.maintenance'),
+          't',
+        ),
+      ).resolves.toEqual({ granted: 2, failed: 0 });
+      expect(grantForAllShops).toHaveBeenCalledWith(
+        expect.stringMatching(/^\d{4}-\d{2}$/),
+      );
+      const without = buildProcessors({ noop: false, retention });
+      await expect(
+        without['system.maintenance']?.(
+          job(SMS_FREE_CREDIT_JOB, 'system.maintenance'),
+          't',
+        ),
+      ).rejects.toBeInstanceOf(UnrecoverableError);
+    });
   });
 });

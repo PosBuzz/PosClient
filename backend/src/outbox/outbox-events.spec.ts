@@ -11,13 +11,14 @@ import {
 import { QUEUE_NAMES } from '../queue/queue-registry';
 
 describe('outbox event definitions', () => {
-  it('[BE-OBX-001] the five event types of the plan exist, each with an aggregate type and a queue', () => {
+  it('[BE-OBX-001] the event types of the plan exist, each with an aggregate type and a queue', () => {
     expect([...OUTBOX_EVENT_TYPES]).toEqual([
       'sale.created',
       'sale.returned',
       'online_order.status_changed',
       'customer.created',
       'payment.paid',
+      'sms.balance_low',
     ]);
     for (const type of OUTBOX_EVENT_TYPES) {
       expect(OUTBOX_AGGREGATE_TYPES[type]).toMatch(/^[a-z]+$/);

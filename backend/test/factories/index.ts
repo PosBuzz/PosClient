@@ -6,3 +6,4 @@ export * from './admin.factory';
 export * from './promotion.factory';
 export * from './sale.factory';
 export { TEST_PASSWORD, resetSequence } from './sequence';
+export * from './sms.factory';

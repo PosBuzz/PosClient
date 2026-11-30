@@ -575,7 +575,7 @@ describe('two-step login (real Postgres, in-memory mail)', () => {
       ).toBe(1);
     });
 
-    it('[BE-2FA-035] {SecurityAdminController.audit} (happy-path) the activity list of an account is returned as JSON, newest first, for both account types', async () => {
+    it('[BE-2FA-035] the audit route (happy-path) the activity list of an account is returned as JSON, newest first, for both account types', async () => {
       const admin = await createAdmin(db);
       const http = api(context.app).asAdmin(admin);
       const target = await createAdmin(db);

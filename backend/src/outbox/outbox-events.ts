@@ -12,6 +12,7 @@ export const OUTBOX_EVENT_TYPES = [
   'online_order.status_changed',
   'customer.created',
   'payment.paid',
+  'sms.balance_low',
 ] as const;
 export type OutboxEventType = (typeof OUTBOX_EVENT_TYPES)[number];
 
@@ -41,6 +42,12 @@ export interface OutboxPayloads {
     payment_id: number;
     method: string;
   };
+  /** A shop's credit fell below its low-balance threshold (PLAN section 22.2); amounts are whole poisha */
+  'sms.balance_low': {
+    channel: string;
+    balance_poisha: number;
+    threshold_poisha: number;
+  };
 }
 
 /** The kind of row each event is about, kept in `aggregate_type` */
@@ -50,6 +57,7 @@ export const OUTBOX_AGGREGATE_TYPES: Record<OutboxEventType, string> = {
   'online_order.status_changed': 'sale',
   'customer.created': 'customer',
   'payment.paid': 'payment',
+  'sms.balance_low': 'credit',
 };
 
 /**
@@ -65,6 +73,7 @@ export const OUTBOX_EVENT_QUEUE: Record<OutboxEventType, OutboxQueueName> = {
   'online_order.status_changed': 'automation.evaluate',
   'customer.created': 'automation.evaluate',
   'payment.paid': 'payment.reconcile',
+  'sms.balance_low': 'automation.evaluate',
 };
 
 export type OutboxEventInput = {

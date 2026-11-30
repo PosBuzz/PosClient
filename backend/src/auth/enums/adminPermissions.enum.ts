@@ -11,4 +11,5 @@ export enum AdminPermission {
   support = 'support',
   portfolio = 'portfolio',
   security = 'security',
+  messaging = 'messaging',
 }

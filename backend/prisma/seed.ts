@@ -256,6 +256,7 @@ async function main() {
     'support',
     'portfolio',
     'security',
+    'messaging',
   ];
   const createdPermissions = await Promise.all(
     adminPermissions.map((action) =>

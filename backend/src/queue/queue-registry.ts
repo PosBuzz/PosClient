@@ -144,6 +144,8 @@ export type OutboxJobData = {
 };
 export type JsonObject = Record<string, unknown>;
 export interface QueuePayloads {
+  // Jobs of both SMS queues carry SmsJobData (`{ message_id }`, see sms/sms.types.ts); the entry stays a plain object
+  // because the Step 1d queue tests add arbitrary payloads to these queues
   'sms.transactional': JsonObject;
   'sms.promotional': JsonObject;
   'email.transactional': EmailJobData;

@@ -29,6 +29,7 @@ import {
 import {
   OUTBOX_RETENTION_JOB,
   ProcessorMap,
+  SMS_FREE_CREDIT_JOB,
   WORKER_PROCESSORS,
 } from './processors';
 
@@ -36,6 +37,13 @@ import {
 export const OUTBOX_RETENTION_SCHEDULE = {
   id: 'outbox-retention',
   pattern: '30 3 * * *',
+  tz: 'Asia/Dhaka',
+} as const;
+
+/** Free monthly SMS credit is granted at 00:10 Dhaka time on the 1st (PLAN section 22.2); a repeat run grants nothing twice */
+export const SMS_FREE_CREDIT_SCHEDULE = {
+  id: 'sms-monthly-free-credit',
+  pattern: '10 0 1 * *',
   tz: 'Asia/Dhaka',
 } as const;
 
@@ -94,6 +102,14 @@ export class WorkerRuntimeService
         tz: OUTBOX_RETENTION_SCHEDULE.tz,
       },
       { name: OUTBOX_RETENTION_JOB, data: {} },
+    );
+    await this.queues.getQueue('system.maintenance').upsertJobScheduler(
+      SMS_FREE_CREDIT_SCHEDULE.id,
+      {
+        pattern: SMS_FREE_CREDIT_SCHEDULE.pattern,
+        tz: SMS_FREE_CREDIT_SCHEDULE.tz,
+      },
+      { name: SMS_FREE_CREDIT_JOB, data: {} },
     );
     this.relay.start();
     await this.startHeartbeat();

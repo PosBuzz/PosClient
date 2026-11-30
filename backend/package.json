@@ -144,6 +144,11 @@
       "src/outbox/outbox.service.ts",
       "src/worker/processors.ts",
       "src/worker/heartbeat.ts",
+      "src/sms/sms-segments.ts",
+      "src/sms/sms-phone.ts",
+      "src/sms/sms-routes.ts",
+      "src/sms/providers/mimsms-sms.provider.ts",
+      "src/sms/providers/in-memory-sms.provider.ts",
       "prisma-client-exception/**/*.ts",
       "!prisma-client-exception/**/*.spec.ts"
     ],
@@ -212,6 +217,26 @@
         "lines": 100
       },
       "./src/worker/heartbeat.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/sms/sms-segments.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/sms/sms-phone.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/sms/sms-routes.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/sms/providers/mimsms-sms.provider.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/sms/providers/in-memory-sms.provider.ts": {
         "branches": 100,
         "lines": 100
       }

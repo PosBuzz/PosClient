@@ -306,6 +306,201 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/admin/messaging/audit",
+    "controller": "SmsAdminController",
+    "handler": "audit",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/messaging/controls",
+    "controller": "SmsAdminController",
+    "handler": "getControls",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/admin/messaging/controls",
+    "controller": "SmsAdminController",
+    "handler": "setPlatform",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/messaging/free-credit/run",
+    "controller": "SmsAdminController",
+    "handler": "runFreeCredit",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/messaging/prices",
+    "controller": "SmsAdminController",
+    "handler": "prices",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/messaging/prices/:route",
+    "controller": "SmsAdminController",
+    "handler": "setPrice",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/messaging/provider-balance",
+    "controller": "SmsAdminController",
+    "handler": "providerBalance",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/messaging/shops/:consumerId/balance",
+    "controller": "SmsAdminController",
+    "handler": "balance",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/messaging/shops/:consumerId/control",
+    "controller": "SmsAdminController",
+    "handler": "shopControl",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/admin/messaging/shops/:consumerId/control",
+    "controller": "SmsAdminController",
+    "handler": "setShopControl",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/messaging/shops/:consumerId/credits",
+    "controller": "SmsAdminController",
+    "handler": "addCredit",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/messaging/shops/:consumerId/prices",
+    "controller": "SmsAdminController",
+    "handler": "shopPrices",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/admin/messaging/shops/:consumerId/prices/:route",
+    "controller": "SmsAdminController",
+    "handler": "clearShopPrice",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/messaging/shops/:consumerId/prices/:route",
+    "controller": "SmsAdminController",
+    "handler": "setShopPrice",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/messaging/shops/:consumerId/statement",
+    "controller": "SmsAdminController",
+    "handler": "statement",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/admin/plans",
     "controller": "PlanController",
     "handler": "findAll",
@@ -2238,6 +2433,76 @@
     ],
     "permissions": [
       "inventory_batches"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/messaging/sms/balance",
+    "controller": "SmsController",
+    "handler": "balance",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.view"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/messaging/sms/prices",
+    "controller": "SmsController",
+    "handler": "prices",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.view"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/messaging/sms/quote",
+    "controller": "SmsController",
+    "handler": "quote",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.view"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/consumer/messaging/sms/settings",
+    "controller": "SmsController",
+    "handler": "settings",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.settings"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/messaging/sms/statement",
+    "controller": "SmsController",
+    "handler": "statement",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.billing"
     ]
   },
   {

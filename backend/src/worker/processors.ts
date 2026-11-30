@@ -1,8 +1,14 @@
-import { Job, Processor, UnrecoverableError } from 'bullmq';
+import { DelayedError, Job, Processor, UnrecoverableError } from 'bullmq';
 import { EmailService } from '../email/email.service';
 import { EmailJobData, EmailSendError } from '../email/email.types';
 import { OutboxRetentionService } from '../outbox/outbox-retention.service';
 import { AnyQueueName, QUEUE_NAMES } from '../queue/queue-registry';
+import {
+  dhakaMonth,
+  SmsFreeCreditService,
+} from '../sms/sms-free-credit.service';
+import { SMS_PAUSE_RECHECK_MS, SmsService } from '../sms/sms.service';
+import { SmsJobData, SmsSendError } from '../sms/sms.types';
 
 /** The queue → processor table of the worker. Later steps add their real processors here, one queue at a time. */
 export type ProcessorMap = Partial<Record<AnyQueueName, Processor>>;
@@ -10,6 +16,9 @@ export const WORKER_PROCESSORS = Symbol('WORKER_PROCESSORS');
 
 /** Name of the scheduled job on `system.maintenance` that deletes old published outbox events */
 export const OUTBOX_RETENTION_JOB = 'outbox.retention';
+
+/** Name of the scheduled job on `system.maintenance` that grants each shop its monthly free SMS credit (PLAN section 22.2) */
+export const SMS_FREE_CREDIT_JOB = 'sms.monthly-free-credit';
 
 /**
  * Consumes a job and does nothing with it. It exists so the local stack and the tests can watch an outbox event travel
@@ -27,11 +36,18 @@ export function buildProcessors(options: {
   retention: Pick<OutboxRetentionService, 'purgePublished'>;
   /** Present when a mail provider is configured: the `email.transactional` queue then sends for real */
   email?: Pick<EmailService, 'deliver'>;
+  /** Present when an SMS provider is configured: `sms.transactional` and `sms.promotional` then send for real */
+  sms?: Pick<SmsService, 'processMessage'>;
+  /** Present with the SMS provider: the monthly free-credit job on `system.maintenance` */
+  freeCredit?: Pick<SmsFreeCreditService, 'grantForAllShops'>;
 }): ProcessorMap {
   const processors: ProcessorMap = {
     'system.maintenance': async (job: Job) => {
       if (job.name === OUTBOX_RETENTION_JOB) {
         return { deleted: await options.retention.purgePublished() };
+      }
+      if (job.name === SMS_FREE_CREDIT_JOB && options.freeCredit) {
+        return options.freeCredit.grantForAllShops(dhakaMonth(new Date()));
       }
       throw new UnrecoverableError(`Unknown maintenance job: ${job.name}`);
     },
@@ -51,9 +67,44 @@ export function buildProcessors(options: {
       }
     };
   }
+  const sms = options.sms;
+  if (sms) {
+    processors['sms.transactional'] = smsProcessor(sms);
+    processors['sms.promotional'] = smsProcessor(sms);
+  }
   if (options.noop) {
     // A real processor wins; the no-op only fills the queues that have none
     for (const queue of QUEUE_NAMES) processors[queue] ??= noopProcessor;
   }
   return processors;
+}
+
+/**
+ * Sends one SMS job. The service decides what each outcome means for the shop's credit (see SmsService); this wrapper only
+ * maps it to the queue:
+ * - a platform kill switch holds the job: it is moved back to "delayed" without using an attempt;
+ * - a request that never reached MiMSMS (`transient`) is thrown, so BullMQ retries it with backoff;
+ * - everything else (sent, rejected, unknown, blocked) is final for the queue and returns normally. A timeout is never
+ *   retried: MiMSMS has no idempotency key, so the message is marked UNKNOWN and checked with the delivery report.
+ */
+function smsProcessor(sms: Pick<SmsService, 'processMessage'>): Processor {
+  return async (job: Job, token?: string) => {
+    const data = job.data as SmsJobData;
+    const lastAttempt = job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
+    try {
+      const outcome = await sms.processMessage(data.message_id, {
+        lastAttempt,
+      });
+      if (outcome.result === 'paused') {
+        await job.moveToDelayed(Date.now() + SMS_PAUSE_RECHECK_MS, token);
+        throw new DelayedError();
+      }
+      return outcome;
+    } catch (error) {
+      if (error instanceof SmsSendError && lastAttempt) {
+        throw new UnrecoverableError(error.message);
+      }
+      throw error;
+    }
+  };
 }

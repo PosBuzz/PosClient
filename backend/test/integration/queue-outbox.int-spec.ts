@@ -28,6 +28,7 @@ type Modules = {
   WorkerModule: typeof import('../../src/worker/worker.module').WorkerModule;
   WorkerRuntimeService: typeof import('../../src/worker/worker-runtime.service').WorkerRuntimeService;
   OUTBOX_RETENTION_SCHEDULE: typeof import('../../src/worker/worker-runtime.service').OUTBOX_RETENTION_SCHEDULE;
+  SMS_FREE_CREDIT_SCHEDULE: typeof import('../../src/worker/worker-runtime.service').SMS_FREE_CREDIT_SCHEDULE;
   WORKER_PROCESSORS: typeof import('../../src/worker/processors').WORKER_PROCESSORS;
   heartbeatKey: typeof import('../../src/worker/heartbeat').heartbeatKey;
   jobIdFromKey: typeof import('../../src/queue/queue-registry').jobIdFromKey;
@@ -517,10 +518,16 @@ describe('queues, outbox and worker (real Postgres + Redis)', () => {
     const maintenance = queueOf('system.maintenance');
     try {
       const schedulers = await maintenance.getJobSchedulers();
-      expect(schedulers).toHaveLength(1);
-      expect(schedulers[0]).toMatchObject({
-        key: m.OUTBOX_RETENTION_SCHEDULE.id,
-        pattern: '30 3 * * *',
+      expect(schedulers).toHaveLength(2);
+      expect(
+        schedulers.find((s) => s.key === m.OUTBOX_RETENTION_SCHEDULE.id),
+      ).toMatchObject({ pattern: '30 3 * * *', tz: 'Asia/Dhaka' });
+      // Step 3a: free monthly SMS credit, at 00:10 Dhaka time on the 1st
+      expect(
+        schedulers.find((s) => s.key === m.SMS_FREE_CREDIT_SCHEDULE.id),
+      ).toMatchObject({
+        name: 'sms.monthly-free-credit',
+        pattern: '10 0 1 * *',
         tz: 'Asia/Dhaka',
       });
     } finally {

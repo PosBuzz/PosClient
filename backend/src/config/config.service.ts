@@ -232,6 +232,37 @@ export class ConfigService {
     return this.configService.get<string>('RESEND_WEBHOOK_SECRET') || undefined;
   }
 
+  /** `none` sends no SMS and charges nothing; `mock` is in-memory; `mimsms` is the real adapter. See SMS_PROVIDER in config.schema.ts */
+  get smsProvider(): 'none' | 'mock' | 'mimsms' {
+    return (
+      this.configService.get<'none' | 'mock' | 'mimsms'>('SMS_PROVIDER') ??
+      'none'
+    );
+  }
+
+  get mimsmsBaseUrl(): string {
+    return (
+      this.configService.get<string>('MIMSMS_BASE_URL') ||
+      'https://api.mimsms.com/api/V2'
+    );
+  }
+
+  get mimsmsUsername(): string {
+    return this.configService.get<string>('MIMSMS_USERNAME') ?? '';
+  }
+
+  get mimsmsApiKey(): string {
+    return this.configService.get<string>('MIMSMS_API_KEY') ?? '';
+  }
+
+  get mimsmsTimeoutMs(): number {
+    return Number(this.configService.get<number>('MIMSMS_TIMEOUT_MS') ?? 15000);
+  }
+
+  get smsDefaultSenderId(): string {
+    return this.configService.get<string>('SMS_DEFAULT_SENDER_ID') || 'PosBuzz';
+  }
+
   get smtpHost(): string {
     return this.configService.get<string>('SMTP_HOST') || 'localhost';
   }

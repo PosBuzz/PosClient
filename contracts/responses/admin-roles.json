@@ -98,6 +98,14 @@
         },
         "permission_id": 12,
         "role_id": 1
+      },
+      {
+        "permission": {
+          "action": "messaging",
+          "id": 13
+        },
+        "permission_id": 13,
+        "role_id": 1
       }
     ]
   }

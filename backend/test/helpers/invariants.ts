@@ -227,6 +227,36 @@ export async function findViolations(db: PrismaClient): Promise<Violation[]> {
        WHERE is_online_order AND is_delivery_later`,
     ),
   );
+  // INV-24 the credit ledger explains every balance: balance = sum of ledger deltas, reserved = sum of reserved deltas,
+  // and neither is negative (the database CHECKs refuse a negative one; this also proves the ledger agrees)
+  add(
+    'INV-24',
+    await q(
+      db,
+      `SELECT b.consumer_id, b.channel, b.balance_poisha, b.reserved_poisha,
+              COALESCE(SUM(l.delta_poisha), 0)::int AS ledger_balance,
+              COALESCE(SUM(l.reserved_delta_poisha), 0)::int AS ledger_reserved
+       FROM credit_balances b
+       LEFT JOIN credit_ledger l ON l.consumer_id = b.consumer_id AND l.channel = b.channel
+       GROUP BY b.id
+       HAVING b.balance_poisha < 0 OR b.reserved_poisha < 0
+          OR b.balance_poisha <> COALESCE(SUM(l.delta_poisha), 0)
+          OR b.reserved_poisha <> COALESCE(SUM(l.reserved_delta_poisha), 0)`,
+    ),
+  );
+  // INV-25 the credit held for unfinished messages (queued, sending, unknown) equals the shop's reserved amount
+  add(
+    'INV-25',
+    await q(
+      db,
+      `SELECT b.consumer_id, b.reserved_poisha, COALESCE(m.held, 0)::int AS held_by_messages
+       FROM credit_balances b
+       LEFT JOIN (SELECT consumer_id, SUM(reserved_poisha) AS held FROM sms_messages
+                  WHERE status IN ('QUEUED', 'SENDING', 'UNKNOWN') GROUP BY consumer_id) m
+         ON m.consumer_id = b.consumer_id
+       WHERE b.channel = 'SMS' AND b.reserved_poisha <> COALESCE(m.held, 0)`,
+    ),
+  );
   // INV-23 every permission held by a role is allowed by the shop's effective plan features: the permission is
   // in the plan (or comes from an add-on override), and the feature it needs (any one of them for an any-of permission) is on, where an unexpired override
   // beats the plan's own row (plan changes, feature changes and override expiry all strip roles)

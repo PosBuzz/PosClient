@@ -96,6 +96,29 @@ export const configValidationSchema = Joi.object({
   SMTP_USER: Joi.string().allow('').optional(),
   SMTP_PASSWORD: Joi.string().allow('').optional(),
 
+  // SMS (docs/online-store/PLAN.md section 22). `mock` (the default outside production) keeps messages in memory and never
+  // touches the network; `none` (the default in production) sends nothing and shops are not charged; `mimsms` is the
+  // real reseller account (needs MIMSMS_USERNAME and MIMSMS_API_KEY, and this server's IP whitelisted at MiMSMS).
+  // `mock` is refused in production so credit is never taken for a message that goes nowhere.
+  SMS_PROVIDER: Joi.string()
+    .valid('none', 'mock', 'mimsms')
+    .when('NODE_ENV', { is: 'production', then: Joi.invalid('mock') })
+    .default(process.env.NODE_ENV === 'production' ? 'none' : 'mock'),
+  MIMSMS_BASE_URL: Joi.string().default('https://api.mimsms.com/api/V2'),
+  MIMSMS_USERNAME: Joi.string().when('SMS_PROVIDER', {
+    is: 'mimsms',
+    then: Joi.required(),
+    otherwise: Joi.optional().allow(''),
+  }),
+  MIMSMS_API_KEY: Joi.string().when('SMS_PROVIDER', {
+    is: 'mimsms',
+    then: Joi.required(),
+    otherwise: Joi.optional().allow(''),
+  }),
+  MIMSMS_TIMEOUT_MS: Joi.number().integer().min(1000).default(15000),
+  // The sender ID used until Step 3b assigns sender IDs to shops
+  SMS_DEFAULT_SENDER_ID: Joi.string().default('PosBuzz'),
+
   // PostgreSQL binaries paths (optional)
   PG_DUMP_PATH: Joi.string(),
   PSQL_PATH: Joi.string(),
