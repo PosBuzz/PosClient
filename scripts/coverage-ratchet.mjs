@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Coverage can only move up: fail when a metric drops more than 0.5 points below the committed
 // baseline, and ask for a baseline update when it rises by more than 1 point.
-// Usage: node scripts/coverage-ratchet.mjs [--update] [--app backend|consumer|admin]
+// Usage: node scripts/coverage-ratchet.mjs [--update] [--app backend|consumer|admin|storefront]
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -35,7 +35,7 @@ function readSummary(app) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   const update = args.includes("--update");
-  const only = args.includes("--app") ? [args[args.indexOf("--app") + 1]] : ["backend", "consumer", "admin"];
+  const only = args.includes("--app") ? [args[args.indexOf("--app") + 1]] : ["backend", "consumer", "admin", "storefront"];
   const baseline = existsSync(baselinePath) ? JSON.parse(readFileSync(baselinePath, "utf8")) : {};
   let failed = false;
   for (const app of only) {
