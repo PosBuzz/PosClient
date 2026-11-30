@@ -70,6 +70,7 @@ const MessagingSend = lazy(() => import("./pages/messaging/send"));
 const MessagingLog = lazy(() => import("./pages/messaging/log"));
 const MessagingSenderIds = lazy(() => import("./pages/messaging/sender-ids"));
 const MessagingSettings = lazy(() => import("./pages/messaging/settings"));
+const MessagingInvoice = lazy(() => import("./pages/messaging/invoice"));
 const POSPage = lazy(() => import("./pages/pos"));
 const BarcodePrinting = lazy(() => import("./pages/barcode-printing"));
 const Returns = lazy(() => import("./pages/returns"));
@@ -197,6 +198,16 @@ export const routes = [
           <RequirePermission permission={Permissions.messaging_settings}>
             <RequireFeature feature={PlanFeatures.messagingSms}>
               <MessagingSettings />
+            </RequireFeature>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "messaging/invoice",
+        element: (
+          <RequirePermission permission={Permissions.messaging_settings}>
+            <RequireFeature feature={PlanFeatures.messagingSms}>
+              <MessagingInvoice />
             </RequireFeature>
           </RequirePermission>
         ),

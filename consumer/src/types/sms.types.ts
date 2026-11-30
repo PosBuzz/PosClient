@@ -66,17 +66,10 @@ export interface SmsSenderId {
 }
 
 export type MaskingStatus =
-  | "SUBMITTED"
-  | "FORWARDED"
-  | "APPROVED"
-  | "REJECTED"
-  | "CANCELLED";
+  "SUBMITTED" | "FORWARDED" | "APPROVED" | "REJECTED" | "CANCELLED";
 
 export type MaskingDocumentKind =
-  | "TRADE_LICENCE"
-  | "NID_PASSPORT"
-  | "BIN_TIN"
-  | "SIGNED_FORM";
+  "TRADE_LICENCE" | "NID_PASSPORT" | "BIN_TIN" | "SIGNED_FORM";
 
 export interface MaskingRequest {
   id: number;
@@ -91,7 +84,11 @@ export interface MaskingRequest {
   decidedAt: string | null;
   sender: string | null;
   createdAt: string;
-  documents: { kind: MaskingDocumentKind; url: string; publicId: string | null }[];
+  documents: {
+    kind: MaskingDocumentKind;
+    url: string;
+    publicId: string | null;
+  }[];
 }
 
 export interface SubmitMaskingInput {
@@ -205,4 +202,59 @@ export interface SmsDailyStat {
   failed: number;
   noBalance: number;
   heldByRules: number;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Digital invoice (PLAN 24, Step 4): backend/src/invoice. These routes answer in snake_case.
+
+export type InvoiceChannel = "SMS" | "EMAIL" | "BOTH";
+
+export interface InvoiceSettings {
+  /** null: the default rule, on while the shop has SMS credit */
+  enabled: boolean | null;
+  /** What `enabled` means right now */
+  effective_enabled: boolean;
+  channel: InvoiceChannel;
+  exclude_walk_in: boolean;
+  disabled_branch_ids: number[];
+  /** null: the system text */
+  template: string | null;
+  default_template: string;
+  template_max_length: number;
+  placeholders: string[];
+  sender_id: string | null;
+  send_on_return: boolean;
+  /** A link of the real length, for the cost preview */
+  sample_link: string;
+  branches: { id: number; name: string }[];
+}
+
+export type InvoiceSettingsChange = Partial<{
+  enabled: boolean | null;
+  channel: InvoiceChannel;
+  exclude_walk_in: boolean;
+  disabled_branch_ids: number[];
+  template: string | null;
+  sender_id: string | null;
+  send_on_return: boolean;
+}>;
+
+export type InvoiceChannelResult =
+  | "queued"
+  | "sent"
+  | "duplicate"
+  | "no_balance"
+  | "opted_out"
+  | "invalid_number"
+  | "not_available"
+  | "blocked"
+  | "suppressed"
+  | "skipped";
+
+/** What "Resend invoice" did, per channel; `skipped` says why nothing was tried */
+export interface InvoiceResendResult {
+  skipped: string | null;
+  sms: InvoiceChannelResult | null;
+  email: InvoiceChannelResult | null;
+  link: string | null;
 }

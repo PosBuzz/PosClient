@@ -34,6 +34,10 @@ export const endpoints = {
   smsComplianceSettings: "/consumer/messaging/sms/compliance-settings",
   smsMessages: "/consumer/messaging/sms/messages",
   smsMessage: (id: string) => `/consumer/messaging/sms/messages/${id}`,
+  // Digital invoice (PLAN 24): the shop's rules, and "Resend invoice" on a sale
+  invoiceSettings: "/consumer/messaging/invoice/settings",
+  invoiceResend: (saleId: number) =>
+    `/consumer/messaging/invoice/sales/${saleId}/send`,
   smsStats: "/consumer/messaging/sms/stats",
   uploadSignature: "/consumer/uploads/signature",
   operationalCosts: "/consumer/operational-costs",

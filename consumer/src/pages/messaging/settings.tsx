@@ -10,6 +10,7 @@ import {
   Table,
 } from "antd";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { smsApi } from "../../api/sms-api";
 import LowBalanceBanner from "../../components/LowBalanceBanner";
 import PageTitle from "../../components/PageTitle";
@@ -105,6 +106,12 @@ export default function MessagingSettings() {
         ]}
       />
       <LowBalanceBanner />
+      <Card title="Digital invoice" className="mb-4!">
+        <p>
+          Send each customer their invoice by SMS or email right after a sale.
+        </p>
+        <Link to="/messaging/invoice">Digital invoice settings</Link>
+      </Card>
       <Card title="Low-balance alert" className="mb-4!">
         {balance.data ? (
           <Form

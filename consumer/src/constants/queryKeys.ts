@@ -23,6 +23,7 @@ export const queryKeys = {
   smsComplianceSettings: "sms-compliance-settings",
   smsMessages: "sms-messages",
   smsStats: "sms-stats",
+  invoiceSettings: "invoice-settings",
   product: "product",
   products: "products",
   productsForInventory: "products-for-inventory",
@@ -141,6 +142,7 @@ export const queryStaleTimeMap = {
   [queryKeys.smsMaskingRequests]: staleTimeConfig.dynamic,
   [queryKeys.smsOptOuts]: staleTimeConfig.dynamic,
   [queryKeys.smsComplianceSettings]: staleTimeConfig.dynamic,
+  [queryKeys.invoiceSettings]: staleTimeConfig.dynamic,
 
   // Background data
   [queryKeys.movementHistory]: staleTimeConfig.background,

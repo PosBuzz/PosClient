@@ -2,6 +2,9 @@ import { deleteApi, get, patch, post } from "./crud-api";
 import { endpoints } from "./endpoints";
 import type {
   ComplianceSettings,
+  InvoiceResendResult,
+  InvoiceSettings,
+  InvoiceSettingsChange,
   MaskingRequest,
   OptOutList,
   SendSmsInput,
@@ -22,8 +25,11 @@ import type {
 export const smsApi = {
   balance: (): Promise<SmsBalance> => get(endpoints.smsBalance),
   prices: (): Promise<SmsRoutePrice[]> => get(endpoints.smsPrices),
-  quote: (body: string, masked: boolean): Promise<SmsQuote> =>
-    post(endpoints.smsQuote, { body, masked, type: "P" }),
+  quote: (
+    body: string,
+    masked: boolean,
+    type: "P" | "T" = "P",
+  ): Promise<SmsQuote> => post(endpoints.smsQuote, { body, masked, type }),
   statement: (before?: string): Promise<SmsStatement> =>
     get(endpoints.smsStatement, { before, take: 25 }),
   setLowBalance: (poisha: number): Promise<SmsBalance> =>
@@ -58,4 +64,14 @@ export const smsApi = {
   stats: (from: string, to: string): Promise<SmsDailyStat[]> =>
     get(endpoints.smsStats, { from, to }),
   message: (id: string): Promise<SmsMessage> => get(endpoints.smsMessage(id)),
+  invoiceSettings: (): Promise<InvoiceSettings> =>
+    get(endpoints.invoiceSettings),
+  updateInvoiceSettings: (
+    change: InvoiceSettingsChange,
+  ): Promise<InvoiceSettings> => patch(endpoints.invoiceSettings, change),
+  resendInvoice: (
+    saleId: number,
+    idempotencyKey: string,
+  ): Promise<InvoiceResendResult> =>
+    post(endpoints.invoiceResend(saleId), { idempotency_key: idempotencyKey }),
 };

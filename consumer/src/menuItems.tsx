@@ -322,6 +322,11 @@ export const MENU_ITEMS: MenuItem[] = [
         key: "/messaging/settings",
         permissions: [Permissions.messaging_settings],
       },
+      {
+        label: <span title="Digital invoice">Digital invoice</span>,
+        key: "/messaging/invoice",
+        permissions: [Permissions.messaging_settings],
+      },
     ],
   },
   {
@@ -347,7 +352,9 @@ export const visibleMenuItems = (
   const hasFeature = (required?: string) =>
     !required || features?.hasFeature(required) === true;
   return items
-    .filter((item) => hasFeature(item.feature) && hasPermission(item.permissions))
+    .filter(
+      (item) => hasFeature(item.feature) && hasPermission(item.permissions),
+    )
     .map((item) => ({
       ...item,
       children: item.children

@@ -53,6 +53,7 @@ const KNOWN_MUTATION_FILES = [
   "pages/delivery-partners/index.tsx",
   "pages/inventory-transfers/index.tsx",
   "pages/inventory/index.tsx",
+  "pages/messaging/invoice.tsx",
   "pages/messaging/send.tsx",
   "pages/messaging/sender-ids.tsx",
   "pages/messaging/settings.tsx",
