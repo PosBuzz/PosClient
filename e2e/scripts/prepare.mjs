@@ -3,6 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { parse } from "dotenv";
+import pg from "pg";
 
 const e2e = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const root = resolve(e2e, "..");
@@ -23,4 +24,16 @@ for (const app of ["backend", "consumer", "admin"]) {
     run("npx", ["tsx", "prisma/seed.ts"], cwd);
   }
   run("npm", ["run", "build"], cwd, {VITE_API_BASE_URL:"http://localhost:8000/api/v1"});
+}
+
+// Two-step login (Step 2c): the seeded Admin accounts must not stop at a code step in the journeys that log in as them.
+// That is switched off here, in the test database only: shop Admins are not forced and the seeded user's own switch is off.
+// (The seeded super-admin has no switch; its email is unconfirmed, so it is not challenged either. J22 uses its own accounts.)
+const client = new pg.Client({ connectionString: env.DATABASE_URL });
+await client.connect();
+try {
+  await client.query("UPDATE security_settings SET force_admin_two_factor = false WHERE id = 1");
+  await client.query("UPDATE users SET two_factor_enabled = false");
+} finally {
+  await client.end();
 }

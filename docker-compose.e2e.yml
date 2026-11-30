@@ -29,6 +29,19 @@ services:
       timeout: 3s
       retries: 30
 
+  # Mail catcher of the full-stack stack (Step 2c). The API sends two-step login codes over plain SMTP (EMAIL_PROVIDER=smtp in
+  # e2e/.env.e2e) and the journeys read them back from its HTTP API. Nothing leaves the machine.
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "127.0.0.1:51025:1025"
+      - "127.0.0.1:58025:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
   # The background worker from the same backend image (same code, entry point dist/src/worker, no HTTP listener).
   # Behind a profile, because building the image is slow and the Playwright config already starts the worker from the
   # built backend on the host. Use this one to watch the containerised worker:
