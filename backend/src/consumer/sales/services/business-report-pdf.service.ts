@@ -221,7 +221,9 @@ export class BusinessReportPdfService {
       {
         label: 'NET SALES',
         value: this.money(report.summary.net_sale_amount),
-        sub: 'Product sales less returned product value',
+        sub: report.summary.cancelled_orders_amount
+          ? 'Less returns and cancelled online orders'
+          : 'Product sales less returned product value',
         color: '#2563eb',
       },
       {
@@ -265,7 +267,9 @@ export class BusinessReportPdfService {
       {
         label: 'NET OPERATING RESULT',
         value: this.money(report.summary.net_operating_result),
-        sub: 'After returns & expenses; before product costs',
+        sub: report.summary.cancelled_orders_amount
+          ? 'After returns, cancellations & expenses'
+          : 'After returns & expenses; before product costs',
         color: report.summary.net_operating_result >= 0 ? '#059669' : '#dc2626',
       },
       {
@@ -390,6 +394,12 @@ export class BusinessReportPdfService {
         ],
       );
     }
+    if (s.advance_collected) {
+      rows.push([
+        'Money received for online orders not counted as sales',
+        this.money(s.advance_collected),
+      ]);
+    }
     if (s.delivery_partner_collected) {
       rows.push([
         'Customers paid delivery partners (still with them until paid over)',
@@ -457,7 +467,8 @@ export class BusinessReportPdfService {
     if (
       !report.return_payment_breakdown?.length &&
       !report.summary.total_refund &&
-      !report.summary.due_reduced
+      !report.summary.due_reduced &&
+      !report.summary.cancelled_orders_count
     ) {
       return;
     }
@@ -474,6 +485,13 @@ export class BusinessReportPdfService {
         'Due cancelled (no money paid out)',
         '-',
         this.money(report.summary.due_reduced),
+      ]);
+    }
+    if (report.summary.cancelled_orders_count) {
+      rows.push([
+        'Online orders cancelled after confirmation',
+        String(report.summary.cancelled_orders_count),
+        this.money(report.summary.cancelled_orders_amount || 0),
       ]);
     }
     this.table(
@@ -513,15 +531,18 @@ export class BusinessReportPdfService {
     if (!report.product_sales?.length) return;
 
     this.section(doc, 'TOP PRODUCT SALES BREAKDOWN');
-    const rows = report.product_sales
-      .slice(0, 15)
-      .map((product) => [
+    const rows = report.product_sales.slice(0, 15).map((product) => {
+      // Handed back: returned, or on an online order cancelled in the period
+      const back =
+        product.quantity_returned + (product.quantity_cancelled ?? 0);
+      return [
         product.product_name,
         product.variant_name,
         String(product.quantity_sold),
-        product.quantity_returned ? String(product.quantity_returned) : '-',
+        back ? String(back) : '-',
         this.money(product.net_amount),
-      ]);
+      ];
+    });
 
     this.table(
       doc,

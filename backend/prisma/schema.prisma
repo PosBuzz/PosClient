@@ -342,6 +342,8 @@ model Consumer {
   import_mappings_as_source ConsumerImportMapping[] @relation("ConsumerImportMappingSource")
   import_mappings_as_target ConsumerImportMapping[] @relation("ConsumerImportMappingTarget")
 
+  sale_revenue_periods SaleRevenuePeriod[]
+
   @@index([email])
   @@index([plan_id])
   @@index([deleted_at]) // Active vs. soft-deleted consumer listing
@@ -1371,7 +1373,7 @@ model ConsumerImportMapping {
 // ============================================
 
 model Sale {
-  id                    Int           @id @default(autoincrement())
+  id                    Int             @id @default(autoincrement())
   sale_number           String
   consumer_id           Int
   customer_id           Int?
@@ -1382,52 +1384,56 @@ model Sale {
   branch_id             Int
   user_id               Int?
   served_by_id          Int?
-  sale_date             DateTime      @default(now())
-  sale_type             String        @default("sale")
-  price_type            String        @default("regular")
-  subtotal              Decimal       @db.Decimal(10, 2)
-  discount_amount       Decimal       @default(0) @db.Decimal(10, 2)
-  promotion_discount    Decimal       @default(0) @db.Decimal(10, 2)
-  shipping_cost         Decimal       @default(0) @db.Decimal(10, 2)
-  tax_amount            Decimal       @default(0) @db.Decimal(10, 2)
-  total_amount          Decimal       @db.Decimal(10, 2)
-  payment_status        String        @default("paid")
-  received_amount       Decimal       @default(0) @db.Decimal(10, 2)
+  sale_date             DateTime        @default(now())
+  sale_type             String          @default("sale")
+  price_type            String          @default("regular")
+  subtotal              Decimal         @db.Decimal(10, 2)
+  discount_amount       Decimal         @default(0) @db.Decimal(10, 2)
+  promotion_discount    Decimal         @default(0) @db.Decimal(10, 2)
+  shipping_cost         Decimal         @default(0) @db.Decimal(10, 2)
+  tax_amount            Decimal         @default(0) @db.Decimal(10, 2)
+  total_amount          Decimal         @db.Decimal(10, 2)
+  payment_status        String          @default("paid")
+  received_amount       Decimal         @default(0) @db.Decimal(10, 2)
   // REMOVED: change_amount — always computed as (received_amount - total_amount) at read time
   notes                 String?
   converted_to_sale_id  Int?
   converted_at          DateTime?
-  is_online_order       Boolean       @default(false)
-  online_order_status   String?       @default("PENDING")
+  is_online_order       Boolean         @default(false)
+  online_order_status   String?         @default("PENDING")
   /// How the sale moves stock. LEGACY_DEDUCTED: out at once (every sale before the web store, and every POS sale).
   /// HOLD_THEN_DEDUCT: held at placement, taken out at Out for delivery (web orders only; CHECK `sales_hold_only_online`).
-  stock_mode            SaleStockMode @default(LEGACY_DEDUCTED)
+  stock_mode            SaleStockMode   @default(LEGACY_DEDUCTED)
   /// Where a HOLD_THEN_DEDUCT order's stock is now: HELD (reserved), OUT (taken out) or NONE (released or put back).
   /// Null exactly for LEGACY_DEDUCTED sales (CHECK `sales_stock_state_matches_mode`). Step 5b.
   stock_state           SaleStockState?
   /// Set when the auto-release gave a still-PENDING order's hold back ("Hold expired"); cleared when the order is
   /// confirmed and re-holds. Only on HOLD_THEN_DEDUCT orders.
   hold_expired_at       DateTime?
+  /// Online orders of the Online Store (HOLD_THEN_DEDUCT) count as sales only while confirmed (D-091): the start of the
+  /// current counted spell, null while not counted. Always null for other sales, which count from `sale_date`
+  /// (CHECK `sales_confirmed_only_hold`). The history reports read is `revenue_periods`.
+  confirmed_at          DateTime?
   // Display name of the partner; kept in step with delivery_partner_id
   delivery_partner      String?
   delivery_partner_id   Int?
   // What the partner collects from the customer (cash on delivery)
-  cod_amount            Decimal       @default(0) @db.Decimal(10, 2)
+  cod_amount            Decimal         @default(0) @db.Decimal(10, 2)
   // What the partner charges the shop for this order (delivery or return charge)
-  delivery_charge       Decimal       @default(0) @db.Decimal(10, 2)
-  cod_fee               Decimal       @default(0) @db.Decimal(10, 2)
+  delivery_charge       Decimal         @default(0) @db.Decimal(10, 2)
+  cod_fee               Decimal         @default(0) @db.Decimal(10, 2)
   // The payout that settled this order with the partner; null while unsettled
   partner_settlement_id Int?
   // Never both: the CHECK constraint sales_not_online_and_delivery_later (raw SQL, Prisma cannot model it)
   // rejects a sale with is_online_order and is_delivery_later set together
-  is_delivery_later     Boolean       @default(false)
+  is_delivery_later     Boolean         @default(false)
   delivery_status       String?
   delivered_at          DateTime?
   deleted_at            DateTime?
   deleted_by_id         Int?
   delete_reason         String?
-  created_at            DateTime      @default(now())
-  updated_at            DateTime      @updatedAt
+  created_at            DateTime        @default(now())
+  updated_at            DateTime        @updatedAt
 
   consumer                   Consumer                     @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
   customer                   Customer?                    @relation(fields: [customer_id], references: [id], onDelete: SetNull)
@@ -1449,6 +1455,7 @@ model Sale {
   invoice_link               InvoiceLink?
   invoice_deliveries         InvoiceDelivery[]
   online_order_meta          OnlineOrderMeta?
+  revenue_periods            SaleRevenuePeriod[]
 
   @@unique([sale_number, consumer_id])
   @@index([consumer_id, sale_date]) // Sales report for tenant over period — primary query
@@ -1463,6 +1470,26 @@ model Sale {
   @@index([partner_settlement_id])
   // sale_type standalone index dropped — always queried scoped to consumer/branch
   @@map("sales")
+}
+
+/// One spell in which a hold-then-deduct online order counted as a sale (D-091): added to the sales of the day of
+/// `confirmed_at` and, when `reversed_at` is set, taken off the sales of that day. One open spell per sale (partial unique
+/// index, raw SQL).
+model SaleRevenuePeriod {
+  id           Int       @id @default(autoincrement())
+  consumer_id  Int
+  sale_id      Int
+  confirmed_at DateTime
+  reversed_at  DateTime?
+  created_at   DateTime  @default(now())
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  sale     Sale     @relation(fields: [sale_id], references: [id], onDelete: Cascade)
+
+  @@index([consumer_id, confirmed_at])
+  @@index([consumer_id, reversed_at])
+  @@index([sale_id])
+  @@map("sale_revenue_periods")
 }
 
 model SaleItem {

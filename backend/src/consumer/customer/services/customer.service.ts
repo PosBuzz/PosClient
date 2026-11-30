@@ -3,6 +3,8 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { CreateCustomerDto } from '../dto/create-customer.dto';
 import { UpdateCustomerDto } from '../dto/update-customer.dto';
 
+import { countedNow } from '../../sales/revenue-queries';
+
 @Injectable()
 export class CustomerService {
   constructor(private readonly prismaService: PrismaService) {}
@@ -54,7 +56,7 @@ export class CustomerService {
   async findAll(consumerId: number) {
     return this.prismaService.customer.findMany({
       where: { consumer_id: consumerId },
-      orderBy: { name: 'asc' },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
     });
   }
 
@@ -115,16 +117,19 @@ export class CustomerService {
       },
     };
 
+    // Totals and what is owed cover the sales that count: an online order only while confirmed (D-091)
+    const countedWhere = { ...saleWhere, AND: [countedNow()] };
+
     const [saleAggregate, outstandingAggregate, returnAggregate, recentSales] =
       await Promise.all([
         this.prismaService.sale.aggregate({
-          where: saleWhere,
+          where: countedWhere,
           _count: { _all: true },
           _sum: { total_amount: true, received_amount: true },
           _max: { sale_date: true },
         }),
         this.prismaService.sale.aggregate({
-          where: { ...saleWhere, payment_status: { not: 'paid' } },
+          where: { ...countedWhere, payment_status: { not: 'paid' } },
           _sum: { total_amount: true, received_amount: true },
         }),
         this.prismaService.return.aggregate({
@@ -135,7 +140,7 @@ export class CustomerService {
         }),
         this.prismaService.sale.findMany({
           where: saleWhere,
-          orderBy: { sale_date: 'desc' },
+          orderBy: [{ sale_date: 'desc' }, { id: 'desc' }],
           take: 5,
           select: {
             id: true,
@@ -211,7 +216,7 @@ export class CustomerService {
       this.prismaService.sale.count({ where }),
       this.prismaService.sale.findMany({
         where,
-        orderBy: { sale_date: 'desc' },
+        orderBy: [{ sale_date: 'desc' }, { id: 'desc' }],
         skip,
         take: limit,
         select: {
@@ -263,7 +268,7 @@ export class CustomerService {
       this.prismaService.return.count({ where }),
       this.prismaService.return.findMany({
         where,
-        orderBy: { return_date: 'desc' },
+        orderBy: [{ return_date: 'desc' }, { id: 'desc' }],
         skip,
         take: limit,
         select: {
@@ -308,7 +313,7 @@ export class CustomerService {
       this.prismaService.rewardsPointTransaction.count({ where }),
       this.prismaService.rewardsPointTransaction.findMany({
         where,
-        orderBy: { created_at: 'desc' },
+        orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
         skip,
         take: limit,
         select: {
@@ -384,7 +389,7 @@ export class CustomerService {
           { phone: { contains: searchTerm, mode: 'insensitive' } },
         ],
       },
-      orderBy: { name: 'asc' },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
       take: 20, // Limit search results
     });
     return {
@@ -433,7 +438,7 @@ export class CustomerService {
     // Get customers with pagination
     const customers = await this.prismaService.customer.findMany({
       where: whereClause,
-      orderBy: { name: 'asc' },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
       skip,
       take: limit,
     });

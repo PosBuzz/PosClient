@@ -176,6 +176,63 @@ describe('invariant net self-test', () => {
     );
   });
 
+  const found = async (id: string) =>
+    (await findViolations(db)).filter((v) => v.id === id);
+  const makeHeldOrder = (saleId: number, status: string) =>
+    db.$executeRawUnsafe(
+      `UPDATE sales SET is_online_order = true, stock_mode = 'HOLD_THEN_DEDUCT', stock_state = 'HELD',
+         online_order_status = '${status}' WHERE id = ${saleId}`,
+    );
+
+  it('[BE-NET-011] a held online order outside the Online branch is reported (INV-21)', async () => {
+    const { sale, tenant } = await scenario();
+    await makeHeldOrder(sale.id, 'PENDING');
+    const [violation, ...rest] = await found('INV-21');
+    expect(rest).toEqual([]);
+    expect(JSON.parse(violation.detail)).toMatchObject({ sale_id: sale.id });
+    await db.branch.update({
+      where: { id: tenant.branches[0].id },
+      data: { is_online: true },
+    });
+    expect(await found('INV-21')).toEqual([]);
+  });
+
+  it('[BE-NET-012] an online order whose counted spells disagree with its status is reported (INV-22)', async () => {
+    const { sale, tenant } = await scenario();
+    // Confirmed, but never counted
+    await makeHeldOrder(sale.id, 'CONFIRMED');
+    expect(await found('INV-22')).toHaveLength(1);
+    const confirmed = new Date('2026-03-14T10:00:00Z');
+    await db.sale.update({
+      where: { id: sale.id },
+      data: { confirmed_at: confirmed },
+    });
+    await db.saleRevenuePeriod.create({
+      data: {
+        consumer_id: tenant.consumer.id,
+        sale_id: sale.id,
+        confirmed_at: confirmed,
+      },
+    });
+    expect(await found('INV-22')).toEqual([]);
+    // Pending, but still counted
+    await db.sale.update({
+      where: { id: sale.id },
+      data: { online_order_status: 'PENDING' },
+    });
+    expect(await found('INV-22')).toHaveLength(1);
+    // A sale that counts when saved must have no spell at all
+    await db.sale.update({
+      where: { id: sale.id },
+      data: {
+        confirmed_at: null,
+        stock_mode: 'LEGACY_DEDUCTED',
+        stock_state: null,
+      },
+    });
+    expect(await found('INV-22')).toHaveLength(1);
+  });
+
   it('[BE-NET-008] a published product without a category is reported (INV-14W); with a category it is clean', async () => {
     const { tenant } = await scenario();
     const loose = await db.product.create({

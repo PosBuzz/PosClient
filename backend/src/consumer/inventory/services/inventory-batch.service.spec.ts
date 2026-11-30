@@ -10,7 +10,7 @@ const batchInclude = {
 };
 const detailInclude = {
   ...batchInclude,
-  purchasePayments: { orderBy: { created_at: 'desc' } },
+  purchasePayments: { orderBy: [{ created_at: 'desc' }, { id: 'desc' }] },
 };
 
 function setup() {
@@ -328,7 +328,7 @@ describe('InventoryBatchService reads (unit)', () => {
       include: detailInclude,
       skip: undefined,
       take: undefined,
-      orderBy: { created_at: 'desc' },
+      orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
     });
     expect(prisma.inventoryBatch.count).toHaveBeenCalledWith({
       where: { variant: { product: { consumer_id: 5 } } },

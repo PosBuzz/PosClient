@@ -958,7 +958,7 @@ export class ReturnService {
               },
             },
           },
-          orderBy: { created_at: 'desc' },
+          orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
           skip,
           take: limit,
         }),

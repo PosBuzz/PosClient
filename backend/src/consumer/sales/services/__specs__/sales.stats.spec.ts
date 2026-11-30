@@ -107,15 +107,22 @@ describe('SalesService.getVariantSalesStats (unit)', () => {
     let [, ...values] = prisma.$queryRaw.mock.calls[0];
     expect(values.slice(0, 5)).toEqual([5, 'sale', 'cancelled', start, end]);
     expect(values[5]).toBe(Prisma.empty);
-    expect(values.slice(6, 9)).toEqual([5, start, end]);
-    expect(values[9]).toBe(Prisma.empty);
-    expect(values.slice(10)).toEqual([5, 10, 20]);
+    // online orders confirmed in the period, returns, online orders cancelled in it
+    expect(values.slice(6, 11)).toEqual([5, 'sale', 'cancelled', start, end]);
+    expect(values[11]).toBe(Prisma.empty);
+    expect(values.slice(12, 15)).toEqual([5, start, end]);
+    expect(values[15]).toBe(Prisma.empty);
+    expect(values.slice(16, 21)).toEqual([5, 'sale', 'cancelled', start, end]);
+    expect(values[21]).toBe(Prisma.empty);
+    expect(values.slice(22)).toEqual([5, 10, 20]);
     await service.getVariantSalesStats(5, '2026-01-01', '2026-01-31', 9);
     [, ...values] = prisma.$queryRaw.mock.calls[1];
     expect(values[5].sql).toContain('s.branch_id');
     expect(values[5].values).toEqual([9]);
-    expect(values[9].sql).toContain('r.branch_id');
-    expect(values[9].values).toEqual([9]);
+    expect(values[11].values).toEqual([9]);
+    expect(values[15].sql).toContain('r.branch_id');
+    expect(values[15].values).toEqual([9]);
+    expect(values[21].sql).toContain('s.branch_id');
   });
 
   it('[BE-MUT-784] a bad date and database failures are reported correctly', async () => {
@@ -224,7 +231,21 @@ describe('SalesService.getVariantSalesDetail (unit)', () => {
         sale_type: 'sale',
         deleted_at: null,
         payment_status: { not: 'cancelled' },
-        sale_date: { gte: start, lte: end },
+        AND: [
+          {
+            OR: [
+              {
+                stock_mode: 'LEGACY_DEDUCTED',
+                sale_date: { gte: start, lte: end },
+              },
+              {
+                revenue_periods: {
+                  some: { confirmed_at: { gte: start, lte: end } },
+                },
+              },
+            ],
+          },
+        ],
       },
     };
     expect(prisma.saleItem.count).toHaveBeenCalledWith({ where });
@@ -303,7 +324,7 @@ describe('SalesService.getVariantSalesDetail (unit)', () => {
       where,
       skip: 0,
       take: 20,
-      orderBy: { sale: { sale_date: 'desc' } },
+      orderBy: [{ sale: { sale_date: 'desc' } }, { id: 'desc' }],
     });
   });
 
@@ -393,28 +414,51 @@ describe('SalesService user sales (unit)', () => {
       '2026-01-31',
       9,
     );
-    const where = {
+    const base = {
       consumer_id: 5,
       sale_type: 'sale',
       deleted_at: null,
       served_by_id: { not: null },
       payment_status: { not: 'cancelled' },
-      sale_date: { gte: start, lte: end },
       branch_id: 9,
     };
     expect(prisma.sale.groupBy).toHaveBeenCalledWith({
       by: ['served_by_id'],
-      where,
+      where: {
+        ...base,
+        stock_mode: 'LEGACY_DEDUCTED',
+        sale_date: { gte: start, lte: end },
+      },
       _sum: { total_amount: true },
       _count: { id: true },
-      orderBy: { _sum: { total_amount: 'desc' } },
+      orderBy: [{ _sum: { total_amount: 'desc' } }, { served_by_id: 'asc' }],
     });
     expect(prisma.user.findMany).toHaveBeenCalledWith({
       where: { id: { in: [4, 6] }, consumer_id: 5 },
       select: { id: true, name: true, email: true },
     });
     expect(prisma.return.findMany).toHaveBeenCalledWith({
-      where: { consumer_id: 5, original_sale: where },
+      where: {
+        consumer_id: 5,
+        original_sale: {
+          ...base,
+          AND: [
+            {
+              OR: [
+                {
+                  stock_mode: 'LEGACY_DEDUCTED',
+                  sale_date: { gte: start, lte: end },
+                },
+                {
+                  revenue_periods: {
+                    some: { confirmed_at: { gte: start, lte: end } },
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      },
       select: {
         total_refund: true,
         original_sale: { select: { served_by_id: true } },
@@ -429,6 +473,7 @@ describe('SalesService user sales (unit)', () => {
         salesCount: 5,
         totalRefunds: 50,
         returnsCount: 2,
+        totalCancelled: 0,
         netSales: 450,
       },
       {
@@ -439,6 +484,7 @@ describe('SalesService user sales (unit)', () => {
         salesCount: 1,
         totalRefunds: 0,
         returnsCount: 0,
+        totalCancelled: 0,
         netSales: 0,
       },
     ]);
@@ -482,14 +528,31 @@ describe('SalesService user sales (unit)', () => {
       2,
       10,
     );
-    const where = {
+    const base = {
       consumer_id: 5,
       sale_type: 'sale',
       deleted_at: null,
       served_by_id: 4,
       payment_status: { not: 'cancelled' },
-      sale_date: { gte: start, lte: end },
       branch_id: 9,
+    };
+    const where = {
+      ...base,
+      AND: [
+        {
+          OR: [
+            {
+              stock_mode: 'LEGACY_DEDUCTED',
+              sale_date: { gte: start, lte: end },
+            },
+            {
+              revenue_periods: {
+                some: { confirmed_at: { gte: start, lte: end } },
+              },
+            },
+          ],
+        },
+      ],
     };
     expect(prisma.user.findFirst).toHaveBeenCalledWith({
       where: { id: 4, consumer_id: 5 },
@@ -499,13 +562,15 @@ describe('SalesService user sales (unit)', () => {
       where,
       skip: 10,
       take: 10,
-      orderBy: { sale_date: 'desc' },
+      orderBy: [{ sale_date: 'desc' }, { id: 'desc' }],
       select: {
         id: true,
         sale_number: true,
         sale_date: true,
         total_amount: true,
         payment_status: true,
+        stock_mode: true,
+        confirmed_at: true,
         customer_name: true,
         customer: { select: { id: true, name: true } },
         branch: { select: { id: true, name: true } },
@@ -517,13 +582,26 @@ describe('SalesService user sales (unit)', () => {
     });
     expect(result.user).toEqual({ id: 4, name: 'Ann', email: 'a@x.io' });
     expect(result.data).toEqual([
-      { id: 1, total_amount: '100', total_refund: 15, net_amount: 85 },
-      { id: 2, total_amount: '60', total_refund: 0, net_amount: 60 },
+      {
+        id: 1,
+        total_amount: '100',
+        cancelled: false,
+        total_refund: 15,
+        net_amount: 85,
+      },
+      {
+        id: 2,
+        total_amount: '60',
+        cancelled: false,
+        total_refund: 0,
+        net_amount: 60,
+      },
     ]);
     expect(result.meta).toEqual({
       total: 25,
       total_amount: 160,
       total_refund: 15,
+      total_cancelled: 0,
       net_amount: 145,
       page: 2,
       limit: 10,

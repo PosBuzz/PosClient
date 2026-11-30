@@ -876,6 +876,14 @@ describe('online store foundation (real Postgres)', () => {
         online_order_status: 'CONFIRMED',
         stock_mode: 'HOLD_THEN_DEDUCT',
         stock_state: 'HELD',
+        // Confirmed, so it counts as a sale from here (INV-22)
+        confirmed_at: new Date('2026-03-14T10:00:00Z'),
+        revenue_periods: {
+          create: {
+            consumer_id: id,
+            confirmed_at: new Date('2026-03-14T10:00:00Z'),
+          },
+        },
       },
     });
     const refused = await (
@@ -900,6 +908,11 @@ describe('online store foundation (real Postgres)', () => {
 
   it('[BE-STORE-160] every sale before the web store, and every new POS sale, keeps stock_mode LEGACY_DEDUCTED; only an online order may hold stock', async () => {
     const tenant = await createTenant(db);
+    // A held order belongs on the Online branch (INV-21)
+    await db.branch.update({
+      where: { id: tenant.branches[0].id },
+      data: { is_online: true },
+    });
     const base = {
       consumer_id: tenant.consumer.id,
       branch_id: tenant.branches[0].id,

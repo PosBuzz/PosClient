@@ -76,10 +76,19 @@ const UserSalesTable: React.FC<UserSalesTableProps> = ({
       dataIndex: "netSales",
       key: "netSales",
       align: "right" as const,
-      render: (value: number) => (
-        <Text strong>
-          <Money value={value ?? 0} />
-        </Text>
+      render: (value: number, record: any) => (
+        <>
+          <Text strong>
+            <Money value={value ?? 0} />
+          </Text>
+          {record.totalCancelled ? (
+            <div>
+              <Text type="danger" style={{ fontSize: 12 }}>
+                Cancelled orders: <Money value={record.totalCancelled} />
+              </Text>
+            </div>
+          ) : null}
+        </>
       ),
       sorter: (a: any, b: any) => (a.netSales ?? 0) - (b.netSales ?? 0),
     },

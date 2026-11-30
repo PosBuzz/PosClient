@@ -211,11 +211,11 @@ export class ProductVariantService {
           purchase_unit: true,
           VariantAttribute: true,
           serials: {
-            orderBy: { created_at: 'desc' },
+            orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
           },
           price_history: {
             take: 1,
-            orderBy: { effective_date: 'desc' },
+            orderBy: [{ effective_date: 'desc' }, { id: 'desc' }],
           },
           inventory_items: {
             include: {
@@ -232,7 +232,7 @@ export class ProductVariantService {
                 },
               },
             },
-            orderBy: { created_at: 'desc' },
+            orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
           },
         },
       });

@@ -26,7 +26,7 @@ export class EmailAdminController {
   @Get('suppressions')
   suppressions() {
     return this.prisma.emailSuppression.findMany({
-      orderBy: { last_event_at: 'desc' },
+      orderBy: [{ last_event_at: 'desc' }, { id: 'desc' }],
       take: 500,
     });
   }
