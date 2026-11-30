@@ -1,0 +1,199 @@
+/** What /consumer/store/* answers (backend/src/store). Money is a plain number of taka here. */
+export interface StoreSettings {
+  store: {
+    id: number;
+    status: "DRAFT" | "LIVE" | "SUSPENDED";
+    suspended_reason: string | null;
+    published_at: string | null;
+  };
+  online_branch: { id: number; name: string } | null;
+  branches: Array<{
+    id: number;
+    name: string;
+    is_main: boolean;
+    is_online: boolean;
+  }>;
+  domains: Array<{ id: number; hostname: string; is_primary: boolean }>;
+  delivery: {
+    inside_dhaka: number;
+    outside_dhaka: number;
+    free_over: number | null;
+    free_over_scope: "ALL" | "INSIDE_DHAKA";
+    few_left_threshold: number;
+    hold_expiry_hours: number;
+  } | null;
+  payment_methods: Array<{
+    method: string;
+    enabled: boolean;
+    instructions: string | null;
+  }>;
+}
+
+export interface StoreSettingsChange {
+  inside_dhaka?: number;
+  outside_dhaka?: number;
+  free_over?: number | null;
+  free_over_scope?: "ALL" | "INSIDE_DHAKA";
+  few_left_threshold?: number;
+  hold_expiry_hours?: number;
+  cod_enabled?: boolean;
+  cod_instructions?: string | null;
+  online_branch_name?: string;
+}
+
+export interface StoreProductRow {
+  id: number;
+  name: string;
+  code: string | null;
+  category: { id: number; name: string } | null;
+  variant_count: number;
+  price_from: number | null;
+  price_to: number | null;
+  has_web_price: boolean;
+  stock: number;
+  is_published: boolean;
+  slug: string | null;
+  image: string | null;
+}
+
+export interface StoreProductList {
+  items: StoreProductRow[];
+  total: number;
+  page: number;
+  limit: number;
+  counts: { published: number; not_published: number };
+  product_limit: number | null;
+  host: string | null;
+}
+
+export interface StoreProductDetail {
+  id: number;
+  name: string;
+  description: string | null;
+  category: { id: number; name: string } | null;
+  tags: Array<{ id: number; name: string }>;
+  is_published: boolean;
+  slug: string | null;
+  suggested_slug: string;
+  web_description: string | null;
+  seo_title: string | null;
+  seo_description: string | null;
+  size_chart_enabled: boolean;
+  size_chart: { cols: string[]; rows: string[][] } | null;
+  ask_for_size: boolean;
+  goes_well_with: Array<{ id: number; name: string }>;
+  variants: Array<{
+    id: number;
+    name: string;
+    sku: string | null;
+    regular_price: number;
+    web_price: number | null;
+    stock: number;
+  }>;
+  images: Array<{
+    media_id: number;
+    url: string;
+    url_template: string;
+    alt: string | null;
+    variant_id: number | null;
+  }>;
+  host: string | null;
+}
+
+export interface StoreProductSave {
+  slug?: string;
+  web_description?: string | null;
+  seo_title?: string | null;
+  seo_description?: string | null;
+  size_chart_enabled?: boolean;
+  size_chart?: { cols: string[]; rows: string[][] } | null;
+  ask_for_size?: boolean;
+  goes_well_with?: number[];
+  prices?: Array<{ variant_id: number; web_price: number | null }>;
+  images?: Array<{
+    media_id: number;
+    alt?: string | null;
+    variant_id?: number | null;
+  }>;
+}
+
+export interface StoreCollection {
+  id: number;
+  name: string;
+  slug: string;
+  is_visible: boolean;
+  position: number;
+  cover: { media_id: number; url: string } | null;
+  published_count: number;
+}
+export interface StoreCollections {
+  categories: StoreCollection[];
+  tags: StoreCollection[];
+}
+export interface StoreCollectionChange {
+  slug?: string;
+  is_visible?: boolean;
+  position?: number;
+  cover_media_id?: number | null;
+}
+
+export interface SiteSection {
+  id: string;
+  type: "hero" | "products" | "categories" | "banner" | "text" | "image_text";
+  enabled: boolean;
+  settings: {
+    title?: string;
+    subtitle?: string;
+    body?: string;
+    media_id?: number | null;
+    button_href?: string;
+    button_label?: string;
+    category?: string;
+    tag?: string;
+    limit?: number;
+  };
+}
+
+export interface SiteData {
+  schema_version: number;
+  site: { name: string; tagline: string; logo_media_id: number | null };
+  theme: {
+    preset: "classic" | "modern" | "minimal";
+    primary_color: string;
+    accent_color: string;
+    font: "sans" | "serif" | "bangla";
+  };
+  header: { show_search: boolean; announcement: string };
+  menu: Array<{ label: string; href: string }>;
+  home: { sections: SiteSection[] };
+  about: { title: string; body: string };
+  footer: { text: string; links: Array<{ label: string; href: string }> };
+  chat: { whatsapp: string; messenger_page: string };
+  seo: { title: string; description: string; og_media_id: number | null };
+}
+
+export interface SiteDraft {
+  data: SiteData;
+  revision: string;
+  media: Record<string, { url: string; alt: string | null }>;
+  status: "DRAFT" | "LIVE" | "SUSPENDED";
+  host: string | null;
+  published_at: string | null;
+  has_unpublished_changes: boolean;
+  categories: Array<{ name: string; slug: string }>;
+  tags: Array<{ name: string; slug: string }>;
+}
+
+export interface SiteVersion {
+  id: number;
+  is_live: boolean;
+  published_at: string | null;
+  published_by: string | null;
+}
+
+export interface UploadedSiteImage {
+  media_id: number;
+  url: string;
+  url_template: string;
+  alt: string | null;
+}

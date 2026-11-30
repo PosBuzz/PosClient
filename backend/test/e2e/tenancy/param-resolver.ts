@@ -6,6 +6,19 @@ type Resolve = (seed: SeededTenant) => string | number;
 const RULES: Array<[RegExp, Record<string, Resolve>]> = [
   [/^consumer\/branches\/:id/, { id: (s) => s.ids.branch }],
   [/^consumer\/brands\/:id/, { id: (s) => s.ids.brand }],
+  [
+    /^consumer\/store\/collections\/categories\/:categoryId/,
+    { categoryId: (s) => s.ids.category },
+  ],
+  [/^consumer\/store\/collections\/tags\/:tagId/, { tagId: (s) => s.ids.tag }],
+  [
+    /^consumer\/store\/products\/:productId/,
+    { productId: (s) => s.ids.product },
+  ],
+  [
+    /^consumer\/store\/versions\/:versionId/,
+    { versionId: (s) => s.ids.version },
+  ],
   [/^consumer\/categories\/:id/, { id: (s) => s.ids.category }],
   [/^consumer\/tags\/:id/, { id: (s) => s.ids.tag }],
   [/^consumer\/units\/:id/, { id: (s) => s.ids.unit }],

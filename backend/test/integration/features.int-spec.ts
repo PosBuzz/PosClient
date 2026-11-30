@@ -788,12 +788,15 @@ describe('plan features, overrides and entitlements (real database)', () => {
       // a role keeps a permission although the feature went away (what the plan-change bug used to do)
       await db.planFeature.deleteMany({ where: { feature_key: STORE } });
       const leaks = (await findViolations(db)).filter((v) => v.id === 'INV-23');
-      expect(leaks.map((v) => JSON.parse(v.detail).action).sort()).toEqual([
-        'online_store.orders',
-        'online_store.orders',
-        'online_store.view',
-        'online_store.view',
-      ]);
+      // the two roles of this test, plus the default store roles the feature created
+      const actions = leaks.map((v) => JSON.parse(v.detail).action as string);
+      expect(actions.filter((a) => a === 'online_store.orders')).toHaveLength(
+        4,
+      );
+      expect(actions.filter((a) => a === 'online_store.view')).toHaveLength(5);
+      expect(
+        actions.every((a) => a.startsWith('online_store.') || a === 'sales'),
+      ).toBe(true);
       expect(leaks.map((v) => JSON.parse(v.detail).role_id)).toEqual(
         expect.arrayContaining([staff.role_id, w.tenant.adminRole.id]),
       );
