@@ -326,6 +326,9 @@ CREATE INDEX "short_links_consumer_id_customer_id_idx" ON "short_links"("consume
 -- CreateIndex
 CREATE INDEX "link_clicks_short_link_id_clicked_at_idx" ON "link_clicks"("short_link_id", "clicked_at");
 
+-- CreateIndex
+CREATE INDEX "link_clicks_consumer_id_clicked_at_idx" ON "link_clicks"("consumer_id", "clicked_at");
+
 -- AddForeignKey
 ALTER TABLE "message_templates" ADD CONSTRAINT "message_templates_consumer_id_fkey" FOREIGN KEY ("consumer_id") REFERENCES "consumers"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 

@@ -522,7 +522,7 @@ describe('queues, outbox and worker (real Postgres + Redis)', () => {
     const maintenance = queueOf('system.maintenance');
     try {
       const schedulers = await maintenance.getJobSchedulers();
-      expect(schedulers).toHaveLength(7);
+      expect(schedulers).toHaveLength(8);
       expect(
         schedulers.find((s) => s.key === m.OUTBOX_RETENTION_SCHEDULE.id),
       ).toMatchObject({ pattern: '30 3 * * *', tz: 'Asia/Dhaka' });
@@ -541,6 +541,11 @@ describe('queues, outbox and worker (real Postgres + Redis)', () => {
         name: 'online.release-expired-holds',
         pattern: '*/10 * * * *',
         tz: 'Asia/Dhaka',
+      });
+      // Step 7: campaigns and automations are looked at every minute
+      expect(schedulers.find((x) => x.key === 'campaigns-tick')).toMatchObject({
+        name: 'campaigns.tick',
+        every: 60_000,
       });
       // Step 3b: master-balance monitor hourly, daily roll-up hourly, ledger check 02:30, log retention 03:45 (Dhaka)
       for (const [id, name, pattern] of [

@@ -29,6 +29,7 @@ import {
 import {
   CAMPAIGN_TICK_JOB,
   DLR_POLL_JOB,
+  noopProcessor,
   ONLINE_HOLD_EXPIRY_JOB,
   OUTBOX_RETENTION_JOB,
   ProcessorMap,
@@ -171,7 +172,11 @@ export class WorkerRuntimeService
       },
       { name: ONLINE_HOLD_EXPIRY_JOB, data: {} },
     );
-    if (this.processors['campaign.expand']) {
+    // The tick only exists where campaigns are really wired (a no-op worker has nothing to start)
+    if (
+      this.processors['campaign.expand'] &&
+      this.processors['campaign.expand'] !== noopProcessor
+    ) {
       await this.queues
         .getQueue('system.maintenance')
         .upsertJobScheduler(

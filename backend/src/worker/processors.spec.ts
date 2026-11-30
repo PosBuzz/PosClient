@@ -6,6 +6,7 @@ import { SMS_PAUSE_RECHECK_MS } from '../sms/sms.service';
 import { SmsSendError } from '../sms/sms.types';
 import { heartbeatKey, heartbeatPattern } from './heartbeat';
 import {
+  CAMPAIGN_TICK_JOB,
   DLR_POLL_JOB,
   ONLINE_HOLD_EXPIRY_JOB,
   OUTBOX_RETENTION_JOB,
@@ -388,6 +389,132 @@ describe('worker processors', () => {
     it('[BE-INV-074] without a message provider the queue keeps its no-op processor', () => {
       const processors = buildProcessors({ noop: true, retention });
       expect(processors['automation.evaluate']).toBe(noopProcessor);
+    });
+  });
+
+  describe('campaigns and automations', () => {
+    const campaigns = {
+      processRun: jest.fn().mockResolvedValue({ result: 'completed' }),
+      tick: jest.fn().mockResolvedValue({ started: 1, requeued: 0 }),
+    };
+    const automations = {
+      onEvent: jest.fn().mockResolvedValue({ queued: 1 }),
+      scanDueShops: jest.fn().mockResolvedValue({ shops: 1, queued: 2 }),
+      processDue: jest.fn().mockResolvedValue({ sent: 3 }),
+    };
+    beforeEach(() => {
+      for (const fn of [
+        ...Object.values(campaigns),
+        ...Object.values(automations),
+      ]) {
+        fn.mockClear();
+      }
+    });
+    const event = (event_type: string, payload: object) =>
+      ({
+        id: '9',
+        name: event_type,
+        queueName: 'automation.evaluate',
+        data: { consumer_id: 5, event_type, payload },
+      }) as unknown as Job;
+
+    it('[BE-CAMP-500] campaign.expand runs the run named in the job; a job without one is dead, not retried', async () => {
+      const processors = buildProcessors({ noop: false, retention, campaigns });
+      await processors['campaign.expand']?.(
+        {
+          id: '1',
+          name: 'campaign.expand',
+          data: { run_id: 4 },
+        } as unknown as Job,
+        't',
+      );
+      expect(campaigns.processRun).toHaveBeenCalledWith(4);
+      await expect(
+        processors['campaign.expand']?.(
+          { id: '2', name: 'campaign.expand', data: {} } as unknown as Job,
+          't',
+        ),
+      ).rejects.toBeInstanceOf(UnrecoverableError);
+    });
+
+    it('[BE-CAMP-501] the minute tick starts due campaigns, scans the shops whose time has come and sends the due automation messages', async () => {
+      const processors = buildProcessors({
+        noop: false,
+        retention,
+        campaigns,
+        automations,
+      });
+      const result = await processors['system.maintenance']?.(
+        job(CAMPAIGN_TICK_JOB, 'system.maintenance'),
+        't',
+      );
+      expect(campaigns.tick).toHaveBeenCalledTimes(1);
+      expect(automations.scanDueShops).toHaveBeenCalledTimes(1);
+      expect(automations.processDue).toHaveBeenCalledTimes(1);
+      expect(result).toMatchObject({
+        campaigns: { started: 1 },
+        scan: { shops: 1 },
+        automations: { sent: 3 },
+      });
+    });
+
+    it('[BE-CAMP-502] without campaigns wired the tick does nothing and does not fail', async () => {
+      const processors = buildProcessors({ noop: true, retention });
+      await expect(
+        processors['system.maintenance']?.(
+          job(CAMPAIGN_TICK_JOB, 'system.maintenance'),
+          't',
+        ),
+      ).resolves.toEqual({ skipped: true });
+    });
+
+    it('[BE-CAMP-503] a sale reaches both the invoice and the shop’s automations; automations alone also work', async () => {
+      const invoices = {
+        onSaleCreated: jest.fn().mockResolvedValue({ sms: 'queued' }),
+        onSaleReturned: jest.fn(),
+      };
+      const both = buildProcessors({
+        noop: false,
+        retention,
+        invoices,
+        automations,
+      });
+      await both['automation.evaluate']?.(
+        event('sale.created', { sale_id: 12 }),
+        't',
+      );
+      expect(invoices.onSaleCreated).toHaveBeenCalledWith(5, 12);
+      expect(automations.onEvent).toHaveBeenCalledWith(5, 'sale.created', {
+        sale_id: 12,
+      });
+      const only = buildProcessors({ noop: false, retention, automations });
+      await only['automation.evaluate']?.(
+        event('online_order.status_changed', {
+          sale_id: 3,
+          to_status: 'DELIVERED',
+        }),
+        't',
+      );
+      expect(automations.onEvent).toHaveBeenLastCalledWith(
+        5,
+        'online_order.status_changed',
+        { sale_id: 3, to_status: 'DELIVERED' },
+      );
+    });
+
+    it('[BE-CAMP-504] a failing automation is thrown so the queue retries it', async () => {
+      automations.onEvent.mockRejectedValueOnce(new Error('db down'));
+      const processors = buildProcessors({
+        noop: false,
+        retention,
+        automations,
+      });
+      await expect(
+        processors['automation.evaluate']?.(
+          event('sale.created', { sale_id: 1 }),
+          't',
+        ),
+      ).rejects.toThrow('db down');
     });
   });
 });

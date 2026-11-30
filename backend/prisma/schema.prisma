@@ -3681,5 +3681,6 @@ model LinkClick {
   short_link ShortLink @relation(fields: [short_link_id], references: [id], onDelete: Cascade)
 
   @@index([short_link_id, clicked_at])
+  @@index([consumer_id, clicked_at])
   @@map("link_clicks")
 }
