@@ -1,5 +1,9 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import {
+  desiredStockState,
+  moveOnlineOrderStockById,
+} from '../../sales/online-order-stock';
 import type { UpdateOnlineOrderStatusDto } from '../../sales/dto/update-online-order-status.dto';
 import {
   desiredPartnerPaymentCents,
@@ -41,6 +45,9 @@ export async function applyOnlineOrderUpdate(
       is_online_order: true,
       deleted_at: true,
       online_order_status: true,
+      stock_mode: true,
+      stock_state: true,
+      hold_expired_at: true,
       delivery_partner: true,
       delivery_partner_id: true,
       cod_amount: true,
@@ -169,9 +176,32 @@ export async function applyOnlineOrderUpdate(
     );
   }
 
+  // A hold-then-deduct order moves its stock with its status (PLAN 27.9); a legacy order never does
+  let clearHoldExpired = false;
+  if (sale.stock_mode === 'HOLD_THEN_DEDUCT') {
+    // Leaving Pending (confirming, cancelling) ends the "Hold expired" state
+    clearHoldExpired =
+      dto.status !== 'PENDING' && sale.hold_expired_at !== null;
+    const target = desiredStockState(
+      dto.status,
+      dto.status === 'PENDING' ? sale.hold_expired_at : null,
+    );
+    if (target !== sale.stock_state) {
+      if (sale.stock_state === 'OUT' && sale._count.returns_as_original > 0) {
+        throw new BadRequestException(
+          'This order has returns against it, so its stock can no longer be put back by changing the status.',
+        );
+      }
+      await moveOnlineOrderStockById(tx, saleId, target, userId, {
+        reason: `status changed to ${dto.status}`,
+      });
+    }
+  }
+
   await tx.sale.update({
     where: { id: saleId },
     data: {
+      ...(clearHoldExpired ? { hold_expired_at: null } : {}),
       online_order_status: dto.status,
       delivery_partner: partnerName,
       delivery_partner_id: partnerId,

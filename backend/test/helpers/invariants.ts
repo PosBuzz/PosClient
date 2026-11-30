@@ -24,7 +24,8 @@ export async function findViolations(db: PrismaClient): Promise<Violation[]> {
        GROUP BY b.id HAVING b.quantity <> COALESCE(SUM(a.quantity_delta),0)`,
     ),
   );
-  // INV-02 / INV-03
+  // INV-02 / INV-03 (INV-03 is PLAN's INV-17: 0 <= reserved_quantity <= quantity on every batch; the database CHECK
+  // inventory_batches_reserved_within_quantity refuses new violations, this also proves nothing slipped through while it is NOT VALID)
   add(
     'INV-02',
     await q(
@@ -225,6 +226,45 @@ export async function findViolations(db: PrismaClient): Promise<Violation[]> {
       db,
       `SELECT id AS sale_id, consumer_id, online_order_status, delivery_status FROM sales
        WHERE is_online_order AND is_delivery_later`,
+    ),
+  );
+  // INV-18 the units reserved on each batch are exactly those held by open orders: online orders whose stock_state is
+  // HELD plus pending delivery-later sales (deleted sales hold nothing). A line without allocation rows falls back to its one batch.
+  add(
+    'INV-18',
+    await q(
+      db,
+      `WITH holders AS (
+         SELECT s.id FROM sales s
+         WHERE s.deleted_at IS NULL AND s.sale_type <> 'quotation'
+           AND (s.stock_state = 'HELD' OR (s.is_delivery_later AND s.delivery_status = 'PENDING'))
+       ), legs AS (
+         SELECT sib.batch_id, sib.quantity FROM holders h
+           JOIN sale_items si ON si.sale_id = h.id JOIN sale_item_batches sib ON sib.sale_item_id = si.id
+         UNION ALL
+         SELECT si.batch_id, si.quantity FROM holders h JOIN sale_items si ON si.sale_id = h.id
+         WHERE NOT EXISTS (SELECT 1 FROM sale_item_batches x WHERE x.sale_item_id = si.id)
+       )
+       SELECT b.id AS batch_id, b.reserved_quantity, COALESCE(SUM(l.quantity), 0)::int AS held_by_orders
+       FROM inventory_batches b LEFT JOIN legs l ON l.batch_id = b.id
+       GROUP BY b.id
+       HAVING b.reserved_quantity <> COALESCE(SUM(l.quantity), 0)`,
+    ),
+  );
+  // INV-18 (state) a hold-then-deduct order's stock sits where its status says: held through Ready, out from Out for
+  // delivery, none when cancelled, returned, deleted or a Pending order whose hold expired
+  add(
+    'INV-18',
+    await q(
+      db,
+      `SELECT id AS sale_id, online_order_status, stock_state, hold_expired_at IS NOT NULL AS hold_expired FROM sales
+       WHERE stock_mode = 'HOLD_THEN_DEDUCT'
+         AND stock_state::text <> CASE
+           WHEN deleted_at IS NOT NULL THEN 'NONE'
+           WHEN online_order_status IN ('OUT_FOR_DELIVERY', 'DELIVERED') THEN 'OUT'
+           WHEN online_order_status IN ('CANCELLED', 'RETURNED') THEN 'NONE'
+           WHEN hold_expired_at IS NOT NULL THEN 'NONE'
+           ELSE 'HELD' END`,
     ),
   );
   // INV-24 the credit ledger explains every balance: balance = sum of ledger deltas, reserved = sum of reserved deltas,

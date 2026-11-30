@@ -58,6 +58,19 @@ export class ReturnService {
         );
       }
 
+      // A web order holds its stock until Out for delivery, and puts it back itself when cancelled or returned from the
+      // Online Orders screen. A return here would add units that never left, or add them twice (PLAN 27.10 C3).
+      if (
+        originalSale.stock_mode === 'HOLD_THEN_DEDUCT' &&
+        originalSale.stock_state !== 'OUT'
+      ) {
+        throw new BadRequestException(
+          originalSale.stock_state === 'HELD'
+            ? "This order hasn't left the shop yet. Cancel it instead of returning it."
+            : 'This order is cancelled or its stock is already back on the shelf, so it cannot be returned again.',
+        );
+      }
+
       // Verify branch belongs to consumer
       const branch = await this.prisma.branch.findFirst({
         where: {
