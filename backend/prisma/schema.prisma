@@ -344,6 +344,20 @@ model Consumer {
 
   sale_revenue_periods SaleRevenuePeriod[]
 
+  // Campaigns, automations, promo codes (Step 7, D-094)
+  message_templates      MessageTemplate[]
+  segments               Segment[]
+  campaigns              Campaign[]
+  campaign_runs          CampaignRun[]
+  campaign_recipients    CampaignRecipient[]
+  automations            Automation[]
+  automation_occurrences AutomationOccurrence[]
+  promo_codes            PromoCode[]
+  promo_code_redemptions PromoCodeRedemption[]
+  short_links            ShortLink[]
+  link_clicks            LinkClick[]
+  campaign_settings      CampaignSettings?
+
   @@index([email])
   @@index([plan_id])
   @@index([deleted_at]) // Active vs. soft-deleted consumer listing
@@ -1266,6 +1280,9 @@ model Promotion {
   products        PromotionProduct[]
   branches        PromotionBranch[]
   sales           Sale[]
+  promo_codes     PromoCode[]
+  campaigns       Campaign[]
+  automations     Automation[]
 
   @@index([consumer_id, is_active, start_date, end_date])
   @@index([brand_id])
@@ -1311,10 +1328,13 @@ model Customer {
   created_at    DateTime  @default(now())
   updated_at    DateTime  @updatedAt
 
-  consumer           Consumer                  @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
-  Sales              Sale[]
-  rewards_points     CustomerRewardsPoints?
-  point_transactions RewardsPointTransaction[]
+  consumer               Consumer                  @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  Sales                  Sale[]
+  rewards_points         CustomerRewardsPoints?
+  point_transactions     RewardsPointTransaction[]
+  campaign_recipients    CampaignRecipient[]
+  automation_occurrences AutomationOccurrence[]
+  promo_codes            PromoCode[]
 
   @@unique([consumer_id, phone])
   @@index([consumer_id, name]) // Customer search within tenant
@@ -3241,4 +3261,406 @@ model StoreBlockedPhone {
 
   @@unique([consumer_id, phone])
   @@map("store_blocked_phones")
+}
+
+// ============================================
+// Campaigns, automations, segments, templates, promo codes and short links
+// (docs/online-store/PLAN.md sections 23 and 27.4, Step 7, D-094)
+// ============================================
+
+enum CampaignKind {
+  ONE_TIME
+  PERIOD
+  RECURRING
+}
+
+enum CampaignStatus {
+  DRAFT
+  /// Waiting for `next_run_at` (one-time, or an active period or recurring campaign between runs)
+  SCHEDULED
+  /// A run is expanding or sending
+  RUNNING
+  PAUSED
+  COMPLETED
+  CANCELLED
+}
+
+enum CampaignRunStatus {
+  PENDING
+  EXPANDING
+  PAUSED
+  COMPLETED
+  /// Stopped because the balance ran out (PLAN 27.4 Q6: stop at zero); the rest of the audience was not messaged
+  STOPPED
+  CANCELLED
+  FAILED
+}
+
+enum CampaignRecipientStatus {
+  PENDING
+  /// Handed to the SMS pipeline (the message log says what happened after)
+  ACCEPTED
+  OPTED_OUT
+  CAPPED
+  FLAGGED
+  NO_BALANCE
+  INVALID_NUMBER
+  FAILED
+  CANCELLED
+}
+
+enum AutomationTrigger {
+  AFTER_SALE
+  DAYS_SINCE_LAST_PURCHASE
+  DAYS_AFTER_FIRST_PURCHASE
+  BIRTHDAY
+  POINTS_REACHED
+  DUE_REMINDER
+  ORDER_STATUS
+}
+
+enum AutomationStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+}
+
+enum AutomationOccurrenceStatus {
+  /// Waiting for `due_at` (the delay) or for quiet hours to end
+  PENDING
+  /// Handed to the SMS pipeline
+  DONE
+  SKIPPED
+  FAILED
+}
+
+enum PromoCodeKind {
+  /// One code many customers use, optionally up to `max_redemptions` times
+  SHARED
+  /// One code for one recipient, single use
+  UNIQUE
+}
+
+enum ShortLinkKind {
+  OFFER
+  UNSUBSCRIBE
+}
+
+/// A saved SMS text with variables ({customer_name}, {shop_name} ...). Campaigns copy the text when they are saved, so editing a template never changes one that is running.
+model MessageTemplate {
+  id                 Int      @id @default(autoincrement())
+  consumer_id        Int
+  name               String
+  body               String
+  created_by_user_id Int?
+  created_at         DateTime @default(now())
+  updated_at         DateTime @updatedAt
+
+  consumer    Consumer     @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  campaigns   Campaign[]
+  automations Automation[]
+
+  @@unique([consumer_id, name])
+  @@map("message_templates")
+}
+
+/// A saved audience: a JSON filter over customers and their purchases (validated by `segment-filter.ts`)
+model Segment {
+  id                 Int      @id @default(autoincrement())
+  consumer_id        Int
+  name               String
+  filter             Json
+  created_by_user_id Int?
+  created_at         DateTime @default(now())
+  updated_at         DateTime @updatedAt
+
+  consumer    Consumer     @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  campaigns   Campaign[]
+  automations Automation[]
+
+  @@unique([consumer_id, name])
+  @@map("segments")
+}
+
+/// A shop's campaign rules: how many days a click or code counts toward a sale, the hour automations run, quiet hours for promotional automations
+model CampaignSettings {
+  consumer_id        Int      @id
+  attribution_days   Int      @default(7)
+  /// Minutes after midnight, Dhaka: when the daily date-based automations (birthday, days since a purchase ...) run
+  automation_minute  Int      @default(600)
+  /// Promotional automation messages wait while the Dhaka time is inside this window (both null: no quiet hours)
+  quiet_start_minute Int?
+  quiet_end_minute   Int?
+  updated_at         DateTime @updatedAt
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@map("campaign_settings")
+}
+
+model Campaign {
+  id                 Int            @id @default(autoincrement())
+  consumer_id        Int
+  name               String
+  kind               CampaignKind
+  status             CampaignStatus @default(DRAFT)
+  body               String
+  template_id        Int?
+  /// Null: every customer with a phone
+  segment_id         Int?
+  /// A sender ID the shop may use; null: the shop's default for promotional messages
+  sender_id          String?
+  promotion_id       Int?
+  /// Make one single-use promo code per recipient from the promotion (`{coupon_code}`)
+  unique_codes       Boolean        @default(false)
+  /// The shop page `{offer_link}` opens (http or https); every recipient gets a tracked short link to it
+  offer_url          String?
+  /// Append the opt-out line (short link to the unsubscribe page) to every message
+  opt_out_link       Boolean        @default(false)
+  /// ONE_TIME: when it goes out (null: as soon as it is sent). PERIOD and RECURRING: the first day it may run.
+  start_at           DateTime?
+  /// PERIOD and RECURRING: the last day (Dhaka calendar day, inclusive)
+  end_at             DateTime?
+  /// PERIOD: minutes after midnight (Dhaka) of the daily send. RECURRING: see `recurrence`.
+  send_minute        Int?
+  /// RECURRING: {frequency: DAILY|WEEKLY|MONTHLY|CRON, minute, weekdays?, day_of_month?, cron?}
+  recurrence         Json?
+  /// The next occurrence the scheduler should start; null while draft, paused, finished or running without a next one
+  next_run_at        DateTime?
+  last_run_at        DateTime?
+  created_by_user_id Int?
+  created_at         DateTime       @default(now())
+  updated_at         DateTime       @updatedAt
+
+  consumer    Consumer            @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  template    MessageTemplate?    @relation(fields: [template_id], references: [id], onDelete: SetNull)
+  segment     Segment?            @relation(fields: [segment_id], references: [id], onDelete: SetNull)
+  promotion   Promotion?          @relation(fields: [promotion_id], references: [id], onDelete: SetNull)
+  runs        CampaignRun[]
+  recipients  CampaignRecipient[]
+  promo_codes PromoCode[]
+  short_links ShortLink[]
+
+  @@unique([consumer_id, name])
+  @@index([status, next_run_at])
+  @@index([consumer_id, status])
+  @@map("campaigns")
+}
+
+/// One execution of a campaign (a one-time campaign has one; a recurring one has one per occurrence)
+model CampaignRun {
+  id                 Int               @id @default(autoincrement())
+  consumer_id        Int
+  campaign_id        Int
+  /// The occurrence this run is for; (campaign_id, scheduled_for) is unique, so an occurrence runs once
+  scheduled_for      DateTime
+  status             CampaignRunStatus @default(PENDING)
+  /// Keyset position in the audience (last customer id handled), so a retry carries on instead of starting over
+  cursor_customer_id Int               @default(0)
+  audience_total     Int               @default(0)
+  accepted           Int               @default(0)
+  skipped            Int               @default(0)
+  failed             Int               @default(0)
+  /// What was estimated when the run started, in poisha (the real charge is read from the message log)
+  estimated_poisha   Int               @default(0)
+  error              String?
+  started_at         DateTime?
+  finished_at        DateTime?
+  created_at         DateTime          @default(now())
+  updated_at         DateTime          @updatedAt
+
+  consumer   Consumer            @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  campaign   Campaign            @relation(fields: [campaign_id], references: [id], onDelete: Cascade)
+  recipients CampaignRecipient[]
+
+  @@unique([campaign_id, scheduled_for])
+  @@index([status, updated_at])
+  @@index([consumer_id, campaign_id])
+  @@map("campaign_runs")
+}
+
+model CampaignRecipient {
+  id             BigInt                  @id @default(autoincrement())
+  consumer_id    Int
+  campaign_id    Int
+  run_id         Int
+  customer_id    Int?
+  /// Normalised `8801XXXXXXXXX`
+  phone          String
+  status         CampaignRecipientStatus @default(PENDING)
+  sms_message_id BigInt?
+  error          String?
+  created_at     DateTime                @default(now())
+
+  consumer    Consumer    @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  campaign    Campaign    @relation(fields: [campaign_id], references: [id], onDelete: Cascade)
+  run         CampaignRun @relation(fields: [run_id], references: [id], onDelete: Cascade)
+  customer    Customer?   @relation(fields: [customer_id], references: [id], onDelete: SetNull)
+  short_links ShortLink[]
+
+  @@unique([run_id, phone])
+  @@index([campaign_id, customer_id])
+  @@index([consumer_id, phone])
+  @@index([run_id, status])
+  @@map("campaign_recipients")
+}
+
+model Automation {
+  id                 Int               @id @default(autoincrement())
+  consumer_id        Int
+  name               String
+  trigger            AutomationTrigger
+  status             AutomationStatus  @default(DRAFT)
+  /// Trigger settings, checked by `automation-rules.ts`: {days}, {points}, {before_days}, {to_status} ...
+  params             Json
+  /// How long after the event the message goes out
+  delay_minutes      Int               @default(0)
+  /// Only fire inside this period (Dhaka calendar days, inclusive); both null: always
+  window_start       DateTime?
+  window_end         DateTime?
+  body               String
+  template_id        Int?
+  segment_id         Int?
+  sender_id          String?
+  promotion_id       Int?
+  unique_codes       Boolean           @default(false)
+  offer_url          String?
+  opt_out_link       Boolean           @default(false)
+  created_by_user_id Int?
+  created_at         DateTime          @default(now())
+  updated_at         DateTime          @updatedAt
+
+  consumer    Consumer               @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  template    MessageTemplate?       @relation(fields: [template_id], references: [id], onDelete: SetNull)
+  segment     Segment?               @relation(fields: [segment_id], references: [id], onDelete: SetNull)
+  promotion   Promotion?             @relation(fields: [promotion_id], references: [id], onDelete: SetNull)
+  occurrences AutomationOccurrence[]
+  promo_codes PromoCode[]
+  short_links ShortLink[]
+
+  @@unique([consumer_id, name])
+  @@index([consumer_id, status, trigger])
+  @@map("automations")
+}
+
+/// One firing of an automation for one customer. The unique key makes a repeated event or a rerun of the daily job harmless.
+model AutomationOccurrence {
+  id             BigInt                     @id @default(autoincrement())
+  consumer_id    Int
+  automation_id  Int
+  customer_id    Int
+  /// What this firing is about: `sale:42`, `birthday:2026`, `inactive:<last sale id>`, `first:<sale id>` ...
+  occurrence_key String
+  due_at         DateTime
+  status         AutomationOccurrenceStatus @default(PENDING)
+  detail         String?
+  sms_message_id BigInt?
+  created_at     DateTime                   @default(now())
+  processed_at   DateTime?
+
+  consumer   Consumer   @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  automation Automation @relation(fields: [automation_id], references: [id], onDelete: Cascade)
+  customer   Customer   @relation(fields: [customer_id], references: [id], onDelete: Cascade)
+
+  @@unique([automation_id, customer_id, occurrence_key])
+  @@index([status, due_at])
+  @@index([consumer_id, automation_id, created_at])
+  @@map("automation_occurrences")
+}
+
+/// A code a customer enters at the counter or online. It points at a promotion (the discount rules); the code only decides who may use it, how often and until when.
+model PromoCode {
+  id                 Int           @id @default(autoincrement())
+  consumer_id        Int
+  promotion_id       Int
+  /// Upper case, unique per shop
+  code               String
+  kind               PromoCodeKind @default(SHARED)
+  /// SHARED: null is unlimited. UNIQUE: always 1.
+  max_redemptions    Int?
+  redeemed_count     Int           @default(0)
+  expires_at         DateTime?
+  active             Boolean       @default(true)
+  /// UNIQUE codes made by a campaign or automation, for one recipient
+  campaign_id        Int?
+  automation_id      Int?
+  customer_id        Int?
+  phone              String?
+  created_by_user_id Int?
+  created_at         DateTime      @default(now())
+
+  consumer    Consumer              @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  promotion   Promotion             @relation(fields: [promotion_id], references: [id], onDelete: Cascade)
+  campaign    Campaign?             @relation(fields: [campaign_id], references: [id], onDelete: SetNull)
+  automation  Automation?           @relation(fields: [automation_id], references: [id], onDelete: SetNull)
+  customer    Customer?             @relation(fields: [customer_id], references: [id], onDelete: SetNull)
+  redemptions PromoCodeRedemption[]
+
+  @@unique([consumer_id, code])
+  @@index([campaign_id])
+  @@index([automation_id])
+  @@index([promotion_id])
+  @@map("promo_codes")
+}
+
+model PromoCodeRedemption {
+  id            Int      @id @default(autoincrement())
+  consumer_id   Int
+  promo_code_id Int
+  sale_id       Int      @unique
+  customer_id   Int?
+  /// The discount the sale got from the promotion
+  discount      Decimal  @db.Decimal(10, 2)
+  redeemed_at   DateTime @default(now())
+
+  consumer   Consumer  @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  promo_code PromoCode @relation(fields: [promo_code_id], references: [id], onDelete: Cascade)
+
+  @@index([promo_code_id])
+  @@index([consumer_id, redeemed_at])
+  @@map("promo_code_redemptions")
+}
+
+/// `<SHORT_LINK_BASE_URL>/c/<token>`: counts clicks per recipient and opens the shop's page, or the unsubscribe page
+model ShortLink {
+  id               Int           @id @default(autoincrement())
+  consumer_id      Int
+  token            String        @unique
+  kind             ShortLinkKind
+  target_url       String?
+  campaign_id      Int?
+  automation_id    Int?
+  recipient_id     BigInt?
+  customer_id      Int?
+  phone            String?
+  click_count      Int           @default(0)
+  first_clicked_at DateTime?
+  last_clicked_at  DateTime?
+  created_at       DateTime      @default(now())
+  expires_at       DateTime
+
+  consumer   Consumer           @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  campaign   Campaign?          @relation(fields: [campaign_id], references: [id], onDelete: SetNull)
+  automation Automation?        @relation(fields: [automation_id], references: [id], onDelete: SetNull)
+  recipient  CampaignRecipient? @relation(fields: [recipient_id], references: [id], onDelete: SetNull)
+  clicks     LinkClick[]
+
+  @@index([campaign_id])
+  @@index([automation_id])
+  @@index([consumer_id, customer_id])
+  @@map("short_links")
+}
+
+model LinkClick {
+  id            BigInt   @id @default(autoincrement())
+  consumer_id   Int
+  short_link_id Int
+  clicked_at    DateTime @default(now())
+  user_agent    String?
+
+  consumer   Consumer  @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  short_link ShortLink @relation(fields: [short_link_id], references: [id], onDelete: Cascade)
+
+  @@index([short_link_id, clicked_at])
+  @@map("link_clicks")
 }
