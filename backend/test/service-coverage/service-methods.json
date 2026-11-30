@@ -224,6 +224,102 @@
     "consumerId": false
   },
   {
+    "service": "AutomationEngineService",
+    "method": "onEvent",
+    "file": "src/campaigns/automation-engine.service.ts",
+    "line": 62,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "AutomationEngineService",
+    "method": "processDue",
+    "file": "src/campaigns/automation-engine.service.ts",
+    "line": 176,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "AutomationEngineService",
+    "method": "scan",
+    "file": "src/campaigns/automation-engine.service.ts",
+    "line": 152,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "AutomationEngineService",
+    "method": "scanDueShops",
+    "file": "src/campaigns/automation-engine.service.ts",
+    "line": 124,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "AutomationService",
+    "method": "activate",
+    "file": "src/campaigns/automation.service.ts",
+    "line": 139,
+    "throws": 2,
+    "consumerId": true
+  },
+  {
+    "service": "AutomationService",
+    "method": "create",
+    "file": "src/campaigns/automation.service.ts",
+    "line": 76,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "AutomationService",
+    "method": "get",
+    "file": "src/campaigns/automation.service.ts",
+    "line": 68,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "AutomationService",
+    "method": "list",
+    "file": "src/campaigns/automation.service.ts",
+    "line": 48,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "AutomationService",
+    "method": "occurrences",
+    "file": "src/campaigns/automation.service.ts",
+    "line": 161,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "AutomationService",
+    "method": "pause",
+    "file": "src/campaigns/automation.service.ts",
+    "line": 153,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "AutomationService",
+    "method": "remove",
+    "file": "src/campaigns/automation.service.ts",
+    "line": 131,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "AutomationService",
+    "method": "update",
+    "file": "src/campaigns/automation.service.ts",
+    "line": 103,
+    "throws": 2,
+    "consumerId": true
+  },
+  {
     "service": "BackupRestoreService",
     "method": "createBackup",
     "file": "src/admin/backup-restore/backup-restore.service.ts",
@@ -397,6 +493,198 @@
     "file": "src/consumer/sales/services/business-report-pdf.service.ts",
     "line": 14,
     "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "CampaignEstimateService",
+    "method": "estimate",
+    "file": "src/campaigns/campaign-estimate.service.ts",
+    "line": 29,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "CampaignMessengerService",
+    "method": "cancelQueued",
+    "file": "src/campaigns/campaign-messenger.service.ts",
+    "line": 175,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "CampaignMessengerService",
+    "method": "send",
+    "file": "src/campaigns/campaign-messenger.service.ts",
+    "line": 87,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "CampaignReportService",
+    "method": "automation",
+    "file": "src/campaigns/campaign-report.service.ts",
+    "line": 59,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "CampaignReportService",
+    "method": "campaign",
+    "file": "src/campaigns/campaign-report.service.ts",
+    "line": 44,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "CampaignReportService",
+    "method": "summary",
+    "file": "src/campaigns/campaign-report.service.ts",
+    "line": 76,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "CampaignRunnerService",
+    "method": "enqueueRun",
+    "file": "src/campaigns/campaign-runner.service.ts",
+    "line": 112,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "CampaignRunnerService",
+    "method": "processRun",
+    "file": "src/campaigns/campaign-runner.service.ts",
+    "line": 127,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "CampaignRunnerService",
+    "method": "startRun",
+    "file": "src/campaigns/campaign-runner.service.ts",
+    "line": 69,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "CampaignRunnerService",
+    "method": "tick",
+    "file": "src/campaigns/campaign-runner.service.ts",
+    "line": 41,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "CampaignService",
+    "method": "cancel",
+    "file": "src/campaigns/campaign.service.ts",
+    "line": 284,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "CampaignService",
+    "method": "create",
+    "file": "src/campaigns/campaign.service.ts",
+    "line": 83,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "CampaignService",
+    "method": "get",
+    "file": "src/campaigns/campaign.service.ts",
+    "line": 70,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "CampaignService",
+    "method": "list",
+    "file": "src/campaigns/campaign.service.ts",
+    "line": 52,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "CampaignService",
+    "method": "pause",
+    "file": "src/campaigns/campaign.service.ts",
+    "line": 221,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "CampaignService",
+    "method": "recipients",
+    "file": "src/campaigns/campaign.service.ts",
+    "line": 323,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "CampaignService",
+    "method": "remove",
+    "file": "src/campaigns/campaign.service.ts",
+    "line": 138,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "CampaignService",
+    "method": "resume",
+    "file": "src/campaigns/campaign.service.ts",
+    "line": 241,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "CampaignService",
+    "method": "runs",
+    "file": "src/campaigns/campaign.service.ts",
+    "line": 313,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "CampaignService",
+    "method": "send",
+    "file": "src/campaigns/campaign.service.ts",
+    "line": 183,
+    "throws": 5,
+    "consumerId": true
+  },
+  {
+    "service": "CampaignService",
+    "method": "testSend",
+    "file": "src/campaigns/campaign.service.ts",
+    "line": 147,
+    "throws": 3,
+    "consumerId": true
+  },
+  {
+    "service": "CampaignService",
+    "method": "update",
+    "file": "src/campaigns/campaign.service.ts",
+    "line": 104,
+    "throws": 2,
+    "consumerId": true
+  },
+  {
+    "service": "CampaignSettingsService",
+    "method": "get",
+    "file": "src/campaigns/campaign-settings.service.ts",
+    "line": 28,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "CampaignSettingsService",
+    "method": "update",
+    "file": "src/campaigns/campaign-settings.service.ts",
+    "line": 42,
+    "throws": 4,
     "consumerId": true
   },
   {
@@ -1336,6 +1624,46 @@
     "consumerId": true
   },
   {
+    "service": "MessageTemplateService",
+    "method": "create",
+    "file": "src/campaigns/message-template.service.ts",
+    "line": 27,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "MessageTemplateService",
+    "method": "find",
+    "file": "src/campaigns/message-template.service.ts",
+    "line": 83,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "MessageTemplateService",
+    "method": "list",
+    "file": "src/campaigns/message-template.service.ts",
+    "line": 20,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "MessageTemplateService",
+    "method": "remove",
+    "file": "src/campaigns/message-template.service.ts",
+    "line": 78,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "MessageTemplateService",
+    "method": "update",
+    "file": "src/campaigns/message-template.service.ts",
+    "line": 52,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
     "service": "OnlineOrderStockService",
     "method": "changeStatus",
     "file": "src/consumer/sales/online-order-stock.service.ts",
@@ -1996,6 +2324,78 @@
     "method": "updateProfile",
     "file": "src/consumer/profile/profile.service.ts",
     "line": 20,
+    "throws": 2,
+    "consumerId": true
+  },
+  {
+    "service": "PromoCodeService",
+    "method": "create",
+    "file": "src/campaigns/promo-code.service.ts",
+    "line": 95,
+    "throws": 3,
+    "consumerId": true
+  },
+  {
+    "service": "PromoCodeService",
+    "method": "find",
+    "file": "src/campaigns/promo-code.service.ts",
+    "line": 189,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "PromoCodeService",
+    "method": "issueUnique",
+    "file": "src/campaigns/promo-code.service.ts",
+    "line": 225,
+    "throws": 1,
+    "consumerId": false
+  },
+  {
+    "service": "PromoCodeService",
+    "method": "list",
+    "file": "src/campaigns/promo-code.service.ts",
+    "line": 64,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "PromoCodeService",
+    "method": "lookup",
+    "file": "src/campaigns/promo-code.service.ts",
+    "line": 202,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "PromoCodeService",
+    "method": "redeem",
+    "file": "src/campaigns/promo-code.service.ts",
+    "line": 265,
+    "throws": 2,
+    "consumerId": false
+  },
+  {
+    "service": "PromoCodeService",
+    "method": "release",
+    "file": "src/campaigns/promo-code.service.ts",
+    "line": 316,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "PromoCodeService",
+    "method": "remove",
+    "file": "src/campaigns/promo-code.service.ts",
+    "line": 179,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "PromoCodeService",
+    "method": "update",
+    "file": "src/campaigns/promo-code.service.ts",
+    "line": 140,
     "throws": 2,
     "consumerId": true
   },
@@ -2678,6 +3078,126 @@
     "line": 4361,
     "throws": 1,
     "consumerId": true
+  },
+  {
+    "service": "SegmentService",
+    "method": "audience",
+    "file": "src/campaigns/segment.service.ts",
+    "line": 195,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "SegmentService",
+    "method": "clean",
+    "file": "src/campaigns/segment.service.ts",
+    "line": 152,
+    "throws": 1,
+    "consumerId": false
+  },
+  {
+    "service": "SegmentService",
+    "method": "count",
+    "file": "src/campaigns/segment.service.ts",
+    "line": 159,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "SegmentService",
+    "method": "create",
+    "file": "src/campaigns/segment.service.ts",
+    "line": 76,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "SegmentService",
+    "method": "get",
+    "file": "src/campaigns/segment.service.ts",
+    "line": 68,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "SegmentService",
+    "method": "list",
+    "file": "src/campaigns/segment.service.ts",
+    "line": 60,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "SegmentService",
+    "method": "matches",
+    "file": "src/campaigns/segment.service.ts",
+    "line": 300,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "SegmentService",
+    "method": "person",
+    "file": "src/campaigns/segment.service.ts",
+    "line": 269,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "SegmentService",
+    "method": "remove",
+    "file": "src/campaigns/segment.service.ts",
+    "line": 129,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "SegmentService",
+    "method": "update",
+    "file": "src/campaigns/segment.service.ts",
+    "line": 102,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "ShortLinkService",
+    "method": "click",
+    "file": "src/campaigns/short-link.service.ts",
+    "line": 67,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "ShortLinkService",
+    "method": "createOffer",
+    "file": "src/campaigns/short-link.service.ts",
+    "line": 44,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "ShortLinkService",
+    "method": "createUnsubscribe",
+    "file": "src/campaigns/short-link.service.ts",
+    "line": 55,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "ShortLinkService",
+    "method": "unsubscribe",
+    "file": "src/campaigns/short-link.service.ts",
+    "line": 105,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "ShortLinkService",
+    "method": "urlFor",
+    "file": "src/campaigns/short-link.service.ts",
+    "line": 132,
+    "throws": 0,
+    "consumerId": false
   },
   {
     "service": "SmsComplianceService",
@@ -3763,7 +4283,7 @@
     "service": "WorkerRuntimeService",
     "method": "drain",
     "file": "src/worker/worker-runtime.service.ts",
-    "line": 189,
+    "line": 204,
     "throws": 0,
     "consumerId": false
   }

@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, SmsMessageStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { SmsComplianceService } from '../sms/sms-compliance.service';
 import { SmsCreditService } from '../sms/sms-credit.service';
 import { SmsService } from '../sms/sms.service';
 import {
@@ -83,7 +82,6 @@ export class CampaignMessengerService {
     private readonly credit: SmsCreditService,
     private readonly codes: PromoCodeService,
     private readonly links: ShortLinkService,
-    private readonly compliance: SmsComplianceService,
   ) {}
 
   async send(
@@ -210,11 +208,6 @@ export class CampaignMessengerService {
       if (done) cancelled += 1;
     }
     return cancelled;
-  }
-
-  /** The shop's own opt-out check, used when counting an audience of listed numbers */
-  isOptedOut(consumerId: number, phone: string) {
-    return this.compliance.isOptedOut(consumerId, phone);
   }
 
   private async codeFor(spec: MessageSpec, person: Person): Promise<string> {
