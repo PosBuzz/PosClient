@@ -17,6 +17,8 @@ import { StoreProductsService } from './store-products.service';
 import { StoreSiteService } from './store-site.service';
 import { StorePublicController } from './store-public.controller';
 import { StorePublicService } from './store-public.service';
+import { StoreBlockedPhonesController } from './store-blocked-phones.controller';
+import { StoreBlockedPhonesService } from './store-blocked-phones.service';
 import { StoreOrdersController } from './store-orders.controller';
 import { StoreOrdersService } from './store-orders.service';
 import { TurnstileService } from './turnstile.service';
@@ -37,6 +39,7 @@ import { StoreSignatureGuard } from './store-signature.guard';
     StorePublicController,
     StoreCatalogController,
     StoreOrdersController,
+    StoreBlockedPhonesController,
   ],
   providers: [
     StoreService,
@@ -48,6 +51,7 @@ import { StoreSignatureGuard } from './store-signature.guard';
     StoreCatalogService,
     StoreQuoteService,
     StoreOrdersService,
+    StoreBlockedPhonesService,
     TurnstileService,
     StoreSignatureGuard,
     StoreRateLimitGuard,

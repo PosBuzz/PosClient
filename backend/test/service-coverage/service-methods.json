@@ -3272,6 +3272,30 @@
     "consumerId": false
   },
   {
+    "service": "StoreBlockedPhonesService",
+    "method": "add",
+    "file": "src/store/store-blocked-phones.service.ts",
+    "line": 33,
+    "throws": 2,
+    "consumerId": true
+  },
+  {
+    "service": "StoreBlockedPhonesService",
+    "method": "list",
+    "file": "src/store/store-blocked-phones.service.ts",
+    "line": 21,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "StoreBlockedPhonesService",
+    "method": "remove",
+    "file": "src/store/store-blocked-phones.service.ts",
+    "line": 74,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
     "service": "StoreCatalogService",
     "method": "categories",
     "file": "src/store/store-catalog.service.ts",
