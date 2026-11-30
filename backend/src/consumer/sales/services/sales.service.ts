@@ -93,6 +93,16 @@ export function stockLegs(item: {
   );
 }
 
+/** What the Online Orders screen shows of a web order's details (no consent record, no tracking ids) */
+const ONLINE_META_SELECT = {
+  source: true,
+  payment_method: true,
+  ship_address: true,
+  ship_area: true,
+  ship_district: true,
+  ship_note: true,
+} as const;
+
 @Injectable()
 export class SalesService {
   private readonly logger = new Logger(SalesService.name);
@@ -4291,6 +4301,7 @@ export class SalesService {
             branch: true,
             user: { select: { id: true, name: true } },
             served_by: { select: { id: true, name: true } },
+            online_order_meta: { select: ONLINE_META_SELECT },
             payments: true,
             items: {
               include: {
@@ -4376,6 +4387,7 @@ export class SalesService {
           branch: true,
           user: { select: { id: true, name: true } },
           served_by: { select: { id: true, name: true } },
+          online_order_meta: { select: ONLINE_META_SELECT },
           payments: true,
           items: {
             include: {
