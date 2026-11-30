@@ -87,7 +87,7 @@ describe('SalesService.getSalesStats (unit)', () => {
         },
       },
       _sum: { quantity: true, line_total: true },
-      orderBy: { _sum: { quantity: 'desc' } },
+      orderBy: [{ _sum: { quantity: 'desc' } }, { variant_id: 'asc' }],
       take: 10,
     });
     expect(prisma.productVariant.findUnique).toHaveBeenCalledWith({
@@ -644,12 +644,16 @@ describe('SalesService.getEODReport (unit)', () => {
         sale_date: { gte: start, lte: end },
         branch_id: 2,
       },
+      orderBy: { id: 'asc' },
       include: {
-        payments: true,
+        payments: { orderBy: { id: 'asc' } },
         returns_as_original: {
           select: { due_reduction: true, return_date: true },
         },
-        items: { include: { variant: { include: { product: true } } } },
+        items: {
+          orderBy: { id: 'asc' },
+          include: { variant: { include: { product: true } } },
+        },
       },
     });
     expect(prisma.return.findMany).toHaveBeenCalledWith({
@@ -658,9 +662,11 @@ describe('SalesService.getEODReport (unit)', () => {
         return_date: { gte: start, lte: end },
         branch_id: 2,
       },
+      orderBy: { id: 'asc' },
       include: {
-        payments: true,
+        payments: { orderBy: { id: 'asc' } },
         items: {
+          orderBy: { id: 'asc' },
           include: {
             sale_item: {
               select: { id: true, quantity: true, line_total: true },
@@ -680,7 +686,7 @@ describe('SalesService.getEODReport (unit)', () => {
         branch_id: 2,
       },
       include: { branch: { select: { name: true } } },
-      orderBy: { incurred_on: 'desc' },
+      orderBy: [{ incurred_on: 'desc' }, { id: 'desc' }],
     });
     expect(prisma.salePayment.findMany).toHaveBeenCalledWith({
       where: {
@@ -692,6 +698,7 @@ describe('SalesService.getEODReport (unit)', () => {
           branch_id: 2,
         },
       },
+      orderBy: { id: 'asc' },
       include: {
         sale: {
           select: {

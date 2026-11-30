@@ -2,107 +2,6 @@
   "batches": [
     {
       "batchInfo": {
-        "batch_number": "BATCH11",
-        "branch": {
-          "address": null,
-          "consumer_id": 1,
-          "created_at": "2026-03-14T12:00:00.000Z",
-          "email": null,
-          "id": 2,
-          "is_main": false,
-          "is_online": false,
-          "is_warehouse": false,
-          "name": "Branch 2",
-          "phone": null,
-          "updated_at": "2026-03-14T12:00:00.000Z",
-          "vat_registration_number": null
-        },
-        "branch_id": 2,
-        "cost_price": "50",
-        "created_at": "2026-03-14T12:00:00.000Z",
-        "expiry_date": null,
-        "id": 2,
-        "location": null,
-        "paid_amount": "5000",
-        "payment_status": "paid",
-        "quantity": 99,
-        "reserved_quantity": 0,
-        "updated_at": "2026-03-14T12:00:00.000Z",
-        "variant_id": 1,
-        "vendor": null,
-        "vendor_id": null
-      },
-      "events": [
-        {
-          "batch_id": 2,
-          "branch": {
-            "address": null,
-            "consumer_id": 1,
-            "created_at": "2026-03-14T12:00:00.000Z",
-            "email": null,
-            "id": 2,
-            "is_main": false,
-            "is_online": false,
-            "is_warehouse": false,
-            "name": "Branch 2",
-            "phone": null,
-            "updated_at": "2026-03-14T12:00:00.000Z",
-            "vat_registration_number": null
-          },
-          "branch_id": 2,
-          "consumer_id": 1,
-          "created_at": "2026-03-14T12:00:00.000Z",
-          "created_by": {
-            "id": 1,
-            "name": "Tenant Admin"
-          },
-          "created_by_user_id": 1,
-          "event_type": "PURCHASE_IN",
-          "id": 2,
-          "inventoryBatch": {
-            "batch_number": "BATCH11",
-            "branch": {
-              "address": null,
-              "consumer_id": 1,
-              "created_at": "2026-03-14T12:00:00.000Z",
-              "email": null,
-              "id": 2,
-              "is_main": false,
-              "is_online": false,
-              "is_warehouse": false,
-              "name": "Branch 2",
-              "phone": null,
-              "updated_at": "2026-03-14T12:00:00.000Z",
-              "vat_registration_number": null
-            },
-            "branch_id": 2,
-            "cost_price": "50",
-            "created_at": "2026-03-14T12:00:00.000Z",
-            "expiry_date": null,
-            "id": 2,
-            "location": null,
-            "paid_amount": "5000",
-            "payment_status": "paid",
-            "quantity": 99,
-            "reserved_quantity": 0,
-            "updated_at": "2026-03-14T12:00:00.000Z",
-            "variant_id": 1,
-            "vendor": null,
-            "vendor_id": null
-          },
-          "inventoryBatchId": 2,
-          "notes": "Purchase batch BATCH11 - Qty: 100",
-          "quantity_after": 100,
-          "quantity_delta": 100,
-          "reference_id": 2,
-          "reference_type": "inventory_batches",
-          "variant_id": 1
-        }
-      ],
-      "periodStartQty": -1
-    },
-    {
-      "batchInfo": {
         "batch_number": "BATCH10",
         "branch": {
           "address": null,
@@ -221,6 +120,107 @@
         }
       ],
       "periodStartQty": -2
+    },
+    {
+      "batchInfo": {
+        "batch_number": "BATCH11",
+        "branch": {
+          "address": null,
+          "consumer_id": 1,
+          "created_at": "2026-03-14T12:00:00.000Z",
+          "email": null,
+          "id": 2,
+          "is_main": false,
+          "is_online": false,
+          "is_warehouse": false,
+          "name": "Branch 2",
+          "phone": null,
+          "updated_at": "2026-03-14T12:00:00.000Z",
+          "vat_registration_number": null
+        },
+        "branch_id": 2,
+        "cost_price": "50",
+        "created_at": "2026-03-14T12:00:00.000Z",
+        "expiry_date": null,
+        "id": 2,
+        "location": null,
+        "paid_amount": "5000",
+        "payment_status": "paid",
+        "quantity": 99,
+        "reserved_quantity": 0,
+        "updated_at": "2026-03-14T12:00:00.000Z",
+        "variant_id": 1,
+        "vendor": null,
+        "vendor_id": null
+      },
+      "events": [
+        {
+          "batch_id": 2,
+          "branch": {
+            "address": null,
+            "consumer_id": 1,
+            "created_at": "2026-03-14T12:00:00.000Z",
+            "email": null,
+            "id": 2,
+            "is_main": false,
+            "is_online": false,
+            "is_warehouse": false,
+            "name": "Branch 2",
+            "phone": null,
+            "updated_at": "2026-03-14T12:00:00.000Z",
+            "vat_registration_number": null
+          },
+          "branch_id": 2,
+          "consumer_id": 1,
+          "created_at": "2026-03-14T12:00:00.000Z",
+          "created_by": {
+            "id": 1,
+            "name": "Tenant Admin"
+          },
+          "created_by_user_id": 1,
+          "event_type": "PURCHASE_IN",
+          "id": 2,
+          "inventoryBatch": {
+            "batch_number": "BATCH11",
+            "branch": {
+              "address": null,
+              "consumer_id": 1,
+              "created_at": "2026-03-14T12:00:00.000Z",
+              "email": null,
+              "id": 2,
+              "is_main": false,
+              "is_online": false,
+              "is_warehouse": false,
+              "name": "Branch 2",
+              "phone": null,
+              "updated_at": "2026-03-14T12:00:00.000Z",
+              "vat_registration_number": null
+            },
+            "branch_id": 2,
+            "cost_price": "50",
+            "created_at": "2026-03-14T12:00:00.000Z",
+            "expiry_date": null,
+            "id": 2,
+            "location": null,
+            "paid_amount": "5000",
+            "payment_status": "paid",
+            "quantity": 99,
+            "reserved_quantity": 0,
+            "updated_at": "2026-03-14T12:00:00.000Z",
+            "variant_id": 1,
+            "vendor": null,
+            "vendor_id": null
+          },
+          "inventoryBatchId": 2,
+          "notes": "Purchase batch BATCH11 - Qty: 100",
+          "quantity_after": 100,
+          "quantity_delta": 100,
+          "reference_id": 2,
+          "reference_type": "inventory_batches",
+          "variant_id": 1
+        }
+      ],
+      "periodStartQty": -1
     }
   ],
   "meta": {
@@ -294,19 +294,19 @@
   "summary": {
     "by_branch": [
       {
-        "branch_id": 2,
-        "branch_name": "Branch 2",
-        "current_stock": 99,
-        "net_change": 100,
-        "opening_stock": -1,
-        "total_events": 1
-      },
-      {
         "branch_id": 1,
         "branch_name": "Branch 1",
         "current_stock": 98,
         "net_change": 100,
         "opening_stock": -2,
+        "total_events": 1
+      },
+      {
+        "branch_id": 2,
+        "branch_name": "Branch 2",
+        "current_stock": 99,
+        "net_change": 100,
+        "opening_stock": -1,
         "total_events": 1
       }
     ],

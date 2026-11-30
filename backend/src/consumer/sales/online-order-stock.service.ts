@@ -222,7 +222,7 @@ export class OnlineOrderStockService {
       LEFT JOIN "store_delivery_settings" d ON d."consumer_id" = s."consumer_id"
       WHERE s."stock_state" = 'HELD' AND s."online_order_status" = 'PENDING' AND s."deleted_at" IS NULL
         AND s."created_at" < (${now}::timestamptz AT TIME ZONE 'UTC') - make_interval(hours => COALESCE(d."hold_expiry_hours", ${DEFAULT_HOLD_EXPIRY_HOURS}::int))
-      ORDER BY s."created_at" ASC
+      ORDER BY s."created_at" ASC, s."id" ASC
       LIMIT ${batchSize}`;
     let released = 0;
     let failed = 0;

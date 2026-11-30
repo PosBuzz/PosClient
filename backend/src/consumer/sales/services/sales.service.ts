@@ -195,7 +195,7 @@ export class SalesService {
           reason: true,
           original_sale_id: true,
         },
-        orderBy: { return_date: 'desc' },
+        orderBy: [{ return_date: 'desc' }, { id: 'desc' }],
       }),
       this.prisma.returnItem.groupBy({
         by: ['sale_item_id'],
@@ -911,7 +911,7 @@ export class SalesService {
           where,
           skip,
           take: limit,
-          orderBy: { [sort_by]: sort_order },
+          orderBy: [{ [sort_by]: sort_order }, { id: sort_order }],
           include: {
             customer: true,
             branch: true,
@@ -1692,7 +1692,7 @@ export class SalesService {
               quantity: { gt: 0 },
               ...notExpiredWhere(),
             },
-            orderBy: { created_at: 'asc' }, // FIFO
+            orderBy: [{ created_at: 'asc' }, { id: 'asc' }], // FIFO
           },
         },
         take: 50, // Limit results for performance
@@ -1762,7 +1762,7 @@ export class SalesService {
               quantity: { gt: 0 },
               ...notExpiredWhere(),
             },
-            orderBy: { created_at: 'asc' }, // FIFO
+            orderBy: [{ created_at: 'asc' }, { id: 'asc' }], // FIFO
           },
         },
       });
@@ -1859,7 +1859,7 @@ export class SalesService {
           quantity: true,
           line_total: true,
         },
-        orderBy: { _sum: { quantity: 'desc' } },
+        orderBy: [{ _sum: { quantity: 'desc' } }, { variant_id: 'asc' }],
         take: 10,
       });
 
@@ -2026,12 +2026,14 @@ export class SalesService {
       // Get all sales for the day
       const sales = await this.prisma.sale.findMany({
         where: whereClause,
+        orderBy: { id: 'asc' },
         include: {
-          payments: true,
+          payments: { orderBy: { id: 'asc' } },
           returns_as_original: {
             select: { due_reduction: true, return_date: true },
           },
           items: {
+            orderBy: { id: 'asc' },
             include: {
               variant: {
                 include: {
@@ -2052,9 +2054,11 @@ export class SalesService {
           return_date: { gte: startOfDay, lte: endOfDay },
           ...(eodDto.branch_id ? { branch_id: eodDto.branch_id } : {}),
         },
+        orderBy: { id: 'asc' },
         include: {
-          payments: true,
+          payments: { orderBy: { id: 'asc' } },
           items: {
+            orderBy: { id: 'asc' },
             include: {
               sale_item: {
                 select: { id: true, quantity: true, line_total: true },
@@ -2075,7 +2079,7 @@ export class SalesService {
           ...(eodDto.branch_id ? { branch_id: eodDto.branch_id } : {}),
         },
         include: { branch: { select: { name: true } } },
-        orderBy: { incurred_on: 'desc' },
+        orderBy: [{ incurred_on: 'desc' }, { id: 'desc' }],
       });
       const totalOperationalCosts = operationalCosts.reduce(
         (sum, cost) => sum + Number(cost.amount),
@@ -2094,6 +2098,7 @@ export class SalesService {
             ...(eodDto.branch_id ? { branch_id: eodDto.branch_id } : {}),
           },
         },
+        orderBy: { id: 'asc' },
         include: {
           sale: {
             select: {
@@ -2199,6 +2204,7 @@ export class SalesService {
               : {}),
           },
           _sum: { amount: true },
+          orderBy: [{ partner_id: 'asc' }, { type: 'asc' }],
         });
       // Ledger charges are negative; corrections reverse them in the posting period.
       const partnerCharges = (chargePostings ?? []).reduce(
@@ -3045,7 +3051,7 @@ export class SalesService {
           where,
           skip,
           take: limit,
-          orderBy: { [sort_by]: sort_order },
+          orderBy: [{ [sort_by]: sort_order }, { id: sort_order }],
           include: {
             customer: true,
             branch: true,
@@ -3457,7 +3463,7 @@ export class SalesService {
         WHERE p.consumer_id = ${consumerId}
         ORDER BY
           (COALESCE(sold.total_amount, 0) - COALESCE(ret.returned_amount, 0)) DESC,
-          total_sales DESC, product_name ASC, variant_name ASC
+          total_sales DESC, product_name ASC, variant_name ASC, pv.id ASC
         LIMIT ${limit} OFFSET ${skip}
       `;
 
@@ -3551,7 +3557,7 @@ export class SalesService {
           where,
           skip,
           take: limit,
-          orderBy: { sale: { sale_date: 'desc' } },
+          orderBy: [{ sale: { sale_date: 'desc' } }, { id: 'desc' }],
           select: {
             id: true,
             quantity: true,
@@ -3598,7 +3604,7 @@ export class SalesService {
           sale_id: true,
           sale: { select: { sale_date: true } },
         },
-        orderBy: { sale: { sale_date: 'asc' } },
+        orderBy: [{ sale: { sale_date: 'asc' } }, { id: 'asc' }],
       });
 
       const dailyMap = new Map<
@@ -3753,11 +3759,7 @@ export class SalesService {
       _count: {
         id: true,
       },
-      orderBy: {
-        _sum: {
-          total_amount: 'desc',
-        },
-      },
+      orderBy: [{ _sum: { total_amount: 'desc' } }, { served_by_id: 'asc' }],
     });
 
     if (!grouped.length) return [];
@@ -3865,7 +3867,7 @@ export class SalesService {
         where,
         skip,
         take: limit,
-        orderBy: { sale_date: 'desc' },
+        orderBy: [{ sale_date: 'desc' }, { id: 'desc' }],
         select: {
           id: true,
           sale_number: true,
@@ -4042,7 +4044,7 @@ export class SalesService {
           where,
           skip,
           take: limitNumber,
-          orderBy: { [sort_by]: sort_order },
+          orderBy: [{ [sort_by]: sort_order }, { id: sort_order }],
           include: {
             customer: true,
             branch: true,
@@ -4276,7 +4278,7 @@ export class SalesService {
           },
           payments: true,
         },
-        orderBy: { created_at: 'desc' },
+        orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
         skip: (page - 1) * limit,
         take: limit,
       }),

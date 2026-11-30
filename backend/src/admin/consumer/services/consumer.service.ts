@@ -267,9 +267,12 @@ export class ConsumerService {
             : {}),
         },
         include: {
-          users: { select: { name: true, role: true } },
+          users: {
+            select: { name: true, role: true },
+            orderBy: { id: 'asc' },
+          },
           plan: true,
-          billing_logs: true,
+          billing_logs: { orderBy: { id: 'asc' } },
           _count: { select: { Product: true } },
         },
         orderBy: { id: 'asc' },

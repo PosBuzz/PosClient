@@ -41,7 +41,7 @@ describe('SalesService quotation reads (unit)', () => {
       where,
       skip: 0,
       take: 20,
-      orderBy: { created_at: 'desc' },
+      orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
       include: {
         customer: true,
         branch: true,
@@ -83,7 +83,7 @@ describe('SalesService quotation reads (unit)', () => {
     expect(call).toMatchObject({
       skip: 20,
       take: 10,
-      orderBy: { total_amount: 'asc' },
+      orderBy: [{ total_amount: 'asc' }, { id: 'asc' }],
     });
     expect(call.where).toEqual({
       consumer_id: 5,

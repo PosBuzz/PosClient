@@ -84,7 +84,7 @@ export class PaymentsService {
         where,
         skip,
         take: limit,
-        orderBy: { [sort_by]: sort_order },
+        orderBy: [{ [sort_by]: sort_order }, { id: sort_order }],
         select: {
           id: true,
           sale_number: true,
@@ -163,9 +163,7 @@ export class PaymentsService {
             },
           },
           payments: {
-            orderBy: {
-              created_at: 'desc',
-            },
+            orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
             select: {
               id: true,
               payment_method: true,
@@ -388,7 +386,7 @@ export class PaymentsService {
 
       const payments = await this.prisma.salePayment.findMany({
         where: { sale_id: saleId },
-        orderBy: { created_at: 'desc' },
+        orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
         select: {
           id: true,
           payment_method: true,
