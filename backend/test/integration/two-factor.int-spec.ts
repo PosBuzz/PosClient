@@ -575,6 +575,41 @@ describe('two-step login (real Postgres, in-memory mail)', () => {
       ).toBe(1);
     });
 
+    it('[BE-2FA-035] {SecurityAdminController.audit} (happy-path) the activity list of an account is returned as JSON, newest first, for both account types', async () => {
+      const admin = await createAdmin(db);
+      const http = api(context.app).asAdmin(admin);
+      const target = await createAdmin(db);
+      await db.securityAuditLog.createMany({
+        data: [
+          {
+            action: 'first',
+            actor_type: 'SUPER_ADMIN',
+            target_type: 'SUPER_ADMIN',
+            target_id: target.id,
+          },
+          {
+            action: 'second',
+            actor_type: 'SUPER_ADMIN',
+            target_type: 'SUPER_ADMIN',
+            target_id: target.id,
+          },
+        ],
+      });
+      const asAdmin = await http.get(
+        `/admin/security/audit/super-admin/${target.id}`,
+      );
+      expect(asAdmin.status).toBe(200);
+      expect(asAdmin.body.map((row: { action: string }) => row.action)).toEqual(
+        ['second', 'first'],
+      );
+      expect(typeof asAdmin.body[0].id).toBe('number');
+      const asUser = await http.get(
+        `/admin/security/audit/user/${tenant.adminUser.id}`,
+      );
+      expect(asUser.status).toBe(200);
+      expect(Array.isArray(asUser.body)).toBe(true);
+    });
+
     it('[BE-2FA-034] the migration defaults: Admin-role users on, others off, nobody confirmed; new shop users follow their role', async () => {
       expect(tenant.adminUser.email_confirmed_at).toBeNull();
       const admin = await createAdmin(db);

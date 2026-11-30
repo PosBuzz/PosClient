@@ -69,8 +69,11 @@ export class SecurityAdminController {
 
   /** Recent security events for one account, newest first */
   @Get('audit/:type/:id')
-  audit(@Param('type') type: string, @Param('id', ParseIntPipe) id: number) {
-    return this.prisma.securityAuditLog.findMany({
+  async audit(
+    @Param('type') type: string,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    const rows = await this.prisma.securityAuditLog.findMany({
       where: {
         target_type: type === 'super-admin' ? 'SUPER_ADMIN' : 'USER',
         target_id: id,
@@ -78,5 +81,7 @@ export class SecurityAdminController {
       orderBy: { id: 'desc' },
       take: 100,
     });
+    // The id is a BigInt column, which JSON cannot carry (the response was a 500); ids stay far below 2^53
+    return rows.map((row) => ({ ...row, id: Number(row.id) }));
   }
 }
