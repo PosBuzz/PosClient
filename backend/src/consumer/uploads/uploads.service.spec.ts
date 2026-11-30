@@ -90,6 +90,7 @@ describe('UploadsService', () => {
             ConsumerPermission.companyProfile,
             ConsumerPermission.add_product,
             GroupPermission.messagingSettings,
+            GroupPermission.onlineStoreProductsEdit,
           ]),
           purpose,
           NOW,
@@ -155,6 +156,28 @@ describe('UploadsService', () => {
       service.signUpload(
         user(4, [ConsumerPermission.add_product]),
         'masking_document',
+        NOW,
+      ),
+    ).toThrow(ForbiddenException);
+  });
+
+  it('[BE-SPUB-001] {UploadsService.signUpload} website pictures are signed into the shop’s own store folder, for anyone who may edit the storefront, products or SEO and nobody else', () => {
+    for (const permission of [
+      GroupPermission.onlineStoreProductsEdit,
+      GroupPermission.onlineStoreStorefrontEdit,
+      GroupPermission.onlineStoreSeo,
+    ]) {
+      expect(
+        service.signUpload(user(4, [permission]), 'store_media', NOW).folder,
+      ).toBe('consumers/4/store');
+    }
+    expect(() =>
+      service.signUpload(
+        user(4, [
+          ConsumerPermission.add_product,
+          GroupPermission.onlineStoreView,
+        ]),
+        'store_media',
         NOW,
       ),
     ).toThrow(ForbiddenException);
