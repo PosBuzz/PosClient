@@ -296,6 +296,7 @@ model Consumer {
   store_payment_methods    StorePaymentMethod[]
   online_order_metas       OnlineOrderMeta[]
   store_audit_logs         StoreAuditLog[]
+  store_blocked_phones     StoreBlockedPhone[]
   invoice_links            InvoiceLink[]
   invoice_deliveries       InvoiceDelivery[]
   message_daily_stats      MessageDailyStat[]
@@ -625,6 +626,7 @@ model User {
   storefront_versions          StorefrontVersion[]
   store_media                  StoreMedia[]
   store_audit_logs             StoreAuditLog[]
+  store_blocked_phones         StoreBlockedPhone[]
   Returns                      Return[]
   created_rewards_transactions RewardsPointTransaction[]
   inventory_audit_logs         InventoryAuditLog[]
@@ -3180,4 +3182,20 @@ model StoreAuditLog {
 
   @@index([consumer_id, created_at])
   @@map("store_audit_logs")
+}
+
+/// Phone numbers the shop does not accept web orders from (fake-order control, PLAN 6). Stored as 11-digit 01XXXXXXXXX.
+model StoreBlockedPhone {
+  id          Int      @id @default(autoincrement())
+  consumer_id Int
+  phone       String
+  reason      String?
+  created_by  Int?
+  created_at  DateTime @default(now())
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  author   User?    @relation(fields: [created_by], references: [id], onDelete: SetNull)
+
+  @@unique([consumer_id, phone])
+  @@map("store_blocked_phones")
 }
