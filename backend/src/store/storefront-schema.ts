@@ -119,7 +119,7 @@ export type StorefrontValidation =
   | { ok: false; message: string };
 
 const PLACES: Record<string, string> = {
-  site: 'Shop name and logo',
+  site: 'Site',
   theme: 'Look',
   header: 'Header',
   menu: 'Menu',

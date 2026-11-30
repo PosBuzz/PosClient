@@ -108,4 +108,35 @@ describe('storefront version content', () => {
     const result = validateStorefrontData(input);
     expect(result).toMatchObject({ ok: true, data: input });
   });
+
+  it('[BE-SPUB-100] section settings take only the keys the storefront reads, and links cannot leave the site by a backslash or double slash', () => {
+    const withSettings = (settings: object) => ({
+      ...minimal(),
+      home: { sections: [{ id: 'a', type: 'hero', settings }] },
+    });
+    expect(
+      validateStorefrontData(
+        withSettings({
+          title: 'Hi',
+          media_id: 3,
+          button_href: '/products',
+          limit: 8,
+        }),
+      ).ok,
+    ).toBe(true);
+    for (const settings of [
+      { html: 'x' },
+      { href: '//evil.example' },
+      { href: '/\\evil.example' },
+      { limit: 25 },
+    ]) {
+      const result = validateStorefrontData(withSettings(settings));
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.message).toMatch(
+          /^The site content is not valid: Home page section 1 /,
+        );
+      }
+    }
+  });
 });
