@@ -2996,6 +2996,20 @@
     ]
   },
   {
+    "method": "POST",
+    "path": "/api/v1/consumer/messaging/sms/send",
+    "controller": "SmsShopController",
+    "handler": "send",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.send"
+    ]
+  },
+  {
     "method": "GET",
     "path": "/api/v1/consumer/messaging/sms/sender-ids",
     "controller": "SmsShopController",

@@ -1701,4 +1701,150 @@ describe('SMS Step 3b: sender IDs, masking, compliance, delivery reports, messag
       ).status,
     ).toBe(200);
   });
+  it('[BE-SMS-280] {SmsService.send} the shop sends one message: needs messaging.send, route is promotional, retries send once, customer id resolves to the phone, and every refusal is a readable status', async () => {
+    await enableSms(tenant);
+    await topUp(10_000);
+    const base = '/consumer/messaging/sms/send';
+    const viewOnly = api(context.app).as(
+      await tenant.user(['messaging.view'] as never[]),
+    );
+    const sender = api(context.app).as(
+      await tenant.user(['messaging.send'] as never[]),
+    );
+    expect(
+      (
+        await viewOnly.post(base, {
+          to: NUMBER,
+          body: 'hi',
+          idempotency_key: 'abcdefgh1',
+        })
+      ).status,
+    ).toBe(403);
+    expect((await api(context.app).anonymous().post(base, {})).status).toBe(
+      401,
+    );
+
+    const first = await sender.post(base, {
+      to: NUMBER,
+      body: 'Hello from the shop',
+      idempotency_key: 'abcdefgh1',
+    });
+    expect(first.status).toBe(201);
+    expect(first.body).toMatchObject({ status: 'accepted' });
+    const row = await message(first.body.message_id);
+    expect(row).toMatchObject({
+      transaction_type: 'P',
+      purpose: 'one_off',
+      to_number: NORMALIZED,
+    });
+    // a double click or retry with the same key sends and charges once
+    const again = await sender.post(base, {
+      to: NUMBER,
+      body: 'Hello from the shop',
+      idempotency_key: 'abcdefgh1',
+    });
+    expect(again.body).toMatchObject({
+      status: 'duplicate',
+      message_id: first.body.message_id,
+    });
+    expect(provider.sent).toHaveLength(1);
+
+    // a customer id resolves to the customer's phone; another shop's customer is a 404
+    const customer = await db.customer.create({
+      data: {
+        consumer_id: tenant.consumer.id,
+        name: 'Rahim',
+        phone: '01812345678',
+        customer_type: 'regular',
+      },
+    });
+    const other = await createTenant(db);
+    const theirs = await db.customer.create({
+      data: {
+        consumer_id: other.consumer.id,
+        name: 'X',
+        phone: '01912345678',
+        customer_type: 'regular',
+      },
+    });
+    const viaCustomer = await sender.post(base, {
+      customer_id: customer.id,
+      body: 'Hi Rahim',
+      idempotency_key: 'abcdefgh2',
+    });
+    expect((await message(viaCustomer.body.message_id)).to_number).toBe(
+      '8801812345678',
+    );
+    expect(
+      (
+        await sender.post(base, {
+          customer_id: theirs.id,
+          body: 'x',
+          idempotency_key: 'abcdefgh3',
+        })
+      ).status,
+    ).toBe(404);
+
+    // refusals
+    expect(
+      (await sender.post(base, { body: 'x', idempotency_key: 'abcdefgh4' }))
+        .status,
+    ).toBe(400);
+    const badNumber = await sender.post(base, {
+      to: '12345',
+      body: 'x',
+      idempotency_key: 'abcdefgh5',
+    });
+    expect(badNumber.status).toBe(400);
+    expect(badNumber.body.message).toMatch(/Bangladeshi mobile/);
+    expect(
+      (
+        await sender.post(base, {
+          to: NUMBER,
+          body: 'x',
+          sender_id: 'NOTMINE',
+          idempotency_key: 'abcdefgh6',
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await sender.post(base, {
+          to: NUMBER,
+          body: 'x',
+          idempotency_key: 'short',
+        })
+      ).status,
+    ).toBe(400);
+
+    // stop at zero: the message is in the log as "Not sent: no balance", nothing is charged
+    await credit.credit({
+      consumerId: tenant.consumer.id,
+      amountPoisha: -(await balance()),
+      kind: 'ADJUSTMENT',
+      note: 'zero it',
+      actorAdminId: null,
+    });
+    const broke = await sender.post(base, {
+      to: '01612345678',
+      body: 'No money',
+      idempotency_key: 'abcdefgh7',
+    });
+    expect(broke.status).toBe(201);
+    expect(broke.body).toMatchObject({
+      status: 'no_balance',
+      available_poisha: 0,
+    });
+    expect((await message(broke.body.message_id)).status).toBe('NO_BALANCE');
+
+    // a shop kill switch is a readable 409
+    await controls.setShop(tenant.consumer.id, true, 'abuse', await adminId());
+    const paused = await sender.post(base, {
+      to: '01512345678',
+      body: 'x',
+      idempotency_key: 'abcdefgh8',
+    });
+    expect(paused.status).toBe(409);
+    expect(paused.body.message).toMatch(/paused for your shop/);
+  });
 });

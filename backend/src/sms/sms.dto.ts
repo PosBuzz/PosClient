@@ -123,3 +123,39 @@ export class QuoteDto {
   @IsIn(['T', 'P'])
   type?: 'T' | 'P';
 }
+
+/**
+ * A one-off message from the shop (PLAN section 22.5 "Send SMS", to one customer). The route is always promotional: the system
+ * decides the route from what the message is, never the user (22.4), and a hand-written text is not triggered by the
+ * customer's own activity.
+ */
+export class SendSmsDto {
+  /** A Bangladeshi mobile, any common spelling; or leave out and give `customer_id` */
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  to?: string;
+
+  /** One of the shop's customers; the message goes to the customer's phone */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  customer_id?: number;
+
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(2000)
+  body: string;
+
+  /** One of the sender IDs the shop may use; leave out for the shop's default */
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  sender_id?: string;
+
+  /** Made by the screen once per message, so a double click or retry sends once */
+  @IsString()
+  @Matches(/^[A-Za-z0-9_-]{8,64}$/)
+  idempotency_key: string;
+}

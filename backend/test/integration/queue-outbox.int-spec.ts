@@ -29,6 +29,7 @@ type Modules = {
   WorkerRuntimeService: typeof import('../../src/worker/worker-runtime.service').WorkerRuntimeService;
   OUTBOX_RETENTION_SCHEDULE: typeof import('../../src/worker/worker-runtime.service').OUTBOX_RETENTION_SCHEDULE;
   SMS_FREE_CREDIT_SCHEDULE: typeof import('../../src/worker/worker-runtime.service').SMS_FREE_CREDIT_SCHEDULE;
+  DLR_POLL_SCHEDULE: typeof import('../../src/worker/worker-runtime.service').DLR_POLL_SCHEDULE;
   WORKER_PROCESSORS: typeof import('../../src/worker/processors').WORKER_PROCESSORS;
   heartbeatKey: typeof import('../../src/worker/heartbeat').heartbeatKey;
   jobIdFromKey: typeof import('../../src/queue/queue-registry').jobIdFromKey;
@@ -545,6 +546,20 @@ describe('queues, outbox and worker (real Postgres + Redis)', () => {
       }
     } finally {
       await maintenance.close();
+    }
+
+    // Step 3b: the delivery-report poll runs every minute on its own queue
+    const dlr = queueOf('dlr.poll');
+    try {
+      const schedulers = await dlr.getJobSchedulers();
+      expect(schedulers).toHaveLength(1);
+      expect(schedulers[0]).toMatchObject({
+        key: m.DLR_POLL_SCHEDULE.id,
+        name: 'dlr.poll',
+        every: 60_000,
+      });
+    } finally {
+      await dlr.close();
     }
 
     const health = await ctx.get(m.QueueHealthService).check();
