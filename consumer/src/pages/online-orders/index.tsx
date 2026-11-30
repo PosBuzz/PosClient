@@ -248,10 +248,21 @@ const OnlineOrders = () => {
       dataIndex: "online_order_status",
       key: "status",
       width: 150,
-      render: (status: string) => (
-        <Tag color={statusColors[status] || "default"}>
-          {statusNames[status] || status}
-        </Tag>
+      render: (status: string, record: Sale) => (
+        <>
+          <Tag color={statusColors[status] || "default"}>
+            {statusNames[status] || status}
+          </Tag>
+          {record.hold_expired_at ? (
+            <Tag color="orange" style={{ marginTop: 4 }}>
+              Hold expired
+            </Tag>
+          ) : record.stock_state === "HELD" ? (
+            <Tag color="blue" style={{ marginTop: 4 }}>
+              Stock held
+            </Tag>
+          ) : null}
+        </>
       ),
     },
     {
