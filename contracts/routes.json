@@ -344,10 +344,270 @@
     ]
   },
   {
+    "method": "GET",
+    "path": "/api/v1/admin/messaging/controls/window",
+    "controller": "SmsAdminComplianceController",
+    "handler": "window",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/admin/messaging/controls/window",
+    "controller": "SmsAdminComplianceController",
+    "handler": "setWindow",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/messaging/delivery/run",
+    "controller": "SmsAdminComplianceController",
+    "handler": "runDelivery",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/messaging/fees",
+    "controller": "SmsAdminSendersController",
+    "handler": "fees",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/messaging/fees/:code",
+    "controller": "SmsAdminSendersController",
+    "handler": "setFee",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/messaging/flagged",
+    "controller": "SmsAdminComplianceController",
+    "handler": "flagged",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/messaging/flagged/:id/approve",
+    "controller": "SmsAdminComplianceController",
+    "handler": "approve",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/messaging/flagged/:id/reject",
+    "controller": "SmsAdminComplianceController",
+    "handler": "reject",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
     "method": "POST",
     "path": "/api/v1/admin/messaging/free-credit/run",
     "controller": "SmsAdminController",
     "handler": "runFreeCredit",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/messaging/keywords",
+    "controller": "SmsAdminComplianceController",
+    "handler": "keywords",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/messaging/keywords",
+    "controller": "SmsAdminComplianceController",
+    "handler": "addKeyword",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/admin/messaging/keywords/:id",
+    "controller": "SmsAdminComplianceController",
+    "handler": "setKeyword",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/messaging/ledger/verify",
+    "controller": "SmsAdminComplianceController",
+    "handler": "verifyLedger",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/messaging/masking-requests",
+    "controller": "SmsAdminSendersController",
+    "handler": "maskingRequests",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/messaging/masking-requests/:id",
+    "controller": "SmsAdminSendersController",
+    "handler": "maskingRequest",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/messaging/masking-requests/:id/approve",
+    "controller": "SmsAdminSendersController",
+    "handler": "approve",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/messaging/masking-requests/:id/forward",
+    "controller": "SmsAdminSendersController",
+    "handler": "forward",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/messaging/masking-requests/:id/reject",
+    "controller": "SmsAdminSendersController",
+    "handler": "reject",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/messaging/master-monitor",
+    "controller": "SmsAdminComplianceController",
+    "handler": "latestMonitor",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/messaging/master-monitor/run",
+    "controller": "SmsAdminComplianceController",
+    "handler": "runMonitor",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/messaging/messages",
+    "controller": "SmsAdminComplianceController",
+    "handler": "messages",
     "guards": [
       "AdminAuthGuard",
       "PermissionsGuard"
@@ -387,6 +647,45 @@
     "path": "/api/v1/admin/messaging/provider-balance",
     "controller": "SmsAdminController",
     "handler": "providerBalance",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/messaging/sender-ids",
+    "controller": "SmsAdminSendersController",
+    "handler": "list",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/messaging/sender-ids",
+    "controller": "SmsAdminSendersController",
+    "handler": "create",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/admin/messaging/sender-ids/:id",
+    "controller": "SmsAdminSendersController",
+    "handler": "setActive",
     "guards": [
       "AdminAuthGuard",
       "PermissionsGuard"
@@ -488,9 +787,74 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/admin/messaging/shops/:consumerId/sender-ids",
+    "controller": "SmsAdminSendersController",
+    "handler": "shopSenders",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/messaging/shops/:consumerId/sender-ids",
+    "controller": "SmsAdminSendersController",
+    "handler": "assign",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/admin/messaging/shops/:consumerId/sender-ids/:senderId",
+    "controller": "SmsAdminSendersController",
+    "handler": "unassign",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/admin/messaging/shops/:consumerId/statement",
     "controller": "SmsAdminController",
     "handler": "statement",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/messaging/stats",
+    "controller": "SmsAdminComplianceController",
+    "handler": "stats",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/messaging/stats/rollup",
+    "controller": "SmsAdminComplianceController",
+    "handler": "rollup",
     "guards": [
       "AdminAuthGuard",
       "PermissionsGuard"
@@ -2451,6 +2815,160 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/consumer/messaging/sms/compliance-settings",
+    "controller": "SmsShopController",
+    "handler": "complianceSettings",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.view"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/consumer/messaging/sms/compliance-settings",
+    "controller": "SmsShopController",
+    "handler": "updateComplianceSettings",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.settings"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/messaging/sms/masking-requests",
+    "controller": "SmsShopController",
+    "handler": "maskingRequests",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.view"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/messaging/sms/masking-requests",
+    "controller": "SmsShopController",
+    "handler": "submitMasking",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.settings"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/messaging/sms/masking-requests/:id",
+    "controller": "SmsShopController",
+    "handler": "maskingRequest",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.view"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/messaging/sms/masking-requests/:id/cancel",
+    "controller": "SmsShopController",
+    "handler": "cancelMasking",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.settings"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/messaging/sms/messages",
+    "controller": "SmsShopController",
+    "handler": "messages",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.view"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/messaging/sms/messages/:id",
+    "controller": "SmsShopController",
+    "handler": "message",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.view"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/messaging/sms/opt-outs",
+    "controller": "SmsShopController",
+    "handler": "optOuts",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.view"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/messaging/sms/opt-outs",
+    "controller": "SmsShopController",
+    "handler": "addOptOut",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.settings"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/consumer/messaging/sms/opt-outs/:phone",
+    "controller": "SmsShopController",
+    "handler": "removeOptOut",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.settings"
+    ]
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/consumer/messaging/sms/prices",
     "controller": "SmsController",
     "handler": "prices",
@@ -2468,6 +2986,20 @@
     "path": "/api/v1/consumer/messaging/sms/quote",
     "controller": "SmsController",
     "handler": "quote",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.view"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/messaging/sms/sender-ids",
+    "controller": "SmsShopController",
+    "handler": "senderIds",
     "guards": [
       "ClientAuthGuard",
       "FeatureGuard",
@@ -2503,6 +3035,20 @@
     ],
     "permissions": [
       "messaging.billing"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/messaging/sms/stats",
+    "controller": "SmsShopController",
+    "handler": "stats",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.view"
     ]
   },
   {

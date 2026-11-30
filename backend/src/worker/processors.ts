@@ -8,6 +8,9 @@ import {
   SmsFreeCreditService,
 } from '../sms/sms-free-credit.service';
 import { SMS_PAUSE_RECHECK_MS, SmsService } from '../sms/sms.service';
+import { SmsDeliveryService } from '../sms/sms-delivery.service';
+import { SmsLogService } from '../sms/sms-log.service';
+import { SmsMonitorService } from '../sms/sms-monitor.service';
 import { SmsJobData, SmsSendError } from '../sms/sms.types';
 
 /** The queue → processor table of the worker. Later steps add their real processors here, one queue at a time. */
@@ -19,6 +22,22 @@ export const OUTBOX_RETENTION_JOB = 'outbox.retention';
 
 /** Name of the scheduled job on `system.maintenance` that grants each shop its monthly free SMS credit (PLAN section 22.2) */
 export const SMS_FREE_CREDIT_JOB = 'sms.monthly-free-credit';
+
+/** Scheduled jobs on `system.maintenance` for the SMS log and credit (PLAN 20.3 and 22.2, Step 3b) */
+export const SMS_MASTER_MONITOR_JOB = 'sms.master-monitor';
+export const SMS_VERIFY_LEDGER_JOB = 'sms.verify-ledger';
+export const SMS_DAILY_STATS_JOB = 'sms.daily-stats';
+export const SMS_LOG_RETENTION_JOB = 'sms.log-retention';
+/** The job on `dlr.poll` that settles delivery reports and sweeps stuck messages */
+export const DLR_POLL_JOB = 'dlr.poll';
+
+/** What the SMS housekeeping jobs need; every part works without a provider (the monitor then only counts what shops hold) */
+export interface SmsOperations {
+  delivery: Pick<SmsDeliveryService, 'run'>;
+  monitor: Pick<SmsMonitorService, 'check' | 'verifyLedger'>;
+  log: Pick<SmsLogService, 'rollup' | 'purgeOld'>;
+  retentionMonths: number;
+}
 
 /**
  * Consumes a job and does nothing with it. It exists so the local stack and the tests can watch an outbox event travel
@@ -40,6 +59,8 @@ export function buildProcessors(options: {
   sms?: Pick<SmsService, 'processMessage'>;
   /** Present with the SMS provider: the monthly free-credit job on `system.maintenance` */
   freeCredit?: Pick<SmsFreeCreditService, 'grantForAllShops'>;
+  /** Delivery reports, the hourly master-balance monitor, the nightly ledger check, the daily roll-up and log retention */
+  smsOps?: SmsOperations;
 }): ProcessorMap {
   const processors: ProcessorMap = {
     'system.maintenance': async (job: Job) => {
@@ -49,9 +70,31 @@ export function buildProcessors(options: {
       if (job.name === SMS_FREE_CREDIT_JOB && options.freeCredit) {
         return options.freeCredit.grantForAllShops(dhakaMonth(new Date()));
       }
+      const ops = options.smsOps;
+      if (ops && job.name === SMS_MASTER_MONITOR_JOB) {
+        return (await ops.monitor.check()).newAlerts;
+      }
+      if (ops && job.name === SMS_VERIFY_LEDGER_JOB) {
+        return ops.monitor.verifyLedger();
+      }
+      if (ops && job.name === SMS_DAILY_STATS_JOB) {
+        return { rows: await ops.log.rollup() };
+      }
+      if (ops && job.name === SMS_LOG_RETENTION_JOB) {
+        return { deleted: await ops.log.purgeOld(ops.retentionMonths) };
+      }
       throw new UnrecoverableError(`Unknown maintenance job: ${job.name}`);
     },
   };
+  const ops = options.smsOps;
+  if (ops) {
+    processors['dlr.poll'] = async (job: Job) => {
+      if (job.name !== DLR_POLL_JOB) {
+        throw new UnrecoverableError(`Unknown dlr.poll job: ${job.name}`);
+      }
+      return ops.delivery.run();
+    };
+  }
   const email = options.email;
   if (email) {
     processors['email.transactional'] = async (job: Job) => {
@@ -82,7 +125,7 @@ export function buildProcessors(options: {
 /**
  * Sends one SMS job. The service decides what each outcome means for the shop's credit (see SmsService); this wrapper only
  * maps it to the queue:
- * - a platform kill switch holds the job: it is moved back to "delayed" without using an attempt;
+ * - a platform kill switch, the sending window or the provider rate limit holds the job: it is moved back to "delayed" without using an attempt;
  * - a request that never reached MiMSMS (`transient`) is thrown, so BullMQ retries it with backoff;
  * - everything else (sent, rejected, unknown, blocked) is final for the queue and returns normally. A timeout is never
  *   retried: MiMSMS has no idempotency key, so the message is marked UNKNOWN and checked with the delivery report.
@@ -96,7 +139,10 @@ function smsProcessor(sms: Pick<SmsService, 'processMessage'>): Processor {
         lastAttempt,
       });
       if (outcome.result === 'paused') {
-        await job.moveToDelayed(Date.now() + SMS_PAUSE_RECHECK_MS, token);
+        await job.moveToDelayed(
+          Date.now() + (outcome.delayMs ?? SMS_PAUSE_RECHECK_MS),
+          token,
+        );
         throw new DelayedError();
       }
       return outcome;

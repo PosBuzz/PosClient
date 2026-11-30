@@ -518,7 +518,7 @@ describe('queues, outbox and worker (real Postgres + Redis)', () => {
     const maintenance = queueOf('system.maintenance');
     try {
       const schedulers = await maintenance.getJobSchedulers();
-      expect(schedulers).toHaveLength(2);
+      expect(schedulers).toHaveLength(6);
       expect(
         schedulers.find((s) => s.key === m.OUTBOX_RETENTION_SCHEDULE.id),
       ).toMatchObject({ pattern: '30 3 * * *', tz: 'Asia/Dhaka' });
@@ -530,6 +530,19 @@ describe('queues, outbox and worker (real Postgres + Redis)', () => {
         pattern: '10 0 1 * *',
         tz: 'Asia/Dhaka',
       });
+      // Step 3b: master-balance monitor hourly, daily roll-up hourly, ledger check 02:30, log retention 03:45 (Dhaka)
+      for (const [id, name, pattern] of [
+        ['sms-master-monitor', 'sms.master-monitor', '5 * * * *'],
+        ['sms-daily-stats', 'sms.daily-stats', '20 * * * *'],
+        ['sms-verify-ledger', 'sms.verify-ledger', '30 2 * * *'],
+        ['sms-log-retention', 'sms.log-retention', '45 3 * * *'],
+      ]) {
+        expect(schedulers.find((s) => s.key === id)).toMatchObject({
+          name,
+          pattern,
+          tz: 'Asia/Dhaka',
+        });
+      }
     } finally {
       await maintenance.close();
     }

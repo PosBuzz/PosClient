@@ -6,8 +6,13 @@ import { SMS_PAUSE_RECHECK_MS } from '../sms/sms.service';
 import { SmsSendError } from '../sms/sms.types';
 import { heartbeatKey, heartbeatPattern } from './heartbeat';
 import {
+  DLR_POLL_JOB,
   OUTBOX_RETENTION_JOB,
+  SMS_DAILY_STATS_JOB,
   SMS_FREE_CREDIT_JOB,
+  SMS_LOG_RETENTION_JOB,
+  SMS_MASTER_MONITOR_JOB,
+  SMS_VERIFY_LEDGER_JOB,
   buildProcessors,
   noopProcessor,
 } from './processors';
@@ -219,6 +224,81 @@ describe('worker processors', () => {
           't',
         ),
       ).rejects.toBeInstanceOf(UnrecoverableError);
+    });
+
+    it('[BE-SMS-065] the SMS housekeeping jobs run the monitor, the ledger check, the daily roll-up and the log retention; the delivery-report queue polls and sweeps; an unknown name fails for good', async () => {
+      const smsOps = {
+        delivery: { run: jest.fn().mockResolvedValue({ polled: 1 }) },
+        monitor: {
+          check: jest.fn().mockResolvedValue({ newAlerts: ['x'] }),
+          verifyLedger: jest.fn().mockResolvedValue({ mismatches: [] }),
+        },
+        log: {
+          rollup: jest.fn().mockResolvedValue(4),
+          purgeOld: jest.fn().mockResolvedValue(7),
+        },
+        retentionMonths: 13,
+      };
+      const processors = buildProcessors({ noop: false, retention, smsOps });
+      const run = (
+        name: string,
+        queue: 'system.maintenance' | 'dlr.poll' = 'system.maintenance',
+      ) => processors[queue]?.(job(name, queue), 't');
+      await expect(run(SMS_MASTER_MONITOR_JOB)).resolves.toEqual(['x']);
+      await expect(run(SMS_VERIFY_LEDGER_JOB)).resolves.toEqual({
+        mismatches: [],
+      });
+      await expect(run(SMS_DAILY_STATS_JOB)).resolves.toEqual({ rows: 4 });
+      await expect(run(SMS_LOG_RETENTION_JOB)).resolves.toEqual({ deleted: 7 });
+      expect(smsOps.log.purgeOld).toHaveBeenCalledWith(13);
+      await expect(run(DLR_POLL_JOB, 'dlr.poll')).resolves.toEqual({
+        polled: 1,
+      });
+      await expect(run('mystery', 'dlr.poll')).rejects.toBeInstanceOf(
+        UnrecoverableError,
+      );
+      await expect(run('mystery')).rejects.toBeInstanceOf(UnrecoverableError);
+      const without = buildProcessors({ noop: false, retention });
+      expect(without['dlr.poll']).toBeUndefined();
+      await expect(
+        without['system.maintenance']?.(
+          job(SMS_MASTER_MONITOR_JOB, 'system.maintenance'),
+          't',
+        ),
+      ).rejects.toBeInstanceOf(UnrecoverableError);
+    });
+
+    it('[BE-SMS-066] a held job waits for the delay the service asks for (the sending window or the rate limit), or the default recheck', async () => {
+      const moveToDelayed = jest.fn().mockResolvedValue(undefined);
+      const make = (delayMs?: number) =>
+        buildProcessors({
+          noop: false,
+          retention,
+          sms: {
+            processMessage: jest
+              .fn()
+              .mockResolvedValue({ result: 'paused', delayMs }),
+          },
+        });
+      const sendJob = {
+        id: '1',
+        name: 'send',
+        queueName: 'sms.promotional',
+        data: { message_id: '9' },
+        attemptsMade: 0,
+        opts: { attempts: 3 },
+        moveToDelayed,
+      } as unknown as Job;
+      await expect(
+        make(4500)['sms.promotional']?.(sendJob, 'tok'),
+      ).rejects.toBeInstanceOf(DelayedError);
+      expect(moveToDelayed.mock.calls[0][0]).toBeGreaterThan(Date.now() + 4000);
+      await expect(
+        make(undefined)['sms.promotional']?.(sendJob, 'tok'),
+      ).rejects.toBeInstanceOf(DelayedError);
+      expect(moveToDelayed.mock.calls[1][0]).toBeGreaterThan(
+        Date.now() + SMS_PAUSE_RECHECK_MS - 2000,
+      );
     });
   });
 });

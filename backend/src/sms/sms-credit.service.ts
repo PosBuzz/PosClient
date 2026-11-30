@@ -332,6 +332,79 @@ export class SmsCreditService {
     await this.rearmLowBalance(tx, row);
   }
 
+  /**
+   * Takes a one-off fee (the masking setup fee) from the balance. Returns false when the balance is short (nothing
+   * changes): fees stop at zero like messages do. Call it inside the transaction of the change it pays for.
+   */
+  async chargeFee(
+    tx: Tx,
+    p: {
+      consumerId: number;
+      amountPoisha: number;
+      note: string;
+      idempotencyKey: string;
+      channel?: CreditChannel;
+    },
+  ): Promise<boolean> {
+    const channel = p.channel ?? SMS;
+    await this.ensureRow(tx, p.consumerId, channel);
+    const changed = await tx.creditBalance.updateMany({
+      where: {
+        consumer_id: p.consumerId,
+        channel,
+        balance_poisha: { gte: p.amountPoisha },
+      },
+      data: { balance_poisha: { decrement: p.amountPoisha } },
+    });
+    if (!changed.count) return false;
+    const row = await this.row(tx, p.consumerId, channel);
+    await tx.creditLedger.create({
+      data: {
+        consumer_id: p.consumerId,
+        channel,
+        kind: 'FEE',
+        delta_poisha: -p.amountPoisha,
+        balance_after_poisha: row.balance_poisha,
+        note: p.note,
+        idempotency_key: p.idempotencyKey,
+      },
+    });
+    await this.fireLowBalance(tx, row);
+    return true;
+  }
+
+  /** Gives a fee back in full (a rejected or cancelled request). The unique key makes a second refund fail instead of paying twice. */
+  async refundFee(
+    tx: Tx,
+    p: {
+      consumerId: number;
+      amountPoisha: number;
+      note: string;
+      idempotencyKey: string;
+      channel?: CreditChannel;
+    },
+  ): Promise<void> {
+    const channel = p.channel ?? SMS;
+    await this.lockRow(tx, p.consumerId, channel);
+    await tx.creditBalance.update({
+      where: { consumer_id_channel: { consumer_id: p.consumerId, channel } },
+      data: { balance_poisha: { increment: p.amountPoisha } },
+    });
+    const row = await this.row(tx, p.consumerId, channel);
+    await tx.creditLedger.create({
+      data: {
+        consumer_id: p.consumerId,
+        channel,
+        kind: 'FEE_REFUND',
+        delta_poisha: p.amountPoisha,
+        balance_after_poisha: row.balance_poisha,
+        note: p.note,
+        idempotency_key: p.idempotencyKey,
+      },
+    });
+    await this.rearmLowBalance(tx, row);
+  }
+
   /** The shop's statement, newest first; pass the last id of the previous page as `before` (keyset, never OFFSET) */
   async statement(
     consumerId: number,

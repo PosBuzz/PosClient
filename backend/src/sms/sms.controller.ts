@@ -16,6 +16,7 @@ import { FEATURE_KEYS } from '../common/features/feature-keys';
 import { GroupPermission } from '../common/features/permission-catalog';
 import { RequireFeature } from '../common/features/require-feature.decorator';
 import { HasPermissions } from '../decorators/hasPermissions.decorator';
+import { analyzeContent } from './sms-compliance';
 import { SmsCreditService } from './sms-credit.service';
 import { SmsPricingService } from './sms-pricing.service';
 import { routeFor } from './sms-routes';
@@ -51,12 +52,18 @@ export class SmsController {
   /** Segments and cost of a text before sending it */
   @HasPermissions([GroupPermission.messagingView])
   @Post('quote')
-  quote(@Body() dto: QuoteDto, @Req() req: Request) {
-    return this.pricing.quote(
+  async quote(@Body() dto: QuoteDto, @Req() req: Request) {
+    const type = dto.type ?? 'P';
+    const quote = await this.pricing.quote(
       consumerId(req),
-      routeFor(dto.masked ?? false, dto.type ?? 'P'),
+      routeFor(dto.masked ?? false, type),
       dto.body,
     );
+    // Advice for the editor (PLAN 22.4): promotional text should be Bangla
+    return {
+      ...quote,
+      warnings: type === 'P' ? analyzeContent(dto.body) : [],
+    };
   }
 
   @HasPermissions([GroupPermission.messagingBilling])

@@ -27,9 +27,14 @@ import {
   heartbeatKey,
 } from './heartbeat';
 import {
+  DLR_POLL_JOB,
   OUTBOX_RETENTION_JOB,
   ProcessorMap,
+  SMS_DAILY_STATS_JOB,
   SMS_FREE_CREDIT_JOB,
+  SMS_LOG_RETENTION_JOB,
+  SMS_MASTER_MONITOR_JOB,
+  SMS_VERIFY_LEDGER_JOB,
   WORKER_PROCESSORS,
 } from './processors';
 
@@ -46,6 +51,31 @@ export const SMS_FREE_CREDIT_SCHEDULE = {
   pattern: '10 0 1 * *',
   tz: 'Asia/Dhaka',
 } as const;
+
+/**
+ * SMS housekeeping (PLAN 20.3, 20.5 and 22.1, Step 3b), all Dhaka time: delivery reports every minute; the master-balance
+ * monitor hourly; the daily roll-up hourly (recent days still change while reports arrive); the ledger check at 02:30; log
+ * retention at 03:45.
+ */
+export const DLR_POLL_SCHEDULE = { id: 'dlr-poll', everyMs: 60_000 } as const;
+export const SMS_MAINTENANCE_SCHEDULES = [
+  {
+    id: 'sms-master-monitor',
+    pattern: '5 * * * *',
+    job: SMS_MASTER_MONITOR_JOB,
+  },
+  { id: 'sms-daily-stats', pattern: '20 * * * *', job: SMS_DAILY_STATS_JOB },
+  {
+    id: 'sms-verify-ledger',
+    pattern: '30 2 * * *',
+    job: SMS_VERIFY_LEDGER_JOB,
+  },
+  {
+    id: 'sms-log-retention',
+    pattern: '45 3 * * *',
+    job: SMS_LOG_RETENTION_JOB,
+  },
+] as const;
 
 /**
  * The worker process: one BullMQ Worker per queue that has a processor, the outbox relay, the retention scheduler and a
@@ -111,6 +141,24 @@ export class WorkerRuntimeService
       },
       { name: SMS_FREE_CREDIT_JOB, data: {} },
     );
+    for (const schedule of SMS_MAINTENANCE_SCHEDULES) {
+      await this.queues
+        .getQueue('system.maintenance')
+        .upsertJobScheduler(
+          schedule.id,
+          { pattern: schedule.pattern, tz: 'Asia/Dhaka' },
+          { name: schedule.job, data: {} },
+        );
+    }
+    if (this.processors['dlr.poll']) {
+      await this.queues
+        .getQueue('dlr.poll')
+        .upsertJobScheduler(
+          DLR_POLL_SCHEDULE.id,
+          { every: DLR_POLL_SCHEDULE.everyMs },
+          { name: DLR_POLL_JOB, data: {} },
+        );
+    }
     this.relay.start();
     await this.startHeartbeat();
     this.logger.log(

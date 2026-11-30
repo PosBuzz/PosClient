@@ -9,6 +9,9 @@ import { PrismaModule } from '../prisma/prisma.module';
 import { QueueModule } from '../queue/queue.module';
 import { SmsCoreModule } from '../sms/sms-core.module';
 import { SmsFreeCreditService } from '../sms/sms-free-credit.service';
+import { SmsDeliveryService } from '../sms/sms-delivery.service';
+import { SmsLogService } from '../sms/sms-log.service';
+import { SmsMonitorService } from '../sms/sms-monitor.service';
 import { SmsService } from '../sms/sms.service';
 import { WORKER_PROCESSORS, buildProcessors } from './processors';
 import { WorkerRuntimeService } from './worker-runtime.service';
@@ -35,6 +38,9 @@ import { WorkerRuntimeService } from './worker-runtime.service';
         EmailService,
         SmsService,
         SmsFreeCreditService,
+        SmsDeliveryService,
+        SmsMonitorService,
+        SmsLogService,
       ],
       useFactory: (
         config: ConfigService,
@@ -42,6 +48,9 @@ import { WorkerRuntimeService } from './worker-runtime.service';
         email: EmailService,
         sms: SmsService,
         freeCredit: SmsFreeCreditService,
+        delivery: SmsDeliveryService,
+        monitor: SmsMonitorService,
+        log: SmsLogService,
       ) =>
         buildProcessors({
           noop: config.workerNoopProcessors,
@@ -49,6 +58,12 @@ import { WorkerRuntimeService } from './worker-runtime.service';
           email: email.isConfigured() ? email : undefined,
           sms: sms.isConfigured() ? sms : undefined,
           freeCredit: sms.isConfigured() ? freeCredit : undefined,
+          smsOps: {
+            delivery,
+            monitor,
+            log,
+            retentionMonths: config.smsLogRetentionMonths,
+          },
         }),
     },
     WorkerRuntimeService,

@@ -1,4 +1,5 @@
 import { ConsumerPermission } from '../../auth/enums/consumerPermissions.enum';
+import { GroupPermission } from '../../common/features/permission-catalog';
 
 /**
  * What a shop may upload to Cloudinary. A purpose fixes the folder segment, the formats, the size limit and the
@@ -28,6 +29,11 @@ export const UPLOAD_PURPOSES = {
       ConsumerPermission.add_product,
       ConsumerPermission.edit_product,
     ],
+  },
+  /** Scans or photos of the documents MiMSMS needs for a masked sender ID (PLAN 22.3): trade licence, NID or passport, BIN/TIN, signed form */
+  masking_document: {
+    folder: 'masking-documents',
+    permissions: [GroupPermission.messagingSettings],
   },
 } as const;
 

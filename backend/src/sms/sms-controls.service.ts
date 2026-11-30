@@ -1,5 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { SendingWindow } from './sms-compliance';
 import { SmsTransactionType } from './sms.types';
 
 export type SmsBlock =
@@ -72,6 +73,61 @@ export class SmsControlsService {
           reason: platform.reason ?? 'SMS sending is paused.',
         }
       : { blocked: false };
+  }
+
+  /** The platform promotional sending window (PLAN 27.4 Q12a): off by default */
+  async window(): Promise<SendingWindow> {
+    const row = await this.prisma.smsPlatformControl.findUnique({
+      where: { id: 1 },
+    });
+    return {
+      enabled: row?.window_enabled ?? false,
+      startMinute: row?.window_start_minute ?? 540,
+      endMinute: row?.window_end_minute ?? 1200,
+    };
+  }
+
+  async setWindow(
+    change: { enabled?: boolean; startMinute?: number; endMinute?: number },
+    adminId: number,
+  ): Promise<SendingWindow> {
+    const current = await this.window();
+    const next = { ...current };
+    if (change.enabled !== undefined) next.enabled = change.enabled;
+    if (change.startMinute !== undefined) next.startMinute = change.startMinute;
+    if (change.endMinute !== undefined) next.endMinute = change.endMinute;
+    const valid = (minute: number, max: number) =>
+      Number.isInteger(minute) && minute >= 0 && minute <= max;
+    if (
+      !valid(next.startMinute, 1439) ||
+      !valid(next.endMinute, 1440) ||
+      next.startMinute >= next.endMinute
+    ) {
+      throw new BadRequestException(
+        'The sending window must start before it ends, within one day (minutes after midnight, Dhaka time).',
+      );
+    }
+    const data = {
+      window_enabled: next.enabled,
+      window_start_minute: next.startMinute,
+      window_end_minute: next.endMinute,
+      updated_by_admin_id: adminId,
+    };
+    await this.prisma.$transaction(async (tx) => {
+      await tx.smsPlatformControl.upsert({
+        where: { id: 1 },
+        update: data,
+        create: { id: 1, ...data },
+      });
+      await tx.smsAdminAudit.create({
+        data: {
+          actor_admin_id: adminId,
+          action: 'control.window',
+          details: { ...next },
+        },
+      });
+    });
+    return next;
   }
 
   async setPlatform(

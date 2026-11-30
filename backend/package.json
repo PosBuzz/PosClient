@@ -149,6 +149,9 @@
       "src/sms/sms-routes.ts",
       "src/sms/providers/mimsms-sms.provider.ts",
       "src/sms/providers/in-memory-sms.provider.ts",
+      "src/sms/sms-compliance.ts",
+      "src/sms/sms-delivery.constants.ts",
+      "src/sms/sms-rate-limiter.ts",
       "prisma-client-exception/**/*.ts",
       "!prisma-client-exception/**/*.spec.ts"
     ],
@@ -237,6 +240,18 @@
         "lines": 100
       },
       "./src/sms/providers/in-memory-sms.provider.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/sms/sms-compliance.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/sms/sms-delivery.constants.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/sms/sms-rate-limiter.ts": {
         "branches": 100,
         "lines": 100
       }

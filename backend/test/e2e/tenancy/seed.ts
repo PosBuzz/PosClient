@@ -252,6 +252,26 @@ export async function seedTenant(db: PrismaClient, boot: Boot, marker: string) {
     },
   });
 
+  const smsMessage = await db.smsMessage.create({
+    data: {
+      consumer_id: cid,
+      idempotency_key: `seed:${marker}`,
+      route: 'NONMASKED_TRANSACTIONAL',
+      transaction_type: 'T',
+      sender_id: 'PosBuzz',
+      to_number: '8801712345678',
+      body: `SMS ${marker}`,
+      encoding: 'GSM-7',
+      segments_estimated: 1,
+      unit_price_poisha: 46,
+    },
+  });
+  const maskingRequest = await db.smsMaskingRequest.create({
+    data: { consumer_id: cid, brand_name: `Brand${marker}`.slice(0, 11) },
+  });
+  await db.smsOptOut.create({
+    data: { consumer_id: cid, phone: '8801712345678', source: 'MANUAL' },
+  });
   return {
     tenant,
     marker,
@@ -278,6 +298,8 @@ export async function seedTenant(db: PrismaClient, boot: Boot, marker: string) {
       adjustment: adjustment.id,
       cost: cost.id,
       ticket: ticket.id,
+      smsMessage: String(smsMessage.id),
+      maskingRequest: maskingRequest.id,
       user: user.id,
       role: role.id,
       receiptSetting: receiptSetting.id,

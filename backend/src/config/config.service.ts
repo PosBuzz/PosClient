@@ -263,6 +263,19 @@ export class ConfigService {
     return this.configService.get<string>('SMS_DEFAULT_SENDER_ID') || 'PosBuzz';
   }
 
+  /** Provider calls per second across all workers; 0 means no limit */
+  get smsProviderRatePerSecond(): number {
+    return Number(
+      this.configService.get<number>('SMS_PROVIDER_RATE_PER_SECOND') ?? 30,
+    );
+  }
+
+  get smsLogRetentionMonths(): number {
+    return Number(
+      this.configService.get<number>('SMS_LOG_RETENTION_MONTHS') ?? 13,
+    );
+  }
+
   get smtpHost(): string {
     return this.configService.get<string>('SMTP_HOST') || 'localhost';
   }

@@ -278,6 +278,11 @@ model Consumer {
   sms_price_overrides      SmsPriceOverride[]
   sms_shop_control         SmsShopControl?
   sms_admin_audit          SmsAdminAudit[]
+  sms_sender_assignments   SmsSenderAssignment[]
+  sms_masking_requests     SmsMaskingRequest[]
+  sms_opt_outs             SmsOptOut[]
+  sms_shop_settings        SmsShopSettings?
+  message_daily_stats      MessageDailyStat[]
   deleted_by               SuperAdmin?               @relation("ConsumerDeletedBy", fields: [deleted_by_id], references: [id], onDelete: SetNull)
   users                    User[]
   roles                    Role[]
@@ -2339,6 +2344,10 @@ enum CreditEntryKind {
   RESERVE
   CONFIRM
   RELEASE
+  /// A one-off charge such as the masking-request setup fee
+  FEE
+  /// Gives a FEE back (a rejected or cancelled masking request)
+  FEE_REFUND
 }
 
 enum SmsMessageStatus {
@@ -2350,6 +2359,42 @@ enum SmsMessageStatus {
   FAILED
   NO_BALANCE
   BLOCKED
+  /// Promotional text to a number that opted out: not sent, not charged (Step 3b)
+  OPTED_OUT
+  /// Promotional text over the shop's per-customer weekly cap: not sent, not charged
+  CAPPED
+  /// Held for super-admin review because of its content: no credit is reserved until it is approved
+  FLAGGED
+}
+
+/// What the delivery-report call (`/DlrApi`) last said about an accepted message. An undelivered message is still charged:
+/// MiMSMS charges us on acceptance (PLAN section 22.2, D-084).
+enum SmsDeliveryStatus {
+  DELIVERED
+  UNDELIVERED
+  /// No answer within the polling window (48 hours)
+  UNKNOWN
+}
+
+enum MaskingRequestStatus {
+  SUBMITTED
+  FORWARDED
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum MaskingDocumentKind {
+  TRADE_LICENCE
+  NID_PASSPORT
+  BIN_TIN
+  SIGNED_FORM
+}
+
+enum SmsOptOutSource {
+  STOP
+  MANUAL
+  UNSUBSCRIBE_LINK
 }
 
 /// One row per shop and channel. `balance_poisha` is what can still be spent; `reserved_poisha` is held for messages not
@@ -2436,6 +2481,11 @@ model SmsPlatformControl {
   promotional_paused   Boolean  @default(false)
   /// Pauses transactional sending too (the whole SMS channel)
   transactional_paused Boolean  @default(false)
+  /// The platform-level promotional sending window (PLAN 27.4 Q12a): off by default. When on, promotional messages wait
+  /// until `window_start_minute` to `window_end_minute` (minutes after midnight, Dhaka time).
+  window_enabled       Boolean  @default(false)
+  window_start_minute  Int      @default(540)
+  window_end_minute    Int      @default(1200)
   reason               String?
   updated_by_admin_id  Int?
   updated_at           DateTime @updatedAt
@@ -2498,14 +2548,203 @@ model SmsMessage {
   lang_type          String?
   error              String?
   attempts           Int              @default(0)
+  /// What the message is for (`invoice`, `otp`, `order_update`, `campaign`...); free text for the log filter
+  purpose            String?
   created_at         DateTime         @default(now())
   sent_at            DateTime?
   updated_at         DateTime         @updatedAt
 
+  /// Delivery report (Step 3b): `delivery_status` is final once set; `dlr_next_at` is when the poll looks again (null: not
+  /// polled or finished), `dlr_attempts` drives the backoff
+  delivery_status SmsDeliveryStatus?
+  delivery_detail String?
+  delivered_at    DateTime?
+  dlr_attempts    Int                @default(0)
+  dlr_next_at     DateTime?
+
+  /// Content review (Step 3b): set when a banned keyword held the message, and by the reviewer
+  flag_category        String?
+  flag_reason          String?
+  reviewed_by_admin_id Int?
+  reviewed_at          DateTime?
+
   consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
 
   @@index([consumer_id, created_at])
+  @@index([consumer_id, status, created_at])
+  @@index([consumer_id, to_number, created_at])
   @@index([status, updated_at])
+  @@index([status, dlr_next_at])
   @@index([tracking_id])
   @@map("sms_messages")
+}
+
+// ============================================
+// SMS compliance, sender IDs and the message log (docs/online-store/PLAN.md sections 22.3, 22.4 and 23.5, Step 3b)
+// ============================================
+
+/// A sender ID that exists on our MiMSMS account. Masked IDs are brand names (up to 11 characters) that belong to one shop;
+/// a non-masked ID is a number. A `shared` ID (non-masked only) may be used by every shop without being assigned.
+model SmsSenderId {
+  id                  Int      @id @default(autoincrement())
+  sender              String   @unique
+  masked              Boolean
+  shared              Boolean  @default(false)
+  active              Boolean  @default(true)
+  note                String?
+  created_by_admin_id Int?
+  created_at          DateTime @default(now())
+  updated_at          DateTime @updatedAt
+
+  assignments     SmsSenderAssignment[]
+  maskingRequests SmsMaskingRequest[]
+
+  @@map("sms_sender_ids")
+}
+
+/// A sender ID given to one shop, with the shop's defaults. `masked` repeats the sender's flag so the database can allow a
+/// masked ID on one shop only (partial unique index in the migration).
+model SmsSenderAssignment {
+  id                    Int      @id @default(autoincrement())
+  sender_ref_id         Int
+  consumer_id           Int
+  masked                Boolean
+  default_transactional Boolean  @default(false)
+  default_promotional   Boolean  @default(false)
+  assigned_by_admin_id  Int?
+  created_at            DateTime @default(now())
+
+  sender   SmsSenderId @relation(fields: [sender_ref_id], references: [id], onDelete: Cascade)
+  consumer Consumer    @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@unique([consumer_id, sender_ref_id])
+  @@index([consumer_id])
+  @@map("sms_sender_assignments")
+}
+
+/// A shop's request for a masked (brand) sender ID. All four documents are required to submit; super-admin forwards them to
+/// MiMSMS and records the outcome. The setup fee (a price-table entry, default 0) is charged through the ledger on submit
+/// and given back if the request is rejected or cancelled.
+model SmsMaskingRequest {
+  id                   Int                  @id @default(autoincrement())
+  consumer_id          Int
+  brand_name           String
+  status               MaskingRequestStatus @default(SUBMITTED)
+  fee_poisha           Int                  @default(0)
+  note                 String?
+  admin_note           String?
+  reject_reason        String?
+  requested_by_user_id Int?
+  forwarded_at         DateTime?
+  decided_at           DateTime?
+  decided_by_admin_id  Int?
+  sender_ref_id        Int?
+  created_at           DateTime             @default(now())
+  updated_at           DateTime             @updatedAt
+
+  consumer  Consumer             @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  sender    SmsSenderId?         @relation(fields: [sender_ref_id], references: [id], onDelete: SetNull)
+  documents SmsMaskingDocument[]
+
+  @@index([consumer_id, id])
+  @@index([status, id])
+  @@map("sms_masking_requests")
+}
+
+model SmsMaskingDocument {
+  id         Int                 @id @default(autoincrement())
+  request_id Int
+  kind       MaskingDocumentKind
+  url        String
+  public_id  String?
+  created_at DateTime            @default(now())
+
+  request SmsMaskingRequest @relation(fields: [request_id], references: [id], onDelete: Cascade)
+
+  @@unique([request_id, kind])
+  @@map("sms_masking_documents")
+}
+
+/// One-off prices that are not per segment (PLAN 27.4 Q8): `MASKING_SETUP`. A missing row means 0.
+model SmsServiceFee {
+  code                String   @id
+  amount_poisha       Int      @default(0)
+  updated_by_admin_id Int?
+  updated_at          DateTime @updatedAt
+
+  @@map("sms_service_fees")
+}
+
+/// Numbers that must get no promotional SMS from this shop. Honoured for promotional messages, not for transactional ones.
+model SmsOptOut {
+  id          Int             @id @default(autoincrement())
+  consumer_id Int
+  phone       String
+  source      SmsOptOutSource
+  created_at  DateTime        @default(now())
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@unique([consumer_id, phone])
+  @@map("sms_opt_outs")
+}
+
+/// A shop's own SMS rules. `promo_cap_per_week` null means the platform default (2).
+model SmsShopSettings {
+  consumer_id        Int      @id
+  promo_cap_per_week Int?
+  /// Whether promotional SMS carries an opt-out line (PLAN 27.4 Q12d). The link itself arrives with campaigns (Step 7).
+  opt_out_footer     Boolean  @default(false)
+  updated_at         DateTime @updatedAt
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@map("sms_shop_settings")
+}
+
+/// The banned-content list (PLAN 22.4): a promotional message that contains one is held for super-admin review
+model SmsBannedKeyword {
+  id         Int      @id @default(autoincrement())
+  keyword    String   @unique
+  category   String
+  active     Boolean  @default(true)
+  created_at DateTime @default(now())
+
+  @@map("sms_banned_keywords")
+}
+
+/// Daily roll-up of the message log per shop and route (day = Dhaka calendar day): reports read this, not the raw log
+model MessageDailyStat {
+  id             Int      @id @default(autoincrement())
+  consumer_id    Int
+  day            DateTime @db.Date
+  route          SmsRoute
+  messages       Int      @default(0)
+  segments       Int      @default(0)
+  charged_poisha Int      @default(0)
+  sent           Int      @default(0)
+  delivered      Int      @default(0)
+  undelivered    Int      @default(0)
+  failed         Int      @default(0)
+  no_balance     Int      @default(0)
+  held_by_rules  Int      @default(0)
+  updated_at     DateTime @updatedAt
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@unique([consumer_id, day, route])
+  @@map("message_daily_stats")
+}
+
+/// What the hourly monitor saw at MiMSMS and what we owe shops. `alerts` lists what is wrong (empty: healthy).
+model SmsMasterSnapshot {
+  id                    Int       @id @default(autoincrement())
+  checked_at            DateTime  @default(now())
+  master_balance_poisha Int?
+  master_expires_at     DateTime?
+  shops_total_poisha    Int
+  alerts                String[]
+
+  @@index([checked_at])
+  @@map("sms_master_snapshots")
 }

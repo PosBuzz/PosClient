@@ -116,8 +116,18 @@ export const configValidationSchema = Joi.object({
     otherwise: Joi.optional().allow(''),
   }),
   MIMSMS_TIMEOUT_MS: Joi.number().integer().min(1000).default(15000),
-  // The sender ID used until Step 3b assigns sender IDs to shops
+  // Used only with SMS_PROVIDER=mock when no sender ID has been created yet (development); with a real provider a shop sends
+  // only from the sender IDs super-admin created and assigned (PLAN 22.3)
   SMS_DEFAULT_SENDER_ID: Joi.string().default('PosBuzz'),
+  // Calls per second to the SMS provider across every worker (MiMSMS's real limit is undocumented: set it from what they
+  // tell us). 0 turns the limiter off.
+  SMS_PROVIDER_RATE_PER_SECOND: Joi.number()
+    .integer()
+    .min(0)
+    .max(1000)
+    .default(30),
+  // How long message rows (and their text) are kept before the nightly job deletes them (PLAN 20.3 suggests 13)
+  SMS_LOG_RETENTION_MONTHS: Joi.number().integer().min(1).max(120).default(13),
 
   // PostgreSQL binaries paths (optional)
   PG_DUMP_PATH: Joi.string(),

@@ -43,6 +43,11 @@ export class InMemorySmsProvider implements SmsProvider {
     detail: 'Delivered',
   };
   readonly deliveries = new Map<string, SmsDeliveryReport>();
+  /** The first N delivery-report calls for each tracking id answer PENDING (MiMSMS has no report for about 5 minutes) */
+  pendingPolls = 0;
+  /** Every delivery-report call, to assert on what the poll asked */
+  readonly deliveryCalls: { to: string; trackingId: string }[] = [];
+  private readonly polls = new Map<string, number>();
   /**
    * Make the next call fail this way, once (or always with `failAlways`). `unknownAfterSend` records the message and
    * then fails with `unknown`, the way a real timeout can after MiMSMS accepted the call.
@@ -96,9 +101,15 @@ export class InMemorySmsProvider implements SmsProvider {
     });
   }
 
-  deliveryReport(_to: string, trackingId: string): Promise<SmsDeliveryReport> {
+  deliveryReport(to: string, trackingId: string): Promise<SmsDeliveryReport> {
+    this.deliveryCalls.push({ to, trackingId });
     const failure = this.takeFailure();
     if (failure) return Promise.reject(failure);
+    const polls = (this.polls.get(trackingId) ?? 0) + 1;
+    this.polls.set(trackingId, polls);
+    if (polls <= this.pendingPolls) {
+      return Promise.resolve({ state: 'PENDING', detail: 'Pending' });
+    }
     return Promise.resolve(
       this.deliveries.get(trackingId) ?? this.defaultDelivery,
     );
@@ -112,6 +123,10 @@ export class InMemorySmsProvider implements SmsProvider {
   reset(): void {
     this.sent.length = 0;
     this.deliveries.clear();
+    this.deliveryCalls.length = 0;
+    this.defaultDelivery = { state: 'DELIVERED', detail: 'Delivered' };
+    this.polls.clear();
+    this.pendingPolls = 0;
     this.failNext = undefined;
     this.failAlways = false;
     this.unknownAfterSend = false;

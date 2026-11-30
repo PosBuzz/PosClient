@@ -4,6 +4,12 @@
  * class that implements `SmsProvider`.
  */
 
+/** Who a message is from: a sender ID on our MiMSMS account. `masked` is a fact about the ID, never something a caller chooses. */
+export interface SmsSender {
+  id: string;
+  masked: boolean;
+}
+
 /** `T` is the transactional route (OTP, invoice, order updates), `P` the promotional route (campaigns, DND respected) */
 export type SmsTransactionType = 'T' | 'P';
 

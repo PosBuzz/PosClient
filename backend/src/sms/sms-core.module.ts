@@ -5,7 +5,14 @@ import { PrismaModule } from '../prisma/prisma.module';
 import { QueueModule } from '../queue/queue.module';
 import { InMemorySmsProvider } from './providers/in-memory-sms.provider';
 import { MimsmsSmsProvider } from './providers/mimsms-sms.provider';
+import { SmsComplianceService } from './sms-compliance.service';
 import { SmsControlsService } from './sms-controls.service';
+import { SmsDeliveryService } from './sms-delivery.service';
+import { SmsLogService } from './sms-log.service';
+import { SmsMaskingService } from './sms-masking.service';
+import { SmsMonitorService } from './sms-monitor.service';
+import { SmsRateLimiter } from './sms-rate-limiter';
+import { SmsSenderService } from './sms-sender.service';
 import { SmsCreditService } from './sms-credit.service';
 import { SmsFreeCreditService } from './sms-free-credit.service';
 import { SmsPricingService } from './sms-pricing.service';
@@ -42,6 +49,13 @@ export function createSmsProvider(config: ConfigService): SmsProvider | null {
     SmsCreditService,
     SmsControlsService,
     SmsFreeCreditService,
+    SmsSenderService,
+    SmsComplianceService,
+    SmsMaskingService,
+    SmsDeliveryService,
+    SmsLogService,
+    SmsMonitorService,
+    SmsRateLimiter,
     SmsService,
   ],
   exports: [
@@ -50,6 +64,13 @@ export function createSmsProvider(config: ConfigService): SmsProvider | null {
     SmsPricingService,
     SmsControlsService,
     SmsFreeCreditService,
+    SmsSenderService,
+    SmsComplianceService,
+    SmsMaskingService,
+    SmsDeliveryService,
+    SmsLogService,
+    SmsMonitorService,
+    SmsRateLimiter,
   ],
 })
 export class SmsCoreModule {}

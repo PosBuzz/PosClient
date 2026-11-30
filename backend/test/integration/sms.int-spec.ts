@@ -4,7 +4,10 @@ import { QueueService } from '../../src/queue/queue.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { ConsumerPurgeService } from '../../src/admin/consumer/services/consumer-purge.service';
 import { InMemorySmsProvider } from '../../src/sms/providers/in-memory-sms.provider';
+import { SmsComplianceService } from '../../src/sms/sms-compliance.service';
 import { SmsControlsService } from '../../src/sms/sms-controls.service';
+import { SmsRateLimiter } from '../../src/sms/sms-rate-limiter';
+import { SmsSenderService } from '../../src/sms/sms-sender.service';
 import { SmsCreditService } from '../../src/sms/sms-credit.service';
 import {
   SmsFreeCreditService,
@@ -38,6 +41,9 @@ describe('SMS: credit ledger and send pipeline (real Postgres)', () => {
   let pricing: SmsPricingService;
   let controls: SmsControlsService;
   let freeCredit: SmsFreeCreditService;
+  let senders: SmsSenderService;
+  let compliance: SmsComplianceService;
+  let limiter: SmsRateLimiter;
   let queue: QueueService;
   let tenant: Awaited<ReturnType<typeof createTenant>>;
   let counter = 0;
@@ -52,6 +58,9 @@ describe('SMS: credit ledger and send pipeline (real Postgres)', () => {
     pricing = get(SmsPricingService);
     controls = get(SmsControlsService);
     freeCredit = get(SmsFreeCreditService);
+    senders = get(SmsSenderService);
+    compliance = get(SmsComplianceService);
+    limiter = get(SmsRateLimiter);
     queue = get(QueueService);
   });
   afterAll(async () => {
@@ -626,10 +635,18 @@ describe('SMS: credit ledger and send pipeline (real Postgres)', () => {
   it('[BE-SMS-128] {SmsService.processMessage} (happy-path) a queued message is sent by the worker call, and promotional messages use the promotional queue and price', async () => {
     await topUp(1000);
     const enqueue = queueOn();
-    const outcome = await send({
-      type: 'P',
-      sender: { id: 'RUPKOTHA', masked: true },
-    });
+    const admin = await createAdmin(db);
+    const rupkotha = await senders.create(
+      { sender: 'RUPKOTHA', masked: true },
+      admin.id,
+    );
+    await senders.assign(
+      tenant.consumer.id,
+      rupkotha.id,
+      { promotional: true },
+      admin.id,
+    );
+    const outcome = await send({ type: 'P' });
     expect(enqueue.mock.calls[0][0]).toBe('sms.promotional');
     const id = idOf(outcome);
     expect(await message(id)).toMatchObject({
@@ -709,6 +726,9 @@ describe('SMS: credit ledger and send pipeline (real Postgres)', () => {
       pricing,
       credit,
       controls,
+      senders,
+      compliance,
+      limiter,
     );
     expect(none.isConfigured()).toBe(false);
     expect(await none.providerBalance()).toBeNull();

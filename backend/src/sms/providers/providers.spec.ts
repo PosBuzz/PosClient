@@ -409,4 +409,18 @@ describe('InMemorySmsProvider (the MiMSMS mock)', () => {
     mock.deliveries.set('x', { state: 'UNDELIVERED', detail: 'off' });
     expect((await mock.deliveryReport(to, 'x')).state).toBe('UNDELIVERED');
   });
+
+  it('[BE-SMS-053] the first polls of each tracking id can answer PENDING, every call is recorded, and reset restores the defaults', async () => {
+    const mock = new InMemorySmsProvider();
+    mock.pendingPolls = 1;
+    expect((await mock.deliveryReport(to, 'a')).state).toBe('PENDING');
+    expect((await mock.deliveryReport(to, 'a')).state).toBe('DELIVERED');
+    expect((await mock.deliveryReport(to, 'b')).state).toBe('PENDING');
+    expect(mock.deliveryCalls).toHaveLength(3);
+    mock.defaultDelivery = { state: 'UNKNOWN', detail: null };
+    mock.reset();
+    expect(mock.deliveryCalls).toHaveLength(0);
+    expect(mock.pendingPolls).toBe(0);
+    expect((await mock.deliveryReport(to, 'a')).state).toBe('DELIVERED');
+  });
 });

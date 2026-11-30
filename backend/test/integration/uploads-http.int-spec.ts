@@ -128,7 +128,7 @@ describe('signed Cloudinary uploads over HTTP', () => {
     });
     expect(unknown.status).toBe(400);
     expect(unknown.body.message).toBe(
-      'Purpose must be one of: shop_logo, brand_logo, product_image.',
+      'Purpose must be one of: shop_logo, brand_logo, product_image, masking_document.',
     );
     const missing = await profileOnly.post('/consumer/uploads/signature', {});
     expect(missing.status).toBe(400);

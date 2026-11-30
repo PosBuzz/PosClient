@@ -4,6 +4,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '../../config/config.service';
 import { ConsumerPermission } from '../../auth/enums/consumerPermissions.enum';
+import { GroupPermission } from '../../common/features/permission-catalog';
 import { signCloudinaryParams } from './cloudinary-signature.util';
 import { UploadsService } from './uploads.service';
 import {
@@ -88,6 +89,7 @@ describe('UploadsService', () => {
           user(9, [
             ConsumerPermission.companyProfile,
             ConsumerPermission.add_product,
+            GroupPermission.messagingSettings,
           ]),
           purpose,
           NOW,
@@ -95,7 +97,7 @@ describe('UploadsService', () => {
     );
     expect(new Set(folders).size).toBe(folders.length);
     for (const folder of folders) {
-      expect(folder).toMatch(/^consumers\/9\/[a-z]+$/);
+      expect(folder).toMatch(/^consumers\/9\/[a-z-]+$/);
     }
   });
 
@@ -140,6 +142,22 @@ describe('UploadsService', () => {
     ).toBeNull();
     expect(forbid([ConsumerPermission.add_product], 'brand_logo')).toBeNull();
     expect(forbid([ConsumerPermission.companyProfile], 'shop_logo')).toBeNull();
+  });
+
+  it('[BE-SMS-200] {UploadsService.signUpload} masking documents are signed into the shop’s own masking-documents folder, for messaging settings only', () => {
+    const signed = service.signUpload(
+      user(4, [GroupPermission.messagingSettings]),
+      'masking_document',
+      NOW,
+    );
+    expect(signed.folder).toBe('consumers/4/masking-documents');
+    expect(() =>
+      service.signUpload(
+        user(4, [ConsumerPermission.add_product]),
+        'masking_document',
+        NOW,
+      ),
+    ).toThrow(ForbiddenException);
   });
 
   it('[BE-UPL-014] {UploadsService.signUpload} a login without a usable shop id is refused', () => {

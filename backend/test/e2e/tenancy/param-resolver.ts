@@ -22,6 +22,15 @@ const RULES: Array<[RegExp, Record<string, Resolve>]> = [
   [/^consumer\/promotions\/:id/, { id: (s) => s.ids.promotion }],
   [/^consumer\/operational-costs\/:id/, { id: (s) => s.ids.cost }],
   [/^consumer\/support\/tickets\/:id/, { id: (s) => s.ids.ticket }],
+  [
+    /^consumer\/messaging\/sms\/masking-requests\/:id/,
+    { id: (s) => s.ids.maskingRequest },
+  ],
+  [/^consumer\/messaging\/sms\/messages\/:id/, { id: (s) => s.ids.smsMessage }],
+  [
+    /^consumer\/messaging\/sms\/opt-outs\/:phone/,
+    { phone: () => '8801712345678' },
+  ],
   [/^consumer\/users\/roles\/:id/, { id: (s) => s.ids.role }],
   [/^consumer\/users\/:id/, { id: (s) => s.ids.user }],
   [/^consumer\/returns\/:id/, { id: (s) => s.ids.return }],

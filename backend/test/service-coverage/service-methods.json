@@ -499,7 +499,7 @@
     "service": "ConsumerPurgeService",
     "method": "purge",
     "file": "src/admin/consumer/services/consumer-purge.service.ts",
-    "line": 159,
+    "line": 160,
     "throws": 3,
     "consumerId": false
   },
@@ -2552,10 +2552,98 @@
     "consumerId": true
   },
   {
+    "service": "SmsComplianceService",
+    "method": "addKeyword",
+    "file": "src/sms/sms-compliance.service.ts",
+    "line": 178,
+    "throws": 2,
+    "consumerId": false
+  },
+  {
+    "service": "SmsComplianceService",
+    "method": "findBanned",
+    "file": "src/sms/sms-compliance.service.ts",
+    "line": 166,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "SmsComplianceService",
+    "method": "isOptedOut",
+    "file": "src/sms/sms-compliance.service.ts",
+    "line": 78,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "SmsComplianceService",
+    "method": "listKeywords",
+    "file": "src/sms/sms-compliance.service.ts",
+    "line": 174,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "SmsComplianceService",
+    "method": "listOptOuts",
+    "file": "src/sms/sms-compliance.service.ts",
+    "line": 116,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "SmsComplianceService",
+    "method": "optOut",
+    "file": "src/sms/sms-compliance.service.ts",
+    "line": 87,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "SmsComplianceService",
+    "method": "promoCount",
+    "file": "src/sms/sms-compliance.service.ts",
+    "line": 147,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "SmsComplianceService",
+    "method": "removeOptOut",
+    "file": "src/sms/sms-compliance.service.ts",
+    "line": 103,
+    "throws": 2,
+    "consumerId": true
+  },
+  {
+    "service": "SmsComplianceService",
+    "method": "setKeywordActive",
+    "file": "src/sms/sms-compliance.service.ts",
+    "line": 206,
+    "throws": 1,
+    "consumerId": false
+  },
+  {
+    "service": "SmsComplianceService",
+    "method": "settings",
+    "file": "src/sms/sms-compliance.service.ts",
+    "line": 38,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "SmsComplianceService",
+    "method": "updateSettings",
+    "file": "src/sms/sms-compliance.service.ts",
+    "line": 50,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
     "service": "SmsControlsService",
     "method": "check",
     "file": "src/sms/sms-controls.service.ts",
-    "line": 45,
+    "line": 46,
     "throws": 0,
     "consumerId": true
   },
@@ -2563,7 +2651,7 @@
     "service": "SmsControlsService",
     "method": "platform",
     "file": "src/sms/sms-controls.service.ts",
-    "line": 24,
+    "line": 25,
     "throws": 0,
     "consumerId": false
   },
@@ -2571,7 +2659,7 @@
     "service": "SmsControlsService",
     "method": "platformBlock",
     "file": "src/sms/sms-controls.service.ts",
-    "line": 63,
+    "line": 64,
     "throws": 0,
     "consumerId": false
   },
@@ -2579,7 +2667,7 @@
     "service": "SmsControlsService",
     "method": "setPlatform",
     "file": "src/sms/sms-controls.service.ts",
-    "line": 77,
+    "line": 133,
     "throws": 0,
     "consumerId": false
   },
@@ -2587,17 +2675,33 @@
     "service": "SmsControlsService",
     "method": "setShop",
     "file": "src/sms/sms-controls.service.ts",
-    "line": 112,
+    "line": 168,
     "throws": 0,
     "consumerId": true
   },
   {
     "service": "SmsControlsService",
+    "method": "setWindow",
+    "file": "src/sms/sms-controls.service.ts",
+    "line": 90,
+    "throws": 1,
+    "consumerId": false
+  },
+  {
+    "service": "SmsControlsService",
     "method": "shop",
     "file": "src/sms/sms-controls.service.ts",
-    "line": 35,
+    "line": 36,
     "throws": 0,
     "consumerId": true
+  },
+  {
+    "service": "SmsControlsService",
+    "method": "window",
+    "file": "src/sms/sms-controls.service.ts",
+    "line": 79,
+    "throws": 0,
+    "consumerId": false
   },
   {
     "service": "SmsCreditService",
@@ -2606,6 +2710,14 @@
     "line": 61,
     "throws": 0,
     "consumerId": true
+  },
+  {
+    "service": "SmsCreditService",
+    "method": "chargeFee",
+    "file": "src/sms/sms-credit.service.ts",
+    "line": 339,
+    "throws": 0,
+    "consumerId": false
   },
   {
     "service": "SmsCreditService",
@@ -2621,6 +2733,14 @@
     "file": "src/sms/sms-credit.service.ts",
     "line": 111,
     "throws": 6,
+    "consumerId": false
+  },
+  {
+    "service": "SmsCreditService",
+    "method": "refundFee",
+    "file": "src/sms/sms-credit.service.ts",
+    "line": 377,
+    "throws": 0,
     "consumerId": false
   },
   {
@@ -2651,7 +2771,7 @@
     "service": "SmsCreditService",
     "method": "statement",
     "file": "src/sms/sms-credit.service.ts",
-    "line": 336,
+    "line": 409,
     "throws": 0,
     "consumerId": true
   },
@@ -2659,9 +2779,25 @@
     "service": "SmsCreditService",
     "method": "verifyLedger",
     "file": "src/sms/sms-credit.service.ts",
-    "line": 371,
+    "line": 444,
     "throws": 0,
     "consumerId": true
+  },
+  {
+    "service": "SmsDeliveryService",
+    "method": "run",
+    "file": "src/sms/sms-delivery.service.ts",
+    "line": 60,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "SmsDeliveryService",
+    "method": "sweepStuck",
+    "file": "src/sms/sms-delivery.service.ts",
+    "line": 88,
+    "throws": 0,
+    "consumerId": false
   },
   {
     "service": "SmsFreeCreditService",
@@ -2678,6 +2814,166 @@
     "line": 38,
     "throws": 0,
     "consumerId": true
+  },
+  {
+    "service": "SmsLogService",
+    "method": "flagged",
+    "file": "src/sms/sms-log.service.ts",
+    "line": 165,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "SmsLogService",
+    "method": "get",
+    "file": "src/sms/sms-log.service.ts",
+    "line": 147,
+    "throws": 2,
+    "consumerId": true
+  },
+  {
+    "service": "SmsLogService",
+    "method": "list",
+    "file": "src/sms/sms-log.service.ts",
+    "line": 108,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "SmsLogService",
+    "method": "purgeOld",
+    "file": "src/sms/sms-log.service.ts",
+    "line": 244,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "SmsLogService",
+    "method": "rollup",
+    "file": "src/sms/sms-log.service.ts",
+    "line": 211,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "SmsLogService",
+    "method": "stats",
+    "file": "src/sms/sms-log.service.ts",
+    "line": 179,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "SmsMaskingService",
+    "method": "approve",
+    "file": "src/sms/sms-masking.service.ts",
+    "line": 345,
+    "throws": 3,
+    "consumerId": false
+  },
+  {
+    "service": "SmsMaskingService",
+    "method": "cancel",
+    "file": "src/sms/sms-masking.service.ts",
+    "line": 261,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "SmsMaskingService",
+    "method": "fees",
+    "file": "src/sms/sms-masking.service.ts",
+    "line": 95,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "SmsMaskingService",
+    "method": "forward",
+    "file": "src/sms/sms-masking.service.ts",
+    "line": 311,
+    "throws": 1,
+    "consumerId": false
+  },
+  {
+    "service": "SmsMaskingService",
+    "method": "getAny",
+    "file": "src/sms/sms-masking.service.ts",
+    "line": 301,
+    "throws": 1,
+    "consumerId": false
+  },
+  {
+    "service": "SmsMaskingService",
+    "method": "getForShop",
+    "file": "src/sms/sms-masking.service.ts",
+    "line": 251,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "SmsMaskingService",
+    "method": "listAll",
+    "file": "src/sms/sms-masking.service.ts",
+    "line": 291,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "SmsMaskingService",
+    "method": "listForShop",
+    "file": "src/sms/sms-masking.service.ts",
+    "line": 242,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "SmsMaskingService",
+    "method": "reject",
+    "file": "src/sms/sms-masking.service.ts",
+    "line": 422,
+    "throws": 2,
+    "consumerId": false
+  },
+  {
+    "service": "SmsMaskingService",
+    "method": "setFee",
+    "file": "src/sms/sms-masking.service.ts",
+    "line": 103,
+    "throws": 2,
+    "consumerId": false
+  },
+  {
+    "service": "SmsMaskingService",
+    "method": "submit",
+    "file": "src/sms/sms-masking.service.ts",
+    "line": 139,
+    "throws": 6,
+    "consumerId": true
+  },
+  {
+    "service": "SmsMonitorService",
+    "method": "check",
+    "file": "src/sms/sms-monitor.service.ts",
+    "line": 33,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "SmsMonitorService",
+    "method": "latest",
+    "file": "src/sms/sms-monitor.service.ts",
+    "line": 83,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "SmsMonitorService",
+    "method": "verifyLedger",
+    "file": "src/sms/sms-monitor.service.ts",
+    "line": 90,
+    "throws": 0,
+    "consumerId": false
   },
   {
     "service": "SmsPricingService",
@@ -2728,10 +3024,74 @@
     "consumerId": false
   },
   {
+    "service": "SmsSenderService",
+    "method": "assign",
+    "file": "src/sms/sms-sender.service.ts",
+    "line": 237,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "SmsSenderService",
+    "method": "assignIn",
+    "file": "src/sms/sms-sender.service.ts",
+    "line": 259,
+    "throws": 4,
+    "consumerId": true
+  },
+  {
+    "service": "SmsSenderService",
+    "method": "create",
+    "file": "src/sms/sms-sender.service.ts",
+    "line": 134,
+    "throws": 2,
+    "consumerId": false
+  },
+  {
+    "service": "SmsSenderService",
+    "method": "list",
+    "file": "src/sms/sms-sender.service.ts",
+    "line": 123,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "SmsSenderService",
+    "method": "listForShop",
+    "file": "src/sms/sms-sender.service.ts",
+    "line": 209,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "SmsSenderService",
+    "method": "resolve",
+    "file": "src/sms/sms-sender.service.ts",
+    "line": 80,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "SmsSenderService",
+    "method": "setActive",
+    "file": "src/sms/sms-sender.service.ts",
+    "line": 182,
+    "throws": 1,
+    "consumerId": false
+  },
+  {
+    "service": "SmsSenderService",
+    "method": "unassign",
+    "file": "src/sms/sms-sender.service.ts",
+    "line": 331,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
     "service": "SmsService",
     "method": "isConfigured",
     "file": "src/sms/sms.service.ts",
-    "line": 98,
+    "line": 135,
     "throws": 0,
     "consumerId": false
   },
@@ -2739,7 +3099,7 @@
     "service": "SmsService",
     "method": "processMessage",
     "file": "src/sms/sms.service.ts",
-    "line": 200,
+    "line": 415,
     "throws": 0,
     "consumerId": false
   },
@@ -2747,15 +3107,23 @@
     "service": "SmsService",
     "method": "providerBalance",
     "file": "src/sms/sms.service.ts",
-    "line": 103,
+    "line": 140,
     "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "SmsService",
+    "method": "reviewHeld",
+    "file": "src/sms/sms.service.ts",
+    "line": 303,
+    "throws": 4,
     "consumerId": false
   },
   {
     "service": "SmsService",
     "method": "send",
     "file": "src/sms/sms.service.ts",
-    "line": 108,
+    "line": 145,
     "throws": 0,
     "consumerId": false
   },
@@ -3123,7 +3491,7 @@
     "service": "WorkerRuntimeService",
     "method": "drain",
     "file": "src/worker/worker-runtime.service.ts",
-    "line": 126,
+    "line": 174,
     "throws": 0,
     "consumerId": false
   }
