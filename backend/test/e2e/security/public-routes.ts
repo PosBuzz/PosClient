@@ -37,6 +37,10 @@ export const PUBLIC_ROUTES: Record<string, string> = {
     'the same invoice as a PDF (same token rules, 20 requests a minute per IP)',
   'GET /api/v1/public/invoices/:token':
     'the same invoice as JSON for the storefront (same token rules, 60 requests a minute per IP)',
+  'GET /c/:token':
+    'short campaign link (PLAN 23.4): the 10-character token is the key; an offer link counts the click and redirects, an unsubscribe link only shows a page; noindex, rate limited per IP (ThrottlerGuard)',
+  'POST /api/v1/public/c/:token/unsubscribe':
+    'the button on the unsubscribe page: the unguessable token is the key, opts the number out of that shop only (20 a minute per IP)',
   'POST /api/v1/public/portfolio/leads':
     'marketing site contact form (ThrottlerGuard)',
   'GET /api/v1/public/store/config':

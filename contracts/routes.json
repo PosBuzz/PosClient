@@ -1865,6 +1865,216 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/consumer/audiences",
+    "controller": "AudiencesController",
+    "handler": "list",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.view"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/audiences",
+    "controller": "AudiencesController",
+    "handler": "create",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.create"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/consumer/audiences/:id",
+    "controller": "AudiencesController",
+    "handler": "remove",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.create"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/audiences/:id",
+    "controller": "AudiencesController",
+    "handler": "get",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.view"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/consumer/audiences/:id",
+    "controller": "AudiencesController",
+    "handler": "update",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.create"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/audiences/preview",
+    "controller": "AudiencesController",
+    "handler": "preview",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.create"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/automations",
+    "controller": "AutomationsController",
+    "handler": "list",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.view"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/automations",
+    "controller": "AutomationsController",
+    "handler": "create",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.create"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/consumer/automations/:id",
+    "controller": "AutomationsController",
+    "handler": "remove",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.create"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/automations/:id",
+    "controller": "AutomationsController",
+    "handler": "get",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.view"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/consumer/automations/:id",
+    "controller": "AutomationsController",
+    "handler": "update",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.create"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/automations/:id/activate",
+    "controller": "AutomationsController",
+    "handler": "activate",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.send"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/automations/:id/occurrences",
+    "controller": "AutomationsController",
+    "handler": "occurrences",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.view"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/automations/:id/pause",
+    "controller": "AutomationsController",
+    "handler": "pause",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.send"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/automations/:id/report",
+    "controller": "AutomationsController",
+    "handler": "report",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.view"
+    ]
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/consumer/branches",
     "controller": "BranchController",
     "handler": "findAll",
@@ -2029,6 +2239,258 @@
       "delete_product",
       "edit_product",
       "view_product"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/campaign-settings",
+    "controller": "CampaignSettingsController",
+    "handler": "get",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.view"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/consumer/campaign-settings",
+    "controller": "CampaignSettingsController",
+    "handler": "update",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.create"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/campaign-settings/summary",
+    "controller": "CampaignSettingsController",
+    "handler": "summary",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.view"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/campaigns",
+    "controller": "CampaignsController",
+    "handler": "list",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.view"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/campaigns",
+    "controller": "CampaignsController",
+    "handler": "create",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.create"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/consumer/campaigns/:id",
+    "controller": "CampaignsController",
+    "handler": "remove",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.create"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/campaigns/:id",
+    "controller": "CampaignsController",
+    "handler": "get",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.view"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/consumer/campaigns/:id",
+    "controller": "CampaignsController",
+    "handler": "update",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.create"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/campaigns/:id/cancel",
+    "controller": "CampaignsController",
+    "handler": "cancel",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.send"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/campaigns/:id/pause",
+    "controller": "CampaignsController",
+    "handler": "pause",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.send"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/campaigns/:id/recipients",
+    "controller": "CampaignsController",
+    "handler": "recipients",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.view"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/campaigns/:id/report",
+    "controller": "CampaignsController",
+    "handler": "report",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.view"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/campaigns/:id/resume",
+    "controller": "CampaignsController",
+    "handler": "resume",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.send"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/campaigns/:id/runs",
+    "controller": "CampaignsController",
+    "handler": "runs",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.view"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/campaigns/:id/send",
+    "controller": "CampaignsController",
+    "handler": "send",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.send"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/campaigns/:id/test-send",
+    "controller": "CampaignsController",
+    "handler": "testSend",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.send"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/campaigns/estimate",
+    "controller": "CampaignsController",
+    "handler": "estimate",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.create"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/campaigns/meta",
+    "controller": "CampaignsController",
+    "handler": "meta",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.view"
     ]
   },
   {
@@ -3109,6 +3571,62 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/consumer/messaging/templates",
+    "controller": "TemplatesController",
+    "handler": "list",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.view"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/messaging/templates",
+    "controller": "TemplatesController",
+    "handler": "create",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.templates"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/consumer/messaging/templates/:id",
+    "controller": "TemplatesController",
+    "handler": "remove",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.templates"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/consumer/messaging/templates/:id",
+    "controller": "TemplatesController",
+    "handler": "update",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.templates"
+    ]
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/consumer/operational-costs",
     "controller": "OperationalCostsController",
     "handler": "findAll",
@@ -3300,6 +3818,76 @@
     ],
     "permissions": [
       "companyProfile"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/promo-codes",
+    "controller": "PromoCodesController",
+    "handler": "list",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.view"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/promo-codes",
+    "controller": "PromoCodesController",
+    "handler": "create",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.create"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/consumer/promo-codes/:id",
+    "controller": "PromoCodesController",
+    "handler": "remove",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.create"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/consumer/promo-codes/:id",
+    "controller": "PromoCodesController",
+    "handler": "update",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.create"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/promo-codes/lookup",
+    "controller": "PromoCodesController",
+    "handler": "lookup",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "sales"
     ]
   },
   {
@@ -4602,6 +5190,16 @@
     "permissions": []
   },
   {
+    "method": "POST",
+    "path": "/api/v1/public/c/:token/unsubscribe",
+    "controller": "ShortLinkPublicController",
+    "handler": "unsubscribe",
+    "guards": [
+      "ThrottlerGuard"
+    ],
+    "permissions": []
+  },
+  {
     "method": "GET",
     "path": "/api/v1/public/invoices/:token",
     "controller": "InvoicePublicApiController",
@@ -4961,6 +5559,16 @@
     "controller": "EmailWebhookController",
     "handler": "resend",
     "guards": [],
+    "permissions": []
+  },
+  {
+    "method": "GET",
+    "path": "/c/:token",
+    "controller": "ShortLinkController",
+    "handler": "open",
+    "guards": [
+      "ThrottlerGuard"
+    ],
     "permissions": []
   },
   {
