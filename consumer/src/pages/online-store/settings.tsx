@@ -249,7 +249,8 @@ export default function OnlineStoreSettings() {
                     aria-label="Cash on delivery"
                     checked={form.cod}
                     onChange={(cod) => set({ cod })}
-                  />{" "}
+                    style={{ marginRight: 8 }}
+                  />
                   Cash on delivery
                 </Form.Item>
                 <Form.Item label="Text shown with cash on delivery">

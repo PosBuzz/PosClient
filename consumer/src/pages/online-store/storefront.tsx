@@ -234,7 +234,8 @@ export default function OnlineStoreStorefront() {
           size="small"
           className="mb-3!"
           title={`${index + 1}. ${SECTION_TYPES.find((t) => t.value === section.type)?.label}`}
-          extra={
+        >
+          <div className="mb-3!">
             <Space wrap>
               <Switch
                 aria-label={`Show section ${index + 1}`}
@@ -265,8 +266,7 @@ export default function OnlineStoreStorefront() {
                 Remove
               </Button>
             </Space>
-          }
-        >
+          </div>
           {[
             "hero",
             "products",
@@ -386,7 +386,7 @@ export default function OnlineStoreStorefront() {
           placeholder="Add a section"
           style={{ minWidth: 220 }}
           disabled={!canEdit || sections.length >= 30}
-          value={undefined}
+          key={sections.length}
           options={SECTION_TYPES}
           onChange={(type: SiteSection["type"]) =>
             change((d) =>
@@ -427,7 +427,8 @@ export default function OnlineStoreStorefront() {
                   checked={data.header.show_search}
                   disabled={!canEdit}
                   onChange={(on) => change((d) => (d.header.show_search = on))}
-                />{" "}
+                  style={{ marginRight: 8 }}
+                />
                 Show the search box
               </div>
               {linkList("Menu", data.menu, (d, list) => (d.menu = list))}

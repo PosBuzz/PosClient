@@ -397,15 +397,17 @@ export default function OnlineStoreProduct() {
                   aria-label="Ask for size instead of a guide"
                   checked={askForSize}
                   onChange={setAskForSize}
-                />{" "}
+                  style={{ marginRight: 8 }}
+                />
                 Let customers ask for their size by chat
               </Form.Item>
               <Form.Item>
                 <Switch
-                  aria-label="Show a size chart"
+                  aria-label="Turn the size chart on"
                   checked={chartOn}
                   onChange={setChartOn}
-                />{" "}
+                  style={{ marginRight: 8 }}
+                />
                 Show a size chart
               </Form.Item>
               <Form.Item
