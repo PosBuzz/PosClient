@@ -357,8 +357,8 @@ const OnlineOrders = () => {
 
       {/* Statistics Cards */}
       {statsData && (
-        <Row gutter={16} style={{ marginBottom: 24 }}>
-          <Col span={6}>
+        <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
+          <Col xs={24} sm={12} lg={8} xxl={4}>
             <Card>
               <Statistic
                 title="Today's Orders"
@@ -369,7 +369,7 @@ const OnlineOrders = () => {
           </Col>
           {Object.entries(statsData.by_status || {}).map(
             ([status, data]: [string, any]) => (
-              <Col span={4} key={status}>
+              <Col xs={24} sm={12} lg={8} xxl={4} key={status}>
                 <Card>
                   <Statistic
                     title={statusNames[status.toUpperCase()] || status}
@@ -473,6 +473,7 @@ const OnlineOrders = () => {
           dataSource={ordersData?.data || []}
           rowKey="id"
           loading={isLoading}
+          scroll={{ x: "max-content" }}
           pagination={{
             current: page,
             pageSize: limit,
