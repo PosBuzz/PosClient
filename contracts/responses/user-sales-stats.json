@@ -6,6 +6,7 @@
     "netSales": 795,
     "returnsCount": 2,
     "salesCount": 4,
+    "totalCancelled": 0,
     "totalRefunds": 40,
     "totalSales": 835
   },
@@ -16,6 +17,7 @@
     "netSales": 230,
     "returnsCount": 0,
     "salesCount": 1,
+    "totalCancelled": 0,
     "totalRefunds": 0,
     "totalSales": 230
   }

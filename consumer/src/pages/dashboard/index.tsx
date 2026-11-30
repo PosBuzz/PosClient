@@ -503,7 +503,14 @@ function Dashboard() {
                     color: isDarkMode ? "#94a3b8" : "#8c8c8c",
                   }}
                 >
-                  Gross Sale - Refunds
+                  {data?.summary?.today_cancelled_total ? (
+                    <>
+                      Gross Sale - Refunds - Cancelled orders (
+                      <Money value={data.summary.today_cancelled_total} />)
+                    </>
+                  ) : (
+                    "Gross Sale - Refunds"
+                  )}
                 </div>
               </Card>
             </Col>

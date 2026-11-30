@@ -50,6 +50,7 @@ export async function loadEffectiveFeatures(
   const planFeatures = await db.planFeature.findMany({
     where: { plan_id: consumer.plan_id },
     select: { feature_key: true, limit_value: true },
+    orderBy: { id: 'asc' },
   });
   for (const row of planFeatures) {
     effective.set(row.feature_key, {
@@ -67,6 +68,7 @@ export async function loadEffectiveFeatures(
       limit_value: true,
       expires_at: true,
     },
+    orderBy: { id: 'asc' },
   });
   for (const row of overrides) {
     if (isExpired(row.expires_at, now)) continue;

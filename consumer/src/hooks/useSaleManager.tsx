@@ -19,6 +19,7 @@ import {
 type UserBranch = {
   id: number;
   name?: string;
+  is_online?: boolean;
 };
 
 type AuthUserLike = {

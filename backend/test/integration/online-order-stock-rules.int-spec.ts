@@ -6,6 +6,7 @@ import { findViolations } from '../helpers/invariants';
 import { Boot, Stocked, World, bootDomain, newWorld } from '../helpers/domain';
 import { ReturnService } from '../../src/consumer/returns/services/return.service';
 import { SalesService } from '../../src/consumer/sales/services/sales.service';
+import { OutboxService } from '../../src/outbox/outbox.service';
 import { OnlineOrderStockService } from '../../src/consumer/sales/online-order-stock.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
 
@@ -189,6 +190,7 @@ describe('online order stock rules', () => {
         expect(session.zone).toBe(zone);
         const job = new OnlineOrderStockService(
           zoned as unknown as PrismaService,
+          boot.get(OutboxService),
         );
         const young = await online(v, 1);
         const old = await online(v, 1);

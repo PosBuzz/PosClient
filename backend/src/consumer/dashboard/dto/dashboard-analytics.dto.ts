@@ -34,6 +34,8 @@ export interface DashboardSummary {
   weekly_collected?: number;
   weekly_due?: number;
   weekly_transactions: number;
+  /** Confirmed online orders cancelled in the window (D-091) */
+  weekly_cancelled_total?: number;
   weekly_returns_total: number;
   weekly_refunds_total?: number;
   weekly_exchanges_total?: number;
@@ -43,6 +45,7 @@ export interface DashboardSummary {
   today_collected?: number;
   today_due?: number;
   today_transactions: number;
+  today_cancelled_total?: number;
   today_returns_total: number;
   today_refunds_total?: number;
   today_exchanges_total?: number;
@@ -56,6 +59,7 @@ export interface SalesTrendPoint {
   total_amount: number;
   returns_count: number;
   returns_amount: number;
+  cancelled_amount?: number;
   net_amount: number;
 }
 

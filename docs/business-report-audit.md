@@ -5,6 +5,7 @@ The report is an invoice and collections report. Net Operating Result is **befor
 ## Corrected calculations
 
 - **Invoice totals:** stored sale total plus all `due_reduction` on its returns. A later return must not rewrite the sales amount, hourly amounts or invoice average in an earlier period.
+- **Online orders of the Online Store (D-091, 2026-12-01):** counted on the day they are confirmed, not the day they are ordered. One cancelled, returned or moved back before Confirmed on a later day is taken off on that day: shown as cancelled online orders, subtracted from Net Sales (less its shipping), shipping margin and Net Operating Result, and from product net amounts. It owes nothing. Money received for an order that does not count is shown on its own line and is part of collections. Online orders of shops without the Online Store are counted when saved, as before.
 - **Returned value:** refunds + exchange credit + cancelled due, dated by `return_date`. Due cancellations are shown separately and do not create a refund or cash outflow.
 - **Net Sales:** original invoices − shipping charged − full returned value + shipping returned. This agrees with product line sales less returned product line values. Tax remains included, consistent with the existing invoice definition.
 - **Shipping margin:** shipping charged − shipping returned − partner charges posted in the period. Shipping returned is reconstructed from returned settlement value less the returned share of original product lines; there is no separately persisted shipping-return amount.

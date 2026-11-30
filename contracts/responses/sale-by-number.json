@@ -16,6 +16,7 @@
   "branch_id": 1,
   "cod_amount": "0",
   "cod_fee": "0",
+  "confirmed_at": null,
   "consumer_id": 1,
   "converted_at": null,
   "converted_to_sale_id": null,

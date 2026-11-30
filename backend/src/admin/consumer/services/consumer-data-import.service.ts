@@ -146,7 +146,7 @@ export class ConsumerDataImportService {
       : 50;
     return this.prisma.consumerDataImport.findMany({
       take: safeLimit,
-      orderBy: { created_at: 'desc' },
+      orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
       include: {
         source: { select: { id: true, company_name: true, subdomain: true } },
         target: { select: { id: true, company_name: true, subdomain: true } },

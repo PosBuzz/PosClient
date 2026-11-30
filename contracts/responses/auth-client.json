@@ -5,12 +5,14 @@
       {
         "id": 1,
         "is_main": true,
+        "is_online": false,
         "is_warehouse": false,
         "name": "Branch 1"
       },
       {
         "id": 2,
         "is_main": false,
+        "is_online": false,
         "is_warehouse": false,
         "name": "Branch 2"
       }

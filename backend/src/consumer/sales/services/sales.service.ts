@@ -23,6 +23,16 @@ import {
 } from '../utils/batch-allocation.util';
 import { Prisma } from '@prisma/client';
 import { OutboxService } from '../../../outbox/outbox.service';
+import { syncOrderRevenue } from '../online-order-revenue';
+import {
+  countedInPeriod,
+  countedNow,
+  countedWhenSavedIn,
+  everCountedIn,
+  isUncounted,
+  orderMovement,
+  orderTotals,
+} from '../revenue-queries';
 import {
   CreateSaleDto,
   PaymentStatus,
@@ -195,7 +205,7 @@ export class SalesService {
           reason: true,
           original_sale_id: true,
         },
-        orderBy: { return_date: 'desc' },
+        orderBy: [{ return_date: 'desc' }, { id: 'desc' }],
       }),
       this.prisma.returnItem.groupBy({
         by: ['sale_item_id'],
@@ -757,7 +767,15 @@ export class SalesService {
           }
         }
 
-        if (sale.sale_type === SaleType.SALE) {
+        // An online order of the Online Store counts, earns points and is announced only once confirmed (D-091);
+        // staff may create it already confirmed, which counts from its sale date
+        if (holdOnline) {
+          await syncOrderRevenue(tx, sale.id, {
+            userId,
+            outbox: this.outbox,
+            now: sale.sale_date,
+          });
+        } else if (sale.sale_type === SaleType.SALE) {
           await this.recordSaleCreated(tx, sale);
         }
 
@@ -771,8 +789,10 @@ export class SalesService {
         );
       }
 
-      // Award rewards points if sale is completed and customer is provided
+      // Award rewards points if sale is completed and customer is provided. Online orders of the Online Store earn
+      // theirs when confirmed, inside the same transaction as the status (D-091)
       if (
+        !holdOnline &&
         result.customer_id &&
         result.sale_type === 'sale' &&
         (result.payment_status === 'paid' ||
@@ -911,7 +931,7 @@ export class SalesService {
           where,
           skip,
           take: limit,
-          orderBy: { [sort_by]: sort_order },
+          orderBy: [{ [sort_by]: sort_order }, { id: sort_order }],
           include: {
             customer: true,
             branch: true,
@@ -1692,7 +1712,7 @@ export class SalesService {
               quantity: { gt: 0 },
               ...notExpiredWhere(),
             },
-            orderBy: { created_at: 'asc' }, // FIFO
+            orderBy: [{ created_at: 'asc' }, { id: 'asc' }], // FIFO
           },
         },
         take: 50, // Limit results for performance
@@ -1762,7 +1782,7 @@ export class SalesService {
               quantity: { gt: 0 },
               ...notExpiredWhere(),
             },
-            orderBy: { created_at: 'asc' }, // FIFO
+            orderBy: [{ created_at: 'asc' }, { id: 'asc' }], // FIFO
           },
         },
       });
@@ -1831,35 +1851,33 @@ export class SalesService {
         baseWhere.branch_id = branchId;
       }
 
-      const [todayStats, weekStats, monthStats] = await Promise.all([
-        this.prisma.sale.aggregate({
-          where: { ...baseWhere, sale_date: { gte: todayStart } },
-          _count: true,
-          _sum: { total_amount: true },
-        }),
-        this.prisma.sale.aggregate({
-          where: { ...baseWhere, sale_date: { gte: weekStart } },
-          _count: true,
-          _sum: { total_amount: true },
-        }),
-        this.prisma.sale.aggregate({
-          where: { ...baseWhere, sale_date: { gte: monthStart } },
-          _count: true,
-          _sum: { total_amount: true },
-        }),
-      ]);
+      const [todayStats, weekStats, monthStats] = await Promise.all(
+        [todayStart, weekStart, monthStart].map((from) =>
+          this.prisma.sale.aggregate({
+            where: countedWhenSavedIn(baseWhere, { gte: from }),
+            _count: true,
+            _sum: { total_amount: true },
+          }),
+        ),
+      );
+      // Online orders of the Online Store count from their confirmation (D-091)
+      const [todayOrders, weekOrders, monthOrders] = await Promise.all(
+        [todayStart, weekStart, monthStart].map((from) =>
+          orderTotals(this.prisma, baseWhere, { gte: from }),
+        ),
+      );
 
       // Get top products
       const topProducts = await this.prisma.saleItem.groupBy({
         by: ['variant_id'],
         where: {
-          sale: { ...baseWhere, sale_date: { gte: monthStart } },
+          sale: { ...baseWhere, AND: [countedInPeriod({ gte: monthStart })] },
         },
         _sum: {
           quantity: true,
           line_total: true,
         },
-        orderBy: { _sum: { quantity: 'desc' } },
+        orderBy: [{ _sum: { quantity: 'desc' } }, { variant_id: 'asc' }],
         take: 10,
       });
 
@@ -1892,26 +1910,34 @@ export class SalesService {
         ),
       );
 
-      const todayAmount = Number(todayStats._sum.total_amount || 0);
-      const weekAmount = Number(weekStats._sum.total_amount || 0);
-      const monthAmount = Number(monthStats._sum.total_amount || 0);
+      const todayAmount =
+        Number(todayStats._sum.total_amount || 0) + todayOrders.total;
+      const weekAmount =
+        Number(weekStats._sum.total_amount || 0) + weekOrders.total;
+      const monthAmount =
+        Number(monthStats._sum.total_amount || 0) + monthOrders.total;
       const todayRefund = Number(todayRefunds._sum.total_refund || 0);
       const weekRefund = Number(weekRefunds._sum.total_refund || 0);
       const monthRefund = Number(monthRefunds._sum.total_refund || 0);
 
       return {
-        today_sales: todayStats._count || 0,
+        today_sales: (todayStats._count || 0) + todayOrders.count,
         today_amount: todayAmount,
         today_refund: todayRefund,
-        today_net_amount: todayAmount - todayRefund,
-        week_sales: weekStats._count || 0,
+        today_cancelled: todayOrders.cancelledTotal,
+        today_net_amount:
+          todayAmount - todayRefund - todayOrders.cancelledTotal,
+        week_sales: (weekStats._count || 0) + weekOrders.count,
         week_amount: weekAmount,
         week_refund: weekRefund,
-        week_net_amount: weekAmount - weekRefund,
-        month_sales: monthStats._count || 0,
+        week_cancelled: weekOrders.cancelledTotal,
+        week_net_amount: weekAmount - weekRefund - weekOrders.cancelledTotal,
+        month_sales: (monthStats._count || 0) + monthOrders.count,
         month_amount: monthAmount,
         month_refund: monthRefund,
-        month_net_amount: monthAmount - monthRefund,
+        month_cancelled: monthOrders.cancelledTotal,
+        month_net_amount:
+          monthAmount - monthRefund - monthOrders.cancelledTotal,
         top_products: topProductsWithDetails,
       };
     } catch (error) {
@@ -1997,19 +2023,16 @@ export class SalesService {
         );
       }
 
-      // Build where clause
-      const whereClause: any = {
+      // The shop's sales, whatever the day; each query below says which day counts
+      const reportRange = { gte: startOfDay, lte: endOfDay };
+      const base: any = {
         sale_type: SaleType.SALE, // Only include actual sales in EOD, not quotations
         consumer_id: consumerId,
         deleted_at: null,
-        sale_date: {
-          gte: startOfDay,
-          lte: endOfDay,
-        },
       };
 
       if (eodDto.branch_id) {
-        whereClause.branch_id = eodDto.branch_id;
+        base.branch_id = eodDto.branch_id;
       }
 
       // Get branch name if specific branch selected
@@ -2023,25 +2046,75 @@ export class SalesService {
         branchName = branch.name;
       }
 
-      // Get all sales for the day
-      const sales = await this.prisma.sale.findMany({
-        where: whereClause,
-        include: {
-          payments: true,
-          returns_as_original: {
-            select: { due_reduction: true, return_date: true },
-          },
-          items: {
-            include: {
-              variant: {
-                include: {
-                  product: true,
-                },
+      const saleInclude = {
+        payments: { orderBy: { id: 'asc' } },
+        returns_as_original: {
+          select: { due_reduction: true, return_date: true },
+        },
+        items: {
+          orderBy: { id: 'asc' },
+          include: {
+            variant: {
+              include: {
+                product: true,
               },
             },
           },
         },
+      } satisfies Prisma.SaleInclude;
+
+      // Get all sales for the day
+      const savedSales = await this.prisma.sale.findMany({
+        where: countedWhenSavedIn(base, reportRange),
+        orderBy: { id: 'asc' },
+        include: saleInclude,
       });
+
+      // Online orders of the Online Store: a spell confirmed in the period is one of its sales, dated at the
+      // confirmation; a spell that ended in the period comes off it, like a return (D-091)
+      const spells = await this.prisma.saleRevenuePeriod.findMany({
+        where: {
+          OR: [{ confirmed_at: reportRange }, { reversed_at: reportRange }],
+          sale: base,
+        },
+        orderBy: { id: 'asc' },
+        select: { sale_id: true, confirmed_at: true, reversed_at: true },
+      });
+      const orders = spells.length
+        ? await this.prisma.sale.findMany({
+            where: { id: { in: spells.map((spell) => spell.sale_id) } },
+            orderBy: { id: 'asc' },
+            include: saleInclude,
+          })
+        : [];
+      const orderById = new Map(orders.map((order) => [order.id, order]));
+      const inPeriod = (at: Date | null) =>
+        !!at && at >= startOfDay && at <= endOfDay;
+      type PeriodSale = (typeof savedSales)[number] & {
+        /** Cancelled again before the period ended: it counted, is owed nothing and is taken off below */
+        takenOff?: boolean;
+      };
+      const sales: PeriodSale[] = [
+        ...savedSales,
+        ...spells
+          .filter((spell) => inPeriod(spell.confirmed_at))
+          .map((spell) => ({
+            ...orderById.get(spell.sale_id)!,
+            sale_date: spell.confirmed_at,
+            takenOff: !!spell.reversed_at && spell.reversed_at <= endOfDay,
+          })),
+      ];
+      const cancelledOrders = spells
+        .filter((spell) => inPeriod(spell.reversed_at))
+        .map((spell) => orderById.get(spell.sale_id)!);
+      const cancelledAmount = cancelledOrders.reduce(
+        (sum, sale) => sum + Number(sale.total_amount),
+        0,
+      );
+      const cancelledShipping = cancelledOrders.reduce(
+        (sum, sale) => sum + Number(sale.shipping_cost || 0),
+        0,
+      );
 
       // Returns are counted in the period they were refunded in — the original
       // sale may be older. A day-end report has to match the drawer, and the
@@ -2052,9 +2125,11 @@ export class SalesService {
           return_date: { gte: startOfDay, lte: endOfDay },
           ...(eodDto.branch_id ? { branch_id: eodDto.branch_id } : {}),
         },
+        orderBy: { id: 'asc' },
         include: {
-          payments: true,
+          payments: { orderBy: { id: 'asc' } },
           items: {
+            orderBy: { id: 'asc' },
             include: {
               sale_item: {
                 select: { id: true, quantity: true, line_total: true },
@@ -2075,7 +2150,7 @@ export class SalesService {
           ...(eodDto.branch_id ? { branch_id: eodDto.branch_id } : {}),
         },
         include: { branch: { select: { name: true } } },
-        orderBy: { incurred_on: 'desc' },
+        orderBy: [{ incurred_on: 'desc' }, { id: 'desc' }],
       });
       const totalOperationalCosts = operationalCosts.reduce(
         (sum, cost) => sum + Number(cost.amount),
@@ -2094,6 +2169,7 @@ export class SalesService {
             ...(eodDto.branch_id ? { branch_id: eodDto.branch_id } : {}),
           },
         },
+        orderBy: { id: 'asc' },
         include: {
           sale: {
             select: {
@@ -2103,6 +2179,19 @@ export class SalesService {
               total_amount: true,
               delivery_partner_id: true,
               delivery_partner: true,
+              stock_mode: true,
+              // The spell that still counted when the period ended, if any
+              revenue_periods: {
+                where: {
+                  confirmed_at: { lte: endOfDay },
+                  OR: [
+                    { reversed_at: null },
+                    { reversed_at: { gt: endOfDay } },
+                  ],
+                },
+                select: { id: true },
+                take: 1,
+              },
             },
           },
         },
@@ -2149,6 +2238,7 @@ export class SalesService {
           0,
         );
       const dueAtEnd = (sale: (typeof sales)[number]) => {
+        if (sale.takenOff) return { balance: 0, status: 'cancelled' };
         const cancelled = (sale.returns_as_original ?? [])
           .filter((ret) => ret.return_date <= endOfDay)
           .reduce((sum, ret) => sum + Number(ret.due_reduction), 0);
@@ -2199,6 +2289,7 @@ export class SalesService {
               : {}),
           },
           _sum: { amount: true },
+          orderBy: [{ partner_id: 'asc' }, { type: 'asc' }],
         });
       // Ledger charges are negative; corrections reverse them in the posting period.
       const partnerCharges = (chargePostings ?? []).reduce(
@@ -2251,7 +2342,8 @@ export class SalesService {
           )
         );
       }, 0);
-      const shippingMargin = totalShipping - shippingRefunded - partnerCharges;
+      const shippingMargin =
+        totalShipping - shippingRefunded - cancelledShipping - partnerCharges;
       const totalItemsReturned = returns.reduce(
         (sum, record) =>
           sum + record.items.reduce((qty, item) => qty + item.quantity, 0),
@@ -2279,6 +2371,8 @@ export class SalesService {
       let partnerCollected = 0;
       let periodSalesCollected = 0;
       let dueCollected = 0;
+      // Money taken for online orders that don't count as sales (not confirmed, or cancelled)
+      let advanceCollected = 0;
 
       collectedPaymentsList.forEach((payment) => {
         const method = payment.payment_method;
@@ -2308,6 +2402,11 @@ export class SalesService {
 
         if (periodSaleIds.has(payment.sale_id)) {
           periodSalesCollected += amt;
+        } else if (
+          payment.sale?.stock_mode === 'HOLD_THEN_DEDUCT' &&
+          !payment.sale.revenue_periods?.length
+        ) {
+          advanceCollected += amt;
         } else {
           dueCollected += amt;
         }
@@ -2382,6 +2481,34 @@ export class SalesService {
         });
       });
 
+      // Units of orders cancelled in the period, taken off beside the returns
+      const cancelledByVariant = new Map<
+        number,
+        {
+          quantity: number;
+          amount: number;
+          variant_name: string;
+          product_name: string;
+          sku?: string;
+        }
+      >();
+      cancelledOrders.forEach((sale) => {
+        sale.items.forEach((item) => {
+          const existing = cancelledByVariant.get(item.variant_id) || {
+            quantity: 0,
+            amount: 0,
+            variant_name: item.variant.name,
+            product_name: item.variant.product.name,
+            sku: item.variant.sku || undefined,
+          };
+          cancelledByVariant.set(item.variant_id, {
+            ...existing,
+            quantity: existing.quantity + item.quantity,
+            amount: existing.amount + Number(item.line_total),
+          });
+        });
+      });
+
       // Product sales statistics
       const productSalesMap = new Map<
         number,
@@ -2414,16 +2541,18 @@ export class SalesService {
 
       // A product returned today may have been sold in an earlier period, so it
       // needs a row of its own rather than being dropped from the report.
-      returnsByVariant.forEach((data, variantId) => {
-        if (productSalesMap.has(variantId)) return;
-        productSalesMap.set(variantId, {
-          variant_name: data.variant_name,
-          product_name: data.product_name,
-          sku: data.sku,
-          quantity_sold: 0,
-          total_amount: 0,
-        });
-      });
+      [...returnsByVariant, ...cancelledByVariant].forEach(
+        ([variantId, data]) => {
+          if (productSalesMap.has(variantId)) return;
+          productSalesMap.set(variantId, {
+            variant_name: data.variant_name,
+            product_name: data.product_name,
+            sku: data.sku,
+            quantity_sold: 0,
+            total_amount: 0,
+          });
+        },
+      );
 
       const productSales: ProductSalesStats[] = Array.from(
         productSalesMap.entries(),
@@ -2431,6 +2560,8 @@ export class SalesService {
         .map(([variantId, data]) => {
           const returned = returnsByVariant.get(variantId);
           const refundAmount = returned?.amount ?? 0;
+          const cancelled = cancelledByVariant.get(variantId);
+          const takenOff = cancelled?.amount ?? 0;
 
           return {
             variant_id: variantId,
@@ -2443,10 +2574,14 @@ export class SalesService {
               ? data.total_amount / data.quantity_sold
               : returned?.quantity
                 ? refundAmount / returned.quantity
-                : 0,
+                : cancelled?.quantity
+                  ? takenOff / cancelled.quantity
+                  : 0,
             quantity_returned: returned?.quantity ?? 0,
             refund_amount: refundAmount,
-            net_amount: data.total_amount - refundAmount,
+            quantity_cancelled: cancelled?.quantity ?? 0,
+            cancelled_amount: takenOff,
+            net_amount: data.total_amount - refundAmount - takenOff,
           };
         })
         .sort((a, b) => b.total_amount - a.total_amount); // Sort by total amount descending
@@ -2569,7 +2704,9 @@ export class SalesService {
         }
         return row;
       };
-      onlineSales.forEach((sale) => {
+      // An order confirmed, cancelled and confirmed again in the period is listed twice above, but is one parcel
+      const parcels = new Map(onlineSales.map((sale) => [sale.id, sale]));
+      parcels.forEach((sale) => {
         if (!sale.delivery_partner_id) return;
         const row = rowFor(
           sale.delivery_partner_id,
@@ -2579,7 +2716,7 @@ export class SalesService {
           row.orders_delivered += 1;
         } else if (sale.online_order_status === 'RETURNED') {
           row.orders_returned += 1;
-        } else if (sale.online_order_status !== 'CANCELLED') {
+        } else if (sale.online_order_status !== 'CANCELLED' && !sale.takenOff) {
           row.orders_on_the_way += 1;
         }
       });
@@ -2724,6 +2861,9 @@ export class SalesService {
         real_money_collected: realMoneyCollected,
         period_sales_collected: periodSalesCollected,
         due_collected: dueCollected,
+        advance_collected: advanceCollected,
+        cancelled_orders_count: cancelledOrders.length,
+        cancelled_orders_amount: cancelledAmount,
         total_due: totalDue,
         due_sales_count: dueSalesCount,
         cash_sales: cashSales,
@@ -2748,7 +2888,12 @@ export class SalesService {
         total_items_returned: totalItemsReturned,
         // Shipping is not sale revenue: it is reported on its own line
         net_sale_amount:
-          totalAmount - totalShipping - totalReturnedValue + shippingRefunded,
+          totalAmount -
+          totalShipping -
+          totalReturnedValue +
+          shippingRefunded -
+          cancelledAmount +
+          cancelledShipping,
         total_return_value: totalReturnedValue,
         due_reduced: dueReduced,
         shipping_refunded: shippingRefunded,
@@ -2760,6 +2905,7 @@ export class SalesService {
         net_operating_result:
           totalAmount -
           totalReturnedValue -
+          cancelledAmount -
           partnerCharges -
           totalOperationalCosts,
         net_operating_cash_flow: netOperatingCashFlow,
@@ -2943,8 +3089,10 @@ export class SalesService {
    * alone never move after a refund. Refunds booked against the sales in scope
    * are aggregated alongside them and reported as total_refund / net_amount.
    */
-  private async calculateSummaryStats(where: any) {
+  private async calculateSummaryStats(listed: any) {
     try {
+      // The listing shows every order; its totals only the sales that count today (D-091)
+      const where = { AND: [listed, countedNow()] };
       const [stats, refunds] = await Promise.all([
         this.prisma.sale.aggregate({
           where,
@@ -3045,7 +3193,7 @@ export class SalesService {
           where,
           skip,
           take: limit,
-          orderBy: { [sort_by]: sort_order },
+          orderBy: [{ [sort_by]: sort_order }, { id: sort_order }],
           include: {
             customer: true,
             branch: true,
@@ -3427,37 +3575,71 @@ export class SalesService {
             -- after discounts), exactly as the EOD report and dashboard use it
             SUM(si.line_total)            AS total_amount
           FROM sale_items si
-          JOIN sales s ON si.sale_id = s.id
-          WHERE s.consumer_id = ${consumerId}
-            AND s.sale_type = ${SaleType.SALE}
-            AND s.deleted_at IS NULL
-            AND s.payment_status <> ${PaymentStatus.CANCELLED}
-            AND s.sale_date >= ${start}
-            AND s.sale_date <= ${end}
-            ${branchFilter}
+          JOIN (
+            SELECT s.id AS sale_id
+            FROM sales s
+            WHERE s.consumer_id = ${consumerId}
+              AND s.sale_type = ${SaleType.SALE}
+              AND s.deleted_at IS NULL
+              AND s.payment_status <> ${PaymentStatus.CANCELLED}
+              AND s.stock_mode = 'LEGACY_DEDUCTED'
+              AND s.sale_date >= ${start}
+              AND s.sale_date <= ${end}
+              ${branchFilter}
+            UNION ALL
+            -- online orders of the Online Store: once for each spell confirmed in the period (D-091)
+            SELECT s.id
+            FROM sale_revenue_periods rp
+            JOIN sales s ON s.id = rp.sale_id
+            WHERE s.consumer_id = ${consumerId}
+              AND s.sale_type = ${SaleType.SALE}
+              AND s.deleted_at IS NULL
+              AND s.payment_status <> ${PaymentStatus.CANCELLED}
+              AND rp.confirmed_at >= ${start}
+              AND rp.confirmed_at <= ${end}
+              ${branchFilter}
+          ) counted ON counted.sale_id = si.sale_id
           GROUP BY si.variant_id
         ) sold ON sold.variant_id = pv.id
         LEFT JOIN (
           SELECT
-            ri.variant_id      AS variant_id,
-            SUM(ri.quantity)   AS returned_qty,
+            back.variant_id      AS variant_id,
+            SUM(back.quantity)   AS returned_qty,
+            SUM(back.amount)     AS returned_amount
+          FROM (
             -- return_items carry no money, so the refunded value is the
             -- returned share of the original (already net) line
-            SUM(si.line_total * ri.quantity / NULLIF(si.quantity, 0))
-                                 AS returned_amount
-          FROM return_items ri
-          JOIN returns r ON ri.return_id = r.id
-          JOIN sale_items si ON ri.sale_item_id = si.id
-          WHERE r.consumer_id = ${consumerId}
-            AND r.return_date >= ${start}
-            AND r.return_date <= ${end}
-            ${returnBranchFilter}
-          GROUP BY ri.variant_id
+            SELECT
+              ri.variant_id,
+              ri.quantity,
+              si.line_total * ri.quantity / NULLIF(si.quantity, 0) AS amount
+            FROM return_items ri
+            JOIN returns r ON ri.return_id = r.id
+            JOIN sale_items si ON ri.sale_item_id = si.id
+            WHERE r.consumer_id = ${consumerId}
+              AND r.return_date >= ${start}
+              AND r.return_date <= ${end}
+              ${returnBranchFilter}
+            UNION ALL
+            -- online orders cancelled in the period come off like returns (D-091)
+            SELECT si.variant_id, si.quantity, si.line_total
+            FROM sale_revenue_periods rp
+            JOIN sales s ON s.id = rp.sale_id
+            JOIN sale_items si ON si.sale_id = s.id
+            WHERE s.consumer_id = ${consumerId}
+              AND s.sale_type = ${SaleType.SALE}
+              AND s.deleted_at IS NULL
+              AND s.payment_status <> ${PaymentStatus.CANCELLED}
+              AND rp.reversed_at >= ${start}
+              AND rp.reversed_at <= ${end}
+              ${branchFilter}
+          ) back
+          GROUP BY back.variant_id
         ) ret ON ret.variant_id = pv.id
         WHERE p.consumer_id = ${consumerId}
         ORDER BY
           (COALESCE(sold.total_amount, 0) - COALESCE(ret.returned_amount, 0)) DESC,
-          total_sales DESC, product_name ASC, variant_name ASC
+          total_sales DESC, product_name ASC, variant_name ASC, pv.id ASC
         LIMIT ${limit} OFFSET ${skip}
       `;
 
@@ -3529,6 +3711,7 @@ export class SalesService {
         throw new NotFoundException('Product variant not found');
       }
 
+      const period = { gte: start, lte: end };
       const where: any = {
         variant_id: variantId,
         sale: {
@@ -3536,9 +3719,26 @@ export class SalesService {
           sale_type: SaleType.SALE,
           deleted_at: null,
           payment_status: { not: PaymentStatus.CANCELLED },
-          sale_date: { gte: start, lte: end },
+          // Online orders by confirmation; one taken off again shows its lines as given back (D-091)
+          AND: [everCountedIn(period)],
         },
       };
+      // The day a listed sale counted: its confirmation for an online order of the Online Store
+      const countedFields = {
+        sale_date: true,
+        stock_mode: true,
+        confirmed_at: true,
+        revenue_periods: {
+          where: { confirmed_at: period },
+          orderBy: { id: 'asc' as const },
+          select: { confirmed_at: true },
+          take: 1,
+        },
+      };
+      const countedOn = (sale: {
+        sale_date: Date;
+        revenue_periods?: { confirmed_at: Date }[];
+      }) => sale.revenue_periods?.[0]?.confirmed_at ?? sale.sale_date;
 
       if (branchId) {
         where.sale.branch_id = branchId;
@@ -3551,7 +3751,7 @@ export class SalesService {
           where,
           skip,
           take: limit,
-          orderBy: { sale: { sale_date: 'desc' } },
+          orderBy: [{ sale: { sale_date: 'desc' } }, { id: 'desc' }],
           select: {
             id: true,
             quantity: true,
@@ -3561,9 +3761,9 @@ export class SalesService {
             promotion_discount_amount: true,
             sale: {
               select: {
+                ...countedFields,
                 id: true,
                 sale_number: true,
-                sale_date: true,
                 payment_status: true,
                 customer_name: true,
                 customer: { select: { id: true, name: true } },
@@ -3590,15 +3790,16 @@ export class SalesService {
       const allItems = await this.prisma.saleItem.findMany({
         where,
         select: {
+          id: true,
           quantity: true,
           line_total: true,
           average_discount_amount: true,
           special_discount_amount: true,
           promotion_discount_amount: true,
           sale_id: true,
-          sale: { select: { sale_date: true } },
+          sale: { select: countedFields },
         },
-        orderBy: { sale: { sale_date: 'asc' } },
+        orderBy: [{ sale: { sale_date: 'asc' } }, { id: 'asc' }],
       });
 
       const dailyMap = new Map<
@@ -3606,7 +3807,7 @@ export class SalesService {
         { date: string; total_amount: number; qty: number }
       >();
       for (const item of allItems) {
-        const dateStr = toLocalDateString(item.sale.sale_date);
+        const dateStr = toLocalDateString(countedOn(item.sale));
         // line_total is already net of the line's discounts
         const netLineTotal = Number(item.line_total);
         const existing = dailyMap.get(dateStr);
@@ -3637,6 +3838,12 @@ export class SalesService {
       const returnedBySaleItem = new Map(
         returnedRows.map((row) => [row.sale_item_id, row._sum.quantity ?? 0]),
       );
+      // A cancelled online order gave all of its units back (it can have no returns of its own)
+      for (const item of allItems) {
+        if (isUncounted(item.sale)) {
+          returnedBySaleItem.set(item.id, Number(item.quantity));
+        }
+      }
 
       const returnedLines = await this.prisma.saleItem.findMany({
         where: { ...where, id: { in: Array.from(returnedBySaleItem.keys()) } },
@@ -3678,12 +3885,14 @@ export class SalesService {
           net_qty: totalQty - returnedQty,
           net_amount: totalAmount - returnedAmount,
         },
-        chart_data: Array.from(dailyMap.values()),
+        chart_data: Array.from(dailyMap.values()).sort((a, b) =>
+          a.date.localeCompare(b.date),
+        ),
         data: items.map((item) => ({
           id: item.id,
           sale_id: item.sale.id,
           sale_number: item.sale.sale_number,
-          sale_date: item.sale.sale_date,
+          sale_date: countedOn(item.sale),
           customer_name:
             item.sale.customer?.name ?? item.sale.customer_name ?? null,
           branch_name: item.sale.branch?.name ?? null,
@@ -3728,41 +3937,62 @@ export class SalesService {
     const start = this.parseLocalDateStart(startDate);
     const end = this.parseLocalDateEnd(endDate);
 
-    const where: any = {
+    const period = { gte: start, lte: end };
+    const base: any = {
       consumer_id: consumerId,
       sale_type: SaleType.SALE,
       deleted_at: null,
       served_by_id: { not: null },
       payment_status: { not: PaymentStatus.CANCELLED },
-      sale_date: {
-        gte: start,
-        lte: end,
-      },
     };
 
     if (branchId) {
-      where.branch_id = branchId;
+      base.branch_id = branchId;
     }
 
-    const grouped = await this.prisma.sale.groupBy({
+    const savedGroups = await this.prisma.sale.groupBy({
       by: ['served_by_id'],
-      where,
+      where: countedWhenSavedIn(base, period),
       _sum: {
         total_amount: true,
       },
       _count: {
         id: true,
       },
-      orderBy: {
-        _sum: {
-          total_amount: 'desc',
-        },
-      },
+      orderBy: [{ _sum: { total_amount: 'desc' } }, { served_by_id: 'asc' }],
     });
 
-    if (!grouped.length) return [];
+    // Online orders: added when confirmed, taken off when cancelled (D-091)
+    const orders = await orderMovement(this.prisma, base, period, {
+      served_by_id: true,
+      total_amount: true,
+    });
+    const byUser = new Map<
+      number,
+      { total: number; count: number; cancelled: number }
+    >();
+    const entry = (userId: number) => {
+      const found = byUser.get(userId) ?? { total: 0, count: 0, cancelled: 0 };
+      byUser.set(userId, found);
+      return found;
+    };
+    for (const group of savedGroups) {
+      const row = entry(group.served_by_id as number);
+      row.total += Number(group._sum.total_amount ?? 0);
+      row.count += group._count.id;
+    }
+    for (const { sale } of orders.confirmed) {
+      const row = entry(sale.served_by_id as number);
+      row.total += Number(sale.total_amount);
+      row.count += 1;
+    }
+    for (const { sale } of orders.cancelled) {
+      entry(sale.served_by_id as number).cancelled += Number(sale.total_amount);
+    }
 
-    const userIds = grouped.map((g) => g.served_by_id as number);
+    if (!byUser.size) return [];
+
+    const userIds = [...byUser.keys()];
 
     const users = await this.prisma.user.findMany({
       where: {
@@ -3782,7 +4012,10 @@ export class SalesService {
     // period as the sales themselves — otherwise a salesperson keeps credit for
     // revenue the business gave back.
     const refundRows = await this.prisma.return.findMany({
-      where: { consumer_id: consumerId, original_sale: where },
+      where: {
+        consumer_id: consumerId,
+        original_sale: { ...base, AND: [everCountedIn(period)] },
+      },
       select: {
         total_refund: true,
         original_sale: { select: { served_by_id: true } },
@@ -3801,9 +4034,13 @@ export class SalesService {
       });
     }
 
-    return grouped.map((g) => {
-      const userId = g.served_by_id as number;
-      const totalSales = Number(g._sum.total_amount ?? 0);
+    // Biggest seller first, then by id, as the grouped query orders them
+    const ranked = [...byUser.entries()].sort(
+      ([a, first], [b, second]) => second.total - first.total || a - b,
+    );
+
+    return ranked.map(([userId, sold]) => {
+      const totalSales = sold.total;
       const refunds = refundsByUser.get(userId) ?? { amount: 0, count: 0 };
 
       return {
@@ -3811,10 +4048,11 @@ export class SalesService {
         name: userMap.get(userId)?.name ?? 'Unknown',
         email: userMap.get(userId)?.email ?? null,
         totalSales,
-        salesCount: g._count.id,
+        salesCount: sold.count,
         totalRefunds: refunds.amount,
         returnsCount: refunds.count,
-        netSales: totalSales - refunds.amount,
+        totalCancelled: sold.cancelled,
+        netSales: totalSales - refunds.amount - sold.cancelled,
       };
     });
   }
@@ -3833,21 +4071,19 @@ export class SalesService {
     // end.setHours(23, 59, 59, 999);
     const start = this.parseLocalDateStart(startDate);
     const end = this.parseLocalDateEnd(endDate);
-    const where: any = {
+    const period = { gte: start, lte: end };
+    const base: any = {
       consumer_id: consumerId,
       sale_type: SaleType.SALE,
       deleted_at: null,
       served_by_id: servedById,
       payment_status: { not: PaymentStatus.CANCELLED },
-      sale_date: {
-        gte: start,
-        lte: end,
-      },
     };
 
     if (branchId) {
-      where.branch_id = branchId;
+      base.branch_id = branchId;
     }
+    const where = { ...base, AND: [everCountedIn(period)] };
 
     const servedByUser = await this.prisma.user.findFirst({
       where: { id: servedById, consumer_id: consumerId },
@@ -3865,13 +4101,15 @@ export class SalesService {
         where,
         skip,
         take: limit,
-        orderBy: { sale_date: 'desc' },
+        orderBy: [{ sale_date: 'desc' }, { id: 'desc' }],
         select: {
           id: true,
           sale_number: true,
           sale_date: true,
           total_amount: true,
           payment_status: true,
+          stock_mode: true,
+          confirmed_at: true,
           customer_name: true,
           customer: {
             select: {
@@ -3891,12 +4129,13 @@ export class SalesService {
       this.prisma.sale.count({ where }),
 
       this.prisma.sale.aggregate({
-        where,
+        where: countedWhenSavedIn(base, period),
         _sum: {
           total_amount: true,
         },
       }),
     ]);
+    const orders = await orderTotals(this.prisma, base, period);
 
     // Refunds booked against this salesperson's sales in the same period, plus
     // a per-row refund so an individual line explains itself.
@@ -3916,23 +4155,27 @@ export class SalesService {
       );
     }
 
-    const totalAmount = Number(totals._sum.total_amount ?? 0);
+    const totalAmount = Number(totals._sum.total_amount ?? 0) + orders.total;
 
     return {
       user: servedByUser,
-      data: sales.map((sale) => {
+      data: sales.map(({ stock_mode, confirmed_at, ...sale }) => {
         const refunded = refundBySaleId.get(sale.id) ?? 0;
+        // A cancelled online order stays listed on the day it counted, worth nothing
+        const cancelled = isUncounted({ stock_mode, confirmed_at });
         return {
           ...sale,
+          cancelled,
           total_refund: refunded,
-          net_amount: Number(sale.total_amount) - refunded,
+          net_amount: cancelled ? 0 : Number(sale.total_amount) - refunded,
         };
       }),
       meta: {
         total,
         total_amount: totalAmount,
         total_refund: totalRefund,
-        net_amount: totalAmount - totalRefund,
+        total_cancelled: orders.cancelledTotal,
+        net_amount: totalAmount - totalRefund - orders.cancelledTotal,
         page,
         limit,
         total_pages: Math.ceil(total / limit),
@@ -4042,7 +4285,7 @@ export class SalesService {
           where,
           skip,
           take: limitNumber,
-          orderBy: { [sort_by]: sort_order },
+          orderBy: [{ [sort_by]: sort_order }, { id: sort_order }],
           include: {
             customer: true,
             branch: true,
@@ -4123,7 +4366,7 @@ export class SalesService {
   ) {
     try {
       await this.prisma.$transaction((tx) =>
-        applyOnlineOrderUpdate(tx, id, consumerId, userId, dto),
+        applyOnlineOrderUpdate(tx, id, consumerId, userId, dto, this.outbox),
       );
 
       return await this.prisma.sale.findUniqueOrThrow({
@@ -4201,9 +4444,12 @@ export class SalesService {
       );
 
       const todayStats = await this.prisma.sale.aggregate({
-        where: { ...baseWhere, sale_date: { gte: todayStart } },
+        where: countedWhenSavedIn(baseWhere, { gte: todayStart }),
         _count: true,
         _sum: { total_amount: true },
+      });
+      const todayOrders = await orderTotals(this.prisma, baseWhere, {
+        gte: todayStart,
       });
 
       // by_status stays gross: those buckets describe where orders sit in the
@@ -4218,16 +4464,18 @@ export class SalesService {
         _sum: { total_refund: true },
       });
 
-      const todayTotal = Number(todayStats._sum.total_amount) || 0;
+      const todayTotal =
+        (Number(todayStats._sum.total_amount) || 0) + todayOrders.total;
       const todayRefund = Number(todayRefunds._sum.total_refund) || 0;
 
       return {
         by_status: stats,
         today: {
-          count: todayStats._count || 0,
+          count: (todayStats._count || 0) + todayOrders.count,
           total: todayTotal,
           refund: todayRefund,
-          net_total: todayTotal - todayRefund,
+          cancelled: todayOrders.cancelledTotal,
+          net_total: todayTotal - todayRefund - todayOrders.cancelledTotal,
         },
       };
     } catch (error) {
@@ -4276,7 +4524,7 @@ export class SalesService {
           },
           payments: true,
         },
-        orderBy: { created_at: 'desc' },
+        orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
         skip: (page - 1) * limit,
         take: limit,
       }),
@@ -4388,9 +4636,13 @@ export class SalesService {
     consumerId: number,
     dailyTargetDto: DailyTargetReportDto,
   ): Promise<DailyTargetReportResponse> {
-    const reportDate = dailyTargetDto.date
-      ? new Date(dailyTargetDto.date)
-      : new Date();
+    // A plain date names a business day: `new Date('2026-03-10')` is UTC midnight, the day before west of Greenwich
+    const { date } = dailyTargetDto;
+    const reportDate = !date
+      ? new Date()
+      : /^\d{4}-\d{2}-\d{2}$/.test(date)
+        ? this.parseLocalDateStart(date)
+        : new Date(date);
     const startOfDay = new Date(reportDate);
     startOfDay.setHours(0, 0, 0, 0);
     const endOfDay = new Date(reportDate);
@@ -4438,18 +4690,23 @@ export class SalesService {
     // (pivot aggregation)
     // Collapse many SaleItem rows → one quantity-sum per variant_id
     // When branch is selected, only count sales from that branch
+    const day = { gte: startOfDay, lte: endOfDay };
+    const targetSales = {
+      consumer_id: consumerId,
+      sale_type: SaleType.SALE,
+      deleted_at: null,
+      ...(branchId ? { branch_id: branchId } : {}),
+    };
     const soldGrouped = await this.prisma.saleItem.groupBy({
       by: ['variant_id'],
-      where: {
-        sale: {
-          consumer_id: consumerId,
-          sale_type: SaleType.SALE,
-          deleted_at: null,
-          sale_date: { gte: startOfDay, lte: endOfDay },
-          ...(branchId ? { branch_id: branchId } : {}),
-        },
-      },
+      where: { sale: countedWhenSavedIn(targetSales, day) },
       _sum: { quantity: true, line_total: true },
+    });
+    // Online orders confirmed today sold their units today; ones cancelled today hand them back (D-091)
+    const orders = await orderMovement(this.prisma, targetSales, day, {
+      items: {
+        select: { variant_id: true, quantity: true, line_total: true },
+      },
     });
 
     // Units handed back in the same period. A sale that was returned did not
@@ -4480,6 +4737,23 @@ export class SalesService {
     const returnedMap = new Map<number, number>(
       returnedGrouped.map((row) => [row.variant_id, row._sum.quantity ?? 0]),
     );
+    for (const { sale } of orders.confirmed) {
+      for (const item of sale.items) {
+        const actual = actualMap.get(item.variant_id) ?? { qty: 0, amount: 0 };
+        actualMap.set(item.variant_id, {
+          qty: actual.qty + item.quantity,
+          amount: actual.amount + Number(item.line_total),
+        });
+      }
+    }
+    for (const { sale } of orders.cancelled) {
+      for (const item of sale.items) {
+        returnedMap.set(
+          item.variant_id,
+          (returnedMap.get(item.variant_id) ?? 0) + item.quantity,
+        );
+      }
+    }
 
     const rows: DailyTargetRow[] = variantsWithTarget.map((variant) => {
       const daily_target = variant.daily_sale_objective ?? 0;

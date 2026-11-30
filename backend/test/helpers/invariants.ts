@@ -267,6 +267,42 @@ export async function findViolations(db: PrismaClient): Promise<Violation[]> {
            ELSE 'HELD' END`,
     ),
   );
+  // INV-21 an online order that still holds stock is on its shop's Online branch (orders that already went out may
+  // stay on a branch the store has since been moved away from; orders from before D-089 are LEGACY_DEDUCTED)
+  add(
+    'INV-21',
+    await q(
+      db,
+      `SELECT s.id AS sale_id, s.consumer_id, s.branch_id FROM sales s
+       JOIN branches b ON b.id = s.branch_id
+       WHERE s.stock_state = 'HELD' AND s.deleted_at IS NULL
+         AND (NOT b.is_online OR b.consumer_id <> s.consumer_id)`,
+    ),
+  );
+  // INV-22 an online order of the Online Store counts exactly while it is Confirmed or later: it then has
+  // confirmed_at and one open spell starting there, and none otherwise (D-091). Nothing else has spells.
+  add(
+    'INV-22',
+    await q(
+      db,
+      `SELECT s.id AS sale_id, s.online_order_status, s.confirmed_at, o.confirmed_at AS open_spell FROM sales s
+       LEFT JOIN sale_revenue_periods o ON o.sale_id = s.id AND o.reversed_at IS NULL
+       WHERE s.stock_mode = 'HOLD_THEN_DEDUCT' AND s.sale_type = 'sale'
+         AND (s.confirmed_at IS DISTINCT FROM o.confirmed_at
+           OR (o.id IS NOT NULL) IS DISTINCT FROM
+              (s.online_order_status IN ('CONFIRMED', 'PROCESSING', 'READY', 'OUT_FOR_DELIVERY', 'DELIVERED')))`,
+    ),
+  );
+  add(
+    'INV-22',
+    await q(
+      db,
+      `SELECT p.id AS period_id, p.sale_id FROM sale_revenue_periods p JOIN sales s ON s.id = p.sale_id
+       WHERE s.stock_mode <> 'HOLD_THEN_DEDUCT' OR s.sale_type <> 'sale' OR s.consumer_id <> p.consumer_id
+          OR EXISTS (SELECT 1 FROM sale_revenue_periods q WHERE q.sale_id = p.sale_id AND q.id < p.id
+                     AND (q.reversed_at IS NULL OR q.reversed_at > p.confirmed_at))`,
+    ),
+  );
   // INV-24 the credit ledger explains every balance: balance = sum of ledger deltas, reserved = sum of reserved deltas,
   // and neither is negative (the database CHECKs refuse a negative one; this also proves the ledger agrees)
   add(

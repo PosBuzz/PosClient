@@ -4,6 +4,8 @@ import {
   desiredStockState,
   moveOnlineOrderStockById,
 } from '../../sales/online-order-stock';
+import { syncOrderRevenue } from '../../sales/online-order-revenue';
+import type { OutboxService } from '../../../outbox/outbox.service';
 import type { UpdateOnlineOrderStatusDto } from '../../sales/dto/update-online-order-status.dto';
 import {
   desiredPartnerPaymentCents,
@@ -27,6 +29,7 @@ export async function applyOnlineOrderUpdate(
   consumerId: number,
   userId: number | null,
   dto: UpdateOnlineOrderStatusDto,
+  outbox: OutboxService,
 ) {
   const locked = await tx.$queryRaw<{ id: number }[]>`
     SELECT "id" FROM "sales"
@@ -213,4 +216,6 @@ export async function applyOnlineOrderUpdate(
     },
   });
   await syncPartnerOrder(tx, saleId, userId);
+  // Counted from Confirmed: sales spells, reward points and the invoice event follow the status (D-091)
+  await syncOrderRevenue(tx, saleId, { userId, outbox });
 }

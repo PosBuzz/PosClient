@@ -16,6 +16,7 @@
   "branch_id": 1,
   "cod_amount": "0",
   "cod_fee": "0",
+  "confirmed_at": null,
   "consumer": {
     "address": null,
     "business_category": null,
