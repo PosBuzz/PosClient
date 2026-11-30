@@ -49,6 +49,7 @@
     }
   ],
   "summary": {
+    "today_cancelled_total": 0,
     "today_collected": 1045,
     "today_due": 20,
     "today_exchanges_total": 72,
@@ -58,6 +59,7 @@
     "today_returns_total": 152,
     "today_total_sale": 1065,
     "today_transactions": 5,
+    "weekly_cancelled_total": 0,
     "weekly_collected": 1045,
     "weekly_due": 20,
     "weekly_exchanges_total": 72,
@@ -96,6 +98,7 @@
   ],
   "weekly_sales_trend": [
     {
+      "cancelled_amount": 0,
       "date": "2026-03-14",
       "net_amount": 985,
       "returns_amount": 80,

@@ -67,6 +67,7 @@ exports[`thrown client error messages [X-ERR-012] the full message list is revie
   "Cannot delete the main branch",
   "Cannot delete vendor with {value} associated batches",
   "Cannot make a vendor payment for a batch with zero quantity",
+  "Cannot make payment on a cancelled or returned online order",
   "Cannot make payment on cancelled sale",
   "Cannot restore this sale: the stock it consumed is no longer available in the original batch(es).",
   "Cannot safely import product {value} '{value}': its previous mapping and destination name point to different records",

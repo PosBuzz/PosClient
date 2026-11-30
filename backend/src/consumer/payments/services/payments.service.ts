@@ -13,6 +13,23 @@ import { Prisma } from '@prisma/client';
 import { errorStack } from '../../../common/utils/error.util';
 import { isClientError } from '../../../common/errors/client-error';
 
+import { countedNow } from '../../sales/revenue-queries';
+
+/** A payment cannot be taken for an online order of the Online Store that was cancelled or returned */
+function assertOrderOpen(sale: {
+  stock_mode?: string | null;
+  online_order_status?: string | null;
+}) {
+  if (
+    sale.stock_mode === 'HOLD_THEN_DEDUCT' &&
+    ['CANCELLED', 'RETURNED'].includes(sale.online_order_status ?? '')
+  ) {
+    throw new BadRequestException(
+      'Cannot make payment on a cancelled or returned online order',
+    );
+  }
+}
+
 @Injectable()
 export class PaymentsService {
   private readonly logger = new Logger(PaymentsService.name);
@@ -49,6 +66,7 @@ export class PaymentsService {
             : { in: ['partial', 'due'] },
         sale_type: 'sale', // Exclude quotations
         deleted_at: null, // Exclude soft-deleted sales
+        AND: [countedNow()], // An online order owes nothing until confirmed (D-091)
       };
 
       // Add search filter
@@ -157,6 +175,8 @@ export class PaymentsService {
           payment_status: true,
           received_amount: true,
           created_at: true,
+          stock_mode: true,
+          online_order_status: true,
           branch: {
             select: {
               name: true,
@@ -189,8 +209,11 @@ export class PaymentsService {
         throw new BadRequestException('Cannot make payment on cancelled sale');
       }
 
+      assertOrderOpen(sale);
+
+      const { stock_mode: _mode, online_order_status: _status, ...rest } = sale;
       return {
-        ...sale,
+        ...rest,
         branch_name: sale.branch.name,
         remaining_amount:
           Number(sale.total_amount) - Number(sale.received_amount),
@@ -257,6 +280,8 @@ export class PaymentsService {
         throw new BadRequestException('Cannot make payment on cancelled sale');
       }
 
+      assertOrderOpen(sale);
+
       // Use a transaction to ensure data consistency. The sale row is locked
       // first and every amount is re-read under the lock: two concurrent
       // payments would otherwise both validate against the same balance and
@@ -268,8 +293,10 @@ export class PaymentsService {
             total_amount: Prisma.Decimal;
             received_amount: Prisma.Decimal;
             payment_status: string;
+            stock_mode: string;
+            online_order_status: string | null;
           }[]
-        >`SELECT "total_amount", "received_amount", "payment_status" FROM "sales" WHERE "id" = ${sale_id} FOR UPDATE`;
+        >`SELECT "total_amount", "received_amount", "payment_status", "stock_mode", "online_order_status" FROM "sales" WHERE "id" = ${sale_id} FOR UPDATE`;
         const current = locked[0];
         if (!current) {
           throw new NotFoundException('Sale not found');
@@ -284,6 +311,8 @@ export class PaymentsService {
             'Cannot make payment on cancelled sale',
           );
         }
+        // Cancelled since it was read
+        assertOrderOpen(current);
 
         const totalCents = toCents(current.total_amount);
         const receivedCents = toCents(current.received_amount);

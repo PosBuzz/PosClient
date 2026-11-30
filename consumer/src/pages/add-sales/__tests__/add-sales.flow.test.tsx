@@ -30,11 +30,12 @@ beforeEach(() => {
   );
 });
 
-const mount = () =>
+const mount = (extra: Parameters<typeof renderWithProviders>[1] = {}) =>
   renderWithProviders(<AddSale />, {
     route: "/sales/new",
     path: "/sales/new",
     permissions: [Permissions.sales],
+    ...extra,
   });
 
 async function addProduct(user: UserEvent, label: string) {
@@ -322,5 +323,74 @@ describe("Add sale", () => {
       is_online_order: false,
       is_delivery_later: true,
     });
+  });
+
+  const shopWithOnlineBranch = {
+    user: {
+      branches: [
+        { id: 1, name: "Branch 1" },
+        { id: 2, name: "Online", is_online: true },
+      ],
+    },
+  };
+  const onlineBox = () =>
+    screen.getByRole("checkbox", { name: /This is an Online Order/ });
+  const branchSelect = () =>
+    screen
+      .getByTitle(/^(Branch 1|Online)$/)
+      .closest(".ant-select") as HTMLElement;
+
+  it("[CO-FLOW-SALE-011] ticking Online Order switches an empty sale to the Online branch and locks the branch; unticking switches back", async () => {
+    const created = captureRequests("post", endpoints.createSale, { id: 11 });
+    const { user } = mount(shopWithOnlineBranch);
+    await screen.findByTitle("Branch 1");
+    await user.click(onlineBox());
+    expect(await screen.findByTitle("Online")).toBeInTheDocument();
+    expect(branchSelect()).toHaveClass("ant-select-disabled");
+
+    await user.click(onlineBox());
+    expect(await screen.findByTitle("Branch 1")).toBeInTheDocument();
+    expect(branchSelect()).not.toHaveClass("ant-select-disabled");
+
+    await user.click(onlineBox());
+    await addProduct(user, "Product 5 - Default");
+    await user.click(screen.getByRole("button", { name: /Create Sale/ }));
+    await screen.findByText("Sale created successfully!");
+    expect(created.calls[0].body).toMatchObject({
+      branch_id: 2,
+      is_online_order: true,
+    });
+  });
+
+  it("[CO-FLOW-SALE-012] with products already added, switching to the Online branch asks first and keeps the sale unless confirmed", async () => {
+    const created = captureRequests("post", endpoints.createSale, { id: 12 });
+    const { user } = mount(shopWithOnlineBranch);
+    await addProduct(user, "Product 5 - Default");
+    await user.click(onlineBox());
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("Switch to Online?");
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(onlineBox()).not.toBeChecked();
+    expect(screen.getByTitle("Branch 1")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Create Sale/ }));
+    await screen.findByText("Sale created successfully!");
+    expect(created.calls[0].body).toMatchObject({
+      branch_id: 1,
+      is_online_order: false,
+    });
+  });
+
+  it("[CO-FLOW-SALE-013] confirming the switch moves to the Online branch with an empty sale", async () => {
+    const { user } = mount(shopWithOnlineBranch);
+    await addProduct(user, "Product 5 - Default");
+    await user.click(onlineBox());
+    const dialog = await screen.findByRole("dialog");
+    await user.click(
+      within(dialog).getByRole("button", { name: "Switch branch" }),
+    );
+    await waitFor(() => expect(onlineBox()).toBeChecked());
+    expect(screen.getByTitle("Online")).toBeInTheDocument();
+    // the products picked from the other branch's stock are gone
+    expect(screen.getByRole("button", { name: /Create Sale/ })).toBeDisabled();
   });
 });

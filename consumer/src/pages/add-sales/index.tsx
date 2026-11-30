@@ -41,6 +41,7 @@ import { queryKeys } from "../../constants/queryKeys";
 import { invalidateSalesReports } from "../../utils/invalidate-sales-reports";
 import { useAuthStore } from "../../stores/authStore";
 import { useMessageStore } from "../../stores/messageStore";
+import { useModalStore } from "../../stores/modalStore";
 import {
   DiscountType,
   PaymentMethod,
@@ -85,6 +86,7 @@ const NewSale = () => {
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
   const { messageApi } = useMessageStore();
+  const { modal } = useModalStore();
 
   // Get quotation_id from URL if converting from quotation
   const quotationId = searchParams.get("quotation_id");
@@ -127,6 +129,9 @@ const NewSale = () => {
 
   const [isOnlineOrder, setIsOnlineOrder] = useState(false);
   const [isDeliveryLater, setIsDeliveryLater] = useState(false);
+  // A shop with the Online Store sells online orders from its Online branch only (the server refuses others)
+  const onlineBranch = userBranches.find((branch) => branch.is_online);
+  const branchBeforeOnline = useRef<number | null>(null);
   const [specialDiscountModes, setSpecialDiscountModes] = useState<
     Record<number, "overall" | "quantity">
   >({});
@@ -442,6 +447,61 @@ const NewSale = () => {
     onBarcodeScanned: handleBarcodeScann,
     onSubmit: () => form.submit(),
   });
+
+  const setOnlineOrder = (checked: boolean) => {
+    setIsOnlineOrder(checked);
+    // An online order is never a delivery-later sale: the other box is hidden
+    // and cleared (the server refuses both)
+    if (checked) {
+      setIsDeliveryLater(false);
+    }
+    form.setFieldsValue({
+      is_online_order: checked,
+      ...(checked ? { is_delivery_later: false } : {}),
+    });
+  };
+
+  // Changing branch empties the cart, since stock and batches are per branch
+  const moveToBranch = (branchId: number) => {
+    handleBranchChange(branchId);
+    clearAppliedPromotions();
+  };
+
+  const onOnlineOrderChange = (checked: boolean) => {
+    if (!onlineBranch) {
+      setOnlineOrder(checked);
+      return;
+    }
+    if (!checked) {
+      setOnlineOrder(false);
+      // Back to the counter's branch, unless products were already picked from Online stock
+      if (branchBeforeOnline.current && !selectedItems.length) {
+        moveToBranch(branchBeforeOnline.current);
+      }
+      branchBeforeOnline.current = null;
+      return;
+    }
+    if (selectedBranch === onlineBranch.id) {
+      setOnlineOrder(true);
+      return;
+    }
+    const switchBranch = () => {
+      branchBeforeOnline.current = selectedBranch;
+      moveToBranch(onlineBranch.id);
+      setOnlineOrder(true);
+    };
+    if (!selectedItems.length) {
+      switchBranch();
+      return;
+    }
+    form.setFieldsValue({ is_online_order: false });
+    modal?.confirm({
+      title: `Switch to ${onlineBranch.name}?`,
+      content: `Online orders are sold from ${onlineBranch.name}. The products already added will be removed, so add them again from its stock.`,
+      okText: "Switch branch",
+      onOk: switchBranch,
+    });
+  };
 
   const updateItemQuantity = (variantId: number, quantity: number) => {
     if (quantity <= 0) {
@@ -968,6 +1028,7 @@ const NewSale = () => {
                   placeholder="Select branch"
                   onChange={handleBranchChange}
                   loading={loading}
+                  disabled={isOnlineOrder && !!onlineBranch}
                 >
                   {userBranches.map((branch) => (
                     <Option key={branch.id} value={branch.id}>
@@ -1596,15 +1657,7 @@ const NewSale = () => {
                 >
                   <Checkbox
                     checked={isOnlineOrder}
-                    onChange={(e) => {
-                      setIsOnlineOrder(e.target.checked);
-                      // An online order is never a delivery-later sale: the
-                      // other box is hidden and cleared (the server refuses both)
-                      if (e.target.checked) {
-                        setIsDeliveryLater(false);
-                        form.setFieldsValue({ is_delivery_later: false });
-                      }
-                    }}
+                    onChange={(e) => onOnlineOrderChange(e.target.checked)}
                   >
                     This is an Online Order
                   </Checkbox>

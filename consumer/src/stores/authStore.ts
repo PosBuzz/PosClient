@@ -25,6 +25,8 @@ type User = {
     address?: string;
     phone?: string;
     email?: string;
+    /** The shop's Online branch: online orders are sold from it */
+    is_online?: boolean;
   }>;
 };
 

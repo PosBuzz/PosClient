@@ -2,6 +2,7 @@ import { Money, takaPrefix } from "../../components/Currency";
 import { AuditOutlined, FilePdfOutlined } from "@ant-design/icons";
 import { useQuery } from "@tanstack/react-query";
 import {
+  Alert,
   Button,
   Card,
   Col,
@@ -294,9 +295,18 @@ const EODReport = () => {
       title: "Qty Returned",
       dataIndex: "quantity_returned",
       key: "quantity_returned",
-      render: (qty: number) =>
-        qty ? (
-          <Text type="danger">{qty}</Text>
+      render: (qty: number, row: ProductSalesStats) =>
+        qty || row.quantity_cancelled ? (
+          <Text type="danger">
+            {[
+              qty ? String(qty) : null,
+              row.quantity_cancelled
+                ? `${row.quantity_cancelled} cancelled`
+                : null,
+            ]
+              .filter(Boolean)
+              .join(" + ")}
+          </Text>
         ) : (
           <Text type="secondary">—</Text>
         ),
@@ -470,6 +480,13 @@ const EODReport = () => {
                       <Money value={eodData.summary.due_collected} />
                     </>
                   ) : null}
+                  {eodData.summary.advance_collected ? (
+                    <>
+                      {" "}
+                      · Orders not counted as sales:{" "}
+                      <Money value={eodData.summary.advance_collected} />
+                    </>
+                  ) : null}
                 </Text>
               </Card>
             </Col>
@@ -498,7 +515,9 @@ const EODReport = () => {
                   precision={2}
                 />
                 <Text type="secondary" style={{ fontSize: 12 }}>
-                  Product sales less returned product value
+                  {eodData.summary.cancelled_orders_count
+                    ? "Product sales less returns and cancelled online orders"
+                    : "Product sales less returned product value"}
                 </Text>
               </Card>
             </Col>
@@ -610,9 +629,9 @@ const EODReport = () => {
                       precision={2}
                     />
                     <Text type="secondary" style={{ fontSize: 12 }}>
-                      Online invoices issued in this period, including pending
-                      orders. Partner collections and payouts are shown
-                      separately.
+                      Online invoices counted in this period: Online Store
+                      orders from confirmation, other online orders when saved.
+                      Partner collections and payouts are shown separately.
                     </Text>
                   </Card>
                 </Col>
@@ -862,12 +881,28 @@ const EODReport = () => {
                   }}
                 />
                 <Text type="secondary" style={{ fontSize: 12 }}>
-                  After returns, delivery charges & expenses; before product
-                  costs
+                  After returns, cancelled online orders, delivery charges &
+                  expenses; before product costs
                 </Text>
               </Card>
             </Col>
           </Row>
+
+          {eodData.summary.cancelled_orders_count ? (
+            <Alert
+              type="warning"
+              showIcon
+              style={{ marginBottom: 16 }}
+              message={
+                <>
+                  {eodData.summary.cancelled_orders_count} confirmed online
+                  order(s) cancelled in this period:{" "}
+                  <Money value={eodData.summary.cancelled_orders_amount} />
+                </>
+              }
+              description="Taken off net sales in this period, like returns. The period in which the order was confirmed does not change."
+            />
+          ) : null}
 
           {eodData.summary.total_returns > 0 && (
             <Card title="Return Value Breakdown" style={{ marginBottom: 16 }}>

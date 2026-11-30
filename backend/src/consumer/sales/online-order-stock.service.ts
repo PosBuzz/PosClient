@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { OutboxService } from '../../outbox/outbox.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { applyOnlineOrderUpdate } from '../delivery-partners/ledger/order-update';
 import { reserveAvailableStock } from '../inventory/utils/stock-mutation.util';
@@ -80,12 +81,17 @@ export interface PlaceOnlineOrderInput {
  *   steps that must cancel an order whose payment failed;
  * - `releaseExpiredHolds` is the maintenance job that gives back the hold of orders left PENDING too long.
  * Everything takes the caller's transaction where it writes, so the order and its stock commit or roll back together.
+ * A placed order is PENDING and counts nowhere; confirming it (staff, or `changeStatus`) is what adds it to sales,
+ * awards points and announces `sale.created` (online-order-revenue.ts, D-091).
  */
 @Injectable()
 export class OnlineOrderStockService {
   private readonly logger = new Logger(OnlineOrderStockService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly outbox: OutboxService,
+  ) {}
 
   /** The shop's Online branch, or null when the shop has none (no Online Store feature) */
   getOnlineBranch(db: Tx | PrismaService, consumerId: number) {
@@ -205,9 +211,14 @@ export class OnlineOrderStockService {
     userId: number | null,
     status: OnlineOrderStatus | `${OnlineOrderStatus}`,
   ) {
-    return applyOnlineOrderUpdate(tx, saleId, consumerId, userId, {
-      status,
-    } as Parameters<typeof applyOnlineOrderUpdate>[4]);
+    return applyOnlineOrderUpdate(
+      tx,
+      saleId,
+      consumerId,
+      userId,
+      { status } as Parameters<typeof applyOnlineOrderUpdate>[4],
+      this.outbox,
+    );
   }
 
   /**

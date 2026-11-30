@@ -6,6 +6,7 @@
     }
   },
   "today": {
+    "cancelled": 0,
     "count": 0,
     "net_total": 0,
     "refund": 0,

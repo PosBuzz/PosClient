@@ -11,10 +11,18 @@ export function setupSales() {
       'updateMany',
       'findFirst',
       'findUnique',
+      'findUniqueOrThrow',
       'count',
     ),
     saleItem: mk('create', 'createMany', 'update', 'findMany'),
     saleItemBatch: mk('create'),
+    saleRevenuePeriod: mk(
+      'findMany',
+      'findFirst',
+      'create',
+      'update',
+      'delete',
+    ),
     salePayment: mk('create', 'createMany', 'findMany', 'deleteMany'),
     inventoryBatch: mk('findFirst', 'findMany', 'update', 'findUnique'),
     inventoryAuditLog: mk('create', 'createMany'),
@@ -79,6 +87,10 @@ export function setupSales() {
     'getSettings',
     'expireIfDue',
   );
+  // No online orders of the Online Store unless a test says so
+  prisma.saleRevenuePeriod.findMany.mockResolvedValue([]);
+  // The status sync of an online order sees a sale that counts when saved unless a test says otherwise
+  tx.sale.findUniqueOrThrow.mockResolvedValue({});
   rewards.getSettings.mockResolvedValue({
     allow_partial_redemption: true,
     earn_on_sale_only: true,

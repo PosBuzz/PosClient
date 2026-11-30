@@ -33,6 +33,9 @@ export interface ProductSalesStats {
   // Units handed back and what they were worth, for returns booked in the period
   quantity_returned: number;
   refund_amount: number;
+  /** Units and value of online orders cancelled in the period */
+  quantity_cancelled?: number;
+  cancelled_amount?: number;
   net_amount: number;
 }
 
@@ -75,6 +78,11 @@ export interface EODSummary {
   real_money_collected: number;
   period_sales_collected?: number;
   due_collected?: number;
+  /** Money taken for online orders not counted as sales (not confirmed yet, or cancelled) */
+  advance_collected?: number;
+  /** Confirmed online orders cancelled in the period, and their full invoice value, taken off like returns */
+  cancelled_orders_count?: number;
+  cancelled_orders_amount?: number;
   total_due: number;
   due_sales_count: number;
   cash_sales: number;

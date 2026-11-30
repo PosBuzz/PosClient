@@ -19,6 +19,7 @@ function setup() {
     saleItem: mk('groupBy'),
     inventoryBatch: mk('findMany', 'count'),
     productVariant: mk('findMany'),
+    saleRevenuePeriod: mk('findMany'),
     $queryRaw: jest.fn(),
   };
   const inventory: any = {
@@ -35,6 +36,7 @@ function setup() {
   prisma.inventoryBatch.findMany.mockResolvedValue([]);
   prisma.inventoryBatch.count.mockResolvedValue(0);
   prisma.productVariant.findMany.mockResolvedValue([]);
+  prisma.saleRevenuePeriod.findMany.mockResolvedValue([]);
   inventory.getLowStockItems.mockResolvedValue([]);
   inventory.getOutOfStockCount.mockResolvedValue(0);
   return {
@@ -81,11 +83,19 @@ describe('DashboardService.getAnalytics queries (unit)', () => {
     });
     expect(prisma.sale.aggregate).toHaveBeenNthCalledWith(
       1,
-      saleAgg({ ...base, sale_date: { gte: WEEK_START, lte: WEEK_END } }),
+      saleAgg({
+        ...base,
+        stock_mode: 'LEGACY_DEDUCTED',
+        sale_date: { gte: WEEK_START, lte: WEEK_END },
+      }),
     );
     expect(prisma.sale.aggregate).toHaveBeenNthCalledWith(
       2,
-      saleAgg({ ...base, sale_date: { gte: TODAY_START, lte: TODAY_END } }),
+      saleAgg({
+        ...base,
+        stock_mode: 'LEGACY_DEDUCTED',
+        sale_date: { gte: TODAY_START, lte: TODAY_END },
+      }),
     );
     const returnAgg = (range: object) => ({
       where: { consumer_id: 5, return_date: range },
@@ -191,7 +201,7 @@ describe('DashboardService.getAnalytics queries (unit)', () => {
     expect(salesCall[1]).toBe(businessTimeZone());
     const salesWhere = salesCall[2] as Prisma.Sql;
     expect(salesWhere.sql).toBe(
-      "consumer_id = ? AND sale_type = 'sale' AND payment_status <> 'cancelled' AND deleted_at IS NULL AND sale_date BETWEEN ? AND ?",
+      "consumer_id = ? AND sale_type = 'sale' AND payment_status <> 'cancelled' AND deleted_at IS NULL AND stock_mode = 'LEGACY_DEDUCTED' AND sale_date BETWEEN ? AND ?",
     );
     expect(salesWhere.values).toEqual([5, WEEK_START, WEEK_END]);
     const returnsWhere = returnsCall[2] as Prisma.Sql;
@@ -233,7 +243,8 @@ describe('DashboardService.getAnalytics queries (unit)', () => {
       lte: MONTH_END,
     });
     expect(
-      weekly.prisma.saleItem.groupBy.mock.calls[0][0].where.sale.sale_date,
+      weekly.prisma.saleItem.groupBy.mock.calls[0][0].where.sale.AND[0].OR[0]
+        .sale_date,
     ).toEqual({
       gte: MONTH_START,
       lte: MONTH_END,
@@ -275,7 +286,28 @@ describe('DashboardService.getAnalytics queries (unit)', () => {
           sale_type: 'sale',
           payment_status: { not: 'cancelled' },
           deleted_at: null,
-          sale_date: { gte: TODAY_START, lte: TODAY_END },
+          // By sale date, or an online order confirmed today and still counted
+          AND: [
+            {
+              OR: [
+                {
+                  stock_mode: 'LEGACY_DEDUCTED',
+                  sale_date: { gte: TODAY_START, lte: TODAY_END },
+                },
+                {
+                  revenue_periods: {
+                    some: {
+                      confirmed_at: { gte: TODAY_START, lte: TODAY_END },
+                      OR: [
+                        { reversed_at: null },
+                        { reversed_at: { gt: TODAY_END } },
+                      ],
+                    },
+                  },
+                },
+              ],
+            },
+          ],
         },
       },
       _sum: { quantity: true, line_total: true },
@@ -347,6 +379,7 @@ describe('DashboardService.getAnalytics response (unit)', () => {
       weekly_collected: 700,
       weekly_due: 300,
       weekly_transactions: 7,
+      weekly_cancelled_total: 0,
       weekly_returns_total: 150,
       weekly_refunds_total: 120,
       weekly_exchanges_total: 30,
@@ -356,6 +389,7 @@ describe('DashboardService.getAnalytics response (unit)', () => {
       today_collected: 350,
       today_due: 0,
       today_transactions: 2,
+      today_cancelled_total: 0,
       today_returns_total: 25,
       today_refunds_total: 20,
       today_exchanges_total: 5,
@@ -400,6 +434,7 @@ describe('DashboardService.getAnalytics response (unit)', () => {
         total_amount: 50,
         returns_count: 1,
         returns_amount: 20,
+        cancelled_amount: 0,
         net_amount: 30,
       },
       {
@@ -408,6 +443,7 @@ describe('DashboardService.getAnalytics response (unit)', () => {
         total_amount: 100,
         returns_count: 0,
         returns_amount: 0,
+        cancelled_amount: 0,
         net_amount: 100,
       },
       {
@@ -416,6 +452,7 @@ describe('DashboardService.getAnalytics response (unit)', () => {
         total_amount: 0,
         returns_count: 2,
         returns_amount: 5.5,
+        cancelled_amount: 0,
         net_amount: -5.5,
       },
     ]);

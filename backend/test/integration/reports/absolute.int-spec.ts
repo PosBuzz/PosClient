@@ -207,6 +207,7 @@ describe('reports: the business day against hand-computed numbers', () => {
           date: '2026-03-14',
           sales_count: 5,
           total_amount: 1065,
+          cancelled_amount: 0,
           returns_count: 3,
           returns_amount: 80,
           net_amount: 985,

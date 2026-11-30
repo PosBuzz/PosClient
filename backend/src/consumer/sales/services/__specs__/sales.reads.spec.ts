@@ -79,14 +79,26 @@ describe('SalesService.findAll (unit)', () => {
       limit: 20,
       total_pages: 1,
     });
+    // The listing shows every order; its totals only the sales that count
+    const counted = {
+      AND: [
+        where,
+        {
+          OR: [
+            { stock_mode: 'LEGACY_DEDUCTED' },
+            { confirmed_at: { not: null } },
+          ],
+        },
+      ],
+    };
     expect(prisma.sale.aggregate).toHaveBeenCalledWith({
-      where,
+      where: counted,
       _count: true,
       _sum: { total_amount: true, received_amount: true },
       _avg: { total_amount: true },
     });
     expect(prisma.return.aggregate).toHaveBeenCalledWith({
-      where: { original_sale: where },
+      where: { original_sale: counted },
       _count: true,
       _sum: { total_refund: true },
     });

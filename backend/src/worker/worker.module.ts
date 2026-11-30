@@ -7,6 +7,7 @@ import { InvoiceCoreModule } from '../invoice/invoice-core.module';
 import { InvoiceDispatchService } from '../invoice/invoice-dispatch.service';
 import { OnlineOrderStockService } from '../consumer/sales/online-order-stock.service';
 import { OutboxModule } from '../outbox/outbox.module';
+import { OutboxWriterModule } from '../outbox/outbox-writer.module';
 import { OutboxRetentionService } from '../outbox/outbox-retention.service';
 import { PrismaModule } from '../prisma/prisma.module';
 import { QueueModule } from '../queue/queue.module';
@@ -29,6 +30,7 @@ import { WorkerRuntimeService } from './worker-runtime.service';
     PrismaModule,
     QueueModule,
     OutboxModule,
+    OutboxWriterModule,
     EmailModule,
     SmsCoreModule,
     InvoiceCoreModule,

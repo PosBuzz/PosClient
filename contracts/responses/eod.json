@@ -167,8 +167,10 @@
   "product_sales": [
     {
       "average_unit_price": 240,
+      "cancelled_amount": 0,
       "net_amount": 480,
       "product_name": "Product 12",
+      "quantity_cancelled": 0,
       "quantity_returned": 0,
       "quantity_sold": 2,
       "refund_amount": 0,
@@ -179,8 +181,10 @@
     },
     {
       "average_unit_price": 101.66666666666667,
+      "cancelled_amount": 0,
       "net_amount": 305,
       "product_name": "Product 5",
+      "quantity_cancelled": 0,
       "quantity_returned": 0,
       "quantity_sold": 3,
       "refund_amount": 0,
@@ -191,8 +195,10 @@
     },
     {
       "average_unit_price": 36.666666666666664,
+      "cancelled_amount": 0,
       "net_amount": 68,
       "product_name": "Product 19",
+      "quantity_cancelled": 0,
       "quantity_returned": 4,
       "quantity_sold": 6,
       "refund_amount": 152,
@@ -215,7 +221,10 @@
     }
   ],
   "summary": {
+    "advance_collected": 0,
     "average_transaction_value": 213,
+    "cancelled_orders_amount": 0,
+    "cancelled_orders_count": 0,
     "cash_refunds": 80,
     "cash_sales": 625,
     "credit_refunds": 0,

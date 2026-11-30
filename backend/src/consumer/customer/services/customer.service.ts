@@ -3,6 +3,8 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { CreateCustomerDto } from '../dto/create-customer.dto';
 import { UpdateCustomerDto } from '../dto/update-customer.dto';
 
+import { countedNow } from '../../sales/revenue-queries';
+
 @Injectable()
 export class CustomerService {
   constructor(private readonly prismaService: PrismaService) {}
@@ -115,16 +117,19 @@ export class CustomerService {
       },
     };
 
+    // Totals and what is owed cover the sales that count: an online order only while confirmed (D-091)
+    const countedWhere = { ...saleWhere, AND: [countedNow()] };
+
     const [saleAggregate, outstandingAggregate, returnAggregate, recentSales] =
       await Promise.all([
         this.prismaService.sale.aggregate({
-          where: saleWhere,
+          where: countedWhere,
           _count: { _all: true },
           _sum: { total_amount: true, received_amount: true },
           _max: { sale_date: true },
         }),
         this.prismaService.sale.aggregate({
-          where: { ...saleWhere, payment_status: { not: 'paid' } },
+          where: { ...countedWhere, payment_status: { not: 'paid' } },
           _sum: { total_amount: true, received_amount: true },
         }),
         this.prismaService.return.aggregate({
