@@ -1,0 +1,236 @@
+# Storefront API contract (Step 5c)
+
+The single source of truth for what the storefront app (`storefront/`, Step 5e) calls on the backend. Every route sits under
+`/api/v1/public/store`. The backend implements exactly this; if the backend changes, this file changes in the same commit.
+Background: `docs/online-store/PLAN.md` sections 4, 6, 10 and D-088/D-090 in `docs/SYSTEM.md`.
+
+Status of each route is marked: **[live]** exists today, **[5c]** built in Step 5c.
+
+## 1. Who may call, and how
+
+Only the storefront server calls this API (never a browser). Every request carries the signed host (D-088):
+
+| Header | Value |
+|---|---|
+| `X-Store-Host` | the visitor's host, lowercase, no port (for example `demo.posbuzz.xyz` or `shop.example.com`) |
+| `X-Store-Timestamp` | unix seconds when the request is made |
+| `X-Store-Signature` | hex `HMAC-SHA256(STORE_INTERNAL_SECRET, "<timestamp>.<host>")` |
+
+A signature is valid for 5 minutes. Every failure is `403 {"statusCode":403,"message":"Invalid store signature.","error":"Forbidden"}`.
+The shop is always found from the signed host; nothing in a path, query or body can name a shop. An unknown host, a deleted shop, a
+shop without a store, a store that is not LIVE (DRAFT, SUSPENDED) answers every catalogue and order route with
+`404 "Store not found."` (the storefront shows its own "coming soon" or "closed" page, using `resolve`, which keeps working).
+
+For an order to be accepted from a browser, the storefront route handler forwards the visitor's IP in `X-Forwarded-For`
+(the backend trusts the proxy hop it already trusts) so the per-IP limit sees the visitor, not the storefront.
+
+## 2. Conventions
+
+- **Errors** are always `{ "statusCode": number, "message": string, "error": string }`. `message` is plain words for the visitor and
+  may be shown as is. Used codes: 400 (bad input), 403 (signature), 404 (not found), 409 (stock changed, duplicate in progress),
+  429 (too many requests; `Retry-After` header in seconds), 503.
+- **Money** is a JSON **string** with two decimals, in BDT: `"1250.00"`. Never a number. Quantities are integers. Dates are ISO-8601 UTC strings.
+- **Images** are resolved on the server. Every picture is
+  `Image = { id, alt, width, height, url, url_template }`. `url` is ready to use (1200 px wide, `f_auto,q_auto`). `url_template` has a
+  `{w}` placeholder for responsive sizes: `url_template.replace('{w}', '480')`. Helper in the storefront:
+  `const img = (i: Image, w: number) => i.url_template.replace('{w}', String(w))`. The Cloudinary public id and cloud name are never needed by the storefront.
+- **Pagination** is a keyset cursor. A list answers `{ items, next_cursor }`; `next_cursor` is an opaque string (do not parse it) or `null` at the end.
+  Send it back as `?cursor=`. A cursor is only valid with the same `sort` and filters it came from. A bad cursor is 400 "That page link is not valid."
+- **Caching hints** (the API sets `Cache-Control`; the storefront should tag its fetches and revalidate on publish):
+  catalogue reads `public, max-age=30, stale-while-revalidate=120`; `config`/`resolve` `public, max-age=15`; `quote`, `orders`, `orders/track`
+  `no-store`. Stock changes with every sale, so product pages should not be cached for longer than the hint.
+- **What is never exposed:** wholesale price, cost price, batch numbers, exact stock above the few-left threshold, `consumer_id`, user ids, the
+  Cloudinary public id, internal ids of promotions. Draft or unpublished products, hidden categories and hidden tags are 404 or left out.
+
+## 3. Shared shapes
+
+```ts
+type Money = string;                       // "1250.00"
+interface Image { id: number; alt: string | null; width: number | null; height: number | null; url: string; url_template: string }
+
+type StockStatus = 'IN_STOCK' | 'FEW_LEFT' | 'OUT_OF_STOCK';
+interface StockInfo {
+  status: StockStatus;
+  label: string;          // "In stock" | "Only 3 left" | "Out of stock"
+  left: number | null;    // set only for FEW_LEFT; null otherwise (the real count above the threshold is never shown)
+  max_per_order: number;  // how many may be added to a cart now (sellable quantity, capped at 20)
+}
+
+interface CategoryRef { slug: string; name: string }
+interface TagRef { slug: string; name: string }
+
+interface ProductCard {
+  id: number;
+  slug: string;
+  name: string;
+  category: CategoryRef | null;
+  price_from: Money;      // lowest regular price among variants
+  price_to: Money;        // highest (equal to price_from when all variants cost the same)
+  image: Image | null;    // gallery position 0
+  stock: StockInfo;       // across variants: IN_STOCK if any variant is
+  has_variants: boolean;
+}
+
+interface Variant {
+  id: number;
+  name: string;           // "M / Black"
+  sku: string | null;
+  price: Money;           // regular price only
+  stock: StockInfo;
+  image: Image | null;    // gallery picture linked to this variant, if any
+}
+
+interface ProductDetail extends ProductCard {
+  description: string;                    // web description, falling back to the product description; plain text with line breaks
+  seo: { title: string; description: string };   // already falls back to name / first 160 chars of description
+  images: Array<Image & { position: number; variant_id: number | null }>;   // ordered by position
+  variants: Variant[];                    // default variant first
+  size_chart: { cols: string[]; rows: string[][] } | null;   // null unless enabled
+  ask_for_size: boolean;                  // show "Ask for size" (WhatsApp/Messenger) instead of a guide
+  tags: TagRef[];
+  goes_well_with: ProductCard[];          // published, in-stock-or-not products the shop picked, max 8
+  updated_at: string;
+}
+
+interface CategoryOut { id: number; slug: string; name: string; cover: Image | null; product_count: number; position: number }
+interface TagOut      { id: number; slug: string; name: string; cover: Image | null; product_count: number; position: number }
+```
+
+`product_count` counts published products only. Categories and tags with `is_visible = false`, or with no published product, are left out
+of the lists (the product page still shows its own tags that are visible).
+
+## 4. Routes
+
+### 4.1 `GET /resolve?host=<host>` [live]
+Shop id, primary host, status, currency and, only while LIVE, the published storefront version `{id, published_at, data}`. `data` is the
+theme/site content validated by `storefront-schema.ts` (see section 6). `host` must equal `X-Store-Host`, else 400.
+
+### 4.2 `GET /config` [live]
+`{ shop_name, logo, status, currency, delivery: { inside_dhaka: number, outside_dhaka: number, free_over: number | null, free_over_scope: 'ALL' | 'INSIDE_DHAKA', few_left_threshold: number }, payment_methods: [{ method: 'COD', instructions: string | null }] }`.
+(For historical reasons `delivery` amounts are numbers here and only here; in `quote`/`orders` everything is `Money`.)
+
+### 4.3 `GET /categories` [5c]
+`CategoryOut[]` ordered by `position`, then name. Not paginated.
+
+### 4.4 `GET /tags` [5c]
+`TagOut[]`, same rules.
+
+### 4.5 `GET /products` [5c]
+Query: `category=<slug>`, `tag=<slug>`, `q=<text>` (2 to 80 chars; matches name, SKU and tag names, case-insensitive), `sort=newest|price_asc|price_desc`
+(default `newest`), `cursor`, `limit` (1 to 48, default 24).
+Response `{ items: ProductCard[], next_cursor: string | null }`.
+Sort keys: `newest` = published_at desc then id desc; `price_asc`/`price_desc` = lowest variant price then id. An unknown `category`/`tag` slug is an
+empty list with `redirect: null`; use `slug-redirects` for old slugs. Products without sellable stock are included (sorted like the rest) with `OUT_OF_STOCK`.
+
+### 4.6 `GET /products/:slug` [5c]
+`ProductDetail`. 404 "Product not found." for an unknown, unpublished or hidden product. If the slug was changed, the 404 carries no body hint: call
+`slug-redirects/product/:slug`.
+
+### 4.7 `GET /sitemap-data` [5c]
+`{ products: [{ slug, updated_at }], categories: [{ slug, updated_at }], tags: [{ slug, updated_at }] }`, published and visible only, newest first, at most
+5000 products (a shop above that gets the newest 5000; the sitemap indexes can be split by the storefront).
+
+### 4.8 `GET /slug-redirects/:entity/:slug` [5c]
+`entity` is `product`, `category` or `tag`. 200 `{ to_slug: string }` when the old slug was renamed (the storefront answers 301 to the new path; the
+chain is already collapsed, so `to_slug` is the current slug); 404 "No redirect." otherwise.
+
+### 4.9 `POST /quote` [5c]
+The server re-prices the cart. Prices sent by the browser do not exist in this contract.
+```ts
+interface QuoteRequest {
+  items: Array<{ variant_id: number; qty: number }>;   // 1 to 30 lines, qty 1 to 99; a repeated variant_id is merged
+  area: 'INSIDE_DHAKA' | 'OUTSIDE_DHAKA';              // default INSIDE_DHAKA
+  promo_code?: string;                                 // reserved: promo codes are not built yet, a code answers a message in `messages`
+  phone?: string;                                      // optional: lets customer-only promotions apply
+}
+interface QuoteLine {
+  variant_id: number; product_slug: string; product_name: string; variant_name: string;
+  image: Image | null;
+  unit_price: Money; qty: number; line_total: Money;
+  available: boolean;                // false = line cannot be ordered as asked
+  max_qty: number;                   // what can be ordered now
+}
+interface QuoteResponse {
+  lines: QuoteLine[];
+  subtotal: Money;
+  discount: Money;                    // "0.00" when none
+  discount_label: string | null;      // the promotion's name
+  delivery: Money;                    // "0.00" when free
+  delivery_free: boolean;
+  total: Money;
+  currency: 'BDT';
+  can_order: boolean;                 // false if any line is unavailable or the cart is empty
+  messages: Array<{ kind: 'info' | 'warning' | 'error'; text: string; variant_id?: number }>;
+}
+```
+Messages are plain language, for example "Only 2 left of Classic Tee (M).", "Spend ৳350 more for free delivery.", "Classic Tee (M) is out of stock.",
+"Eid offer: 10% off applied.", "Spend ৳500 more to get Eid offer." A line with more than the sellable quantity is returned with `available: false`,
+`max_qty` set and an `error` message; the request itself is still 200 so the cart can show it. Unknown, unpublished or foreign variants are 400
+"One of the items is no longer available." 429 when over the limit. Not cached.
+
+### 4.10 `POST /orders` [5c-2]
+```ts
+interface OrderRequest {
+  idempotency_key: string;            // 16 to 64 chars [A-Za-z0-9_-]; one per checkout attempt, reuse it on retry
+  items: Array<{ variant_id: number; qty: number }>;
+  customer: { name: string; phone: string; email?: string };   // phone: Bangladesh mobile, 01XXXXXXXXX, +8801... or 8801... accepted
+  address: { line: string; area: 'INSIDE_DHAKA' | 'OUTSIDE_DHAKA'; district?: string; note?: string };
+  payment_method: 'COD';
+  promo_code?: string;
+  consent: { terms: true; marketing?: boolean };
+  tracking?: { utm_source?: string; utm_medium?: string; utm_campaign?: string; utm_term?: string; utm_content?: string;
+               fbclid?: string; fbc?: string; fbp?: string; event_id?: string; landing_path?: string };
+  turnstile_token?: string;           // required only when the shop's deployment has Turnstile switched on
+}
+interface OrderResponse {
+  order_number: string;               // "W-1042"
+  status: 'PENDING';
+  placed_at: string;
+  lines: QuoteLine[]; subtotal: Money; discount: Money; delivery: Money; total: Money; currency: 'BDT';
+  payment_method: 'COD'; cod_amount: Money;
+  invoice_url: string | null;         // /invoice/<token> path when the digital invoice exists, else null
+  replayed: boolean;                  // true when this key had already placed the order
+}
+```
+201 on the first call; **200 with the same body and `replayed: true`** when the same `idempotency_key` is sent again (a double click or a retry). While the
+first call is still running a second one gets 409 "Your order is being placed. Please wait a moment." Whole order in one transaction: re-quote on
+the server, customer found or created by phone, sale created (web order, PENDING, W- number), stock held, promotion counted, order meta, audit, outbox event
+`online_order.placed`. If stock changed since the quote: 409 with the plain message ("Only 1 left of Classic Tee (M). Please update your cart.") and
+nothing is created. Fake-order controls: per-IP and per-phone rate limit (429), shop-managed blocked phones and a failed human check answer one
+neutral 400 "We could not place this order. Please call the shop." (the visitor is not told which control fired). Not cached.
+
+### 4.11 `GET /orders/track?order=W-1042&phone=01712345678` [5c-2]
+Both required. Rate limited per IP and per phone (429). An order that does not exist or whose phone does not match is one 404 "We could not find that order. Check the number and phone."
+```ts
+interface TrackResponse {
+  order_number: string; placed_at: string;
+  status: 'PLACED' | 'CONFIRMED' | 'OUT_FOR_DELIVERY' | 'DELIVERED' | 'CANCELLED';
+  status_label: string;               // "We received your order", "Confirmed", "Out for delivery", "Delivered", "Cancelled"
+  lines: Array<{ product_name: string; variant_name: string; qty: number; unit_price: Money; line_total: Money; image: Image | null }>;
+  subtotal: Money; discount: Money; delivery: Money; total: Money;
+  payment_label: string;              // "Cash on delivery: pay ৳1,250 when it arrives" | "Paid"
+  address_summary: string;            // area and district only, never the full address or phone
+  timeline: Array<{ status: string; label: string; at: string }>;
+}
+```
+Never returned: customer id, full address, phone, cost, branch, staff names, internal notes.
+
+### 4.12 Invoices [live]
+`GET /api/v1/public/invoices/<token>` is outside this contract (Step 4, D-087); it is not signed by host.
+
+## 5. Order and quote rules the storefront can rely on
+- Stock: sellable quantity in the shop's Online branch, `quantity - reserved_quantity`, expired batches left out (D-077). A web order holds stock; it is deducted later by staff actions.
+- Prices: variant `regular_price`; wholesale is never used. Delivery: `inside_dhaka` or `outside_dhaka`, free when the subtotal after discount is at or above
+  `free_over` and the scope matches the area.
+- Promotions: the same engine as the POS (active, dates, usage caps, min purchase, min quantity, branch rule). On the web only promotions marked `auto_apply` apply, best
+  discount wins, one per order. A promotion that is member-only or per-customer applies when `phone` belongs to an existing customer.
+- Phone numbers are stored as 11-digit `01XXXXXXXXX`; the same customer is found by phone.
+
+## 6. Storefront version data (from `resolve`)
+`published_version.data` follows `backend/src/store/storefront-schema.ts` (`schema_version`, `site`, `theme`, `header`, `menu`, `home.sections`, `about`, `footer`,
+`chat`, `seo`). Section `type` is one of `hero | products | categories | banner | text | image_text`; each section `{ id, type, enabled, settings }`. Pictures in the
+site data are media ids (`logo_media_id`, `og_media_id`, and `media_id` inside section settings); the storefront asks the `media` map returned next to the data:
+`resolve` adds `published_version.media: { [media_id]: Image }` for every media id found in the data.
+
+## 7. Changes log
+- 2026-11-30: first version (Step 5c).
