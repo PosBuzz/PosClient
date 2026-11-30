@@ -8,5 +8,8 @@
   "POST /api/v1/consumer/store/publish": "Online Store API (Step 5a/5b, D-088, D-089): its POS screens arrive later in Step 5; remove this entry when the screen calls it",
   "GET /api/v1/consumer/store/settings": "Online Store API (Step 5a/5b, D-088, D-089): its POS screens arrive later in Step 5; remove this entry when the screen calls it",
   "PATCH /api/v1/consumer/store/settings": "Online Store API (Step 5a/5b, D-088, D-089): its POS screens arrive later in Step 5; remove this entry when the screen calls it",
-  "POST /api/v1/consumer/store/unpublish": "Online Store API (Step 5a/5b, D-088, D-089): its POS screens arrive later in Step 5; remove this entry when the screen calls it"
+  "POST /api/v1/consumer/store/unpublish": "Online Store API (Step 5a/5b, D-088, D-089): its POS screens arrive later in Step 5; remove this entry when the screen calls it",
+  "GET /api/v1/consumer/automations/:id/occurrences": "the automations screen shows counts from the list and a report; a per-customer occurrence list is for support and a later screen",
+  "GET /api/v1/consumer/campaigns/:id/runs": "the campaign page reads its runs from GET /consumer/campaigns/:id",
+  "POST /api/v1/consumer/promo-codes/lookup": "the counter checks a code through the sale itself (promo_code on POST /consumer/sales); the POS code box that calls this arrives with web orders (Step 5c-2)"
 }

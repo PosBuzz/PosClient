@@ -39,6 +39,11 @@ export const patch = async (endpoint: string, data: any) => {
   return response.data;
 };
 
+export const put = async (endpoint: string, data: any) => {
+  const response = await axiosInstance.put(endpoint, data);
+  return response.data;
+};
+
 export const deleteApi = async (endpoint: string, data?: any) => {
   const response = await axiosInstance.delete(
     endpoint,

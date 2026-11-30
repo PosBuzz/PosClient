@@ -313,6 +313,41 @@ export const MENU_ITEMS: MenuItem[] = [
         permissions: [Permissions.messaging_view],
       },
       {
+        label: <span title="Templates">Templates</span>,
+        key: "/messaging/templates",
+        permissions: [Permissions.messaging_view],
+      },
+      {
+        label: <span title="Campaigns">Campaigns</span>,
+        key: "/messaging/campaigns",
+        permissions: [Permissions.campaigns_view],
+        feature: PlanFeatures.campaigns,
+      },
+      {
+        label: <span title="Audiences">Audiences</span>,
+        key: "/messaging/audiences",
+        permissions: [Permissions.campaigns_view],
+        feature: PlanFeatures.campaigns,
+      },
+      {
+        label: <span title="Automations">Automations</span>,
+        key: "/messaging/automations",
+        permissions: [Permissions.campaigns_view],
+        feature: PlanFeatures.campaigns,
+      },
+      {
+        label: <span title="Promo codes">Promo codes</span>,
+        key: "/messaging/promo-codes",
+        permissions: [Permissions.campaigns_view],
+        feature: PlanFeatures.campaigns,
+      },
+      {
+        label: <span title="Campaign results">Campaign results</span>,
+        key: "/messaging/campaign-results",
+        permissions: [Permissions.campaigns_view],
+        feature: PlanFeatures.campaigns,
+      },
+      {
         label: <span title="Sender IDs">Sender IDs</span>,
         key: "/messaging/sender-ids",
         permissions: [Permissions.messaging_view],

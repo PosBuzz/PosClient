@@ -71,6 +71,19 @@ const MessagingLog = lazy(() => import("./pages/messaging/log"));
 const MessagingSenderIds = lazy(() => import("./pages/messaging/sender-ids"));
 const MessagingSettings = lazy(() => import("./pages/messaging/settings"));
 const MessagingInvoice = lazy(() => import("./pages/messaging/invoice"));
+const MessagingTemplates = lazy(() => import("./pages/messaging/templates"));
+const MessagingAudiences = lazy(() => import("./pages/messaging/audiences"));
+const MessagingCampaigns = lazy(() => import("./pages/messaging/campaigns"));
+const MessagingCampaignEdit = lazy(
+  () => import("./pages/messaging/campaign-edit"),
+);
+const MessagingAutomations = lazy(
+  () => import("./pages/messaging/automations"),
+);
+const MessagingPromoCodes = lazy(() => import("./pages/messaging/promo-codes"));
+const MessagingCampaignReports = lazy(
+  () => import("./pages/messaging/campaign-reports"),
+);
 const POSPage = lazy(() => import("./pages/pos"));
 const BarcodePrinting = lazy(() => import("./pages/barcode-printing"));
 const Returns = lazy(() => import("./pages/returns"));
@@ -208,6 +221,86 @@ export const routes = [
           <RequirePermission permission={Permissions.messaging_settings}>
             <RequireFeature feature={PlanFeatures.messagingSms}>
               <MessagingInvoice />
+            </RequireFeature>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "messaging/templates",
+        element: (
+          <RequirePermission permission={Permissions.messaging_view}>
+            <RequireFeature feature={PlanFeatures.messagingSms}>
+              <MessagingTemplates />
+            </RequireFeature>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "messaging/audiences",
+        element: (
+          <RequirePermission permission={Permissions.campaigns_view}>
+            <RequireFeature feature={PlanFeatures.campaigns}>
+              <MessagingAudiences />
+            </RequireFeature>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "messaging/campaigns",
+        element: (
+          <RequirePermission permission={Permissions.campaigns_view}>
+            <RequireFeature feature={PlanFeatures.campaigns}>
+              <MessagingCampaigns />
+            </RequireFeature>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "messaging/campaigns/new",
+        element: (
+          <RequirePermission permission={Permissions.campaigns_create}>
+            <RequireFeature feature={PlanFeatures.campaigns}>
+              <MessagingCampaignEdit />
+            </RequireFeature>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "messaging/campaigns/:id",
+        element: (
+          <RequirePermission permission={Permissions.campaigns_view}>
+            <RequireFeature feature={PlanFeatures.campaigns}>
+              <MessagingCampaignEdit />
+            </RequireFeature>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "messaging/automations",
+        element: (
+          <RequirePermission permission={Permissions.campaigns_view}>
+            <RequireFeature feature={PlanFeatures.campaigns}>
+              <MessagingAutomations />
+            </RequireFeature>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "messaging/promo-codes",
+        element: (
+          <RequirePermission permission={Permissions.campaigns_view}>
+            <RequireFeature feature={PlanFeatures.campaigns}>
+              <MessagingPromoCodes />
+            </RequireFeature>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "messaging/campaign-results",
+        element: (
+          <RequirePermission permission={Permissions.campaigns_view}>
+            <RequireFeature feature={PlanFeatures.campaigns}>
+              <MessagingCampaignReports />
             </RequireFeature>
           </RequirePermission>
         ),

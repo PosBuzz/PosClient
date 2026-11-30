@@ -32,3 +32,35 @@ describe("Messaging menu", () => {
     ).not.toContain("/messaging-menu");
   });
 });
+
+describe("Campaign menu entries", () => {
+  const withBoth = featureHelpers([
+    { key: "messaging.sms", label: "SMS", limit: null },
+    { key: "campaigns", label: "Campaigns", limit: null },
+  ]);
+  it("[CO-CAMP-070] campaign entries need the campaigns feature as well as a permission", () => {
+    const view = ["messaging.view", "campaigns.view"];
+    expect(keysOf(visibleMenuItems(MENU_ITEMS, view, withBoth))).toEqual(
+      expect.arrayContaining([
+        "/messaging/campaigns",
+        "/messaging/audiences",
+        "/messaging/automations",
+        "/messaging/promo-codes",
+        "/messaging/campaign-results",
+        "/messaging/templates",
+      ]),
+    );
+    const smsOnly = keysOf(visibleMenuItems(MENU_ITEMS, view, withSms));
+    expect(smsOnly).toContain("/messaging/templates");
+    expect(smsOnly).not.toContain("/messaging/campaigns");
+    expect(smsOnly).not.toContain("/messaging/promo-codes");
+  });
+
+  it("[CO-CAMP-071] without a campaigns permission none of them show", () => {
+    const keys = keysOf(
+      visibleMenuItems(MENU_ITEMS, ["messaging.view"], withBoth),
+    );
+    expect(keys).not.toContain("/messaging/campaigns");
+    expect(keys).not.toContain("/messaging/automations");
+  });
+});
