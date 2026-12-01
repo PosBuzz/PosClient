@@ -29,6 +29,8 @@ const campaign = (over = {}) => ({
   id: 7,
   name: "Eid sale",
   kind: "ONE_TIME",
+  channel: "SMS",
+  subject: null,
   status: "DRAFT",
   body: "ঈদ অফার {customer_name}",
   template_id: null,
@@ -71,7 +73,7 @@ function arrangeEditor(over = {}, est = estimate()) {
   get(endpoints.messageTemplates, [
     { id: 1, name: "Eid", body: "ঈদ {shop_name}" },
   ]);
-  get(endpoints.getPromotions, []);
+  get(endpoints.promotionChoices, []);
   get(endpoints.smsSenderIds, []);
   get(endpoints.campaign(7), campaign(over));
   return captureRequests("post", endpoints.campaignsEstimate, est);
@@ -266,7 +268,7 @@ describe("Campaign editor", () => {
       { id: 3, name: "Regulars", filter: { mode: "FILTER" } },
     ]);
     get(endpoints.messageTemplates, []);
-    get(endpoints.getPromotions, []);
+    get(endpoints.promotionChoices, []);
     get(endpoints.smsSenderIds, []);
     captureRequests("post", endpoints.campaignsEstimate, estimate());
     const create = captureRequests(
@@ -571,7 +573,7 @@ describe("Automations", () => {
   it("[CO-CAMP-041] a new automation saves its trigger settings; a service message cannot carry an offer", async () => {
     get(endpoints.automations, []);
     get(endpoints.audiences, []);
-    get(endpoints.getPromotions, []);
+    get(endpoints.promotionChoices, []);
     const create = captureRequests("post", endpoints.automations, automation());
     const { user } = renderWithProviders(<Automations />, { permissions: ALL });
     await user.click(
@@ -604,7 +606,7 @@ describe("Automations", () => {
   it("[CO-CAMP-042] the order-status trigger explains it cannot carry an offer", async () => {
     get(endpoints.automations, []);
     get(endpoints.audiences, []);
-    get(endpoints.getPromotions, []);
+    get(endpoints.promotionChoices, []);
     const { user } = renderWithProviders(<Automations />, { permissions: ALL });
     await user.click(
       await screen.findByRole("button", { name: "New automation" }),
@@ -638,7 +640,7 @@ describe("Promo codes", () => {
         },
       ],
     });
-    get(endpoints.getPromotions, [{ id: 4, name: "Eid 20%" }]);
+    get(endpoints.promotionChoices, [{ id: 4, name: "Eid 20%" }]);
     const create = captureRequests("post", endpoints.promoCodes, { id: 2 });
     const off = captureRequests("patch", endpoints.promoCode(1), { id: 1 });
     const { user } = renderWithProviders(<PromoCodes />, { permissions: ALL });
@@ -676,7 +678,7 @@ describe("Promo codes", () => {
         },
       ],
     });
-    get(endpoints.getPromotions, []);
+    get(endpoints.promotionChoices, []);
     renderWithProviders(<PromoCodes />, { permissions: VIEW });
     await screen.findByText("EID20");
     expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
@@ -730,5 +732,254 @@ describe("Campaign results and rules", () => {
       quiet_start_minute: 1320,
       quiet_end_minute: 480,
     });
+  });
+});
+
+const EMAIL_ALL = [...ALL, "campaigns.send_email"];
+const withEmailPlan = (on = true) =>
+  get(endpoints.features, {
+    features: on
+      ? [{ key: "messaging.email", label: "Email messaging", limit: null }]
+      : [],
+  });
+const emailEstimate = (over = {}) =>
+  estimate({
+    channel: "EMAIL",
+    audience: { reachable: 42, opted_out: 5 },
+    sender: null,
+    sample_text: "",
+    segments: 0,
+    encoding: null,
+    unit_poisha: 0,
+    per_message_poisha: 0,
+    estimated_total_poisha: 0,
+    balance_poisha: 0,
+    ...over,
+  });
+const emailCampaign = (over = {}) =>
+  campaign({
+    channel: "EMAIL",
+    subject: "Eid at {shop_name}",
+    body: "Come in this week.\n\nSee you.",
+    ...over,
+  });
+
+describe("Email campaigns (D-112)", () => {
+  it("[CO-ECAMP-001] a new email campaign asks for a subject, has no sender or stop-messages link, and is saved with its channel", async () => {
+    withEmailPlan();
+    get(endpoints.audiences, []);
+    get(endpoints.messageTemplates, []);
+    get(endpoints.promotionChoices, []);
+    get(endpoints.smsSenderIds, []);
+    const estimates = captureRequests(
+      "post",
+      endpoints.campaignsEstimate,
+      emailEstimate(),
+    );
+    const create = captureRequests(
+      "post",
+      endpoints.campaigns,
+      emailCampaign({ id: 9 }),
+    );
+    const { user } = renderWithProviders(<CampaignEdit />, {
+      permissions: EMAIL_ALL,
+      route: "/messaging/campaigns/new",
+      path: "/messaging/campaigns/:id",
+    });
+    await user.type(await screen.findByLabelText("Campaign name"), "Eid mail");
+    // SMS is the default: no subject yet
+    expect(screen.queryByLabelText("Subject")).toBeNull();
+    expect(
+      screen.getByRole("combobox", { name: "Send from" }),
+    ).toBeInTheDocument();
+    await user.click(await screen.findByRole("radio", { name: "Email" }));
+    expect(await screen.findByLabelText("Subject")).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Send from" })).toBeNull();
+    expect(screen.queryByLabelText("Add a stop-messages link")).toBeNull();
+    expect(
+      screen.getByText(/Every email has an unsubscribe link/),
+    ).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Subject"), "Eid at {{shop_name}");
+    fireEvent.change(screen.getByLabelText("Message"), {
+      target: { value: "Come in this week." },
+    });
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(create.calls).toHaveLength(1));
+    expect(create.calls[0].body).toMatchObject({
+      name: "Eid mail",
+      channel: "EMAIL",
+      subject: "Eid at {shop_name}",
+      body: "Come in this week.",
+      sender_id: null,
+      opt_out_link: false,
+    });
+    await waitFor(() =>
+      expect(estimates.calls[estimates.calls.length - 1]?.body.channel).toBe(
+        "EMAIL",
+      ),
+    );
+  });
+
+  it("[CO-ECAMP-002] a plan without email offers no email option and says so", async () => {
+    withEmailPlan(false);
+    get(endpoints.audiences, []);
+    get(endpoints.messageTemplates, []);
+    get(endpoints.promotionChoices, []);
+    get(endpoints.smsSenderIds, []);
+    captureRequests("post", endpoints.campaignsEstimate, estimate());
+    renderWithProviders(<CampaignEdit />, {
+      permissions: EMAIL_ALL,
+      route: "/messaging/campaigns/new",
+      path: "/messaging/campaigns/:id",
+    });
+    const option = await screen.findByRole("radio", {
+      name: "Email (not in your plan)",
+    });
+    expect(option).toBeDisabled();
+  });
+
+  it("[CO-ECAMP-003] the estimate of an email campaign says who gets it and that email is not charged: no parts, cost or balance", async () => {
+    withEmailPlan();
+    arrangeEditor(emailCampaign(), emailEstimate());
+    renderWithProviders(<CampaignEdit />, {
+      permissions: EMAIL_ALL,
+      route: "/messaging/campaigns/7",
+      path: "/messaging/campaigns/:id",
+    });
+    expect(await screen.findByText("42")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Email is not charged\. 5 customers are left out/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Parts per message")).toBeNull();
+    expect(screen.queryByText("Your balance")).toBeNull();
+    expect(screen.queryByText("Cost")).toBeNull();
+  });
+
+  it("[CO-ECAMP-004] a test email goes to the address typed, with one key per message", async () => {
+    withEmailPlan();
+    arrangeEditor(emailCampaign(), emailEstimate());
+    const test = captureRequests("post", endpoints.campaignTestSend(7), {
+      status: "sent",
+    });
+    const { user } = renderWithProviders(<CampaignEdit />, {
+      permissions: EMAIL_ALL,
+      route: "/messaging/campaigns/7",
+      path: "/messaging/campaigns/:id",
+    });
+    await screen.findByText("42");
+    expect(screen.queryByLabelText("Test phone number")).toBeNull();
+    expect(screen.getByRole("button", { name: "Send a test" })).toBeDisabled();
+    await user.type(
+      screen.getByLabelText("Test email address"),
+      "owner@shop.test",
+    );
+    await user.click(screen.getByRole("button", { name: "Send a test" }));
+    await waitFor(() => expect(test.calls).toHaveLength(1));
+    expect(test.calls[0].body.email).toBe("owner@shop.test");
+    expect(test.calls[0].body.phone).toBeUndefined();
+    expect(test.calls[0].body.idempotency_key).toMatch(/[0-9a-f-]{36}/);
+    expect(await screen.findByText("Test email sent.")).toBeInTheDocument();
+  });
+
+  it('[CO-ECAMP-005] sending an email campaign needs "Send email campaigns"; "Send campaigns" is for SMS only', async () => {
+    withEmailPlan();
+    arrangeEditor(emailCampaign(), emailEstimate());
+    const first = renderWithProviders(<CampaignEdit />, {
+      permissions: ALL,
+      route: "/messaging/campaigns/7",
+      path: "/messaging/campaigns/:id",
+    });
+    await screen.findByText("42");
+    expect(
+      screen.queryByRole("button", { name: /Send now|Schedule/ }),
+    ).toBeNull();
+    first.unmount();
+    arrangeEditor(emailCampaign(), emailEstimate());
+    renderWithProviders(<CampaignEdit />, {
+      permissions: [
+        ...ALL.filter((p) => p !== "campaigns.send"),
+        "campaigns.send_email",
+      ],
+      route: "/messaging/campaigns/7",
+      path: "/messaging/campaigns/:id",
+    });
+    expect(
+      await screen.findByRole("button", { name: "Send now" }),
+    ).toBeInTheDocument();
+  });
+
+  it("[CO-ECAMP-006] the list names the channel and offers send actions by channel", async () => {
+    withEmailPlan();
+    get(endpoints.campaigns, [
+      campaign({ id: 1, name: "Text draft" }),
+      emailCampaign({ id: 2, name: "Mail draft" }),
+    ]);
+    renderWithProviders(<Campaigns />, { permissions: ALL });
+    const text = (await screen.findByText("Text draft")).closest(
+      "tr",
+    ) as HTMLElement;
+    const mail = screen.getByText("Mail draft").closest("tr") as HTMLElement;
+    expect(within(text).getByText("SMS")).toBeInTheDocument();
+    expect(within(mail).getByText("Email")).toBeInTheDocument();
+    expect(
+      within(text).getByRole("button", { name: "Review and send" }),
+    ).toBeInTheDocument();
+    // ALL holds campaigns.send but not campaigns.send_email
+    expect(
+      within(mail).queryByRole("button", { name: "Review and send" }),
+    ).toBeNull();
+  });
+
+  it("[CO-ECAMP-007] the results of an email campaign show bounces and spam reports, no cost, and the address of each person", async () => {
+    withEmailPlan();
+    arrangeEditor(
+      emailCampaign({ status: "COMPLETED", runs: [] }),
+      emailEstimate(),
+    );
+    get(endpoints.campaignReport(7), {
+      recipients: 4,
+      sent: 4,
+      delivered: 3,
+      sent_not_delivered: 1,
+      failed: 0,
+      held_back: 1,
+      cost_poisha: 0,
+      clicks: 0,
+      clickers: 0,
+      codes_made: 0,
+      codes_redeemed: 0,
+      sales_attributed: 0,
+      sales_attributed_amount: 0,
+      attribution_days: 7,
+      bounced: 1,
+      complained: 2,
+    });
+    get(endpoints.campaignRecipients(7), {
+      items: [
+        {
+          id: 1,
+          run_id: 1,
+          customer_name: "Rima",
+          phone: null,
+          email: "rima@example.test",
+          status: "ACCEPTED",
+          error: null,
+          message_status: "SENT",
+          delivery_status: "DELIVERED",
+          charged_poisha: 0,
+        },
+      ],
+      next_cursor: null,
+    });
+    renderWithProviders(<CampaignEdit />, {
+      permissions: EMAIL_ALL,
+      route: "/messaging/campaigns/7",
+      path: "/messaging/campaigns/:id",
+    });
+    expect(await screen.findByText("Bounced")).toBeInTheDocument();
+    expect(screen.getByText("Reported as spam")).toBeInTheDocument();
+    expect(await screen.findByText("rima@example.test")).toBeInTheDocument();
+    expect(screen.queryByText("Sent, not delivered (charged)")).toBeNull();
+    expect(screen.queryByText("Charged")).toBeNull();
   });
 });

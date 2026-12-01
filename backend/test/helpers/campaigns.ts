@@ -20,6 +20,7 @@ export const GROUP_PERMISSIONS = [
   'campaigns.view',
   'campaigns.create',
   'campaigns.send',
+  'campaigns.send_email',
 ] as const;
 
 /**

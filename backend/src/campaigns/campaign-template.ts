@@ -43,6 +43,8 @@ export interface BodyContext {
   hasOfferUrl: boolean;
   /** The campaign makes a promo code per recipient, so `{coupon_code}` has a value */
   hasUniqueCodes: boolean;
+  /** Longest text: an SMS is held to ten segments, an email (D-112) is longer. Default: the SMS limit. */
+  maxLength?: number;
 }
 
 /** The problems with a message text (empty when it is fine). Unknown variables are mistakes, never sent as typed. */
@@ -50,8 +52,9 @@ export function validateBody(body: string, context: BodyContext): string[] {
   const problems: string[] = [];
   const text = body.trim();
   if (!text) return ['Write the message.'];
-  if (text.length > MAX_BODY_LENGTH) {
-    problems.push(`The message may be at most ${MAX_BODY_LENGTH} characters.`);
+  const max = context.maxLength ?? MAX_BODY_LENGTH;
+  if (text.length > max) {
+    problems.push(`The message may be at most ${max} characters.`);
   }
   for (const name of extractVariables(text)) {
     if (!(TEMPLATE_VARIABLES as readonly string[]).includes(name)) {

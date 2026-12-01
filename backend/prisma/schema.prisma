@@ -313,6 +313,10 @@ model Consumer {
   conversion_events        ConversionEvent[]
   invoice_links            InvoiceLink[]
   invoice_deliveries       InvoiceDelivery[]
+  store_message_setting    StoreMessageSetting?
+  store_message_deliveries StoreMessageDelivery[]
+  email_opt_outs           EmailOptOut[]
+  email_logs               EmailLog[]
   message_daily_stats      MessageDailyStat[]
   deleted_by               SuperAdmin?               @relation("ConsumerDeletedBy", fields: [deleted_by_id], references: [id], onDelete: SetNull)
   users                    User[]
@@ -501,10 +505,18 @@ model EmailLog {
   provider_message_id String?        @unique
   status              EmailLogStatus
   error               String?
+  /// Set on campaign mail (D-112), so a campaign's delivery, bounce and complaint results can be counted
+  consumer_id         Int?
+  campaign_id         Int?
+  recipient_id        BigInt?
   created_at          DateTime       @default(now())
   updated_at          DateTime       @updatedAt
 
+  consumer Consumer? @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
   @@index([to_email, created_at])
+  @@index([campaign_id, status])
+  @@index([consumer_id, stream, created_at])
   @@map("email_logs")
 }
 
@@ -1489,6 +1501,7 @@ model Sale {
   partner_transactions       DeliveryPartnerTransaction[]
   invoice_link               InvoiceLink?
   invoice_deliveries         InvoiceDelivery[]
+  store_message_deliveries   StoreMessageDelivery[]
   online_order_meta          OnlineOrderMeta?
   revenue_periods            SaleRevenuePeriod[]
   conversion_event           ConversionEvent?
@@ -2922,6 +2935,57 @@ model InvoiceDelivery {
   @@map("invoice_deliveries")
 }
 
+/// Which automatic messages a shop's website sends to its customers (D-111). All off by default: each one costs SMS credit or
+/// sends mail in the shop's name, so the shop turns it on. `cod_*`: a cash-on-delivery order was placed. `paid_*`: the
+/// gateway (or staff, for send money) confirmed an online payment.
+model StoreMessageSetting {
+  consumer_id        Int      @id
+  cod_sms            Boolean  @default(false)
+  cod_email          Boolean  @default(false)
+  paid_sms           Boolean  @default(false)
+  paid_email         Boolean  @default(false)
+  updated_by_user_id Int?
+  created_at         DateTime @default(now())
+  updated_at         DateTime @updatedAt
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@map("store_message_settings")
+}
+
+/// A claim on one message of one order and channel: the unique key is what makes "exactly once" true for email (SMS has its own
+/// key in the message log). `kind` is ORDER_PLACED or PAYMENT_PAID, `channel` SMS or EMAIL.
+model StoreMessageDelivery {
+  id              Int      @id @default(autoincrement())
+  consumer_id     Int
+  sale_id         Int
+  kind            String
+  channel         String
+  idempotency_key String   @unique
+  created_at      DateTime @default(now())
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  sale     Sale     @relation(fields: [sale_id], references: [id], onDelete: Cascade)
+
+  @@index([consumer_id, sale_id])
+  @@map("store_message_deliveries")
+}
+
+/// A customer's "stop marketing email from this shop" (an unsubscribe link or the one-click header). Per shop, like SMS opt-outs;
+/// `email` is lower-case. Transactional mail (invoices, order messages) ignores it; a bounce or complaint is in `email_suppressions`.
+model EmailOptOut {
+  id          Int             @id @default(autoincrement())
+  consumer_id Int
+  email       String
+  source      SmsOptOutSource
+  created_at  DateTime        @default(now())
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@unique([consumer_id, email])
+  @@map("email_opt_outs")
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Online Store (docs/online-store/PLAN.md sections 4, 5, 27.9; Step 5a). Every table is tenant scoped with `consumer_id`.
 // Prisma cannot model CHECKs or partial indexes; the migration adds them (hostname lowercase, one primary host per shop,
@@ -3039,24 +3103,24 @@ enum PaymentRefundStatus {
 /// One per shop, created when the shop gets the Online Store feature (`ensureStore`). The Online branch is
 /// `branches.is_online`, not a column here.
 model Store {
-  id                   Int                   @id @default(autoincrement())
-  consumer_id          Int                   @unique
-  status               StoreStatus           @default(DRAFT)
-  suspended_reason     StoreSuspendedReason?
+  id                       Int                   @id @default(autoincrement())
+  consumer_id              Int                   @unique
+  status                   StoreStatus           @default(DRAFT)
+  suspended_reason         StoreSuspendedReason?
   /// The version the public site shows; null until the first publish and again after unpublish
-  published_version_id Int?                  @unique
-  currency             String                @default("BDT")
+  published_version_id     Int?                  @unique
+  currency                 String                @default("BDT")
   /// "Let Google find my website" (PLAN 11): off means noindex on every page and no sitemap
-  allow_search_engines Boolean               @default(true)
+  allow_search_engines     Boolean               @default(true)
   /// The `content` of Google Search Console's `google-site-verification` meta tag (Step 8)
-  search_console_token String?
+  search_console_token     String?
   /// Whether the site tells search engines the shop's address and phone as a LocalBusiness (off until the owner agrees)
-  local_business_markup Boolean              @default(false)
+  local_business_markup    Boolean               @default(false)
   /// SHA-256 of the preview link's token; the token itself is shown once when it is made (Step 8)
   preview_token_hash       String?
   preview_token_created_at DateTime?
-  created_at           DateTime              @default(now())
-  updated_at           DateTime              @updatedAt
+  created_at               DateTime              @default(now())
+  updated_at               DateTime              @updatedAt
 
   consumer          Consumer           @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
   published_version StorefrontVersion? @relation("PublishedVersion", fields: [published_version_id], references: [id], onDelete: SetNull)
@@ -3544,6 +3608,11 @@ model StoreBlockedPhone {
 // (docs/online-store/PLAN.md sections 23 and 27.4, Step 7, D-094)
 // ============================================
 
+enum CampaignChannel {
+  SMS
+  EMAIL
+}
+
 enum CampaignKind {
   ONE_TIME
   PERIOD
@@ -3677,11 +3746,14 @@ model CampaignSettings {
 }
 
 model Campaign {
-  id                 Int            @id @default(autoincrement())
+  id                 Int             @id @default(autoincrement())
   consumer_id        Int
   name               String
   kind               CampaignKind
-  status             CampaignStatus @default(DRAFT)
+  /// SMS (the default) or EMAIL (D-112). An email campaign has a `subject`, no sender ID and no pasted phone list.
+  channel            CampaignChannel @default(SMS)
+  subject            String?
+  status             CampaignStatus  @default(DRAFT)
   body               String
   template_id        Int?
   /// Null: every customer with a phone
@@ -3690,11 +3762,11 @@ model Campaign {
   sender_id          String?
   promotion_id       Int?
   /// Make one single-use promo code per recipient from the promotion (`{coupon_code}`)
-  unique_codes       Boolean        @default(false)
+  unique_codes       Boolean         @default(false)
   /// The shop page `{offer_link}` opens (http or https); every recipient gets a tracked short link to it
   offer_url          String?
   /// Append the opt-out line (short link to the unsubscribe page) to every message
-  opt_out_link       Boolean        @default(false)
+  opt_out_link       Boolean         @default(false)
   /// ONE_TIME: when it goes out (null: as soon as it is sent). PERIOD and RECURRING: the first day it may run.
   start_at           DateTime?
   /// PERIOD and RECURRING: the last day (Dhaka calendar day, inclusive)
@@ -3707,8 +3779,8 @@ model Campaign {
   next_run_at        DateTime?
   last_run_at        DateTime?
   created_by_user_id Int?
-  created_at         DateTime       @default(now())
-  updated_at         DateTime       @updatedAt
+  created_at         DateTime        @default(now())
+  updated_at         DateTime        @updatedAt
 
   consumer    Consumer            @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
   template    MessageTemplate?    @relation(fields: [template_id], references: [id], onDelete: SetNull)
@@ -3763,8 +3835,10 @@ model CampaignRecipient {
   campaign_id    Int
   run_id         Int
   customer_id    Int?
-  /// Normalised `8801XXXXXXXXX`
-  phone          String
+  /// Normalised `8801XXXXXXXXX`; null for a recipient of an email campaign (`email` is set then)
+  phone          String?
+  /// Lower-case address of a recipient of an email campaign
+  email          String?
   status         CampaignRecipientStatus @default(PENDING)
   sms_message_id BigInt?
   error          String?
@@ -3777,6 +3851,7 @@ model CampaignRecipient {
   short_links ShortLink[]
 
   @@unique([run_id, phone])
+  @@unique([run_id, email])
   @@index([campaign_id, customer_id])
   @@index([consumer_id, phone])
   @@index([run_id, status])
@@ -3911,6 +3986,8 @@ model ShortLink {
   recipient_id     BigInt?
   customer_id      Int?
   phone            String?
+  /// The address an email unsubscribe link stops (lower-case)
+  email            String?
   click_count      Int           @default(0)
   first_clicked_at DateTime?
   last_clicked_at  DateTime?

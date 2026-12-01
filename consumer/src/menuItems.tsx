@@ -184,7 +184,7 @@ export const MENU_ITEMS: MenuItem[] = [
       {
         label: <span title="Discount & Promotions">Disc. & Promo</span>,
         key: "/promotions",
-        permissions: [Permissions.sales],
+        permissions: [Permissions.promotions_view],
       },
       {
         label: <span title="Due Payments">Due Payments</span>,
@@ -316,7 +316,7 @@ export const MENU_ITEMS: MenuItem[] = [
       {
         label: <span title="Search engines and Google">SEO & Google</span>,
         key: "/online-store/seo",
-        permissions: [Permissions.online_store_seo],
+        permissions: [Permissions.online_store_view],
       },
       {
         label: (
@@ -335,7 +335,7 @@ export const MENU_ITEMS: MenuItem[] = [
       {
         label: <span title="Payment methods and gateways">Payments</span>,
         key: "/online-store/payments",
-        permissions: [Permissions.online_store_payments],
+        permissions: [Permissions.online_store_payments_view],
       },
     ],
   },

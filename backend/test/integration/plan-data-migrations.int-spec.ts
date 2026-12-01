@@ -36,8 +36,17 @@ describe('data migrations of the plan features work (real database, seeded like 
     await disconnect();
   });
 
+  /** Permissions of D-110 and later: the Enterprise migration of the plan features (older) did not know them */
+  const ADDED_LATER = [
+    'online_store.orders.view',
+    'online_store.payments.view',
+    'online_store.payments.refund',
+    'online_store.messages.sms',
+    'online_store.messages.email',
+    'campaigns.send_email',
+  ];
   const NEW_GROUP_ACTIONS = PERMISSION_CATALOG.filter(
-    (p) => p.module !== 'POS',
+    (p) => p.module !== 'POS' && !ADDED_LATER.includes(p.action),
   ).map((p) => p.action);
   const idsOf = async (actions: string[]) =>
     (await db.permission.findMany({ where: { action: { in: actions } } })).map(
@@ -197,7 +206,10 @@ describe('data migrations of the plan features work (real database, seeded like 
       ],
     });
     await run(db, ENTERPRISE);
-    const held = await actionsOfRole(secondAdmin.id);
+    // Only what this (older) migration knew: the keys of D-110 live in a test database that has them already
+    const held = (await actionsOfRole(secondAdmin.id)).filter(
+      (a) => !ADDED_LATER.includes(a),
+    );
     expect(held.filter((a) => a.startsWith('online_store.'))).toEqual([]);
     expect(held.filter((a) => a.startsWith('messaging.'))).toHaveLength(5);
     expect(held.filter((a) => a.startsWith('campaigns.'))).toHaveLength(3);
@@ -297,5 +309,296 @@ describe('data migrations of the plan features work (real database, seeded like 
       await db.planPermission.count({ where: { permission_id: legacy.id } }),
     ).toBe(1);
     void idsOf;
+  });
+
+  // ------------------------------------------------------------------ D-110
+
+  const SPLIT = '20261210100000_split_store_permissions';
+  const NEW = [
+    'promotions.view',
+    'promotions.manage',
+    'online_store.orders.view',
+    'online_store.payments.view',
+    'online_store.payments.refund',
+    'online_store.messages.sms',
+    'online_store.messages.email',
+    'campaigns.send_email',
+  ];
+
+  /**
+   * Shops as production has them the day before D-110: the new permission rows exist (the migration's first statement
+   * inserted them) but no plan and no role holds one. Every role holds only keys of its shop's plan (INV-23).
+   */
+  async function dayBefore() {
+    await seedPermissionCatalog(db);
+    const by = async (actions: string[]) => ({
+      create: (await idsOf(actions)).map((permission_id) => ({
+        permission_id,
+      })),
+    });
+    const OLD_STORE = [
+      'sales',
+      'online_store.view',
+      'online_store.orders',
+      'online_store.payments',
+      'online_store.seo',
+    ];
+    const shop = async (
+      name: string,
+      planActions: string[],
+      features: string[],
+    ) => {
+      const tenant = await createTenant(db);
+      const plan = await db.plan.create({
+        data: {
+          name,
+          price: 10,
+          permissions: await by(planActions),
+          features: {
+            create: features.map((feature_key) => ({ feature_key })),
+          },
+        },
+      });
+      await db.consumer.update({
+        where: { id: tenant.consumer.id },
+        data: { plan_id: plan.id },
+      });
+      // the tenant's own Admin role holds what the plan holds
+      await db.rolePermission.deleteMany({
+        where: { role_id: tenant.adminRole.id },
+      });
+      await db.rolePermission.createMany({
+        data: (await idsOf(planActions)).map((permission_id) => ({
+          role_id: tenant.adminRole.id,
+          permission_id,
+        })),
+      });
+      const role = async (roleName: string, actions: string[]) =>
+        db.role.create({
+          data: {
+            consumer_id: tenant.consumer.id,
+            name: roleName,
+            permissions: await by(actions),
+          },
+        });
+      return { tenant, plan, role };
+    };
+    const store = await shop('Store plan', OLD_STORE, ['online_store']);
+    const roles = {
+      cashier: await store.role('Cashier', ['sales']),
+      handler: await store.role('Order handler', [
+        'sales',
+        'online_store.view',
+        'online_store.orders',
+      ]),
+      payments: await store.role('Payments', [
+        'online_store.view',
+        'online_store.payments',
+      ]),
+      both: await store.role('Both', [
+        'sales',
+        'online_store.orders',
+        'online_store.payments',
+      ]),
+      seo: await store.role('SEO', ['online_store.view', 'online_store.seo']),
+      viewer: await store.role('Viewer', ['online_store.view']),
+    };
+    const pos = await shop('POS plan', ['sales'], []);
+    const posCashier = await pos.role('Cashier', ['sales']);
+    const noInventory = await shop('Plain plan', [], []);
+    // a shop on the store plan whose Online Store was switched off by an override (INV-23: gated keys are not allowed)
+    const off = await shop('Override plan', OLD_STORE, ['online_store']);
+    await db.consumerFeatureOverride.create({
+      data: {
+        consumer_id: off.tenant.consumer.id,
+        feature_key: 'online_store',
+        enabled: false,
+        expires_at: new Date(Date.now() + 86_400_000),
+      },
+    });
+    await db.rolePermission.deleteMany({
+      where: {
+        role: { consumer_id: off.tenant.consumer.id },
+        permission: { feature_key: 'online_store' },
+      },
+    });
+    const offCashier = await off.role('Cashier', ['sales']);
+    return { store, roles, pos, posCashier, noInventory, off, offCashier };
+  }
+  const held = async (roleId: number) =>
+    (await actionsOfRole(roleId)).filter((a) => NEW.includes(a));
+  const planHeld = async (planId: number) =>
+    (
+      await db.planPermission.findMany({
+        where: { plan_id: planId },
+        include: { permission: true },
+      })
+    )
+      .map((p) => p.permission.action)
+      .filter((a) => NEW.includes(a))
+      .sort();
+
+  it('[BE-MIG-010] nobody loses access (the matrix): a role that held an old key receives the new keys that keep what it could do, and a role that held none receives none', async () => {
+    const s = await dayBefore();
+    await run(db, SPLIT);
+
+    // Sales alone: promotions (the whole screen, as before) and, in a shop with the Online Store, seeing web orders
+    expect(await held(s.roles.cashier.id)).toEqual(
+      [
+        'promotions.manage',
+        'promotions.view',
+        'online_store.orders.view',
+      ].sort(),
+    );
+    // Orders: seeing and managing, and the payment window they used to open
+    expect(await held(s.roles.handler.id)).toEqual(
+      [
+        'promotions.manage',
+        'promotions.view',
+        'online_store.orders.view',
+        'online_store.payments.view',
+      ].sort(),
+    );
+    // Payments: the Payments screen, and refunds, which online_store.payments used to allow
+    expect(await held(s.roles.payments.id)).toEqual(
+      ['online_store.payments.refund', 'online_store.payments.view'].sort(),
+    );
+    expect(await held(s.roles.both.id)).toEqual(
+      [
+        'promotions.manage',
+        'promotions.view',
+        'online_store.orders.view',
+        'online_store.payments.view',
+        'online_store.payments.refund',
+      ].sort(),
+    );
+    // SEO and View: nothing new is needed, SEO stays readable with View
+    expect(await held(s.roles.seo.id)).toEqual([]);
+    expect(await held(s.roles.viewer.id)).toEqual([]);
+  });
+
+  it('[BE-MIG-011] plans receive the same keys as their roles: only those whose feature the plan has, and the Enterprise plan every new key', async () => {
+    const s = await dayBefore();
+    await run(db, SPLIT);
+    expect(await planHeld(s.store.plan.id)).toEqual(
+      [
+        'promotions.view',
+        'promotions.manage',
+        'online_store.orders.view',
+        'online_store.payments.view',
+        'online_store.payments.refund',
+      ].sort(),
+    );
+    // a plan with Sales and no Online Store: promotions only, no web-order keys it could not use
+    expect(await planHeld(s.pos.plan.id)).toEqual([
+      'promotions.manage',
+      'promotions.view',
+    ]);
+    expect(await held(s.posCashier.id)).toEqual([
+      'promotions.manage',
+      'promotions.view',
+    ]);
+    // a plan without Sales or any old key gets nothing
+    expect(await planHeld(s.noInventory.plan.id)).toEqual([]);
+    // Enterprise
+    await db.plan.update({
+      where: { id: s.noInventory.plan.id },
+      data: { name: 'Enterprise' },
+    });
+    await run(db, SPLIT);
+    expect(await planHeld(s.noInventory.plan.id)).toEqual([...NEW].sort());
+  });
+
+  it('[BE-MIG-012] a shop whose Online Store an unexpired override switched off gets no gated key (INV-23 holds), but its promotions keep working', async () => {
+    const s = await dayBefore();
+    await run(db, SPLIT);
+    expect(await held(s.offCashier.id)).toEqual([
+      'promotions.manage',
+      'promotions.view',
+    ]);
+    expect((await findViolations(db)).filter((v) => v.id === 'INV-23')).toEqual(
+      [],
+    );
+  });
+
+  it('[BE-MIG-013] Admin roles hold every new key their plan has, including the ones with no old key behind them', async () => {
+    const s = await dayBefore();
+    // the plan editor had added the new permissions to the store plan by hand
+    await db.planFeature.createMany({
+      data: [{ plan_id: s.store.plan.id, feature_key: 'messaging.sms' }],
+    });
+    await db.planPermission.createMany({
+      data: (await idsOf(['online_store.messages.sms'])).map(
+        (permission_id) => ({
+          plan_id: s.store.plan.id,
+          permission_id,
+        }),
+      ),
+    });
+    await run(db, SPLIT);
+    const admin = await held(s.store.tenant.adminRole.id);
+    expect(admin).toEqual(
+      [
+        'promotions.view',
+        'promotions.manage',
+        'online_store.orders.view',
+        'online_store.payments.view',
+        'online_store.payments.refund',
+        'online_store.messages.sms',
+      ].sort(),
+    );
+    // not given: email switches and email campaigns (the plan has neither the permission nor the feature)
+    expect(admin).not.toContain('online_store.messages.email');
+    expect(admin).not.toContain('campaigns.send_email');
+    expect((await findViolations(db)).filter((v) => v.id === 'INV-23')).toEqual(
+      [],
+    );
+  });
+
+  it('[BE-MIG-014] the migration is idempotent and only adds: a second run changes nothing, and no existing role or plan row is removed', async () => {
+    const s = await dayBefore();
+    const before = {
+      roles: await db.rolePermission.findMany({
+        select: { role_id: true, permission_id: true },
+      }),
+      plans: await db.planPermission.findMany({
+        select: { plan_id: true, permission_id: true },
+      }),
+    };
+    await run(db, SPLIT);
+    const first = await counts();
+    await run(db, SPLIT);
+    expect(await counts()).toEqual(first);
+    const after = {
+      roles: await db.rolePermission.findMany({
+        select: { role_id: true, permission_id: true },
+      }),
+      plans: await db.planPermission.findMany({
+        select: { plan_id: true, permission_id: true },
+      }),
+    };
+    const key = (r: Record<string, number>) => Object.values(r).join(':');
+    for (const row of before.roles) {
+      expect(after.roles.map(key)).toContain(key(row));
+    }
+    for (const row of before.plans) {
+      expect(after.plans.map(key)).toContain(key(row));
+    }
+    expect(s.roles.cashier.id).toBeGreaterThan(0);
+  });
+
+  it('[BE-MIG-015] the permissions that gate messages and email campaigns reach no existing role by themselves: those features are new, nothing was sent before', async () => {
+    const s = await dayBefore();
+    await run(db, SPLIT);
+    for (const role of Object.values(s.roles)) {
+      const all = await actionsOfRole(role.id);
+      for (const key of [
+        'online_store.messages.sms',
+        'online_store.messages.email',
+        'campaigns.send_email',
+      ]) {
+        expect(all).not.toContain(key);
+      }
+    }
   });
 });

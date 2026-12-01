@@ -124,14 +124,14 @@ export default function OrderPaymentModal({
                       <div key={r.id}>
                         Refund ৳{r.amount.toFixed(2)}: {r.status === "PENDING" ? "started, not paid back yet" : r.status.toLowerCase()}
                         {r.message ? ` (${r.message})` : ""}
-                        {r.status === "FAILED" ? (
+                        {r.status === "FAILED" && data.access.refund ? (
                           <Button size="small" type="link" onClick={() => run(() => storeApi.retryRefund(r.id), "Refund sent again.")}>
                             Try again
                           </Button>
                         ) : null}
                       </div>
                     ))}
-                    {a.unconfirmed ? (
+                    {a.unconfirmed && data.access.manage_order ? (
                       <div style={{ marginTop: 6 }}>
                         <Button size="small" loading={busy} onClick={() => checkAgain(a.id)}>
                           Check again

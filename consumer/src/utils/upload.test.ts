@@ -1,5 +1,6 @@
 import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { shrinkImage } from "./shrink-image";
 import { endpoints } from "../api/endpoints";
 import { API, fail } from "../test/msw/api";
 import { server } from "../test/msw/server";
@@ -12,6 +13,12 @@ import {
   uploadToCloudinary,
   type UploadSignature,
 } from "./upload";
+
+// The browser shrinking has its own tests (shrink-image.test.ts); here it returns the picture as it is unless a test says otherwise
+vi.mock("./shrink-image", async (original) => ({
+  ...(await original<typeof import("./shrink-image")>()),
+  shrinkImage: vi.fn(async (picture: File) => picture),
+}));
 
 const CLOUDINARY = "https://api.cloudinary.com/v1_1/demo-cloud/image/upload";
 const SIGNED: UploadSignature = {
@@ -109,6 +116,38 @@ describe("signed uploads", () => {
     await expect(
       uploadToCloudinary(png(IMAGE_MAX_BYTES), "product_image"),
     ).resolves.toMatchObject({ success: true });
+  });
+
+  it("[CO-UPL-012] a big picture is made smaller first: the shrunk file is what is sent, asked to fit the server's limit, and a picture still too big after that is refused", async () => {
+    const seen = mockUploads();
+    const small = new File([new Uint8Array(500_000)], "photo.jpg", {
+      type: "image/jpeg",
+    });
+    vi.mocked(shrinkImage).mockResolvedValueOnce(small);
+    const big = new File([new Uint8Array(IMAGE_MAX_BYTES * 3)], "photo.jpg", {
+      type: "image/jpeg",
+    });
+    await expect(
+      uploadToCloudinary(big, "product_image"),
+    ).resolves.toMatchObject({ success: true });
+    expect(shrinkImage).toHaveBeenLastCalledWith(big, {
+      maxBytes: IMAGE_MAX_BYTES,
+    });
+    expect((seen.cloudinaryFields[0].file as File).size).toBe(500_000);
+    // the shrinker could not make it small enough: the same readable refusal as before
+    const error = await uploadToCloudinary(big, "product_image").catch(
+      (e) => e,
+    );
+    expect(error).toBeInstanceOf(UploadError);
+    expect(error.message).toBe("Image must be smaller than 3MB.");
+    expect(seen.cloudinaryFields).toHaveLength(1);
+  });
+
+  it("[CO-UPL-013] a masking document is sent as it is: only pictures are shrunk", async () => {
+    mockUploads();
+    vi.mocked(shrinkImage).mockClear();
+    await uploadToCloudinary(png(), "masking_document");
+    expect(shrinkImage).not.toHaveBeenCalled();
   });
 
   it("[CO-UPL-004] when the backend refuses the signature nothing goes to Cloudinary, and the user sees the server's sentence", async () => {

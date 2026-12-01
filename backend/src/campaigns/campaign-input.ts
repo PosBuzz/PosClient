@@ -1,17 +1,29 @@
 import { analyzeContent } from '../sms/sms-compliance';
 import { validateRecurrence } from './campaign-schedule';
 import {
+  extractVariables,
   SAMPLE_VALUES,
   renderTemplate,
   validateBody,
   withOptOutLine,
 } from './campaign-template';
 import { isHttpUrl } from './short-link';
+import {
+  CAMPAIGN_EMAIL_BODY_MAX,
+  CAMPAIGN_SUBJECT_MAX,
+} from './campaign-email';
+
+/** The variables a subject line may hold */
+export const SUBJECT_VARIABLES = ['customer_name', 'shop_name'];
 
 /** What a campaign screen sends. Dates are ISO text; minutes are after midnight in Dhaka. */
 export interface CampaignInput {
   name: string;
   kind: 'ONE_TIME' | 'PERIOD' | 'RECURRING';
+  /** SMS (the default) or EMAIL (D-112) */
+  channel: 'SMS' | 'EMAIL';
+  /** Email only: the subject line, with the same variables as the text */
+  subject: string | null;
   body: string;
   template_id: number | null;
   segment_id: number | null;
@@ -32,6 +44,8 @@ export function validateMessageParts(input: {
   offer_url: string | null;
   unique_codes: boolean;
   promotion_id: number | null;
+  /** Longer than an SMS for an email */
+  max_length?: number;
 }): string[] {
   const problems: string[] = [];
   if (input.offer_url !== null && !isHttpUrl(input.offer_url)) {
@@ -46,14 +60,43 @@ export function validateMessageParts(input: {
     ...validateBody(input.body, {
       hasOfferUrl: input.offer_url !== null,
       hasUniqueCodes: input.unique_codes && input.promotion_id !== null,
+      maxLength: input.max_length,
     }),
   );
   return problems;
 }
 
 export function validateCampaign(input: CampaignInput): string[] {
-  const problems = validateMessageParts(input);
+  const email = input.channel === 'EMAIL';
+  const problems = validateMessageParts({
+    ...input,
+    max_length: email ? CAMPAIGN_EMAIL_BODY_MAX : undefined,
+  });
   if (!input.name.trim()) problems.push('Give the campaign a name.');
+  if (email) {
+    const subject = (input.subject ?? '').trim();
+    if (!subject) problems.push('Write the subject of the email.');
+    if (subject.length > CAMPAIGN_SUBJECT_MAX) {
+      problems.push(
+        `The subject may be at most ${CAMPAIGN_SUBJECT_MAX} characters.`,
+      );
+    }
+    if (/[\r\n]/.test(input.subject ?? '')) {
+      problems.push('The subject must be on one line.');
+    }
+    for (const name of extractVariables(input.subject ?? '')) {
+      if (!SUBJECT_VARIABLES.includes(name)) {
+        problems.push(
+          `{${name}} cannot be used in the subject. Use {customer_name} or {shop_name}.`,
+        );
+      }
+    }
+    if (input.sender_id) {
+      problems.push('An email campaign has no SMS sender ID.');
+    }
+  } else if (input.subject) {
+    problems.push('Only an email campaign has a subject.');
+  }
   if (input.kind === 'PERIOD') {
     if (!input.start_at || !input.end_at) {
       problems.push('Choose the first and last day.');

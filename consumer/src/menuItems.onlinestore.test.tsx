@@ -36,10 +36,11 @@ describe("Online Store menu", () => {
     );
   });
 
-  it("[CO-PAY-030] shows Payments only to someone who holds the payments permission", () => {
+  it("[CO-PAY-030] shows Payments to someone who may view online payments, and not to someone who only manages them or only views the store (D-110)", () => {
     expect(
       keysOf(visibleMenuItems(MENU_ITEMS, ["online_store.view"], withStore)),
     ).not.toContain("/online-store/payments");
+    // managing without viewing is not a way in: the screen is read first
     expect(
       keysOf(
         visibleMenuItems(
@@ -48,21 +49,24 @@ describe("Online Store menu", () => {
           withStore,
         ),
       ),
-    ).toContain("/online-store/payments");
-  });
-
-  it("[CO-OS-062] offers SEO & Google only to someone with its permission", () => {
-    expect(
-      keysOf(visibleMenuItems(MENU_ITEMS, ["online_store.view"], withStore)),
-    ).not.toContain("/online-store/seo");
+    ).not.toContain("/online-store/payments");
     expect(
       keysOf(
         visibleMenuItems(
           MENU_ITEMS,
-          ["online_store.view", "online_store.seo"],
+          ["online_store.view", "online_store.payments.view"],
           withStore,
         ),
       ),
+    ).toContain("/online-store/payments");
+  });
+
+  it("[CO-OS-062] offers SEO & Google to everyone who can view the store: reading needs View, only editing needs the SEO permission (D-110)", () => {
+    expect(
+      keysOf(visibleMenuItems(MENU_ITEMS, ["online_store.view"], withStore)),
     ).toContain("/online-store/seo");
+    expect(
+      keysOf(visibleMenuItems(MENU_ITEMS, ["online_store.seo"], withStore)),
+    ).not.toContain("/online-store/seo");
   });
 });

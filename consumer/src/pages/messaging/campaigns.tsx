@@ -52,7 +52,11 @@ export default function Campaigns() {
   const navigate = useNavigate();
   const { messageApi } = useMessageStore();
   const canCreate = useCan(Permissions.campaigns_create);
-  const canSend = useCan(Permissions.campaigns_send);
+  const canSendSms = useCan(Permissions.campaigns_send);
+  const canSendEmail = useCan(Permissions.campaigns_send_email);
+  // Sending needs the permission of the campaign's channel (D-112)
+  const canSendFor = (c: Campaign) =>
+    c.channel === "EMAIL" ? canSendEmail : canSendSms;
   const [status, setStatus] = useState<string | undefined>();
   const list = useQuery({
     queryKey: [queryKeys.campaigns],
@@ -136,6 +140,12 @@ export default function Campaigns() {
                 ),
               },
               {
+                title: "Channel",
+                dataIndex: "channel",
+                render: (channel: Campaign["channel"]) =>
+                  channel === "EMAIL" ? "Email" : "SMS",
+              },
+              {
                 title: "Type",
                 dataIndex: "kind",
                 render: (k: CampaignKind) => KIND_LABEL[k],
@@ -166,7 +176,7 @@ export default function Campaigns() {
                 key: "actions",
                 render: (_: unknown, c) => (
                   <Space wrap>
-                    {canSend && c.status === "DRAFT" ? (
+                    {canSendFor(c) && c.status === "DRAFT" ? (
                       <Button
                         type="link"
                         onClick={() => navigate(`/messaging/campaigns/${c.id}`)}
@@ -174,7 +184,8 @@ export default function Campaigns() {
                         Review and send
                       </Button>
                     ) : null}
-                    {canSend && ["SCHEDULED", "RUNNING"].includes(c.status) ? (
+                    {canSendFor(c) &&
+                    ["SCHEDULED", "RUNNING"].includes(c.status) ? (
                       <Button
                         type="link"
                         onClick={() =>
@@ -184,7 +195,7 @@ export default function Campaigns() {
                         Pause
                       </Button>
                     ) : null}
-                    {canSend && c.status === "PAUSED" ? (
+                    {canSendFor(c) && c.status === "PAUSED" ? (
                       <Button
                         type="link"
                         onClick={() =>
@@ -194,7 +205,7 @@ export default function Campaigns() {
                         Resume
                       </Button>
                     ) : null}
-                    {canSend &&
+                    {canSendFor(c) &&
                     c.status !== "CANCELLED" &&
                     c.status !== "DRAFT" ? (
                       <Popconfirm

@@ -272,28 +272,54 @@
       },
       {
         "permission": {
+          "action": "promotions.view",
+          "alt_feature_keys": [],
+          "description": "See the list of promotions, their rules and the sales that used them. Applying a promotion at the counter needs only Sales.",
+          "feature_key": null,
+          "id": 20,
+          "label": "View promotions",
+          "module": "POS"
+        },
+        "permission_id": 20,
+        "plan_id": 1
+      },
+      {
+        "permission": {
+          "action": "promotions.manage",
+          "alt_feature_keys": [],
+          "description": "Create, change, switch off and delete promotions. A promotion that applies on the website also needs Web offers.",
+          "feature_key": null,
+          "id": 21,
+          "label": "Manage promotions",
+          "module": "POS"
+        },
+        "permission_id": 21,
+        "plan_id": 1
+      },
+      {
+        "permission": {
           "action": "online_store.view",
           "alt_feature_keys": [],
           "description": "See the Online Store menu and dashboards (read-only).",
           "feature_key": "online_store",
-          "id": 39,
+          "id": 43,
           "label": "View Online Store",
           "module": "ONLINE_STORE"
         },
-        "permission_id": 39,
+        "permission_id": 43,
         "plan_id": 1
       },
       {
         "permission": {
           "action": "online_store.orders",
           "alt_feature_keys": [],
-          "description": "See and process web orders (the Sales permission still applies).",
+          "description": "Change the status of web orders, verify send-money payments, ask the gateway again about a payment and block phone numbers. Needs View web orders (and Sales on the Online Orders screen).",
           "feature_key": "online_store",
-          "id": 46,
-          "label": "Web orders",
+          "id": 50,
+          "label": "Manage web orders",
           "module": "ONLINE_STORE"
         },
-        "permission_id": 46,
+        "permission_id": 50,
         "plan_id": 1
       }
     ],

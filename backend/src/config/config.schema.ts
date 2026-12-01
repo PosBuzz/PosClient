@@ -130,6 +130,14 @@ export const configValidationSchema = Joi.object({
   SHORT_LINK_BASE_URL: Joi.string()
     .uri({ scheme: ['http', 'https'] })
     .default('http://localhost:8000'),
+  // Email campaigns (D-112): one shop may send at most this many campaign emails an hour, and a run hands over after each batch so
+  // a big shop never holds up the others. Transactional mail (codes, invoices, order messages) is not counted or delayed.
+  EMAIL_CAMPAIGN_MAX_PER_HOUR: Joi.number()
+    .integer()
+    .min(1)
+    .max(100000)
+    .default(2000),
+  EMAIL_CAMPAIGN_BATCH: Joi.number().integer().min(1).max(500).default(50),
   // Calls per second to the SMS provider across every worker (MiMSMS's real limit is undocumented: set it from what they
   // tell us). 0 turns the limiter off.
   SMS_PROVIDER_RATE_PER_SECOND: Joi.number()

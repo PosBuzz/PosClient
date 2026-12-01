@@ -3,6 +3,8 @@ import axiosInstance from "./axiosInstance";
 import { endpoints } from "./endpoints";
 import type {
   BlockedPhone,
+  OrderMessageSettings,
+  OrderMessageSwitch,
   OrderPaymentSummary,
   PaymentMode,
   PaymentsOverview,
@@ -95,8 +97,9 @@ export const storeApi = {
   checkPayment: (
     saleId: number,
     attemptId: string,
-  ): Promise<OrderPaymentSummary & { check: { paid: boolean; message: string } }> =>
-    post(endpoints.storeOrderCheck(saleId, attemptId), {}),
+  ): Promise<
+    OrderPaymentSummary & { check: { paid: boolean; message: string } }
+  > => post(endpoints.storeOrderCheck(saleId, attemptId), {}),
   refundOrderPayment: (saleId: number, amount: number) =>
     post(endpoints.storeOrderRefund(saleId), { amount }),
   retryRefund: (id: number) => post(endpoints.storeRefundRetry(id), {}),
@@ -118,6 +121,13 @@ export const storeApi = {
     post(endpoints.storePreviewLink, {}),
   revokePreviewLink: (): Promise<StoreSeo> =>
     deleteApi(endpoints.storePreviewLink),
+
+  orderMessages: (): Promise<OrderMessageSettings> =>
+    get(endpoints.storeOrderMessages),
+  updateOrderMessages: (
+    change: Partial<Record<OrderMessageSwitch, boolean>>,
+  ): Promise<OrderMessageSettings> =>
+    patch(endpoints.storeOrderMessages, change),
 
   blockedPhones: (): Promise<BlockedPhone[]> =>
     get(endpoints.storeBlockedPhones),

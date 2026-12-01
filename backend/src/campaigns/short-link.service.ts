@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { ConfigService } from '../config/config.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { SmsComplianceService } from '../sms/sms-compliance.service';
+import { EmailOptOutService } from './email-opt-out.service';
 import {
   generateShortToken,
   isPlausibleShortToken,
@@ -29,6 +30,8 @@ interface LinkOwner {
   recipientId?: bigint | null;
   customerId?: number | null;
   phone?: string | null;
+  /** An email unsubscribe link stops this address (lower-case) */
+  email?: string | null;
 }
 
 /** Short tracked links `<base>/c/<token>` (PLAN 23.4): count clicks per recipient and open the offer page or the unsubscribe page */
@@ -38,6 +41,7 @@ export class ShortLinkService {
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
     private readonly compliance: SmsComplianceService,
+    private readonly emailOptOuts: EmailOptOutService,
   ) {}
 
   /** A tracked link to the shop's offer page. `code` is added to the page address when the recipient has a single-use code. */
@@ -54,7 +58,7 @@ export class ShortLinkService {
   /** A link to the page where the customer stops messages from this shop */
   async createUnsubscribe(
     db: Db,
-    owner: LinkOwner & { phone: string },
+    owner: LinkOwner & ({ phone: string } | { email: string }),
     now: Date = new Date(),
   ): Promise<string> {
     return this.create(db, owner, 'UNSUBSCRIBE', null, now);
@@ -107,12 +111,23 @@ export class ShortLinkService {
     now: Date = new Date(),
   ): Promise<{ shop_name: string } | null> {
     const link = await this.live(token, now);
-    if (!link || link.kind !== 'UNSUBSCRIBE' || !link.phone) return null;
-    await this.compliance.optOut(
-      link.consumer_id,
-      link.phone,
-      'UNSUBSCRIBE_LINK',
-    );
+    if (!link || link.kind !== 'UNSUBSCRIBE' || !(link.phone || link.email)) {
+      return null;
+    }
+    // A link made for an email campaign stops that address; one made for an SMS stops that number
+    if (link.email) {
+      await this.emailOptOuts.optOut(
+        link.consumer_id,
+        link.email,
+        'UNSUBSCRIBE_LINK',
+      );
+    } else {
+      await this.compliance.optOut(
+        link.consumer_id,
+        link.phone as string,
+        'UNSUBSCRIBE_LINK',
+      );
+    }
     await this.prisma.shortLink.update({
       where: { id: link.id },
       data: {
@@ -161,6 +176,7 @@ export class ShortLinkService {
             recipient_id: owner.recipientId ?? null,
             customer_id: owner.customerId ?? null,
             phone: owner.phone ?? null,
+            email: owner.email ?? null,
             expires_at: new Date(
               now.getTime() + SHORT_LINK_VALID_DAYS * 86_400_000,
             ),

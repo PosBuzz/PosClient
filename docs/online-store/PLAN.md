@@ -363,12 +363,16 @@ The Online Store is a **separate, paid feature**. Not every plan includes it. In
 | `online_store.storefront.edit` | Home page, header, menu, look, about, chat, sections (draft) | Admin, Store Manager, Store Editor |
 | `online_store.products.edit` | Web fields of products: pictures, description, size chart, SEO, collections and tags | Admin, Store Manager, Store Editor |
 | `online_store.publish` | Publish the site and products, restore versions | Admin, Store Manager |
-| `online_store.seo` | SEO & Google sub-menu | Admin, Store Manager |
+| `online_store.seo` | **Edit** SEO & Google; the screen is readable with `online_store.view` (D-110) | Admin, Store Manager |
 | `online_store.marketing` | Marketing & Ads reports | Admin, Store Manager |
-| `online_store.offers` | Offers and promo codes for the web | Admin, Store Manager |
-| `online_store.orders` | See and process web orders. Web orders are online orders, so the existing `sales` permission still applies. This key adds the web-specific columns and actions, such as blocking a phone or verifying a manual bKash transaction. | Admin, Store Manager, Order Handler |
+| `online_store.offers` | Create, change or delete a promotion that applies on the website, in addition to `promotions.manage` (D-110) | Admin, Store Manager |
+| `online_store.orders` | **Manage** web orders (D-110): change the status of a web order, verify a manual bKash transaction, ask the gateway again, block a phone. Includes seeing them. The existing `sales` permission still applies on the Online Orders screen. | Admin, Store Manager, Order Handler |
+| `online_store.orders.view` | **See** web orders and the blocked numbers (D-110). | Admin, Store Manager, Order Handler |
 | `online_store.settings` | Delivery, couriers, alerts, store on/off, domain | Admin |
-| `online_store.payments` | Turn payment gateways on and off, and see payment status | Admin |
+| `online_store.payments` | **Manage** the payment settings: turn gateways and send-money methods on and off, run the connection test (D-110) | Admin |
+| `online_store.payments.view` | Open the Payments screen and an order's payment window, read-only (D-110) | Admin, Store Manager, Order Handler |
+| `online_store.payments.refund` | Refund an online payment or send a refund again (D-110) | Admin |
+| `online_store.messages.sms`, `online_store.messages.email` | Switch the order-placed and payment-received SMS, or email (D-111) | Admin |
 | `online_store.secrets` | Enter or replace gateway keys and Meta/Google tokens | Admin only (and never another role unless the owner grants it) |
 
 **Default roles** are created when the feature turns on for a shop. Only the keys the plan includes are seeded:

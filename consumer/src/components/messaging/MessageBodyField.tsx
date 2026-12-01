@@ -20,6 +20,8 @@ interface Props {
   /** Variables to offer; defaults to all */
   variables?: string[];
   rows?: number;
+  /** An email: longer text, no SMS parts (D-112) */
+  email?: boolean;
 }
 
 /** A message box with buttons that insert variables and a live part counter (70 Bangla or 160 English characters make one part). */
@@ -28,6 +30,7 @@ export default function MessageBodyField({
   onChange,
   variables = Object.keys(MESSAGE_VARIABLES),
   rows = 4,
+  email = false,
 }: Props) {
   const area = useRef<HTMLTextAreaElement | null>(null);
   const count = countSegments(value);
@@ -48,7 +51,7 @@ export default function MessageBodyField({
         rows={rows}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        maxLength={670}
+        maxLength={email ? 5000 : 670}
       />
       <Space wrap className="mt-2">
         {variables.map((name) => (
@@ -62,11 +65,18 @@ export default function MessageBodyField({
           </Button>
         ))}
       </Space>
-      <Typography.Paragraph type="secondary" className="mt-2 mb-0">
-        {value.length} characters, {count.segments}{" "}
-        {count.segments === 1 ? "part" : "parts"} ({count.encoding}). Write in
-        Bangla for promotions: 70 characters make one part.
-      </Typography.Paragraph>
+      {email ? (
+        <Typography.Paragraph type="secondary" className="mt-2 mb-0">
+          {value.length} of 5000 characters. A blank line starts a new
+          paragraph. Every email ends with a link to unsubscribe, added for you.
+        </Typography.Paragraph>
+      ) : (
+        <Typography.Paragraph type="secondary" className="mt-2 mb-0">
+          {value.length} characters, {count.segments}{" "}
+          {count.segments === 1 ? "part" : "parts"} ({count.encoding}). Write in
+          Bangla for promotions: 70 characters make one part.
+        </Typography.Paragraph>
+      )}
     </div>
   );
 }

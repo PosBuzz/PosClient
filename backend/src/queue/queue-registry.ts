@@ -152,7 +152,7 @@ export interface QueuePayloads {
   'sms.transactional': JsonObject;
   'sms.promotional': JsonObject;
   'email.transactional': EmailJobData;
-  'email.campaign': JsonObject;
+  'email.campaign': EmailJobData;
   'campaign.expand': JsonObject;
   'automation.evaluate': OutboxJobData;
   'dlr.poll': JsonObject;

@@ -933,15 +933,21 @@ describe('online store product publishing (real Postgres)', () => {
     const tenant = await createTenant(db, { maxBranches: 2 });
     const id = tenant.consumer.id;
     await move(tenant, (await fullPlan()).id);
+    // Viewing and managing are separate keys since D-110: both order roles see and manage web orders and see their payments;
+    // refunds, the payment settings and the order-message switches are left to the Admin
     expect(await roleActions(id, 'Store Manager')).toEqual([
       'online_store.marketing',
       'online_store.offers',
       'online_store.orders',
+      'online_store.orders.view',
+      'online_store.payments.view',
       'online_store.products.edit',
       'online_store.publish',
       'online_store.seo',
       'online_store.storefront.edit',
       'online_store.view',
+      'promotions.manage',
+      'promotions.view',
       'sales',
     ]);
     expect(await roleActions(id, 'Store Editor')).toEqual([
@@ -951,6 +957,8 @@ describe('online store product publishing (real Postgres)', () => {
     ]);
     expect(await roleActions(id, 'Order Handler')).toEqual([
       'online_store.orders',
+      'online_store.orders.view',
+      'online_store.payments.view',
       'online_store.view',
       'sales',
     ]);

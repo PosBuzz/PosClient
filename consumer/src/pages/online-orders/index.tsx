@@ -31,6 +31,9 @@ import PageTitle from "../../components/PageTitle";
 import PdfPreviewModal, {
   usePdfPreview,
 } from "../../components/PdfPreviewModal";
+import { Permissions } from "../../constants/permissions";
+import { PlanFeatures } from "../../constants/planFeatures";
+import { usePlanFeatures } from "../../hooks/usePlanFeatures";
 import { useAuthStore } from "../../stores/authStore";
 import { useMessageStore } from "../../stores/messageStore";
 import { Sale } from "../../types/sale.types";
@@ -87,6 +90,19 @@ const OnlineOrders = () => {
     });
   const { user } = useAuthStore();
   const { messageApi } = useMessageStore();
+  // Web orders have their own permissions (D-110): seeing them, changing them, and seeing how they were paid. A shop without
+  // the Online Store has none of these keys and keeps handling everything with Sales, as before.
+  const permissions = user?.permissions ?? [];
+  const { hasFeature, isLoading: featuresLoading } = usePlanFeatures();
+  // Until the plan is known the stricter reading applies, so a button never flashes up and goes away
+  const storeOn = featuresLoading || hasFeature(PlanFeatures.onlineStore);
+  const canManageWeb =
+    !storeOn || permissions.includes(Permissions.online_store_orders);
+  const canViewWeb =
+    canManageWeb || permissions.includes(Permissions.online_store_orders_view);
+  const canSeePayments = permissions.includes(
+    Permissions.online_store_payments_view,
+  );
 
   // Filter state
   const [page, setPage] = useState(1);
@@ -162,6 +178,7 @@ const OnlineOrders = () => {
   const hasWebOrders = (ordersData?.data ?? []).some(
     (order: Sale) => order.online_order_meta?.source === "WEB",
   );
+  const isWeb = (order: Sale) => order.online_order_meta?.source === "WEB";
 
   const handleStatusUpdate = (order: Sale) => {
     setSelectedOrder(order);
@@ -350,8 +367,10 @@ const OnlineOrders = () => {
         };
         return (
           <>
-            <Tag color={colors[status] || "default"}>{status.toUpperCase()}</Tag>
-            {record.payment_unconfirmed && (
+            <Tag color={colors[status] || "default"}>
+              {status.toUpperCase()}
+            </Tag>
+            {canSeePayments && record.payment_unconfirmed && (
               <Tag
                 color="volcano"
                 style={{ marginTop: 4, whiteSpace: "normal", maxWidth: 170 }}
@@ -377,14 +396,17 @@ const OnlineOrders = () => {
           >
             View
           </Button>
-          <Button
-            type="link"
-            icon={<SyncOutlined />}
-            onClick={() => handleStatusUpdate(record)}
-            size="small"
-          >
-            Edit Order
-          </Button>
+          {/* An order placed on the website is changed only with "Manage web orders" (D-110); a hand-entered one by anyone with Sales */}
+          {!isWeb(record) || canManageWeb ? (
+            <Button
+              type="link"
+              icon={<SyncOutlined />}
+              onClick={() => handleStatusUpdate(record)}
+              size="small"
+            >
+              Edit Order
+            </Button>
+          ) : null}
           <Button
             type="link"
             size="small"
@@ -392,7 +414,8 @@ const OnlineOrders = () => {
           >
             Online Delivery Slip
           </Button>
-          {record.online_order_meta?.source === "WEB" &&
+          {canSeePayments &&
+            record.online_order_meta?.source === "WEB" &&
             record.online_order_meta.payment_method !== "COD" && (
               <Button
                 type="link"
@@ -402,7 +425,8 @@ const OnlineOrders = () => {
                 Payment
               </Button>
             )}
-          {record.online_order_meta?.source === "WEB" &&
+          {canManageWeb &&
+            record.online_order_meta?.source === "WEB" &&
             record.customer_phone && (
               <Popconfirm
                 title="Block this number from ordering on the website?"
@@ -431,20 +455,25 @@ const OnlineOrders = () => {
         ]}
       />
 
-      {hasWebOrders && (
+      {hasWebOrders && canViewWeb && (
         <div style={{ marginBottom: 16, textAlign: "right" }}>
           <Button onClick={() => setBlockedOpen(true)}>Blocked numbers</Button>
         </div>
       )}
-      <OrderPaymentModal
-        saleId={paymentSaleId}
-        onClose={() => setPaymentSaleId(null)}
-        onChanged={() => void refetch()}
-      />
-      <BlockedPhonesModal
-        open={blockedOpen}
-        onClose={() => setBlockedOpen(false)}
-      />
+      {canSeePayments ? (
+        <OrderPaymentModal
+          saleId={paymentSaleId}
+          onClose={() => setPaymentSaleId(null)}
+          onChanged={() => void refetch()}
+        />
+      ) : null}
+      {canViewWeb ? (
+        <BlockedPhonesModal
+          open={blockedOpen}
+          onClose={() => setBlockedOpen(false)}
+          canEdit={canManageWeb}
+        />
+      ) : null}
 
       {/* Statistics Cards */}
       {statsData && (

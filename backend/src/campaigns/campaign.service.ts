@@ -14,6 +14,14 @@ import { PrismaService } from '../prisma/prisma.service';
 import { QueueService } from '../queue/queue.service';
 import { SmsService } from '../sms/sms.service';
 import { normalizeBdMobile } from '../sms/sms-phone';
+import { EmailService } from '../email/email.service';
+import {
+  renderCampaignEmail,
+  fromWithShopName,
+  looksLikeEmail,
+} from './campaign-email';
+import { renderTemplate, SAMPLE_VALUES } from './campaign-template';
+import { GroupPermission } from '../common/features/permission-catalog';
 import { nextRunAt, Recurrence } from './campaign-schedule';
 import { CampaignMessengerService } from './campaign-messenger.service';
 import { CampaignInput, sampleText, validateCampaign } from './campaign-input';
@@ -47,6 +55,7 @@ export class CampaignService {
     private readonly queue: QueueService,
     private readonly runner: CampaignRunnerService,
     private readonly messenger: CampaignMessengerService,
+    private readonly email: EmailService,
   ) {}
 
   async list(consumerId: number, status?: string) {
@@ -85,6 +94,14 @@ export class CampaignService {
     userId: number | null,
     draft: CampaignDraft,
   ) {
+    if (
+      draft.channel === 'EMAIL' &&
+      !(await this.features.has(consumerId, FEATURE_KEYS.messagingEmail))
+    ) {
+      throw new ForbiddenException(
+        "Your plan doesn't include email messaging.",
+      );
+    }
     const input = await this.normalise(consumerId, draft, null);
     try {
       const row = await this.prisma.campaign.create({
@@ -143,16 +160,24 @@ export class CampaignService {
     await this.prisma.campaign.delete({ where: { id } });
   }
 
-  /** Sends the text to one number (the shop's own phone) so the shop sees it first. Costs like any SMS. */
+  /**
+   * Sends the text to the shop's own phone (SMS) or address (email) so the shop sees it first. An SMS costs like any SMS; a test
+   * email is sent on the transactional stream (it is addressed to the shop's own staff, and carries no unsubscribe link).
+   */
   async testSend(
     consumerId: number,
     id: number,
-    rawPhone: string,
+    rawTarget: string | { phone?: string; email?: string },
     key: string,
   ) {
-    await this.requireSms(consumerId);
+    const target =
+      typeof rawTarget === 'string' ? { phone: rawTarget } : rawTarget;
     const campaign = await this.get(consumerId, id);
-    const phone = normalizeBdMobile(rawPhone);
+    if (campaign.channel === 'EMAIL') {
+      return this.testSendEmail(consumerId, campaign, target.email, key);
+    }
+    await this.requireSms(consumerId);
+    const phone = normalizeBdMobile(target.phone ?? '');
     if (!phone) {
       throw new BadRequestException('That is not a Bangladeshi mobile number.');
     }
@@ -179,10 +204,58 @@ export class CampaignService {
     return { status: outcome.status };
   }
 
+  private async testSendEmail(
+    consumerId: number,
+    campaign: Awaited<ReturnType<CampaignService['get']>>,
+    to: string | undefined,
+    key: string,
+  ) {
+    await this.requireEmail(consumerId);
+    const address = (to ?? '').trim().toLowerCase();
+    if (!looksLikeEmail(address)) {
+      throw new BadRequestException('That is not a valid email address.');
+    }
+    const shop = await this.prisma.consumer.findUniqueOrThrow({
+      where: { id: consumerId },
+      select: { company_name: true, email: true },
+    });
+    const values = { ...SAMPLE_VALUES, shop_name: shop.company_name };
+    const rendered = renderCampaignEmail({
+      subject: `[TEST] ${renderTemplate(campaign.subject ?? '', values)}`,
+      shop: shop.company_name,
+      body: renderTemplate(campaign.body, values),
+      unsubscribeUrl: shortUrl(this.config.shortLinkBaseUrl, 'AbCdEfGhIj'),
+      reason:
+        'This is a test of your campaign. Customers get the real unsubscribe link here.',
+    });
+    const outcome = await this.email.send(
+      {
+        to: address,
+        subject: rendered.subject,
+        html: rendered.html,
+        text: rendered.text,
+        from: fromWithShopName(this.config.emailFrom, shop.company_name),
+        replyTo: shop.email || undefined,
+        kind: 'campaign-test',
+        stream: 'transactional',
+      },
+      { idempotencyKey: `campaign-test:${consumerId}:${campaign.id}:${key}` },
+    );
+    if (outcome.status === 'no_provider') {
+      throw new ForbiddenException('Email sending is not available right now.');
+    }
+    if (outcome.status === 'suppressed') {
+      throw new ConflictException(
+        'That address bounced or complained before, so it is not mailed.',
+      );
+    }
+    return { status: outcome.status };
+  }
+
   /** Starts or schedules a draft. Blocked when the balance cannot cover it (PLAN 23.5): the answer says how much is missing. */
   async send(consumerId: number, id: number) {
-    await this.requireSms(consumerId);
     const campaign = await this.get(consumerId, id);
+    await this.requireChannel(consumerId, campaign.channel);
     if (campaign.status !== 'DRAFT') {
       throw new ConflictException('Only a draft campaign can be sent.');
     }
@@ -239,8 +312,8 @@ export class CampaignService {
   }
 
   async resume(consumerId: number, id: number) {
-    await this.requireSms(consumerId);
     const campaign = await this.get(consumerId, id);
+    await this.requireChannel(consumerId, campaign.channel);
     if (campaign.status !== 'PAUSED') {
       throw new ConflictException('Only a paused campaign can be resumed.');
     }
@@ -366,6 +439,18 @@ export class CampaignService {
         })
       : [];
     const byId = new Map(messages.map((m) => [m.id, m]));
+    // Email recipients: what the provider's webhook told us about the mail (delivered, bounced, complained)
+    const mailIds = page.flatMap((row) => (row.email ? [row.id] : []));
+    const mailLogs = mailIds.length
+      ? await this.prisma.emailLog.findMany({
+          where: { consumer_id: consumerId, recipient_id: { in: mailIds } },
+          orderBy: { id: 'asc' },
+          select: { recipient_id: true, status: true },
+        })
+      : [];
+    const mailStatus = new Map(
+      mailLogs.map((log) => [log.recipient_id, log.status]),
+    );
     return {
       items: page.map((row) => {
         const message = row.sms_message_id
@@ -377,10 +462,18 @@ export class CampaignService {
           customer_id: row.customer_id,
           customer_name: row.customer?.name ?? null,
           phone: row.phone,
+          email: row.email,
           status: row.status,
           error: row.error,
-          message_status: message?.status ?? null,
-          delivery_status: message?.delivery_status ?? null,
+          message_status: message?.status ?? mailStatus.get(row.id) ?? null,
+          delivery_status:
+            message?.delivery_status ??
+            (mailStatus.get(row.id) === 'DELIVERED' ||
+            mailStatus.get(row.id) === 'COMPLAINED'
+              ? 'DELIVERED'
+              : mailStatus.get(row.id) === 'BOUNCED'
+                ? 'UNDELIVERED'
+                : null),
           charged_poisha: message?.charged_poisha ?? 0,
         };
       }),
@@ -390,6 +483,50 @@ export class CampaignService {
   }
 
   // -------------------------------------------------------------- helpers
+
+  /**
+   * Sending needs the permission of the campaign's channel: `campaigns.send` for SMS, `campaigns.send_email` for email (D-112).
+   * The routes only require `campaigns.view`, because the guard cannot choose by what the campaign is.
+   */
+  async assertCanSend(
+    consumerId: number,
+    id: number,
+    permissions: readonly string[] | undefined,
+  ) {
+    const campaign = await this.prisma.campaign.findFirst({
+      where: { id, consumer_id: consumerId },
+      select: { channel: true },
+    });
+    if (!campaign) throw new NotFoundException('Campaign not found.');
+    const needed =
+      campaign.channel === 'EMAIL'
+        ? GroupPermission.campaignsSendEmail
+        : GroupPermission.campaignsSend;
+    if (!permissions?.includes(needed)) {
+      throw new ForbiddenException(
+        campaign.channel === 'EMAIL'
+          ? 'You need the Send email campaigns permission for an email campaign.'
+          : 'You need the Send campaigns permission for an SMS campaign.',
+      );
+    }
+  }
+
+  private requireChannel(consumerId: number, channel: 'SMS' | 'EMAIL') {
+    return channel === 'EMAIL'
+      ? this.requireEmail(consumerId)
+      : this.requireSms(consumerId);
+  }
+
+  private async requireEmail(consumerId: number) {
+    if (!(await this.features.has(consumerId, FEATURE_KEYS.messagingEmail))) {
+      throw new ForbiddenException(
+        "Your plan doesn't include email messaging.",
+      );
+    }
+    if (!this.email.isConfigured()) {
+      throw new ForbiddenException('Email sending is not available right now.');
+    }
+  }
 
   private async requireSms(consumerId: number) {
     if (!(await this.features.has(consumerId, FEATURE_KEYS.messagingSms))) {
@@ -436,6 +573,8 @@ export class CampaignService {
     return {
       name: row.name,
       kind: row.kind,
+      channel: row.channel,
+      subject: row.subject,
       body: row.body,
       template_id: row.template_id,
       segment_id: row.segment_id,
@@ -460,6 +599,8 @@ export class CampaignService {
       consumer_id: consumerId,
       name: input.name.trim(),
       kind: input.kind,
+      channel: input.channel,
+      subject: input.channel === 'EMAIL' ? (input.subject ?? '').trim() : null,
       body: input.body.trim(),
       template_id: input.template_id,
       segment_id: input.segment_id,
@@ -494,6 +635,9 @@ export class CampaignService {
     const input: CampaignInput = {
       name: draft.name,
       kind: draft.kind ?? current?.kind ?? 'ONE_TIME',
+      // The channel is chosen when the campaign is made and never changed afterwards
+      channel: current?.channel ?? draft.channel ?? 'SMS',
+      subject: draft.subject?.trim() || null,
       body: body ?? '',
       template_id: templateId,
       segment_id: draft.segment_id ?? null,
@@ -507,10 +651,20 @@ export class CampaignService {
       send_minute: draft.send_minute ?? null,
       recurrence: draft.recurrence ?? null,
     };
+    if (current && draft.channel && draft.channel !== current.channel) {
+      throw new BadRequestException(
+        'The channel of a campaign cannot be changed. Make a new campaign.',
+      );
+    }
     const problems = validateCampaign(input);
     if (problems.length) throw new BadRequestException(problems.join(' '));
     if (input.segment_id !== null) {
-      await this.segments.get(consumerId, input.segment_id);
+      const segment = await this.segments.get(consumerId, input.segment_id);
+      if (input.channel === 'EMAIL' && segment.filter.mode === 'LIST') {
+        throw new BadRequestException(
+          'A pasted list of phone numbers cannot be used for an email campaign. Choose an audience of customers.',
+        );
+      }
     }
     if (input.promotion_id !== null) {
       const promotion = await this.prisma.promotion.findFirst({

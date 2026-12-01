@@ -24,6 +24,8 @@ import PageTitle from "../../components/PageTitle";
 import { Permissions } from "../../constants/permissions";
 import { queryKeys, queryStaleTimeMap } from "../../constants/queryKeys";
 import { useCan } from "../../hooks/useCan";
+import { usePlanFeatures } from "../../hooks/usePlanFeatures";
+import { PlanFeatures } from "../../constants/planFeatures";
 import { useMessageStore } from "../../stores/messageStore";
 import type {
   Campaign,
@@ -60,6 +62,8 @@ const dhakaDayStart = (day: string) =>
 const BLANK: CampaignInput = {
   name: "",
   kind: "ONE_TIME",
+  channel: "SMS",
+  subject: null,
   body: "",
   segment_id: null,
   sender_id: null,
@@ -81,12 +85,16 @@ export default function CampaignEdit() {
   const navigate = useNavigate();
   const { messageApi } = useMessageStore();
   const canCreate = useCan(Permissions.campaigns_create);
-  const canSend = useCan(Permissions.campaigns_send);
+  const canSendSms = useCan(Permissions.campaigns_send);
+  const canSendEmail = useCan(Permissions.campaigns_send_email);
+  const { hasFeature } = usePlanFeatures();
+  const emailPlan = hasFeature(PlanFeatures.messagingEmail);
   const [form, setForm] = useState<CampaignInput>(BLANK);
   const [estimate, setEstimate] = useState<CampaignEstimate | null>(null);
   const [estimateError, setEstimateError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [testPhone, setTestPhone] = useState("");
+  const [testEmail, setTestEmail] = useState("");
   const [testResult, setTestResult] = useState<string | null>(null);
   const testKey = useRef(newKey());
 
@@ -102,6 +110,8 @@ export default function CampaignEdit() {
     setForm({
       name: campaign.name,
       kind: campaign.kind,
+      channel: campaign.channel,
+      subject: campaign.subject,
       body: campaign.body,
       template_id: campaign.template_id,
       segment_id: campaign.segment_id,
@@ -129,7 +139,7 @@ export default function CampaignEdit() {
   });
   const promotions = useQuery({
     queryKey: ["promotions-for-campaigns"],
-    queryFn: promotionApi.getPromotions,
+    queryFn: promotionApi.getChoices,
   });
   const senders = useQuery({
     queryKey: [queryKeys.smsSenderIds],
@@ -139,18 +149,29 @@ export default function CampaignEdit() {
   const assigned = (senders.data ?? []).filter((s) => s.assigned && s.active);
 
   const editable = campaign ? EDITABLE.includes(campaign.status) : true;
+  const isEmail = form.channel === "EMAIL";
+  // Sending needs the permission of the campaign's channel (D-112)
+  const canSend = isEmail ? canSendEmail : canSendSms;
   const set = (change: Partial<CampaignInput>) =>
     setForm((f) => ({ ...f, ...change }));
 
   // Live audience size and cost, a moment after the last change
   const estimateInput = useMemo(
     () => ({
+      channel: form.channel ?? "SMS",
       body: form.body,
       segment_id: form.segment_id ?? null,
-      sender_id: form.sender_id ?? null,
+      sender_id: isEmail ? null : (form.sender_id ?? null),
       opt_out_link: form.opt_out_link ?? false,
     }),
-    [form.body, form.segment_id, form.sender_id, form.opt_out_link],
+    [
+      form.channel,
+      form.body,
+      form.segment_id,
+      form.sender_id,
+      form.opt_out_link,
+      isEmail,
+    ],
   );
   useEffect(() => {
     if (!canCreate || !editable) return;
@@ -182,7 +203,9 @@ export default function CampaignEdit() {
     ...form,
     name: form.name.trim(),
     offer_url: form.offer_url?.trim() || null,
-    sender_id: form.sender_id || null,
+    sender_id: isEmail ? null : form.sender_id || null,
+    subject: isEmail ? (form.subject ?? "").trim() : null,
+    opt_out_link: isEmail ? false : form.opt_out_link,
     ...(form.kind === "PERIOD" ? {} : { send_minute: null }),
     ...(form.kind === "RECURRING" ? {} : { recurrence: null }),
   });
@@ -217,14 +240,16 @@ export default function CampaignEdit() {
     mutationFn: () =>
       campaignsApi.testSend(
         campaignId as number,
-        testPhone.trim(),
+        isEmail ? { email: testEmail.trim() } : { phone: testPhone.trim() },
         testKey.current,
       ),
     onSuccess: (r) => {
       testKey.current = newKey();
       setTestResult(
-        r.status === "accepted" || r.status === "duplicate"
-          ? "Test message sent."
+        ["accepted", "duplicate", "sent", "queued"].includes(r.status)
+          ? isEmail
+            ? "Test email sent."
+            : "Test message sent."
           : `Test not sent (${r.status.replace(/_/g, " ")}).`,
       );
     },
@@ -261,6 +286,7 @@ export default function CampaignEdit() {
         <Card className="mb-4">
           <Space wrap>
             <Tag>{STATUS_LABEL[campaign.status]}</Tag>
+            <span>{campaign.channel === "EMAIL" ? "Email" : "SMS"}</span>
             <span>{KIND_LABEL[campaign.kind]}</span>
             {campaign.next_run_at ? (
               <span>
@@ -271,7 +297,11 @@ export default function CampaignEdit() {
         </Card>
       ) : null}
       {campaignId && campaign && campaign.status !== "DRAFT" ? (
-        <Results id={campaignId} runs={campaign.runs ?? []} />
+        <Results
+          id={campaignId}
+          runs={campaign.runs ?? []}
+          email={campaign.channel === "EMAIL"}
+        />
       ) : null}
       <Card className="mb-4">
         <Form layout="vertical" onFinish={() => save.mutate()}>
@@ -282,6 +312,26 @@ export default function CampaignEdit() {
               disabled={!editable}
               maxLength={100}
               onChange={(e) => set({ name: e.target.value })}
+            />
+          </Form.Item>
+          <Form.Item label="Send by">
+            <Radio.Group
+              disabled={!editable || campaignId !== null}
+              value={form.channel ?? "SMS"}
+              onChange={(e) =>
+                set({
+                  channel: e.target.value as CampaignInput["channel"],
+                  ...(e.target.value === "EMAIL" ? { sender_id: null } : {}),
+                })
+              }
+              options={[
+                { value: "SMS", label: "SMS" },
+                {
+                  value: "EMAIL",
+                  label: emailPlan ? "Email" : "Email (not in your plan)",
+                  disabled: !emailPlan,
+                },
+              ]}
             />
           </Form.Item>
           <Form.Item label="Type">
@@ -433,7 +483,11 @@ export default function CampaignEdit() {
             <Select
               allowClear
               aria-label="Audience"
-              placeholder="Every customer with a mobile number"
+              placeholder={
+                isEmail
+                  ? "Every customer with an email address"
+                  : "Every customer with a mobile number"
+              }
               disabled={!editable}
               value={form.segment_id ?? undefined}
               onChange={(v) => set({ segment_id: v ?? null })}
@@ -460,30 +514,51 @@ export default function CampaignEdit() {
               }))}
             />
           </Form.Item>
-          <Form.Item label="Message">
+          {isEmail ? (
+            <Form.Item label="Subject">
+              <Input
+                aria-label="Subject"
+                value={form.subject ?? ""}
+                disabled={!editable}
+                maxLength={150}
+                onChange={(e) => set({ subject: e.target.value })}
+              />
+            </Form.Item>
+          ) : null}
+          <Form.Item label={isEmail ? "Email text" : "Message"}>
             {editable ? (
               <MessageBodyField
+                email={isEmail}
+                rows={isEmail ? 8 : 4}
                 value={form.body}
                 onChange={(body) => set({ body })}
               />
             ) : (
-              <p>{form.body}</p>
+              <p style={{ whiteSpace: "pre-line" }}>{form.body}</p>
             )}
           </Form.Item>
-          <Form.Item label="Send from">
-            <Select
-              allowClear
-              aria-label="Send from"
-              placeholder="Default sender"
-              disabled={!editable}
-              value={form.sender_id ?? undefined}
-              onChange={(v) => set({ sender_id: v ?? null })}
-              options={assigned.map((s) => ({
-                value: s.sender,
-                label: s.sender,
-              }))}
-            />
-          </Form.Item>
+          {isEmail ? (
+            <p>
+              Sent in your shop&apos;s name; replies go to your shop email.
+              Every email has an unsubscribe link, and a customer who
+              unsubscribes is not emailed again by your shop.
+            </p>
+          ) : (
+            <Form.Item label="Send from">
+              <Select
+                allowClear
+                aria-label="Send from"
+                placeholder="Default sender"
+                disabled={!editable}
+                value={form.sender_id ?? undefined}
+                onChange={(v) => set({ sender_id: v ?? null })}
+                options={assigned.map((s) => ({
+                  value: s.sender,
+                  label: s.sender,
+                }))}
+              />
+            </Form.Item>
+          )}
           <Form.Item label="Offer (optional)">
             <Space direction="vertical" style={{ width: "100%" }}>
               <Select
@@ -519,15 +594,17 @@ export default function CampaignEdit() {
                 value={form.offer_url ?? ""}
                 onChange={(e) => set({ offer_url: e.target.value })}
               />
-              <label className="flex items-center gap-2">
-                <Switch
-                  aria-label="Add a stop-messages link"
-                  disabled={!editable}
-                  checked={form.opt_out_link === true}
-                  onChange={(on) => set({ opt_out_link: on })}
-                />
-                Add a link so customers can stop messages
-              </label>
+              {isEmail ? null : (
+                <label className="flex items-center gap-2">
+                  <Switch
+                    aria-label="Add a stop-messages link"
+                    disabled={!editable}
+                    checked={form.opt_out_link === true}
+                    onChange={(on) => set({ opt_out_link: on })}
+                  />
+                  Add a link so customers can stop messages
+                </label>
+              )}
             </Space>
           </Form.Item>
           {error ? (
@@ -544,7 +621,11 @@ export default function CampaignEdit() {
               type="primary"
               htmlType="submit"
               loading={save.isPending}
-              disabled={!form.name.trim() || !form.body.trim()}
+              disabled={
+                !form.name.trim() ||
+                !form.body.trim() ||
+                (isEmail && !(form.subject ?? "").trim())
+              }
             >
               Save
             </Button>
@@ -562,20 +643,30 @@ export default function CampaignEdit() {
                   title="People who will get it"
                   value={estimate.audience.reachable}
                 />
-                <Statistic
-                  title="Parts per message"
-                  value={estimate.segments}
-                />
-                <Statistic
-                  title="Cost"
-                  value={formatPoisha(estimate.estimated_total_poisha)}
-                />
-                <Statistic
-                  title="Your balance"
-                  value={formatPoisha(estimate.balance_poisha)}
-                />
+                {isEmail ? null : (
+                  <>
+                    <Statistic
+                      title="Parts per message"
+                      value={estimate.segments}
+                    />
+                    <Statistic
+                      title="Cost"
+                      value={formatPoisha(estimate.estimated_total_poisha)}
+                    />
+                    <Statistic
+                      title="Your balance"
+                      value={formatPoisha(estimate.balance_poisha)}
+                    />
+                  </>
+                )}
               </Space>
-              {estimate.audience.opted_out ? (
+              {isEmail ? (
+                <p className="mt-2">
+                  Email is not charged. {estimate.audience.opted_out} customers
+                  are left out: no email address, unsubscribed, or an address
+                  that bounced or was reported as spam.
+                </p>
+              ) : estimate.audience.opted_out ? (
                 <p className="mt-2">
                   {estimate.audience.opted_out} opted out and are left out.
                 </p>
@@ -605,12 +696,18 @@ export default function CampaignEdit() {
                   message={w.message}
                 />
               ))}
-              <p className="mt-3 mb-0">
-                <strong>Preview:</strong> {estimate.sample_text}
-              </p>
+              {isEmail ? null : (
+                <p className="mt-3 mb-0">
+                  <strong>Preview:</strong> {estimate.sample_text}
+                </p>
+              )}
             </>
           ) : (
-            <p>Write a message to see the cost.</p>
+            <p>
+              {isEmail
+                ? "Write the email to see who gets it."
+                : "Write a message to see the cost."}
+            </p>
           )}
         </Card>
       ) : null}
@@ -620,17 +717,27 @@ export default function CampaignEdit() {
           {campaign?.status === "DRAFT" ? (
             <Space direction="vertical" style={{ width: "100%" }}>
               <Space wrap>
-                <Input
-                  aria-label="Test phone number"
-                  placeholder="Your own number, 01XXXXXXXXX"
-                  value={testPhone}
-                  onChange={(e) => setTestPhone(e.target.value)}
-                  style={{ width: 240 }}
-                />
+                {isEmail ? (
+                  <Input
+                    aria-label="Test email address"
+                    placeholder="Your own email address"
+                    value={testEmail}
+                    onChange={(e) => setTestEmail(e.target.value)}
+                    style={{ width: 280 }}
+                  />
+                ) : (
+                  <Input
+                    aria-label="Test phone number"
+                    placeholder="Your own number, 01XXXXXXXXX"
+                    value={testPhone}
+                    onChange={(e) => setTestPhone(e.target.value)}
+                    style={{ width: 240 }}
+                  />
+                )}
                 <Button
                   onClick={() => test.mutate()}
                   loading={test.isPending}
-                  disabled={!testPhone.trim()}
+                  disabled={isEmail ? !testEmail.trim() : !testPhone.trim()}
                 >
                   Send a test
                 </Button>
@@ -691,7 +798,15 @@ const toLocal = (iso: string) => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
-function Results({ id, runs }: { id: number; runs: Campaign["runs"] }) {
+function Results({
+  id,
+  runs,
+  email,
+}: {
+  id: number;
+  runs: Campaign["runs"];
+  email: boolean;
+}) {
   const report = useQuery({
     queryKey: [queryKeys.campaign, id, "report"],
     queryFn: () => campaignsApi.report(id),
@@ -716,13 +831,25 @@ function Results({ id, runs }: { id: number; runs: Campaign["runs"] }) {
               <Statistic title="People" value={r.recipients} />
               <Statistic title="Sent" value={r.sent} />
               <Statistic title="Delivered" value={r.delivered} />
-              <Statistic
-                title="Sent, not delivered (charged)"
-                value={r.sent_not_delivered}
-              />
+              {email ? (
+                <>
+                  <Statistic title="Bounced" value={r.bounced ?? 0} />
+                  <Statistic
+                    title="Reported as spam"
+                    value={r.complained ?? 0}
+                  />
+                </>
+              ) : (
+                <Statistic
+                  title="Sent, not delivered (charged)"
+                  value={r.sent_not_delivered}
+                />
+              )}
               <Statistic title="Held back" value={r.held_back} />
               <Statistic title="Failed" value={r.failed} />
-              <Statistic title="Cost" value={formatPoisha(r.cost_poisha)} />
+              {email ? null : (
+                <Statistic title="Cost" value={formatPoisha(r.cost_poisha)} />
+              )}
             </Space>
             <Descriptions
               className="mt-4"
@@ -785,19 +912,30 @@ function Results({ id, runs }: { id: number; runs: Campaign["runs"] }) {
               dataIndex: "customer_name",
               render: (v: string | null) => v ?? "-",
             },
-            { title: "Phone", dataIndex: "phone" },
+            {
+              title: email ? "Email" : "Phone",
+              key: "contact",
+              render: (
+                _: unknown,
+                row: { phone: string | null; email?: string | null },
+              ) => (email ? row.email : row.phone) ?? "-",
+            },
             { title: "Result", dataIndex: "status" },
             {
               title: "Delivery",
               dataIndex: "delivery_status",
               render: (v: string | null) => v ?? "-",
             },
-            {
-              title: "Charged",
-              dataIndex: "charged_poisha",
-              align: "right",
-              render: (v: number) => (v ? formatPoisha(v) : "-"),
-            },
+            ...(email
+              ? []
+              : [
+                  {
+                    title: "Charged",
+                    dataIndex: "charged_poisha",
+                    align: "right" as const,
+                    render: (v: number) => (v ? formatPoisha(v) : "-"),
+                  },
+                ]),
           ]}
         />
       </Card>

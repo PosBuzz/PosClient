@@ -1,6 +1,7 @@
 import axiosInstance from "../api/axiosInstance";
 import { endpoints } from "../api/endpoints";
 import { getErrorMessage } from "./api-error";
+import { shrinkImage } from "./shrink-image";
 
 /**
  * Image uploads go straight from the browser to Cloudinary, but only with a signature the backend issues after its
@@ -16,6 +17,12 @@ export type UploadPurpose =
 
 /** Same limits as the server's answer (`max_bytes`, `allowed_formats`); checked before anything is sent. */
 export const IMAGE_MAX_BYTES = 3 * 1024 * 1024;
+/**
+ * The biggest picture a person may choose. A phone photo of 5 to 15 MB is fine: a picture is made smaller in the browser
+ * before it is sent (`shrinkImage`), and only what is still over IMAGE_MAX_BYTES afterwards is refused.
+ */
+export const IMAGE_PICK_MAX_BYTES = 30 * 1024 * 1024;
+export const IMAGE_PICK_MAX_MB = 30;
 export const IMAGE_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 export interface UploadSignature {
@@ -73,7 +80,12 @@ export const uploadToCloudinary = async (
   purpose: UploadPurpose,
 ): Promise<UploadResult> => {
   const signed = await getUploadSignature(purpose);
-  if (file.size > Math.min(signed.max_bytes, IMAGE_MAX_BYTES)) {
+  const limit = Math.min(signed.max_bytes, IMAGE_MAX_BYTES);
+  // A big picture is made smaller first (not a document, which is sent as it is)
+  if (purpose !== "masking_document" && file instanceof File) {
+    file = await shrinkImage(file, { maxBytes: limit });
+  }
+  if (file.size > limit) {
     throw new UploadError(
       `Image must be smaller than ${Math.round(signed.max_bytes / 1024 / 1024)}MB.`,
     );

@@ -36,6 +36,7 @@ const show = (attempts: object[]) => {
         payment_status: "paid",
         due: 0,
         can_verify_manual: false,
+        access: { manage_order: true, refund: true },
         attempts,
         refund: null,
       }),
@@ -102,6 +103,7 @@ it("[CO-PAY-042] an unconfirmed payment is announced with a Check again button, 
         payment_status: "due",
         due: 1080,
         can_verify_manual: false,
+        access: { manage_order: true, refund: false },
         unconfirmed_message: "Payment unconfirmed, check the gateway panel",
         attempts: [unconfirmed],
         refund: null,
@@ -130,4 +132,46 @@ it("[CO-PAY-043] a payment that is not unconfirmed offers no Check again and no 
   expect(screen.queryByRole("button", { name: "Check again" })).not.toBeInTheDocument();
   expect(screen.queryByText(/Payment unconfirmed/)).not.toBeInTheDocument();
   expect(screen.queryByText(/History of checks/)).not.toBeInTheDocument();
+});
+
+const withAccess = (access: { manage_order: boolean; refund: boolean }) => {
+  server.use(
+    http.get(`${API}${endpoints.storeOrderPayment(7)}`, () =>
+      ok({
+        sale_id: 7,
+        order_number: "W-1001",
+        method: "ONLINE",
+        method_label: "Online payment",
+        customer_reference: null,
+        payment_status: "due",
+        due: 1080,
+        can_verify_manual: false,
+        access,
+        unconfirmed_message: null,
+        attempts: [
+          unconfirmed,
+          attempt({
+            id: "pa_2",
+            status: "PAID",
+            refunds: [{ id: 5, amount: 100, status: "FAILED", message: "No answer" }],
+          }),
+        ],
+        refund: null,
+      }),
+    ),
+  );
+  renderWithProviders(<OrderPaymentModal saleId={7} onClose={() => {}} onChanged={() => {}} />);
+};
+
+it("[CO-PERM-030] Check again shows only to someone who manages web orders, and Try again on a failed refund only to someone who may refund (D-110)", async () => {
+  withAccess({ manage_order: false, refund: false });
+  expect(await screen.findByText(/Refund ৳100\.00: failed/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Check again" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+});
+
+it("[CO-PERM-031] with both permissions the same dialog offers Check again and Try again", async () => {
+  withAccess({ manage_order: true, refund: true });
+  expect(await screen.findByRole("button", { name: "Check again" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
 });

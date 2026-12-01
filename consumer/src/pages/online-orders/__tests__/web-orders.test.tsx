@@ -166,9 +166,78 @@ it("[CO-ONL-013] the blocked numbers list adds, shows the server's refusal in wo
 });
 
 it("[CO-ONL-014] an order whose claimed payment was never confirmed says so in the list; others do not", async () => {
-  serve([{ ...web, payment_status: "due", payment_unconfirmed: true }, counter]);
-  renderWithProviders(<OnlineOrders />);
+  serve([
+    { ...web, payment_status: "due", payment_unconfirmed: true },
+    counter,
+  ]);
+  renderWithProviders(<OnlineOrders />, {
+    permissions: ["sales", "online_store.payments.view"],
+  });
   const webRow = await rowOf("W-1001");
-  expect(webRow.getByText("Payment unconfirmed, check the gateway panel")).toBeInTheDocument();
+  expect(
+    webRow.getByText("Payment unconfirmed, check the gateway panel"),
+  ).toBeInTheDocument();
   expect((await rowOf("S-202")).queryByText(/Payment unconfirmed/)).toBeNull();
+});
+
+const store = () =>
+  server.use(
+    http.get(`${API}${endpoints.features}`, () =>
+      ok({
+        features: [{ key: "online_store", label: "Online Store", limit: null }],
+      }),
+    ),
+  );
+const online = {
+  ...web,
+  online_order_meta: { ...web.online_order_meta, payment_method: "ONLINE" },
+};
+
+it('[CO-PERM-010] with the Online Store, Sales alone sees the counter orders and no web order actions; "View web orders" adds the web orders and the blocked numbers to read, but not Edit Order, Block number or Payment (D-110)', async () => {
+  store();
+  serve([online, counter]);
+  const first = renderWithProviders(<OnlineOrders />, {
+    permissions: ["sales", "online_store.orders.view"],
+  });
+  const webRow = await rowOf("W-1001");
+  expect(webRow.queryByRole("button", { name: /Edit Order/ })).toBeNull();
+  expect(webRow.queryByRole("button", { name: "Block number" })).toBeNull();
+  expect(webRow.queryByRole("button", { name: "Payment" })).toBeNull();
+  // a counter order keeps its Edit Order: it is handled with Sales as before
+  expect(
+    (await rowOf("S-202")).getByRole("button", { name: /Edit Order/ }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Blocked numbers" }),
+  ).toBeInTheDocument();
+  first.unmount();
+  // Sales alone does not even get the Blocked numbers button
+  serve([online, counter]);
+  renderWithProviders(<OnlineOrders />, { permissions: ["sales"] });
+  await rowOf("W-1001");
+  expect(screen.queryByRole("button", { name: "Blocked numbers" })).toBeNull();
+});
+
+it('[CO-PERM-011] "Manage web orders" gives Edit Order and Block number; "View online payments" gives Payment (D-110)', async () => {
+  store();
+  serve([online]);
+  renderWithProviders(<OnlineOrders />, {
+    permissions: [
+      "sales",
+      "online_store.orders",
+      "online_store.orders.view",
+      "online_store.payments.view",
+    ],
+  });
+  const row = await rowOf("W-1001");
+  expect(row.getByRole("button", { name: /Edit Order/ })).toBeInTheDocument();
+  expect(row.getByRole("button", { name: "Block number" })).toBeInTheDocument();
+  expect(row.getByRole("button", { name: "Payment" })).toBeInTheDocument();
+});
+
+it("[CO-PERM-012] a shop without the Online Store handles its old web orders with Sales alone, as before", async () => {
+  serve([online]);
+  renderWithProviders(<OnlineOrders />, { permissions: ["sales"] });
+  const row = await rowOf("W-1001");
+  expect(row.getByRole("button", { name: /Edit Order/ })).toBeInTheDocument();
 });

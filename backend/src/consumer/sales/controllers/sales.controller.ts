@@ -18,6 +18,8 @@ import { Request, Response } from 'express';
 import { ConsumerPermission } from '../../../auth/enums/consumerPermissions.enum';
 import { ClientAuthGuard } from '../../../auth/guards/client.auth.guard';
 import { PermissionsGuard } from '../../../auth/guards/permissions.guard';
+import { FeatureService } from '../../../common/features/feature.service';
+import { webOrderAccess } from '../../../common/features/web-order-access';
 import { HasPermissions } from '../../../decorators/hasPermissions.decorator';
 import {
   RECEIPT_PRESET_TYPES,
@@ -43,6 +45,7 @@ import { BusinessReportPdfService } from '../services/business-report-pdf.servic
 export class SalesController {
   constructor(
     private readonly salesService: SalesService,
+    private readonly features: FeatureService,
     private readonly salesPdfService: SalesPdfService,
     private readonly quotationPdfService: QuotationPdfService,
     private readonly businessReportPdfService: BusinessReportPdfService,
@@ -423,9 +426,15 @@ export class SalesController {
 
   @Get('online-orders/list')
   async findAllOnlineOrders(@Query() filters: any, @Req() req: Request) {
+    const access = await webOrderAccess(
+      this.features,
+      req.user.consumer_id!,
+      req.user.permissions,
+    );
     return this.salesService.findAllOnlineOrders(
       filters,
       req.user.consumer_id!,
+      { web: access.view },
     );
   }
 
@@ -434,9 +443,15 @@ export class SalesController {
     @Query('branch_id') branchId: number,
     @Req() req: Request,
   ) {
+    const access = await webOrderAccess(
+      this.features,
+      req.user.consumer_id!,
+      req.user.permissions,
+    );
     return this.salesService.getOnlineOrderStats(
       req.user.consumer_id!,
       branchId ? parseInt(branchId.toString()) : undefined,
+      { web: access.view },
     );
   }
 
@@ -446,11 +461,17 @@ export class SalesController {
     @Body() updateStatusDto: UpdateOnlineOrderStatusDto,
     @Req() req: Request,
   ) {
+    const access = await webOrderAccess(
+      this.features,
+      req.user.consumer_id!,
+      req.user.permissions,
+    );
     return this.salesService.updateOnlineOrderStatus(
       id,
       updateStatusDto,
       req.user.consumer_id!,
       req.user.id,
+      access.manage,
     );
   }
 

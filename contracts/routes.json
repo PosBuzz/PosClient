@@ -2455,7 +2455,7 @@
       "PermissionsGuard"
     ],
     "permissions": [
-      "campaigns.send"
+      "campaigns.view"
     ]
   },
   {
@@ -2469,7 +2469,7 @@
       "PermissionsGuard"
     ],
     "permissions": [
-      "campaigns.send"
+      "campaigns.view"
     ]
   },
   {
@@ -2511,7 +2511,7 @@
       "PermissionsGuard"
     ],
     "permissions": [
-      "campaigns.send"
+      "campaigns.view"
     ]
   },
   {
@@ -2539,7 +2539,7 @@
       "PermissionsGuard"
     ],
     "permissions": [
-      "campaigns.send"
+      "campaigns.view"
     ]
   },
   {
@@ -2553,7 +2553,7 @@
       "PermissionsGuard"
     ],
     "permissions": [
-      "campaigns.send"
+      "campaigns.view"
     ]
   },
   {
@@ -3991,7 +3991,7 @@
       "PermissionsGuard"
     ],
     "permissions": [
-      "sales"
+      "promotions.view"
     ]
   },
   {
@@ -4004,7 +4004,7 @@
       "PermissionsGuard"
     ],
     "permissions": [
-      "sales"
+      "promotions.manage"
     ]
   },
   {
@@ -4017,7 +4017,7 @@
       "PermissionsGuard"
     ],
     "permissions": [
-      "sales"
+      "promotions.manage"
     ]
   },
   {
@@ -4030,7 +4030,7 @@
       "PermissionsGuard"
     ],
     "permissions": [
-      "sales"
+      "promotions.view"
     ]
   },
   {
@@ -4043,7 +4043,7 @@
       "PermissionsGuard"
     ],
     "permissions": [
-      "sales"
+      "promotions.manage"
     ]
   },
   {
@@ -4056,7 +4056,7 @@
       "PermissionsGuard"
     ],
     "permissions": [
-      "sales"
+      "promotions.view"
     ]
   },
   {
@@ -4074,6 +4074,19 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/consumer/promotions/choices",
+    "controller": "PromotionsController",
+    "handler": "choices",
+    "guards": [
+      "ClientAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.view"
+    ]
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/consumer/promotions/options",
     "controller": "PromotionsController",
     "handler": "getOptions",
@@ -4082,7 +4095,7 @@
       "PermissionsGuard"
     ],
     "permissions": [
-      "sales"
+      "promotions.manage"
     ]
   },
   {
@@ -4759,7 +4772,7 @@
       "PermissionsGuard"
     ],
     "permissions": [
-      "online_store.orders"
+      "online_store.orders.view"
     ]
   },
   {
@@ -4932,6 +4945,34 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/consumer/store/order-messages",
+    "controller": "OrderMessagesController",
+    "handler": "view",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.view"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/consumer/store/order-messages",
+    "controller": "OrderMessagesController",
+    "handler": "update",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.view"
+    ]
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/consumer/store/payments",
     "controller": "PaymentSettingsController",
     "handler": "overview",
@@ -4941,7 +4982,7 @@
       "PermissionsGuard"
     ],
     "permissions": [
-      "online_store.payments"
+      "online_store.payments.view"
     ]
   },
   {
@@ -5027,7 +5068,7 @@
       "PermissionsGuard"
     ],
     "permissions": [
-      "online_store.orders"
+      "online_store.payments.view"
     ]
   },
   {
@@ -5055,7 +5096,7 @@
       "PermissionsGuard"
     ],
     "permissions": [
-      "online_store.payments"
+      "online_store.payments.refund"
     ]
   },
   {
@@ -5083,7 +5124,7 @@
       "PermissionsGuard"
     ],
     "permissions": [
-      "online_store.payments"
+      "online_store.payments.refund"
     ]
   },
   {

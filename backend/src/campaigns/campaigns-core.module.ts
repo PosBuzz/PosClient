@@ -3,6 +3,7 @@ import { FeaturesModule } from '../common/features/features.module';
 import { ConfigModule } from '../config/config.module';
 import { PrismaModule } from '../prisma/prisma.module';
 import { QueueModule } from '../queue/queue.module';
+import { EmailModule } from '../email/email.module';
 import { SmsCoreModule } from '../sms/sms-core.module';
 import { AutomationEngineService } from './automation-engine.service';
 import { AutomationService } from './automation.service';
@@ -12,6 +13,7 @@ import { CampaignReportService } from './campaign-report.service';
 import { CampaignRunnerService } from './campaign-runner.service';
 import { CampaignSettingsService } from './campaign-settings.service';
 import { CampaignService } from './campaign.service';
+import { EmailOptOutService } from './email-opt-out.service';
 import { MessageTemplateService } from './message-template.service';
 import { PromoCodeService } from './promo-code.service';
 import { SegmentService } from './segment.service';
@@ -26,6 +28,7 @@ const SERVICES = [
   CampaignRunnerService,
   CampaignSettingsService,
   CampaignService,
+  EmailOptOutService,
   MessageTemplateService,
   PromoCodeService,
   SegmentService,
@@ -39,6 +42,7 @@ const SERVICES = [
     PrismaModule,
     QueueModule,
     SmsCoreModule,
+    EmailModule,
     FeaturesModule,
   ],
   providers: SERVICES,

@@ -34,6 +34,7 @@ const actor = (req: Request) => ({
 export class StoreBlockedPhonesController {
   constructor(private readonly blocked: StoreBlockedPhonesService) {}
 
+  @HasPermissions([GroupPermission.onlineStoreOrdersView])
   @Get()
   list(@Req() req: Request) {
     return this.blocked.list(consumerId(req));

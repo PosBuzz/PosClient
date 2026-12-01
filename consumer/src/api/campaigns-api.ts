@@ -29,6 +29,7 @@ export const campaignsApi = {
     patch(endpoints.campaign(id), input),
   remove: (id: number) => deleteApi(endpoints.campaign(id)),
   estimate: (input: {
+    channel?: "SMS" | "EMAIL";
     body: string;
     segment_id: number | null;
     sender_id: string | null;
@@ -48,11 +49,11 @@ export const campaignsApi = {
   },
   testSend: (
     id: number,
-    phone: string,
+    target: string | { phone?: string; email?: string },
     key: string,
   ): Promise<{ status: string }> =>
     post(endpoints.campaignTestSend(id), {
-      phone,
+      ...(typeof target === "string" ? { phone: target } : target),
       idempotency_key: key,
     }),
   recipients: (

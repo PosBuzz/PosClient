@@ -64,6 +64,7 @@ const KNOWN_MUTATION_FILES = [
   "pages/messaging/sender-ids.tsx",
   "pages/messaging/settings.tsx",
   "pages/messaging/templates.tsx",
+  "pages/online-store/OrderMessagesCard.tsx",
   "pages/online-store/collections.tsx",
   "pages/online-store/domain-tab.tsx",
   "pages/online-store/payments.tsx",

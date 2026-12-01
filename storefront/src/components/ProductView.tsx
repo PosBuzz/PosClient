@@ -7,7 +7,7 @@ import { formatMoney } from '@/lib/money';
 import { consent, subscribeConsent, trackEvent } from '@/lib/tracking';
 import { useCart } from './CartProvider';
 import { QtyStepper } from './QtyStepper';
-import { ShopImage } from './ShopImage';
+import { ZoomPicture } from './ZoomPicture';
 import { StockLabel } from './StockLabel';
 
 /** Pictures, option, price, stock and "Add to cart" */
@@ -57,7 +57,7 @@ export function ProductView({ product, askLinks }: { product: ProductDetail; ask
     <div className="mt-4 grid gap-6 md:grid-cols-2">
       <div className="min-w-0">
         <div className="card overflow-hidden">
-          <ShopImage image={shown} alt={product.name} sizes="(min-width: 768px) 50vw, 100vw" eager className="aspect-[4/5] w-full" />
+          <ZoomPicture images={product.images} shown={shown} alt={product.name} onSelect={setImageId} />
         </div>
         {product.images.length > 1 && (
           <ul className="mt-2 flex gap-2 overflow-x-auto" aria-label="Pictures">

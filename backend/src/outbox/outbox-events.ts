@@ -45,6 +45,7 @@ export interface OutboxPayloads {
   'customer.created': {
     customer_id: number;
   };
+  /** Money was recorded on a web order (a gateway verified it, or staff verified a send-money payment) */
   'payment.paid': {
     sale_id: number;
     payment_id: number;
@@ -91,7 +92,8 @@ export const OUTBOX_EVENT_QUEUE: Record<OutboxEventType, OutboxQueueName> = {
   'online_order.status_changed': 'automation.evaluate',
   'online_order.placed': 'automation.evaluate',
   'customer.created': 'automation.evaluate',
-  'payment.paid': 'payment.reconcile',
+  // Routed with the other order events since D-111: the order-message handler listens here for the first payment of an order
+  'payment.paid': 'automation.evaluate',
   'sms.balance_low': 'automation.evaluate',
   'conversion.purchase': 'conversion.send',
 };

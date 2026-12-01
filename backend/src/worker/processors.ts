@@ -4,6 +4,7 @@ import { EmailJobData, EmailSendError } from '../email/email.types';
 import { AutomationEngineService } from '../campaigns/automation-engine.service';
 import { CampaignRunnerService } from '../campaigns/campaign-runner.service';
 import { InvoiceDispatchService } from '../invoice/invoice-dispatch.service';
+import { OrderMessageService } from '../store/order-messages/order-message.service';
 import { OnlineOrderStockService } from '../consumer/sales/online-order-stock.service';
 import { StoreDomainSyncService } from '../store/domains/store-domain-sync.service';
 import { OutboxRetentionService } from '../outbox/outbox-retention.service';
@@ -81,6 +82,8 @@ export function buildProcessors(options: {
   freeCredit?: Pick<SmsFreeCreditService, 'grantForAllShops'>;
   /** Present with the SMS or email provider: `sale.created` and `sale.returned` on `automation.evaluate` then send the digital invoice (PLAN 24) */
   invoices?: Pick<InvoiceDispatchService, 'onSaleCreated' | 'onSaleReturned'>;
+  /** Present with the SMS or email provider: `online_order.placed` and `payment.paid` on `automation.evaluate` then send the order messages (D-111) */
+  orderMessages?: Pick<OrderMessageService, 'onOrderPlaced' | 'onPaymentPaid'>;
   /** Releases the holds of PENDING online orders older than the shop's hold_expiry_hours */
   onlineHolds?: Pick<OnlineOrderStockService, 'releaseExpiredHolds'>;
   /** Reads custom domains at Cloudflare */
@@ -173,7 +176,7 @@ export function buildProcessors(options: {
   }
   const email = options.email;
   if (email) {
-    processors['email.transactional'] = async (job: Job) => {
+    const deliver = async (job: Job) => {
       const data = job.data as EmailJobData;
       try {
         return await email.deliver(data.message, data.idempotency_key);
@@ -185,10 +188,14 @@ export function buildProcessors(options: {
         throw error;
       }
     };
+    processors['email.transactional'] = deliver;
+    // Campaign mail is delivered the same way, on its own queue (D-112)
+    processors['email.campaign'] = deliver;
   }
   const invoices = options.invoices;
   const automations = options.automations;
-  if (invoices || automations) {
+  const orderMessages = options.orderMessages;
+  if (invoices || automations || orderMessages) {
     // One queue carries every outbox event for now (OUTBOX_EVENT_QUEUE); this routes by event type. The invoice and the
     // shop's automations both listen to a sale; each is idempotent, so a retry after one failed repeats nothing. An event
     // nobody handles yet finishes without doing anything.
@@ -208,14 +215,40 @@ export function buildProcessors(options: {
           Number(payload.return_id),
         );
       }
+      // The order messages (D-111): after the invoice branch, before the automations, which also hear `online_order.placed`.
+      // A failure is thrown after the automations ran, so the queue retries and the keys keep every message once.
+      let orderMessageError: Error | null = null;
+      if (orderMessages && data.event_type === 'online_order.placed') {
+        try {
+          result = await orderMessages.onOrderPlaced(
+            data.consumer_id,
+            Number(payload.sale_id),
+          );
+        } catch (error) {
+          orderMessageError =
+            error instanceof Error ? error : new Error(String(error));
+        }
+      } else if (orderMessages && data.event_type === 'payment.paid') {
+        try {
+          result = await orderMessages.onPaymentPaid(
+            data.consumer_id,
+            Number(payload.sale_id),
+            Number(payload.payment_id),
+          );
+        } catch (error) {
+          orderMessageError =
+            error instanceof Error ? error : new Error(String(error));
+        }
+      }
       if (automations) {
         const queued = await automations.onEvent(
           data.consumer_id,
           data.event_type,
           payload,
         );
-        if (queued.queued > 0 && !invoices) result = queued;
+        if (queued.queued > 0 && !invoices && !orderMessages) result = queued;
       }
+      if (orderMessageError) throw orderMessageError;
       return result;
     };
   }

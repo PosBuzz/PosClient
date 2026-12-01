@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { CampaignRecipientStatus, Prisma } from '@prisma/client';
 import { FEATURE_KEYS } from '../common/features/feature-keys';
 import { FeatureService } from '../common/features/feature.service';
+import { ConfigService } from '../config/config.service';
+import { EmailService } from '../email/email.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { QueueService } from '../queue/queue.service';
 import { SmsService } from '../sms/sms.service';
@@ -9,6 +11,7 @@ import { normalizeBdMobile } from '../sms/sms-phone';
 import { nextRunAt, Recurrence } from './campaign-schedule';
 import {
   CampaignMessengerService,
+  EmailSpec,
   MessageSpec,
 } from './campaign-messenger.service';
 import { SegmentFilter } from './segment-filter';
@@ -19,6 +22,10 @@ export const CAMPAIGN_EXPAND_JOB = 'campaign.expand';
 export const BATCH = 200;
 /** A run left expanding this long without progress is picked up again (the worker that had it died) */
 export const STALE_RUN_MS = 5 * 60_000;
+/** An email run that used its batch waits this long, so the other shops' runs go first */
+export const EMAIL_YIELD_MS = 3_000;
+/** An email run that used its shop's hourly allowance looks again after this long (less than STALE_RUN_MS) */
+export const EMAIL_WAIT_MS = 4 * 60_000;
 
 /**
  * Runs campaigns (PLAN 23.1 and 23.5). `startRun` turns a due schedule into a run and queues it; `processRun` walks the
@@ -35,6 +42,8 @@ export class CampaignRunnerService {
     private readonly features: FeatureService,
     private readonly sms: SmsService,
     private readonly estimator: CampaignEstimateService,
+    private readonly config: ConfigService,
+    private readonly email: EmailService,
   ) {}
 
   /** Called every minute by the worker: starts what is due and re-queues runs a dead worker left behind */
@@ -109,7 +118,12 @@ export class CampaignRunnerService {
     return run;
   }
 
-  async enqueueRun(runId: number, now: Date = new Date(), stale = false) {
+  async enqueueRun(
+    runId: number,
+    now: Date = new Date(),
+    stale = false,
+    delayMs?: number,
+  ) {
     if (!this.queue.isEnabled()) return;
     // A fresh key for a re-queue: the first job id may still sit in the queue's completed set
     const key = stale
@@ -119,7 +133,7 @@ export class CampaignRunnerService {
       'campaign.expand',
       CAMPAIGN_EXPAND_JOB,
       { run_id: runId },
-      { idempotencyKey: key },
+      { idempotencyKey: key, ...(delayMs ? { delayMs } : {}) },
     );
   }
 
@@ -131,7 +145,7 @@ export class CampaignRunnerService {
         campaign: {
           include: {
             segment: true,
-            consumer: { select: { company_name: true } },
+            consumer: { select: { company_name: true, email: true } },
           },
         },
       },
@@ -153,6 +167,14 @@ export class CampaignRunnerService {
     const filter = campaign.segment
       ? (campaign.segment.filter as unknown as SegmentFilter)
       : null;
+    if (campaign.channel === 'EMAIL') {
+      return this.processEmailRun(
+        run.id,
+        run.cursor_customer_id,
+        campaign,
+        filter,
+      );
+    }
     const spec: MessageSpec = {
       consumerId: campaign.consumer_id,
       shopName: campaign.consumer.company_name,
@@ -219,6 +241,212 @@ export class CampaignRunnerService {
     await this.finishRun(runId, 'COMPLETED', null);
     await this.afterRun(campaign.id);
     return { result: 'completed' as const };
+  }
+
+  // ---------------------------------------------------------------- email
+
+  /**
+   * An email campaign run (D-112). Same walk as SMS (keyset audience, a recipient row per address, one key per mail), with two
+   * differences: it hands over after each batch (`EMAIL_CAMPAIGN_BATCH`) by queueing itself again, so another shop's run gets
+   * its turn; and a shop sends at most `EMAIL_CAMPAIGN_MAX_PER_HOUR` campaign emails an hour, after which the run waits and carries
+   * on. Nothing is charged: the price of email is not decided (PLAN Q4).
+   */
+  private async processEmailRun(
+    runId: number,
+    startCursor: number,
+    campaign: {
+      id: number;
+      consumer_id: number;
+      kind: string;
+      subject: string | null;
+      body: string;
+      promotion_id: number | null;
+      unique_codes: boolean;
+      offer_url: string | null;
+      consumer: { company_name: string; email: string };
+    },
+    filter: SegmentFilter | null,
+  ) {
+    const spec: EmailSpec = {
+      consumerId: campaign.consumer_id,
+      shopName: campaign.consumer.company_name,
+      shopEmail: campaign.consumer.email,
+      subject: campaign.subject ?? '',
+      body: campaign.body,
+      campaignId: campaign.id,
+      promotionId: campaign.promotion_id,
+      uniqueCodes: campaign.unique_codes,
+      offerUrl: campaign.offer_url,
+    };
+    const batch = this.config.emailCampaignBatch;
+    const perHour = this.config.emailCampaignMaxPerHour;
+    let cursor = startCursor;
+    let handled = 0;
+    for (;;) {
+      const state = await this.prisma.campaignRun.findUniqueOrThrow({
+        where: { id: runId },
+        select: { status: true },
+      });
+      if (state.status !== 'EXPANDING') {
+        return { result: state.status.toLowerCase() };
+      }
+      const sentLastHour = await this.prisma.campaignRecipient.count({
+        where: {
+          consumer_id: campaign.consumer_id,
+          email: { not: null },
+          status: 'ACCEPTED',
+          created_at: { gte: new Date(Date.now() - 3_600_000) },
+        },
+      });
+      const room = perHour - sentLastHour;
+      if (room <= 0) {
+        if (!this.queue.isEnabled()) {
+          await this.finishRun(
+            runId,
+            'STOPPED',
+            'Stopped: the hourly email limit was reached',
+          );
+          await this.afterRun(campaign.id);
+          return { result: 'stopped' as const };
+        }
+        // Wait, then carry on: well inside the five minutes after which a silent run is re-queued
+        await this.touch(runId, cursor);
+        await this.enqueueRun(runId, new Date(), true, EMAIL_WAIT_MS);
+        return { result: 'waiting' as const };
+      }
+      const page = await this.segments.emailAudience(
+        campaign.consumer_id,
+        filter,
+        cursor,
+        Math.min(batch - handled, room),
+      );
+      const outcome = await this.handleEmailPage(
+        runId,
+        campaign.id,
+        campaign.kind,
+        spec,
+        page.rows,
+      );
+      if (outcome === 'blocked') {
+        await this.prisma.$transaction([
+          this.prisma.campaignRun.update({
+            where: { id: runId },
+            data: {
+              status: 'PAUSED',
+              error:
+                'Paused: email sending is not available. Resume when it is back.',
+            },
+          }),
+          this.prisma.campaign.updateMany({
+            where: { id: campaign.id, status: 'RUNNING' },
+            data: { status: 'PAUSED' },
+          }),
+        ]);
+        return { result: 'paused' as const };
+      }
+      cursor = page.next_cursor ?? cursor;
+      await this.touch(runId, cursor);
+      if (page.next_cursor === null) break;
+      handled += page.rows.length;
+      if (handled >= batch && this.queue.isEnabled()) {
+        // Hand over: the run goes to the back of the queue
+        await this.enqueueRun(runId, new Date(), true, EMAIL_YIELD_MS);
+        return { result: 'yielded' as const };
+      }
+    }
+    await this.finishRun(runId, 'COMPLETED', null);
+    await this.afterRun(campaign.id);
+    return { result: 'completed' as const };
+  }
+
+  private touch(runId: number, cursor: number) {
+    return this.prisma.campaignRun.update({
+      where: { id: runId },
+      data: { cursor_customer_id: cursor },
+    });
+  }
+
+  private async handleEmailPage(
+    runId: number,
+    campaignId: number,
+    kind: string,
+    spec: EmailSpec,
+    rows: Awaited<ReturnType<SegmentService['emailAudience']>>['rows'],
+  ): Promise<'ok' | 'blocked'> {
+    // A period campaign mails each person once: "customers not yet reached" (PLAN 23.1)
+    const reached =
+      kind === 'PERIOD' && rows.length
+        ? new Set(
+            (
+              await this.prisma.campaignRecipient.findMany({
+                where: {
+                  campaign_id: campaignId,
+                  run_id: { not: runId },
+                  email: { in: rows.map((row) => row.email) },
+                  status: { in: ['ACCEPTED', 'OPTED_OUT'] },
+                },
+                select: { email: true },
+              })
+            ).map((r) => r.email),
+          )
+        : new Set<string | null>();
+    for (const row of rows) {
+      if (reached.has(row.email)) continue;
+      const created = await this.prisma.campaignRecipient.createManyAndReturn({
+        data: [
+          {
+            consumer_id: spec.consumerId,
+            campaign_id: campaignId,
+            run_id: runId,
+            customer_id: row.customer_id,
+            email: row.email,
+          },
+        ],
+        skipDuplicates: true,
+      });
+      const recipient =
+        created[0] ??
+        (await this.prisma.campaignRecipient.findUniqueOrThrow({
+          where: { run_id_email: { run_id: runId, email: row.email } },
+        }));
+      // Already handled before a crash or retry
+      if (recipient.status !== 'PENDING') continue;
+      const result = await this.messenger.sendEmail(
+        spec,
+        {
+          customerId: row.customer_id,
+          name: row.name,
+          phone: row.phone,
+          email: row.email,
+          points: row.points,
+          due: row.due,
+          lastPurchase: row.last_purchase,
+        },
+        `campaign:${runId}:${row.email}`,
+        recipient.id,
+      );
+      // Nothing could be sent: the person stays pending and is handled again when sending is back
+      if (result.status === 'no_provider') return 'blocked';
+      const status: CampaignRecipientStatus =
+        result.status === 'opted_out' || result.status === 'suppressed'
+          ? 'OPTED_OUT'
+          : result.status === 'invalid_email'
+            ? 'INVALID_NUMBER'
+            : 'ACCEPTED';
+      await this.prisma.campaignRecipient.update({
+        where: { id: recipient.id },
+        data: {
+          status,
+          error:
+            result.status === 'suppressed'
+              ? 'This address bounced or complained before'
+              : result.status === 'invalid_email'
+                ? 'Not a valid email address'
+                : null,
+        },
+      });
+    }
+    return 'ok';
   }
 
   // ---------------------------------------------------------------- inside
@@ -373,9 +601,20 @@ export class CampaignRunnerService {
       segment_id: number | null;
       sender_id: string | null;
       opt_out_link: boolean;
+      channel?: 'SMS' | 'EMAIL';
     },
     checkBalance: boolean,
   ): Promise<string | null> {
+    if (campaign.channel === 'EMAIL') {
+      if (!(await this.features.has(consumerId, FEATURE_KEYS.messagingEmail))) {
+        return "Your plan doesn't include email messaging.";
+      }
+      if (!this.email.isConfigured()) {
+        return 'Email sending is not available right now.';
+      }
+      // No balance check: email is not charged yet (PLAN Q4)
+      return null;
+    }
     if (!(await this.features.has(consumerId, FEATURE_KEYS.messagingSms))) {
       return "Your plan doesn't include SMS messaging.";
     }

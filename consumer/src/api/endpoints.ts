@@ -96,6 +96,7 @@ export const endpoints = {
   storeRefundRetry: (id: number) =>
     `/consumer/store/payments/refunds/${id}/retry`,
   storeBlockedPhones: "/consumer/store/blocked-phones",
+  storeOrderMessages: "/consumer/store/order-messages",
   storeBlockedPhone: (id: number) => `/consumer/store/blocked-phones/${id}`,
   storeProducts: "/consumer/store/products",
   storeProduct: (id: number) => `/consumer/store/products/${id}`,
@@ -280,6 +281,7 @@ export const endpoints = {
   updatePromotion: (id: number) => `/consumer/promotions/${id}`,
   deletePromotion: (id: number) => `/consumer/promotions/${id}`,
   promotionOptions: "/consumer/promotions/options",
+  promotionChoices: "/consumer/promotions/choices",
   activePromotions: "/consumer/promotions/active/list",
   promotionSales: (id: number) => `/consumer/promotions/${id}/sales`,
 
