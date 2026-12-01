@@ -66,15 +66,16 @@ test('[E2E-J32] cancelling a paid web order: the dialog shows the money, asks fo
   const row = page.getByRole('row').filter({ hasText: orderNumber });
   await row.getByRole('button', { name: /Edit Order/ }).click();
   let dialog = page.getByRole('dialog');
-  await dialog.getByRole('combobox').first().click();
+  await dialog.locator('.ant-select-selector').first().click();
   await page.locator('.ant-select-item').filter({ hasText: 'Confirmed' }).click();
   await dialog.getByRole('button', { name: 'OK' }).click();
   await expect(page.getByText('Order updated successfully')).toBeVisible();
 
   await row.getByRole('button', { name: /Edit Order/ }).click();
   dialog = page.getByRole('dialog');
-  await dialog.getByRole('combobox').first().click();
+  await dialog.locator('.ant-select-selector').first().click();
   await page.locator('.ant-select-item').filter({ hasText: 'Cancelled' }).click();
+  await dialog.getByText(/Edit Online Order/).click();
   await expect(dialog.getByText(/Money was received on this order/)).toBeVisible();
   await expect(dialog.getByRole('radio', { name: /Refund .* to the online gateway \(SSLCommerz\)/ })).toBeEnabled();
   await expect(dialog.getByRole('radio', { name: /Cancel without a refund/ })).not.toBeChecked();
@@ -82,6 +83,7 @@ test('[E2E-J32] cancelling a paid web order: the dialog shows the money, asks fo
   // Nothing chosen: the dialog asks, the order stays
   await dialog.getByRole('button', { name: 'OK' }).click();
   await expect(dialog.getByText('Choose whether to refund the money')).toBeVisible();
+  await expect(page.getByText('Failed to update order status')).toHaveCount(0);
   const [still] = await db.rows('SELECT online_order_status FROM sales WHERE id = $1', [attempt.sale_id]);
   expect(still.online_order_status).toBe('CONFIRMED');
   await dialog.getByRole('radio', { name: /Refund .* to the online gateway/ }).check();

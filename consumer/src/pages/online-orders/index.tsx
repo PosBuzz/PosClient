@@ -255,6 +255,8 @@ const OnlineOrders = () => {
       form.resetFields();
       refetch();
     } catch (error: any) {
+      // A form that failed its own check (no refund choice yet) shows its message in the form, not as a failed request
+      if (Array.isArray(error?.errorFields)) return;
       messageApi?.error(
         getErrorMessage(error, "Failed to update order status"),
       );
