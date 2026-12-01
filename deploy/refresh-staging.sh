@@ -17,6 +17,11 @@ docker exec posbuzz-stg-postgres pg_dump -U postgres -Fc -d posbuzz > "$SNAP.par
 mv "$SNAP.partial" "$SNAP"
 ls -1t snapshots/*.dump | tail -n +4 | while read -r f; do rm -f "$f"; done
 
+# Online Store services, when this stack runs them: the worker must not touch the database while it is replaced, and its
+# queued jobs belong to the old data.
+WORKER_WAS_RUNNING=
+if docker ps --format '{{.Names}}' | grep -qx posbuzz-stg-worker; then WORKER_WAS_RUNNING=1; docker stop posbuzz-stg-worker >/dev/null; fi
+
 echo "stopping staging backend and portfolio"
 "${COMPOSE[@]}" stop backend portfolio
 # Start from an empty database: pg_restore --clean only drops objects that exist in the
@@ -27,5 +32,14 @@ docker exec posbuzz-postgres pg_dump -U postgres -Fc -d posbuzz \
   | docker exec -i posbuzz-stg-postgres pg_restore -U postgres -d posbuzz --no-owner
 echo "restored; starting staging (migrations run on backend start)"
 "${COMPOSE[@]}" up -d backend portfolio
+if [[ -n "$WORKER_WAS_RUNNING" ]]; then
+  docker exec posbuzz-stg-redis redis-cli FLUSHALL >/dev/null || echo "warning: could not empty the staging queues" >&2
+  # The copy holds production's customers and pending messages: a staging worker that can send must not start by itself
+  if grep -qE '^(SMS_PROVIDER="?mimsms|EMAIL_PROVIDER="?(resend|smtp))' env/backend.env; then
+    echo "staging worker NOT restarted: env/backend.env has a live SMS or email provider and the data now holds real customers" >&2
+  else
+    docker start posbuzz-stg-worker >/dev/null
+  fi
+fi
 echo "staging database refreshed from production; previous staging data: $SNAP"
 echo "to get it back: docker exec -i posbuzz-stg-postgres pg_restore -U postgres -d posbuzz --clean --if-exists --no-owner < /opt/posbuzz-staging/$SNAP   (snapshot restore: stop staging backend/portfolio first)"

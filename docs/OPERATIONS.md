@@ -21,7 +21,7 @@ Password login is disabled: the key file is the only way in. Lost key and recove
 | Command | What it does |
 |---|---|
 | `status` | containers (with deployed commit), timers, disk, memory, deployed commits per environment |
-| `logs prod backend [200]` | follow a container's log (Ctrl+C to stop). Services: `backend admin consumer portfolio postgres`; use `stg` for staging |
+| `logs prod backend [200]` | follow a container's log (Ctrl+C to stop). Services: `backend admin consumer portfolio postgres` (and `storefront worker redis` where switched on, section 8); use `stg` for staging |
 | `restart stg portfolio` | restart ONE container (keeps its image and env) |
 | `psql prod` | SQL shell. Read first, write only after a snapshot |
 | `shell prod backend` | `sh` inside a container |
@@ -105,8 +105,93 @@ Changing `JWT_SECRET_KEY` logs everyone out. After any secret change, make a fre
 - Don't point staging at production services or copy staging data into production.
 
 ## 7. Local development notes (not the server)
-Nothing here touches the VPS: Redis and the background worker (D-082 in `SYSTEM.md`) are not deployed yet and need the owner's approval first (Step 11 of the Online Store plan).
+Nothing here touches the VPS: Redis and the background worker (D-082 in `SYSTEM.md`) are not switched on there yet; the owner's steps are in section 8.
 - **Local worker:** `docker compose -f docker-compose.e2e.yml up -d --wait`, build the backend, then `REDIS_ENABLED=true REDIS_PORT=56380 WORKER_NOOP_PROCESSORS=true npm run start:worker` in `backend/` (more settings in `backend/.env.example`). Ctrl-C or SIGTERM drains it.
 - **Containerised worker:** `docker compose -f docker-compose.e2e.yml --profile worker up -d --build --wait worker`; stop it with `docker compose -f docker-compose.e2e.yml stop worker` (the same graceful drain).
 - **See the queues:** `docker compose -f docker-compose.e2e.yml exec redis redis-cli --scan --pattern 'posbuzz_e2e*:bull:*'`; failed work is copied to the queue `system.dead-letter`.
 - Reset a local stack with `docker compose -f docker-compose.e2e.yml down` (Postgres and Redis keep nothing).
+
+## 8. Online Store: first rollout and the owner's tasks (Step 11)
+Nothing here has been done on the server. The code, compose services, nginx files and workflow jobs exist; every switch is off,
+and with them off a deploy runs exactly the same docker commands as before. Do it on **staging first**, completely, then production.
+File-level detail: [`deploy/README.md`](../deploy/README.md) ("Online Store services").
+
+### 8.1 Before the Online Store code reaches an environment at all
+Database migrations run by themselves when the new backend starts, so run these **before** that merge or deploy (D-089, D-078):
+```
+sudo posbuzz-ctl snapshot prod
+sudo posbuzz-ctl psql prod
+SELECT id, quantity, reserved_quantity FROM inventory_batches WHERE reserved_quantity < 0 OR reserved_quantity > quantity;
+SELECT id, consumer_id, sale_number FROM sales WHERE is_online_order AND is_delivery_later;
+```
+Both must return no rows. A batch that breaks the first rule can no longer be updated at all after the migration (fix its
+`reserved_quantity` first); a sale in the second list cannot be updated, even to cancel it, until one of its two flags is cleared.
+Repeat for `stg`.
+
+### 8.2 Decide and buy (owner)
+- The website domain for shops' free addresses (PLAN names `posbuzz.shop`) and a **different** one, or a separate zone, for
+  staging. `posbuzz.cloud` cannot be it: its subdomains already open the staging POS.
+- Check the server has room: `free -m`. Each enabled stack may use up to about 1.7 GB more (redis 384 MB, worker 768 MB,
+  storefront 512 MB are the limits).
+
+### 8.3 Secrets and settings (on the server; never in git)
+Templates with no values: `deploy/env-templates/store.backend.env.example` and `store.stack.env.example`.
+1. Make new values for **each environment**: `openssl rand -hex 32` (STORE_INTERNAL_SECRET), `openssl rand -base64 32`
+   (PAYMENT_ENCRYPTION_KEY). Put the encryption key in the password manager: losing it means every shop types its gateway keys again.
+2. Add the backend lines to `env/backend.env`: `STORE_BASE_DOMAIN`, `STORE_INTERNAL_SECRET`, `PAYMENT_ENCRYPTION_KEY`,
+   `PUBLIC_API_URL` (`https://api.posbuzz.xyz`, staging `https://api.posbuzz.cloud`), `CLOUDINARY_CLOUD_NAME`,
+   `STORE_PLATFORM_DOMAINS`, `STOREFRONT_INTERNAL_URL=http://storefront:3000`, `CF_HOSTNAMES_PROVIDER` (see 8.5). Also set
+   `INVOICE_BASE_URL` and `SHORT_LINK_BASE_URL` to the API address if they are not set yet (D-087, D-094).
+3. Add the stack lines to `env/stack.env`: `STORE_INTERNAL_SECRET` (the same value), `WORKER_ENABLED`, `STOREFRONT_ENABLED`,
+   and on staging `PORT_STOREFRONT=4003`, `STOREFRONT_NOINDEX=true`. Production uses port 3003.
+4. When `WORKER_ENABLED=true`, also set `REDIS_ENABLED=true` and `REDIS_HOST=redis` in `env/backend.env` (the API then queues
+   work for the worker). With the worker off, keep `REDIS_ENABLED=false`.
+- **Staging safety:** a staging data refresh copies real customers into staging. Keep `SMS_PROVIDER` unset or `none` and
+  `EMAIL_PROVIDER=none` there; the refresh script refuses to restart the staging worker if a live provider is set. Never copy
+  production's `PAYMENT_ENCRYPTION_KEY` to staging.
+
+### 8.4 DNS, certificate, nginx (production names shown)
+1. Cloudflare, website zone: proxied `A` records for `@` and `*` to the server; SSL mode **Full (strict)**; an Origin CA
+   certificate for the domain and its wildcard, saved as `/etc/ssl/posbuzz-store/origin.pem` and `origin.key` (root only).
+   Staging: the same under `/etc/ssl/posbuzz-store-stg/`.
+2. Install `deploy/nginx/cloudflare-real-ip.conf` to `/etc/nginx/snippets/` and `deploy/nginx/posbuzz-store.conf` to
+   `/etc/nginx/sites-enabled/posbuzz-store`, after replacing `posbuzz.shop` and `STAGING-STORE-DOMAIN` with the real names.
+   Read the note at the top first: it becomes the server's default site for unknown names. `sudo nginx -t`, then reload.
+3. Compare the ranges in the snippet with https://www.cloudflare.com/ips/ .
+
+### 8.5 Custom domains (only when wanted)
+Cloudflare for SaaS on the website zone: a fallback origin record, a `customers.` CNAME target, a token limited to "Custom
+Hostnames: Edit" on that zone; then `CF_HOSTNAMES_PROVIDER=cloudflare`, `CF_API_TOKEN`, `CF_ZONE_ID`. **Try one real domain on
+staging first**: whether Full (strict) accepts the origin certificate for custom hostnames has never been tested (PLAN 4.3).
+Until then leave `CF_HOSTNAMES_PROVIDER=none`.
+
+### 8.6 Switch it on
+1. The deploy script and compose file reach the server with the next deploy by themselves. The health check and `posbuzz-ctl`
+   are installed by hand: copy `deploy/ops/health-check.sh` to `/usr/local/sbin/posbuzz-health-check` and
+   `deploy/ops/posbuzz-ctl.sh` to `/usr/local/sbin/posbuzz-ctl`.
+2. GitHub -> Settings -> Secrets and variables -> Actions -> **Variables**: `STOREFRONT_ENVIRONMENTS` = `staging` (later
+   `staging production`). Optionally `STOREFRONT_SMOKE_URL_STAGING` / `_PRODUCTION`: a public shop address to probe.
+3. Run *Deploy* for the environment. The apps deploy and are checked first; then redis, worker and storefront. If those fail,
+   they are rolled back (or removed the first time), the apps stay deployed, and the job **Check storefront** is red.
+4. Check: `sudo posbuzz-ctl status` (new containers healthy), the API's `/health` shows the queue with one worker, a shop's
+   address opens, publishing a product shows up.
+
+**Switch it off:** set the switch to `false` in `env/stack.env`, set `REDIS_ENABLED=false` if the worker goes, then remove the
+containers: `cd /opt/posbuzz && IMAGE_PREFIX=ghcr.io/posbuzz/posclient TAG=$(cat last-good-tag) FRONT_TAG=$(cat last-good-tag)-prod sudo -E docker compose -p posclient --env-file env/stack.env -f docker-compose.prod.yml --profile storefront --profile store-worker rm -sf storefront worker redis`
+(a deploy never removes them by itself). Remove the GitHub variable too.
+
+**Without the worker** nothing runs on a schedule: no payment rechecks, stock holds do not expire, custom domains are not
+polled and server-side Purchase events are not sent. Do not offer online payments without it.
+
+### 8.7 Payment gateways (with the shop that owns the merchant account)
+- **SSLCommerz refunds:** ask SSLCommerz to register the server's outbound IP (`curl -4 https://ifconfig.me` on the server)
+  for the shop's store ID; refunds are refused from unregistered addresses. bKash may ask for the same IP at onboarding.
+- **Notification (IPN) addresses:** set `PUBLIC_API_URL` first. The shop copies the address from POS -> Online Store ->
+  Payments ("What to give your gateway") and sends it to the support of **aamarPay**, **bKash** and **ShurjoPay**. SSLCommerz
+  and PortWallet receive it with each payment; EPS has none we can read. "Make a new address" kills the old one.
+  For bKash, Amazon SNS sends a confirmation first; the server answers it by itself.
+- **A 10 taka pilot for every gateway before shops are told about it:** Live keys, "Test connection" in Live, switch On,
+  one real order of 10 taka. Check: the order turns Paid once, the money is in the gateway panel, the Payment dialog's history
+  of checks shows the answers, close the browser on a second try and see the recheck record it, then refund (from PosBuzz for
+  SSLCommerz, bKash and PortWallet; in the gateway panel for the others). Where there is an IPN, check it arrived
+  (`payment_webhook_logs`). None of the gateways has been tried with a real merchant account.

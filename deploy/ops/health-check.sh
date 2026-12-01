@@ -12,8 +12,16 @@ use=$(df --output=pcent / | tail -1 | tr -dc 0-9)
 mem=$(awk '/MemTotal/{t=$2} /MemAvailable/{a=$2} END{printf "%d", (1-a/t)*100}' /proc/meminfo)
 [ "${mem:-100}" -lt 85 ] || problems+=("memory ${mem}% used")
 
-for c in posbuzz-postgres posbuzz-backend posbuzz-admin posbuzz-consumer posbuzz-portfolio \
-         posbuzz-stg-postgres posbuzz-stg-backend posbuzz-stg-admin posbuzz-stg-consumer posbuzz-stg-portfolio; do
+containers=(posbuzz-postgres posbuzz-backend posbuzz-admin posbuzz-consumer posbuzz-portfolio
+  posbuzz-stg-postgres posbuzz-stg-backend posbuzz-stg-admin posbuzz-stg-consumer posbuzz-stg-portfolio)
+# Online Store containers are watched only on the stacks that switch them on (env/stack.env)
+for stack in "/opt/posbuzz posbuzz" "/opt/posbuzz-staging posbuzz-stg"; do
+  read -r root cn <<<"$stack"
+  grep -qE '^WORKER_ENABLED="?true"?' "$root/env/stack.env" 2>/dev/null && containers+=("$cn-redis" "$cn-worker")
+  grep -qE '^STOREFRONT_ENABLED="?true"?' "$root/env/stack.env" 2>/dev/null && containers+=("$cn-storefront")
+done
+
+for c in "${containers[@]}"; do
   s=$(docker inspect -f '{{.State.Health.Status}}' "$c" 2>/dev/null || echo missing)
   [ "$s" = healthy ] || problems+=("$c is $s")
 done
