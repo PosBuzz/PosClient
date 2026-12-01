@@ -27,12 +27,16 @@ export class StorePublicController {
   @Get('resolve')
   @StoreRate(SITE_RATE)
   @StoreCache(SITE_CACHE)
-  resolve(@Query('host') host: string, @SignedStoreHost() signedHost: string) {
+  resolve(
+    @Query('host') host: string,
+    @SignedStoreHost() signedHost: string,
+    @Query('preview') preview?: string,
+  ) {
     // The host in the query is the one that was signed, so a signature for one shop cannot read another
     if (normalizeHost(host) !== signedHost) {
       throw new BadRequestException('The host does not match the signed host.');
     }
-    return this.store.site(signedHost);
+    return this.store.site(signedHost, preview);
   }
 
   /** Public settings of the shop behind the signed host */

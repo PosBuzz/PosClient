@@ -26,6 +26,41 @@ import { StoreQuoteService } from './store-quote.service';
 import { StoreRateLimitGuard } from './store-rate-limit.guard';
 import { StoreRateLimiter } from './store-rate-limiter';
 import { StoreService } from './store.service';
+import { ConfigService } from '../config/config.service';
+import {
+  CLOUDFLARE_HOSTNAMES,
+  CloudflareHostnamesPort,
+} from './domains/cloudflare-hostnames';
+import { HttpCloudflareHostnames } from './domains/cloudflare-hostnames.http';
+import { InMemoryCloudflareHostnames } from './domains/cloudflare-hostnames.mock';
+import {
+  StoreDomainsAdminController,
+  StoreDomainsController,
+  StoreSeoController,
+} from './domains/store-domains.controllers';
+import { StoreDomainPollTimer } from './domains/store-domain-poll.timer';
+import { StoreDomainSyncService } from './domains/store-domain-sync';
+import { StoreDomainsService } from './domains/store-domains.service';
+import { StoreSeoService } from './store-seo.service';
+
+/** Chooses the Cloudflare adapter from CF_HOSTNAMES_PROVIDER; `none` yields null and adding a domain says it is not available */
+export function cloudflareHostnamesFor(
+  config: ConfigService,
+): CloudflareHostnamesPort | null {
+  switch (config.cloudflareHostnamesProvider) {
+    case 'cloudflare':
+      return config.cloudflareApiToken && config.cloudflareZoneId
+        ? new HttpCloudflareHostnames({
+            token: config.cloudflareApiToken,
+            zoneId: config.cloudflareZoneId,
+          })
+        : null;
+    case 'mock':
+      return new InMemoryCloudflareHostnames();
+    case 'none':
+      return null;
+  }
+}
 import { StoreSignatureGuard } from './store-signature.guard';
 
 /** The Online Store's backend (docs/online-store/PLAN.md, Step 5). The worker does not need it yet. */
@@ -40,6 +75,9 @@ import { StoreSignatureGuard } from './store-signature.guard';
     StoreCatalogController,
     StoreOrdersController,
     StoreBlockedPhonesController,
+    StoreDomainsController,
+    StoreSeoController,
+    StoreDomainsAdminController,
   ],
   providers: [
     StoreService,
@@ -53,10 +91,19 @@ import { StoreSignatureGuard } from './store-signature.guard';
     StoreOrdersService,
     StoreBlockedPhonesService,
     TurnstileService,
+    StoreDomainsService,
+    StoreDomainSyncService,
+    StoreDomainPollTimer,
+    StoreSeoService,
+    {
+      provide: CLOUDFLARE_HOSTNAMES,
+      inject: [ConfigService],
+      useFactory: cloudflareHostnamesFor,
+    },
     StoreSignatureGuard,
     StoreRateLimitGuard,
     { provide: StoreRateLimiter, useFactory: () => new StoreRateLimiter() },
   ],
-  exports: [StoreService, StorePublicService],
+  exports: [StoreService, StorePublicService, StoreDomainsService],
 })
 export class StoreModule {}

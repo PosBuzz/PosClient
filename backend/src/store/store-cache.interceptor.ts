@@ -4,7 +4,7 @@ import {
   NestInterceptor,
   UseInterceptors,
 } from '@nestjs/common';
-import { Response } from 'express';
+import { Request, Response } from 'express';
 import { Observable, tap } from 'rxjs';
 import { STORE_HOST_HEADER } from './store-signature.guard';
 
@@ -23,11 +23,16 @@ class StoreCacheInterceptor implements NestInterceptor {
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     const response = context.switchToHttp().getResponse<Response>();
+    // A preview answer carries unpublished content: never cacheable
+    const preview = !!context.switchToHttp().getRequest<Request>().query
+      ?.preview;
     response.vary(STORE_HOST_HEADER);
     response.setHeader('Cache-Control', NO_STORE);
-    return next
-      .handle()
-      .pipe(tap(() => response.setHeader('Cache-Control', this.value)));
+    return next.handle().pipe(
+      tap(() => {
+        if (!preview) response.setHeader('Cache-Control', this.value);
+      }),
+    );
   }
 }
 

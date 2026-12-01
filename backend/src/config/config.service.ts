@@ -282,6 +282,44 @@ export class ConfigService {
     ).toLowerCase();
   }
 
+  /**
+   * Where custom domains are connected (PLAN 4.3): `mock` (default outside production), `cloudflare` (needs CF_API_TOKEN and
+   * CF_ZONE_ID) or `none` (default in production until Cloudflare for SaaS is set up: adding a domain says it is not available).
+   */
+  get cloudflareHostnamesProvider(): 'mock' | 'cloudflare' | 'none' {
+    const set = (
+      this.configService.get<string>('CF_HOSTNAMES_PROVIDER') ?? ''
+    ).toLowerCase();
+    if (set === 'mock' || set === 'cloudflare' || set === 'none') return set;
+    return this.configService.get<string>('NODE_ENV') === 'production'
+      ? 'none'
+      : 'mock';
+  }
+
+  get cloudflareApiToken(): string {
+    return this.configService.get<string>('CF_API_TOKEN') ?? '';
+  }
+
+  get cloudflareZoneId(): string {
+    return this.configService.get<string>('CF_ZONE_ID') ?? '';
+  }
+
+  /** What a shop's domain points to: `customers.<STORE_BASE_DOMAIN>` unless `STORE_CNAME_TARGET` says otherwise */
+  get storeCnameTarget(): string {
+    return (
+      this.configService.get<string>('STORE_CNAME_TARGET') ||
+      `customers.${this.storeBaseDomain}`
+    ).toLowerCase();
+  }
+
+  /** Other domains the platform runs on (comma separated); a shop cannot connect them or anything under them */
+  get storePlatformDomains(): string[] {
+    return (this.configService.get<string>('STORE_PLATFORM_DOMAINS') ?? '')
+      .split(',')
+      .map((d) => d.trim().toLowerCase())
+      .filter(Boolean);
+  }
+
   /** Shared with the storefront, which signs every call (PLAN 4.4). Empty = every signed check fails. */
   get storeInternalSecret(): string {
     return this.configService.get<string>('STORE_INTERNAL_SECRET') ?? '';
