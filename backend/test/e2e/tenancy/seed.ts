@@ -281,10 +281,56 @@ export async function seedTenant(db: PrismaClient, boot: Boot, marker: string) {
       data: { schema_version: 1, site: { name: `Site ${marker}` } },
     },
   });
+  const campaign = await db.campaign.create({
+    data: {
+      consumer_id: cid,
+      name: `Campaign ${marker}`,
+      kind: 'ONE_TIME',
+      body: `Body ${marker}`,
+    },
+  });
+  const audience = await db.segment.create({
+    data: {
+      consumer_id: cid,
+      name: `Audience ${marker}`,
+      filter: { mode: 'FILTER' },
+    },
+  });
+  const automation = await db.automation.create({
+    data: {
+      consumer_id: cid,
+      name: `Automation ${marker}`,
+      trigger: 'AFTER_SALE',
+      body: `Body ${marker}`,
+      params: {},
+    },
+  });
+  const promoCode = await db.promoCode.create({
+    data: {
+      consumer_id: cid,
+      promotion_id: promotion.id,
+      code: `CODE${marker}`
+        .slice(0, 20)
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, 'X'),
+    },
+  });
+  const template = await db.messageTemplate.create({
+    data: {
+      consumer_id: cid,
+      name: `Template ${marker}`,
+      body: `Text ${marker}`,
+    },
+  });
   return {
     tenant,
     marker,
     ids: {
+      campaign: campaign.id,
+      audience: audience.id,
+      automation: automation.id,
+      promoCode: promoCode.id,
+      template: template.id,
       branch: branch.id,
       branch2: branch2.id,
       customer: customer.id,
