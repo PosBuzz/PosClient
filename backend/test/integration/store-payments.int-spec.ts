@@ -15,6 +15,7 @@ import { PaymentPipelineService } from '../../src/store/payments/payment-pipelin
 import { PaymentRefundService } from '../../src/store/payments/payment-refund.service';
 import { signStoreHost } from '../../src/store/store-host';
 import { StoreService } from '../../src/store/store.service';
+import { purchaseEventId } from '../../src/store/tracking/purchase-event';
 import { startBkashMock } from '../payment-mocks/bkash-mock';
 import { startSslcommerzMock } from '../payment-mocks/sslcommerz-mock';
 import {
@@ -823,6 +824,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     expect(first.body).toEqual({
       attempt_id: attempt.id,
       order_number: sale.sale_number,
+      purchase_event_id: purchaseEventId(shop.id, sale.id),
       total: '1080.00',
       currency: 'BDT',
       status: 'PAID',
@@ -2524,6 +2526,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     expect(view).toEqual({
       attempt_id: attempt.id,
       order_number: sale.sale_number,
+      purchase_event_id: purchaseEventId(a.id, sale.id),
       total: '1080.00',
       currency: 'BDT',
       status: 'PENDING',

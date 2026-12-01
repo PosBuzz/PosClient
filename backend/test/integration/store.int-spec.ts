@@ -1097,6 +1097,7 @@ describe('online store foundation (real Postgres)', () => {
       status: 'DRAFT',
       currency: 'BDT',
       preview: false,
+      tracking: null,
       seo: {
         indexable: false,
         search_console_token: null,
