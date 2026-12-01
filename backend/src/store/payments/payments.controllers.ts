@@ -43,6 +43,7 @@ import {
   PaymentGatewaysService,
   PaymentActor,
 } from './payment-gateways.service';
+import { paymentAccessOf, shapeSummaryFor } from './payment-access';
 import { PaymentOrdersService } from './payment-orders.service';
 import { PaymentPipelineService } from './payment-pipeline.service';
 import { PaymentRefundService } from './payment-refund.service';
@@ -85,7 +86,7 @@ export class PaymentSettingsController {
     private readonly limiter: StoreRateLimiter,
   ) {}
 
-  @HasPermissions([GroupPermission.onlineStorePayments])
+  @HasPermissions([GroupPermission.onlineStorePaymentsView])
   @Get()
   overview(@Req() req: Request) {
     return this.gateways.overview(consumerId(req));
@@ -178,33 +179,48 @@ export class PaymentSettingsController {
     return this.gateways.revokeSupportAccess(consumerId(req), actor(req));
   }
 
-  @HasPermissions([GroupPermission.onlineStoreOrders])
+  @HasPermissions([GroupPermission.onlineStorePaymentsView])
   @Get('orders/:saleId')
-  order(@Param('saleId', ParseIntPipe) saleId: number, @Req() req: Request) {
-    return this.orders.summary(consumerId(req), saleId);
+  async order(
+    @Param('saleId', ParseIntPipe) saleId: number,
+    @Req() req: Request,
+  ) {
+    return shapeSummaryFor(
+      await this.orders.summary(consumerId(req), saleId),
+      paymentAccessOf(req.user.permissions),
+    );
   }
 
-  @HasPermissions([GroupPermission.onlineStoreOrders])
+  @HasPermissions([
+    GroupPermission.onlineStoreOrders,
+    GroupPermission.onlineStorePaymentsView,
+  ])
   @Post('orders/:saleId/verify-manual')
   @HttpCode(200)
-  verifyManual(
+  async verifyManual(
     @Param('saleId', ParseIntPipe) saleId: number,
     @Body() dto: VerifyManualDto,
     @Req() req: Request,
   ) {
-    return this.orders.verifyManual(
-      consumerId(req),
-      saleId,
-      dto.amount,
-      actor(req),
+    return shapeSummaryFor(
+      await this.orders.verifyManual(
+        consumerId(req),
+        saleId,
+        dto.amount,
+        actor(req),
+      ),
+      paymentAccessOf(req.user.permissions),
     );
   }
 
   /** Ask the gateway again about one payment of an order (D-102); limited, so a button cannot hammer a gateway */
-  @HasPermissions([GroupPermission.onlineStoreOrders])
+  @HasPermissions([
+    GroupPermission.onlineStoreOrders,
+    GroupPermission.onlineStorePaymentsView,
+  ])
   @Post('orders/:saleId/attempts/:attemptId/check')
   @HttpCode(200)
-  checkAgain(
+  async checkAgain(
     @Param('saleId', ParseIntPipe) saleId: number,
     @Param('attemptId') attemptId: string,
     @Req() req: Request,
@@ -218,11 +234,14 @@ export class PaymentSettingsController {
       `pay-check:attempt:${shop}:${attemptId.slice(0, 40)}`,
       STAFF_CHECK_PER_ATTEMPT,
     );
-    return this.orders.checkAgain(shop, saleId, attemptId, actor(req));
+    return shapeSummaryFor(
+      await this.orders.checkAgain(shop, saleId, attemptId, actor(req)),
+      paymentAccessOf(req.user.permissions),
+    );
   }
 
   /** Money taken online that is not on the books (a cancelled order, a duplicate): refund it without a return */
-  @HasPermissions([GroupPermission.onlineStorePayments])
+  @HasPermissions([GroupPermission.onlineStorePaymentsRefund])
   @Post('orders/:saleId/refund')
   @HttpCode(200)
   async refund(
@@ -247,7 +266,7 @@ export class PaymentSettingsController {
     });
   }
 
-  @HasPermissions([GroupPermission.onlineStorePayments])
+  @HasPermissions([GroupPermission.onlineStorePaymentsRefund])
   @Post('refunds/:id/retry')
   @HttpCode(200)
   retry(@Param('id', ParseIntPipe) id: number, @Req() req: Request) {

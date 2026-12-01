@@ -12,6 +12,36 @@ import {
 /** Permissions the first migration creates and the second removes again (owner decision: no per-user two-step permission) */
 const REMOVED_BY_LATER_MIGRATION = ['security.two_factor.manage'];
 
+/**
+ * Permissions migration 20261210100000_split_store_permissions (D-110) adds, and permissions whose label or text it rewrote.
+ * The first migration inserted the others exactly as the catalogue has them.
+ */
+const ADDED_BY_D110 = [
+  'promotions.view',
+  'promotions.manage',
+  'online_store.orders.view',
+  'online_store.payments.view',
+  'online_store.payments.refund',
+  'online_store.messages.sms',
+  'online_store.messages.email',
+  'campaigns.send_email',
+];
+const REWORDED_BY_D110 = [
+  'online_store.seo',
+  'online_store.offers',
+  'online_store.orders',
+  'online_store.payments',
+  'campaigns.send',
+];
+
+const migrationSplit = readFileSync(
+  join(
+    __dirname,
+    '../../../prisma/migrations/20261210100000_split_store_permissions/migration.sql',
+  ),
+  'utf8',
+);
+
 const migrationAnyOf = readFileSync(
   join(
     __dirname,
@@ -29,10 +59,14 @@ const migration = readFileSync(
 );
 
 describe('permission catalogue', () => {
-  it('[BE-PGRP-001] every existing POS permission is in the catalogue as POS with a label, and nothing else is POS', () => {
+  it('[BE-PGRP-001] every existing POS permission is in the catalogue as POS with a label, and nothing else is POS except the two promotion permissions of D-110', () => {
     const pos = PERMISSION_CATALOG.filter((p) => p.module === 'POS');
     expect(pos.map((p) => p.action).sort()).toEqual(
-      Object.values(ConsumerPermission).sort(),
+      [
+        ...Object.values(ConsumerPermission),
+        'promotions.view',
+        'promotions.manage',
+      ].sort(),
     );
     for (const p of pos) {
       expect(p.label).toBeTruthy();
@@ -55,8 +89,13 @@ describe('permission catalogue', () => {
         'online_store.marketing',
         'online_store.offers',
         'online_store.orders',
+        'online_store.orders.view',
         'online_store.settings',
         'online_store.payments',
+        'online_store.payments.view',
+        'online_store.payments.refund',
+        'online_store.messages.sms',
+        'online_store.messages.email',
         'online_store.secrets',
       ].sort(),
     );
@@ -71,7 +110,12 @@ describe('permission catalogue', () => {
     );
     // campaigns.approve was dropped (PLAN 27.4): anyone with campaigns.send sends directly
     expect(keys('CAMPAIGNS')).toEqual(
-      ['campaigns.view', 'campaigns.create', 'campaigns.send'].sort(),
+      [
+        'campaigns.view',
+        'campaigns.create',
+        'campaigns.send',
+        'campaigns.send_email',
+      ].sort(),
     );
     // every user switches their own two-step login; admins use the `users` permission (owner decision, 29 Nov)
     expect(keys('SECURITY')).toEqual([]);
@@ -91,9 +135,11 @@ describe('permission catalogue', () => {
     }
   });
 
-  it('[BE-PGRP-004] GroupPermission lists every dotted key of the catalogue', () => {
+  it('[BE-PGRP-004] GroupPermission lists every dotted key of the catalogue (the two promotion keys are POS ones)', () => {
     expect(Object.values(GroupPermission).sort()).toEqual(
-      PERMISSION_CATALOG.filter((p) => p.module !== 'POS')
+      PERMISSION_CATALOG.filter(
+        (p) => p.module !== 'POS' || p.action.includes('.'),
+      )
         .map((p) => p.action)
         .sort(),
     );
@@ -102,18 +148,56 @@ describe('permission catalogue', () => {
   it('[BE-PGRP-005] the first migration inserts the catalogue (action, group, label, feature) plus the row the second one removes, so the two cannot drift', () => {
     const q = (value: string | null) =>
       value === null ? 'NULL' : `'${value.replace(/'/g, "''")}'`;
-    for (const p of PERMISSION_CATALOG) {
+    const FIRST = PERMISSION_CATALOG.filter(
+      (p) =>
+        !ADDED_BY_D110.includes(p.action) &&
+        !REWORDED_BY_D110.includes(p.action),
+    );
+    for (const p of FIRST) {
       expect(migration).toContain(
         `(${q(p.action)}, ${q(p.module)}, ${q(p.label)}, ${q(p.description)}, ${q(p.featureKey)})`,
       );
     }
     const rows = migration.match(/^ {2}\('[^']+', '/gm) ?? [];
+    // What the catalogue held then: today's catalogue less the keys D-110 added (the reworded ones were in it, with older text)
     expect(rows).toHaveLength(
-      PERMISSION_CATALOG.length + REMOVED_BY_LATER_MIGRATION.length,
+      PERMISSION_CATALOG.length -
+        ADDED_BY_D110.length +
+        REMOVED_BY_LATER_MIGRATION.length,
     );
     for (const action of REMOVED_BY_LATER_MIGRATION) {
       expect(migration).toContain(`('${action}', `);
     }
+  });
+
+  it('[BE-PGRP-009] the D-110 migration inserts exactly the added and reworded permissions, as the catalogue has them (action, group, label, text, feature), and nothing else', () => {
+    const q = (value: string | null) =>
+      value === null ? 'NULL' : `'${value.replace(/'/g, "''")}'`;
+    const wanted = [...ADDED_BY_D110, ...REWORDED_BY_D110];
+    for (const action of wanted) {
+      const p = permissionDefinition(action)!;
+      expect(p).toBeDefined();
+      expect(migrationSplit).toContain(
+        `(${q(p.action)}, ${q(p.module)}, ${q(p.label)}, ${q(p.description)}, ${q(p.featureKey)})`,
+      );
+    }
+    const rows =
+      migrationSplit.match(
+        /^ {2}\('[^']+', '(POS|ONLINE_STORE|MESSAGING|CAMPAIGNS|SECURITY)', '/gm,
+      ) ?? [];
+    expect(rows).toHaveLength(wanted.length);
+    // Every catalogue permission is in one migration or the other
+    for (const p of PERMISSION_CATALOG) {
+      const inFirst = migration.includes(`('${p.action}', `);
+      const inSplit = migrationSplit.includes(`('${p.action}', `);
+      expect(inFirst || inSplit).toBe(true);
+    }
+  });
+
+  it('[BE-PGRP-010] the D-110 migration only adds: no drop, delete or truncate', () => {
+    expect(migrationSplit.replace(/--.*$/gm, '')).not.toMatch(
+      /\bDROP\s+(TABLE|COLUMN|INDEX|CONSTRAINT|TYPE)\b|^\s*DELETE\b|\bTRUNCATE\b/im,
+    );
   });
 
   it('[BE-PGRP-006] the migration only adds: no drop, delete or truncate, and no plan or role receives a permission', () => {

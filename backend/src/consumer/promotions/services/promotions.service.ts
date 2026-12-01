@@ -6,6 +6,7 @@ import {
 } from '../promotion-math';
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
@@ -18,6 +19,17 @@ import {
 } from '../dto/create-promotion.dto';
 import { PromotionSalesFiltersDto } from '../dto/promotion-sales-filters.dto';
 import { UpdatePromotionDto } from '../dto/update-promotion.dto';
+
+/**
+ * Who may touch a promotion that applies on the website (D-110): `enforce` is true for a person of a shop with the Online
+ * Store who lacks "Web offers". The default lets every caller through, as the app's other callers (seeds, tests) expect.
+ */
+export interface WebOfferGuard {
+  enforce: boolean;
+}
+export const WEB_OFFER_DENIED =
+  'A promotion that applies on the website needs the Web offers permission.';
+const NO_WEB_GUARD: WebOfferGuard = { enforce: false };
 
 type PromotionCartPayload = {
   branch_id: number;
@@ -344,9 +356,55 @@ export class PromotionsService {
     };
   }
 
-  async create(dto: CreatePromotionDto, consumerId: number, userId: number) {
+  /**
+   * A promotion applies on the website when it is applied automatically and covers the Online branch (every branch, or the
+   * Online branch among the chosen ones): that is what the web cart asks for (`StoreQuoteService`).
+   */
+  private async reachesWeb(
+    consumerId: number,
+    promotion: {
+      auto_apply: boolean;
+      branch_specific: boolean;
+      branch_ids: number[];
+    },
+  ): Promise<boolean> {
+    if (!promotion.auto_apply) return false;
+    const online = await this.prisma.branch.findFirst({
+      where: { consumer_id: consumerId, is_online: true },
+      select: { id: true },
+    });
+    if (!online) return false;
+    return (
+      !promotion.branch_specific || promotion.branch_ids.includes(online.id)
+    );
+  }
+
+  private async assertWebOffer(
+    guard: WebOfferGuard,
+    consumerId: number,
+    ...promotions: Array<{
+      auto_apply: boolean;
+      branch_specific: boolean;
+      branch_ids: number[];
+    }>
+  ) {
+    if (!guard.enforce) return;
+    for (const promotion of promotions) {
+      if (await this.reachesWeb(consumerId, promotion)) {
+        throw new ForbiddenException(WEB_OFFER_DENIED);
+      }
+    }
+  }
+
+  async create(
+    dto: CreatePromotionDto,
+    consumerId: number,
+    userId: number,
+    webGuard: WebOfferGuard = NO_WEB_GUARD,
+  ) {
     try {
       const validated = await this.validatePromotionRules(dto, consumerId);
+      await this.assertWebOffer(webGuard, consumerId, validated);
 
       const createData: any = {
         consumer_id: consumerId,
@@ -448,7 +506,12 @@ export class PromotionsService {
     }
   }
 
-  async update(id: number, updateDto: UpdatePromotionDto, consumerId: number) {
+  async update(
+    id: number,
+    updateDto: UpdatePromotionDto,
+    consumerId: number,
+    webGuard: WebOfferGuard = NO_WEB_GUARD,
+  ) {
     try {
       const existing = await this.ensurePromotionOwnedByConsumer(
         id,
@@ -524,6 +587,17 @@ export class PromotionsService {
       };
 
       const validated = await this.validatePromotionRules(merged, consumerId);
+      // Changing a promotion that is on the website, or putting one there, both need the permission
+      await this.assertWebOffer(
+        webGuard,
+        consumerId,
+        {
+          auto_apply: existing.auto_apply,
+          branch_specific: existing.branch_specific,
+          branch_ids: existing.branches.map((branch) => branch.branch_id),
+        },
+        validated,
+      );
 
       const updated = await this.prisma.$transaction(async (tx) => {
         await tx.promotionProduct.deleteMany({ where: { promotion_id: id } });
@@ -586,9 +660,21 @@ export class PromotionsService {
     }
   }
 
-  async remove(id: number, consumerId: number) {
+  async remove(
+    id: number,
+    consumerId: number,
+    webGuard: WebOfferGuard = NO_WEB_GUARD,
+  ) {
     try {
-      await this.ensurePromotionOwnedByConsumer(id, consumerId);
+      const existing = await this.ensurePromotionOwnedByConsumer(
+        id,
+        consumerId,
+      );
+      await this.assertWebOffer(webGuard, consumerId, {
+        auto_apply: existing.auto_apply,
+        branch_specific: existing.branch_specific,
+        branch_ids: existing.branches.map((branch) => branch.branch_id),
+      });
 
       await this.prisma.promotion.delete({
         where: { id },
@@ -601,6 +687,15 @@ export class PromotionsService {
       }
       throw new InternalServerErrorException('Failed to delete promotion');
     }
+  }
+
+  /** Id and name of every promotion: what the campaign, automation and promo-code pickers need (no rules, no figures) */
+  async choices(consumerId: number) {
+    return this.prisma.promotion.findMany({
+      where: { consumer_id: consumerId },
+      select: { id: true, name: true, is_active: true },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+    });
   }
 
   async getOptions(consumerId: number) {

@@ -6,6 +6,7 @@ import {
   Injectable,
   BadRequestException,
   NotFoundException,
+  ForbiddenException,
   Logger,
   HttpStatus,
   HttpException,
@@ -108,6 +109,13 @@ const ONLINE_META_SELECT = {
   ship_district: true,
   ship_note: true,
 } as const;
+
+/** Online orders that were not placed on the website; what a person without "View web orders" sees (D-110) */
+const WITHOUT_WEB_ORDERS: Prisma.SaleWhereInput = {
+  NOT: { online_order_meta: { is: { source: 'WEB' } } },
+};
+export const WEB_ORDER_MANAGE_DENIED =
+  'You need the Manage web orders permission to change an order placed on the website.';
 
 @Injectable()
 export class SalesService {
@@ -4242,7 +4250,15 @@ export class SalesService {
   }
   // ========== ONLINE ORDER METHODS ==========
 
-  async findAllOnlineOrders(filters: any, consumerId: number) {
+  /**
+   * `access.web` false leaves out the orders placed on the website (a person without "View web orders", D-110); the online orders
+   * staff entered by hand stay in the list. Omitted = everything, as before.
+   */
+  async findAllOnlineOrders(
+    filters: any,
+    consumerId: number,
+    access: { web: boolean } = { web: true },
+  ) {
     try {
       const {
         page = 1,
@@ -4269,6 +4285,7 @@ export class SalesService {
         is_online_order: true,
         deleted_at: null,
       };
+      if (!access.web) where.AND = [WITHOUT_WEB_ORDERS];
 
       if (search) {
         where.OR = [
@@ -4410,8 +4427,17 @@ export class SalesService {
     dto: UpdateOnlineOrderStatusDto,
     consumerId: number,
     userId: number | null = null,
+    /** false = the caller lacks "Manage web orders" (D-110): an order placed on the website is refused, a hand-entered online order is not */
+    canManageWeb = true,
   ) {
     try {
+      if (!canManageWeb) {
+        const web = await this.prisma.onlineOrderMeta.findFirst({
+          where: { sale_id: id, consumer_id: consumerId, source: 'WEB' },
+          select: { id: true },
+        });
+        if (web) throw new ForbiddenException(WEB_ORDER_MANAGE_DENIED);
+      }
       await this.prisma.$transaction((tx) =>
         applyOnlineOrderUpdate(tx, id, consumerId, userId, dto, this.outbox),
       );
@@ -4450,7 +4476,11 @@ export class SalesService {
     }
   }
 
-  async getOnlineOrderStats(consumerId: number, branchId?: number) {
+  async getOnlineOrderStats(
+    consumerId: number,
+    branchId?: number,
+    access: { web: boolean } = { web: true },
+  ) {
     try {
       const baseWhere: any = {
         consumer_id: consumerId,
@@ -4458,6 +4488,7 @@ export class SalesService {
         sale_type: 'sale',
         deleted_at: null,
       };
+      if (!access.web) baseWhere.AND = [WITHOUT_WEB_ORDERS];
 
       if (branchId) {
         baseWhere.branch_id = branchId;

@@ -33,6 +33,11 @@ export const GroupPermission = {
   onlineStoreMarketing: 'online_store.marketing',
   onlineStoreOffers: 'online_store.offers',
   onlineStoreOrders: 'online_store.orders',
+  onlineStoreOrdersView: 'online_store.orders.view',
+  onlineStorePaymentsView: 'online_store.payments.view',
+  onlineStorePaymentsRefund: 'online_store.payments.refund',
+  onlineStoreMessagesSms: 'online_store.messages.sms',
+  onlineStoreMessagesEmail: 'online_store.messages.email',
   onlineStoreSettings: 'online_store.settings',
   onlineStorePayments: 'online_store.payments',
   onlineStoreSecrets: 'online_store.secrets',
@@ -44,6 +49,9 @@ export const GroupPermission = {
   campaignsView: 'campaigns.view',
   campaignsCreate: 'campaigns.create',
   campaignsSend: 'campaigns.send',
+  campaignsSendEmail: 'campaigns.send_email',
+  promotionsView: 'promotions.view',
+  promotionsManage: 'promotions.manage',
 } as const;
 
 export type GroupPermissionKey =
@@ -133,6 +141,17 @@ export const POS_PERMISSIONS: readonly PermissionDefinition[] = [
     'Sales figures, targets, costs and business reports.',
   ),
   pos('support', 'Support', 'Raise and follow support tickets with PosBuzz.'),
+  // Added by migration 20261210100000_split_store_permissions (D-110). Applying a promotion at the counter needs only `sales`.
+  pos(
+    GroupPermission.promotionsView,
+    'View promotions',
+    'See the list of promotions, their rules and the sales that used them. Applying a promotion at the counter needs only Sales.',
+  ),
+  pos(
+    GroupPermission.promotionsManage,
+    'Manage promotions',
+    'Create, change, switch off and delete promotions. A promotion that applies on the website also needs Web offers.',
+  ),
 ];
 
 const gated = (
@@ -186,8 +205,8 @@ export const ONLINE_STORE_PERMISSIONS: readonly PermissionDefinition[] = [
     GroupPermission.onlineStoreSeo,
     'ONLINE_STORE',
     STORE,
-    'SEO & Google',
-    'The SEO & Google sub-menu.',
+    'Edit SEO & Google',
+    'Change the SEO and Google settings. Seeing the SEO screen needs only View Online Store.',
   ),
   gated(
     GroupPermission.onlineStoreMarketing,
@@ -201,14 +220,21 @@ export const ONLINE_STORE_PERMISSIONS: readonly PermissionDefinition[] = [
     'ONLINE_STORE',
     STORE,
     'Web offers',
-    'Offers and promo codes for the web.',
+    'Create, change or delete a promotion that applies on the website (an automatic promotion on all branches or on the Online branch). It is needed in addition to Manage promotions.',
   ),
   gated(
     GroupPermission.onlineStoreOrders,
     'ONLINE_STORE',
     STORE,
-    'Web orders',
-    'See and process web orders (the Sales permission still applies).',
+    'Manage web orders',
+    'Change the status of web orders, verify send-money payments, ask the gateway again about a payment and block phone numbers. Needs View web orders (and Sales on the Online Orders screen).',
+  ),
+  gated(
+    GroupPermission.onlineStoreOrdersView,
+    'ONLINE_STORE',
+    STORE,
+    'View web orders',
+    'See web orders on the Online Orders screen and the list of blocked phone numbers. Without it a person sees only the online orders staff entered by hand.',
   ),
   gated(
     GroupPermission.onlineStoreSettings,
@@ -221,8 +247,22 @@ export const ONLINE_STORE_PERMISSIONS: readonly PermissionDefinition[] = [
     GroupPermission.onlineStorePayments,
     'ONLINE_STORE',
     STORE,
-    'Online payments',
-    'Turn payment gateways on and off and see payment status.',
+    'Manage online payments',
+    'Turn payment gateways and send-money methods on and off, rename them and run the connection test. Keys need Gateway keys. Needs View online payments.',
+  ),
+  gated(
+    GroupPermission.onlineStorePaymentsView,
+    'ONLINE_STORE',
+    STORE,
+    'View online payments',
+    'Open the Payments screen (read-only) and the payment window of a web order: attempts, checks and refunds.',
+  ),
+  gated(
+    GroupPermission.onlineStorePaymentsRefund,
+    'ONLINE_STORE',
+    STORE,
+    'Refund online payments',
+    'Refund an online payment to the customer, or send a refund again. Needs View online payments.',
   ),
   gated(
     GroupPermission.onlineStoreSecrets,
@@ -230,6 +270,26 @@ export const ONLINE_STORE_PERMISSIONS: readonly PermissionDefinition[] = [
     STORE,
     'Gateway keys',
     'Enter or replace gateway keys and Meta/Google tokens. Admin only unless granted.',
+  ),
+];
+
+const MSG_SMS = FEATURE_KEYS.messagingSms;
+const MSG_EMAIL = FEATURE_KEYS.messagingEmail;
+
+export const ORDER_MESSAGE_PERMISSIONS: readonly PermissionDefinition[] = [
+  gated(
+    GroupPermission.onlineStoreMessagesSms,
+    'ONLINE_STORE',
+    MSG_SMS,
+    'Order SMS switches',
+    'Switch the automatic order-placed SMS and payment-received SMS of the website on or off. They cost SMS credit.',
+  ),
+  gated(
+    GroupPermission.onlineStoreMessagesEmail,
+    'ONLINE_STORE',
+    MSG_EMAIL,
+    'Order email switches',
+    'Switch the automatic order-placed email and payment-received email of the website on or off.',
   ),
 ];
 
@@ -299,13 +359,21 @@ export const CAMPAIGN_PERMISSIONS: readonly PermissionDefinition[] = [
     'CAMPAIGNS',
     FEATURE_KEYS.campaigns,
     'Send campaigns',
-    'Send or schedule a campaign. There is no separate approval step.',
+    'Send or schedule an SMS campaign. There is no separate approval step.',
+  ),
+  gated(
+    GroupPermission.campaignsSendEmail,
+    'CAMPAIGNS',
+    FEATURE_KEYS.campaigns,
+    'Send email campaigns',
+    'Send or schedule an email campaign. The shop also needs the email feature.',
   ),
 ];
 
 export const PERMISSION_CATALOG: readonly PermissionDefinition[] = [
   ...POS_PERMISSIONS,
   ...ONLINE_STORE_PERMISSIONS,
+  ...ORDER_MESSAGE_PERMISSIONS,
   ...MESSAGING_PERMISSIONS,
   ...CAMPAIGN_PERMISSIONS,
 ];

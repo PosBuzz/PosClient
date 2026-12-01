@@ -5,7 +5,9 @@ import { writeStoreAudit } from './store-provisioning';
 /**
  * The roles a shop gets with the Online Store (docs/online-store/PLAN.md section 8.3). They are ordinary roles: the owner
  * can edit or delete them, and a deleted one is never made again. `sales` is on the two that work with web orders,
- * because the Online Orders screen and its actions need it.
+ * because the Online Orders screen and its actions need it. Since D-110 viewing and managing are separate keys: both roles can see
+ * and manage web orders and see their payments; refunds (`online_store.payments.refund`), the payment settings and the
+ * order-message switches stay with the shop's Admin unless the owner grants them.
  */
 export const STORE_ROLE_TEMPLATES: ReadonlyArray<{
   name: string;
@@ -22,6 +24,10 @@ export const STORE_ROLE_TEMPLATES: ReadonlyArray<{
       P.onlineStoreMarketing,
       P.onlineStoreOffers,
       P.onlineStoreOrders,
+      P.onlineStoreOrdersView,
+      P.onlineStorePaymentsView,
+      P.promotionsView,
+      P.promotionsManage,
       'sales',
     ],
   },
@@ -35,7 +41,13 @@ export const STORE_ROLE_TEMPLATES: ReadonlyArray<{
   },
   {
     name: 'Order Handler',
-    actions: [P.onlineStoreView, P.onlineStoreOrders, 'sales'],
+    actions: [
+      P.onlineStoreView,
+      P.onlineStoreOrders,
+      P.onlineStoreOrdersView,
+      P.onlineStorePaymentsView,
+      'sales',
+    ],
   },
 ];
 
