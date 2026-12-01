@@ -240,6 +240,8 @@ export const endpoints = {
 
   // Sales Management
   getSales: "/consumer/sales",
+  onlineOrderCancelPreview: (id: number) =>
+    `/consumer/sales/online-orders/${id}/cancel-preview`,
   getSale: (id: number) => `/consumer/sales/${id}`,
   getSaleBySaleNumber: (saleNumber: string) =>
     `/consumer/sales/search/${saleNumber}`,

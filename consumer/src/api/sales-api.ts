@@ -372,7 +372,7 @@ export const salesApi = {
 
   // What cancelling a website order would do: money on it, the gateway, reward points (D-120)
   getCancelPreview: async (id: number): Promise<CancelPreview> => {
-    return await get(`${endpoints.getSales}/online-orders/${id}/cancel-preview`);
+    return await get(endpoints.onlineOrderCancelPreview(id));
   },
 
   // Update online order status
