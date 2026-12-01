@@ -225,6 +225,7 @@ export class PaymentPipelineService {
   async settle(
     attemptId: string,
     hint?: { status: PayStatus; gatewayRef?: string },
+    checkedAt = new Date(),
   ): Promise<SettleResult> {
     return this.prisma.$transaction(
       async (tx) => {
@@ -283,7 +284,7 @@ export class PaymentPipelineService {
           // The gateway could not be asked right now: nothing is decided, the reconcile job asks again
           await tx.paymentAttempt.update({
             where: { id: attemptId },
-            data: { last_checked_at: new Date() },
+            data: { last_checked_at: checkedAt },
           });
           if (!(error instanceof GatewayError)) {
             this.logger.warn(
@@ -299,7 +300,7 @@ export class PaymentPipelineService {
         }
 
         const base = {
-          last_checked_at: new Date(),
+          last_checked_at: checkedAt,
           raw_last: redact(verified.raw) as Prisma.InputJsonValue,
           gateway_ref: verified.gatewayRef ?? attempt.gateway_ref,
         };
@@ -593,33 +594,30 @@ export class PaymentPipelineService {
 
   /**
    * Asks the gateway about attempts still open after 10 minutes, then hourly for 24 hours (PLAN 13.2 step 7): customers who
-   * closed the browser and gateways with no IPN. An attempt still unpaid after the window expires; its order stays
+   * closed the browser, payments still pending on the return, and gateways with no IPN. An attempt still unpaid after the window expires; its order stays
    * PENDING for staff (or the hold-expiry rule).
    */
   async reconcile(now = new Date(), batch = 100) {
-    const due = await this.prisma.paymentAttempt.findMany({
-      where: {
-        status: { in: [...OPEN] },
-        created_at: { lt: new Date(now.getTime() - RECONCILE_FIRST_AFTER_MS) },
-        OR: [
-          { last_checked_at: null },
-          {
-            last_checked_at: {
-              lt: new Date(now.getTime() - RECONCILE_EVERY_MS),
-            },
-          },
-        ],
-      },
-      orderBy: { created_at: 'asc' },
-      take: batch,
-      select: { id: true, created_at: true },
-    });
+    // A check made before the 10-minute mark (the customer's return, an IPN) does not count as that first recheck,
+    // so a payment the gateway records late is not left waiting for the hourly one
+    const utc = (time: number) =>
+      Prisma.sql`(${new Date(time)}::timestamptz AT TIME ZONE 'UTC')`;
+    const due = await this.prisma.$queryRaw<
+      { id: string; created_at: Date }[]
+    >`SELECT "id", "created_at" FROM "payment_attempts"
+      WHERE "status"::text IN (${Prisma.join([...OPEN])})
+        AND "created_at" < ${utc(now.getTime() - RECONCILE_FIRST_AFTER_MS)}
+        AND ("last_checked_at" IS NULL
+          OR "last_checked_at" < "created_at" + make_interval(secs => ${RECONCILE_FIRST_AFTER_MS / 1000}::int)
+          OR "last_checked_at" < ${utc(now.getTime() - RECONCILE_EVERY_MS)})
+      ORDER BY "created_at" ASC
+      LIMIT ${batch}`;
     let paid = 0;
     let expired = 0;
     let failed = 0;
     for (const item of due) {
       try {
-        const result = await this.settle(item.id);
+        const result = await this.settle(item.id, undefined, now);
         if (result.paid) paid++;
         else if (
           now.getTime() - item.created_at.getTime() > RECONCILE_WINDOW_MS &&

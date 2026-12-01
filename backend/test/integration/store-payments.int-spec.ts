@@ -1091,6 +1091,23 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     });
   });
 
+  it('[BE-SPAY-393] {PaymentPipelineService.reconcile} (regression) a payment still pending when the customer came back is asked again at 10 minutes, not an hour later', async () => {
+    const shop = await payShop();
+    await turnOn(shop, 'sslcommerz');
+    const order = await placeOnline(shop, 'sslcommerz');
+    const start = order.attempt.created_at.getTime();
+    // The customer is back before the gateway has the money: the answer is pending
+    expect((await pipeline.settle(order.attempt.id)).paid).toBe(false);
+    await sslCustomer(order.attempt.id); // the gateway records it a little later
+    expect(
+      await pipeline.reconcile(new Date(start + 9 * 60_000)),
+    ).toMatchObject({ checked: 0 });
+    expect(
+      await pipeline.reconcile(new Date(start + 11 * 60_000)),
+    ).toMatchObject({ checked: 1, paid: 1 });
+    expect((await attemptOf(order.attempt.id)).status).toBe('PAID');
+  });
+
   it('[BE-SPAY-119] {PaymentPipelineService.settle} (failure) a gateway that is down leaves the attempt open for the next check, and says so without a gateway message or a secret', async () => {
     const shop = await payShop();
     await turnOn(shop, 'sslcommerz');
