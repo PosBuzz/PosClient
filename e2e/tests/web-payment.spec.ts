@@ -149,23 +149,47 @@ test('[E2E-J27] web payment: the customer pays through a gateway and the shop se
     items: [{ sale_item_id: line.id, variant_id: variant.id, batch_id: batch.batch_id, quantity: 1 }],
     payments: [{ payment_method: 'ONLINE_GATEWAY', amount: 1250 }],
   });
-  expect(refunded.gateway_refunds).toEqual([expect.objectContaining({ status: 'DONE' })]);
+  // SSLCommerz only starts a refund: it stays pending until the gateway says the money is back (D-100)
+  expect(refunded.gateway_refunds).toEqual([expect.objectContaining({ status: 'PENDING' })]);
   const [after] = await db.rows("SELECT status FROM payment_attempts WHERE sale_id = $1 AND status <> 'FAILED'", [sale.id]);
   expect(after.status).toBe('PARTIAL_REFUNDED');
   await page.goto(`${CONSUMER}/online-orders`);
   await page.getByRole('row').filter({ hasText: failedOrder }).getByRole('button', { name: 'Payment' }).click();
-  await expect(page.getByRole('dialog').getByText(/Refund ৳1250.00: done/)).toBeVisible();
+  await expect(page.getByRole('dialog').getByText(/Refund ৳1250.00: started, not paid back yet/)).toBeVisible();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/pay-pos-refund-desktop.png`, animations: 'disabled' });
 
-  // ---- bKash: the gateway page, one confirm, paid
+  // ---- bKash: the gateway page dies (bKash's does on a refresh); the customer pays again from the tracking page, cancels, then pays
   const BK = `0175${tail}2`;
   await fillCheckout(BK);
   await site.getByRole('radio', { name: /^bKash(?! \()/ }).check();
   await site.getByRole('button', { name: /Place order/ }).click();
   await expect(site.getByRole('heading', { name: 'bKash (mock)' })).toBeVisible();
+  const [unpaid] = await db.rows("SELECT sale_number FROM sales WHERE customer_phone = $1 AND consumer_id = (SELECT id FROM consumers WHERE subdomain = 'consumer1')", [BK]);
+  const bkOrder = unpaid.sale_number as string;
+  await site.goto(`${SHOP}/track?order=${bkOrder}&phone=${BK}`);
+  await expect(site.getByRole('heading', { name: 'Pay for this order' })).toBeVisible();
+  if (SHOTS) {
+    await site.screenshot({ path: `${SHOTS}/pay-track-desktop.png`, fullPage: true });
+    await site.setViewportSize({ width: 390, height: 844 });
+    await site.screenshot({ path: `${SHOTS}/pay-track-phone.png`, fullPage: true });
+    await site.setViewportSize({ width: 1280, height: 900 });
+  }
+  await site.getByRole('button', { name: 'Pay with bKash' }).click();
+  await expect(site.getByRole('heading', { name: 'bKash (mock)' })).toBeVisible();
+  await site.getByRole('button', { name: 'Cancel' }).click();
+  await expect(site.getByRole('heading', { name: 'Payment Cancelled' })).toBeVisible();
+  await expect(site.getByText('You cancelled the payment in bKash and nothing was charged.')).toBeVisible();
+  if (SHOTS) {
+    await site.screenshot({ path: `${SHOTS}/pay-cancelled-desktop.png` });
+    await site.setViewportSize({ width: 390, height: 844 });
+    await site.screenshot({ path: `${SHOTS}/pay-cancelled-phone.png` });
+    await site.setViewportSize({ width: 1280, height: 900 });
+  }
+  await site.getByLabel('Mobile number you ordered with').fill(BK);
+  await site.getByRole('button', { name: 'Pay now' }).click();
   await site.getByRole('button', { name: 'Confirm payment' }).click();
   await expect(site.getByRole('heading', { name: 'Payment received' })).toBeVisible();
-  const bkOrder = (await site.getByText(/^W-\d+$/).first().textContent())!.trim();
-  const [bk] = await db.rows("SELECT s.payment_status, a.gateway, a.status FROM sales s JOIN payment_attempts a ON a.sale_id = s.id WHERE s.sale_number = $1 AND s.consumer_id = (SELECT id FROM consumers WHERE subdomain = 'consumer1')", [bkOrder]);
+  const [bk] = await db.rows("SELECT s.payment_status, a.gateway, a.status FROM sales s JOIN payment_attempts a ON a.sale_id = s.id WHERE s.sale_number = $1 AND s.consumer_id = (SELECT id FROM consumers WHERE subdomain = 'consumer1') AND a.status = 'PAID'", [bkOrder]);
   expect(bk).toMatchObject({ payment_status: 'paid', gateway: 'BKASH', status: 'PAID' });
 
   // ---- Send money: the customer gives a transaction ID, the shop verifies it
@@ -203,6 +227,11 @@ test('[E2E-J27] web payment: the customer pays through a gateway and the shop se
     await page.goto(`${CONSUMER}/online-store/payments`);
     await expect(page.getByRole('switch', { name: 'SSLCommerz on or off' })).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/pay-settings-phone.png`, fullPage: true });
+    await page.goto(`${CONSUMER}/online-orders`);
+    const paidRow = page.getByRole('row').filter({ hasText: failedOrder });
+    await paidRow.getByRole('button', { name: 'Payment' }).click();
+    await expect(page.getByRole('dialog').getByText(/started, not paid back yet/)).toBeVisible();
+    await page.screenshot({ path: `${SHOTS}/pay-pos-refund-phone.png`, animations: 'disabled' });
     await phoneCtx.close();
   }
   await shopper.close();

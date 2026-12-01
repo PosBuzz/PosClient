@@ -1235,4 +1235,43 @@ describe('bKash adapter against its mock', () => {
         'The shop bKash balance is not enough for this refund (bKash code 2023: Insufficient Balance). Refund it in the bKash merchant panel if needed.',
     });
   });
+
+  it('[BE-BKASH-015] bkashAdapter.verify (failure) just after Execute, Query Payment can answer 2033 "Transaction Not Found" for a completed payment (seen on the real sandbox): the payment stays pending, never failed', async () => {
+    const id = attemptId(35);
+    const lag = {
+      statusCode: '2033',
+      statusMessage: 'Transaction Not Found',
+    };
+    const hint = { status: 'PAID' as const, gatewayRef: 'TR1' };
+    // Execute without an answer, and a repeated Execute ("already completed"): both are asked by query, which lags
+    for (const execute of [
+      'timeout' as const,
+      { statusCode: '2062', statusMessage: 'already completed' },
+    ]) {
+      const { ctx: c } = scripted((path) =>
+        path === 'execute' ? execute : lag,
+      );
+      const result = await bkashAdapter.verify(
+        c,
+        view(id, '100.00', 'TR1'),
+        hint,
+      );
+      expect(result.status).toBe('PENDING');
+    }
+    // The same from the reconcile job, for a confirmed payment whose Execute does not answer
+    let queries = 0;
+    const { ctx: c } = scripted((path) =>
+      path === 'execute'
+        ? 'timeout'
+        : queries++ === 0
+          ? queryBody(id, {
+              transactionStatus: 'Initiated',
+              trxID: undefined,
+            })
+          : lag,
+    );
+    expect(
+      (await bkashAdapter.verify(c, view(id, '100.00', 'TR1'))).status,
+    ).toBe('PENDING');
+  });
 });

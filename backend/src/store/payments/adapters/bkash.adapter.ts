@@ -353,8 +353,13 @@ export const bkashAdapter: PaymentGatewayAdapter = {
       try {
         return await call(ctx, 'execute', idOf(ctx, paymentId));
       } catch (error) {
-        if (error instanceof GatewayError && error.retryable) return query();
-        throw error;
+        if (!(error instanceof GatewayError) || !error.retryable) throw error;
+        // Only a record of the payment says anything here: Query Payment lags behind Execute and can answer 2033
+        // "Transaction Not Found" for a completed payment, so its error answers are "not known yet", never a refusal
+        const asked = await query();
+        return ['0000', '503'].includes(codeOf(asked))
+          ? asked
+          : { ...asked, statusCode: '', externalCode: '' };
       }
     };
     const refused = (body: Record<string, unknown>): VerifyResult => ({

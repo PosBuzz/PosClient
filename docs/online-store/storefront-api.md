@@ -243,6 +243,7 @@ interface TrackResponse {
   payment_label: string;              // "Cash on delivery: pay ৳1,250 when it arrives" | "Paid"
   address_summary: string;            // area and district only, never the full address or phone
   timeline: Array<{ status: string; label: string; at: string }>;
+  can_pay_online: boolean;            // online payment chosen, not paid, not cancelled: the page offers `payments/start` again (D-100)
 }
 ```
 Never returned: customer id, full address, phone, cost, branch, staff names, internal notes.
@@ -287,6 +288,7 @@ site data are media ids (`logo_media_id`, `og_media_id`, and `media_id` inside s
 `*_media_id`, or arrays under `media_ids` / `*_media_ids`; only the shop's own pictures, so an id may be missing from the map).
 
 ## 7. Changes log
+- 2026-12-01: gateway fixes (D-100): `orders/track` answers `can_pay_online`; a bKash return that bKash itself cannot confirm closes the attempt as `CANCELLED` or `FAILED` from the browser's `status`, with a plain `message`.
 - 2026-12-02: tracking (Step 10, D-098): `resolve.tracking`, `orders` takes `consent.tracking` and `tracking.gclid` and answers `purchase_event_id`, `payments/return` answers `purchase_event_id`. `fbclid`, `fbc`, `fbp` and `gclid` are kept only when `consent.tracking` is true. The storefront sends the visitor's browser in `X-Visitor-User-Agent` on `orders`.
 - 2026-12-01: payments (Step 6, D-096): `config.payment_methods` lists manual and online methods, `orders` takes `payment_method`, `payment_gateway`, `payment_ref` and answers `payment`; new `payments/start` and `payments/return` (4.14).
 - 2026-12-01: custom domains and SEO (Step 8, D-097): `resolve` gained `preview` and `seo` and takes `?preview=`; `config` gained `business`; the backend calls
