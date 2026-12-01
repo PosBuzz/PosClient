@@ -16,6 +16,24 @@ const AREAS: Array<{ value: DeliveryArea; label: string; fee: 'inside_dhaka' | '
   { value: 'OUTSIDE_DHAKA', label: 'Outside Dhaka', fee: 'outside_dhaka' },
 ];
 
+/** The order this tab sent to a gateway: a gateway page can die, and Back then lands on an empty cart (D-100) */
+const SENT_KEY = 'pb-sent-to-gateway';
+const noChange = () => () => {};
+function sentToGateway(): string | null {
+  try {
+    return window.sessionStorage.getItem(SENT_KEY);
+  } catch {
+    return null;
+  }
+}
+function rememberSent(order: string, phone: string) {
+  try {
+    window.sessionStorage.setItem(SENT_KEY, new URLSearchParams({ order, phone }).toString());
+  } catch {
+    // Private browsing: the footer's "Track your order" still works
+  }
+}
+
 export interface CheckoutProps {
   delivery: StoreConfig['delivery'];
   paymentMethods: StoreConfig['payment_methods'];
@@ -30,6 +48,7 @@ export function CheckoutView({ delivery, paymentMethods, ordersEnabled, contacts
   const [placed, setPlaced] = useState<OrderResponse | null>(null);
   const [placedPhone, setPlacedPhone] = useState('');
   const state = useQuote(items, area, phone);
+  const sent = useSyncExternalStore(noChange, sentToGateway, () => null);
   const quote = state.status === 'ready' ? state.quote : state.status === 'loading' ? state.quote : null;
 
   // Reported once per visit to checkout, as soon as the server has priced the cart (or the visitor accepts)
@@ -87,6 +106,16 @@ export function CheckoutView({ delivery, paymentMethods, ordersEnabled, contacts
   if (!items.length) {
     return (
       <div className="py-10 text-center">
+        {sent && (
+          <p className="mb-6">
+            Your order <strong>{new URLSearchParams(sent).get('order')}</strong> is placed. If you did not finish paying,{' '}
+            {/* A whole page load: this address carries the phone number, which no analytics tag may see */}
+            <a href={`/track?${sent}`} className="link">
+              open it to pay
+            </a>
+            .
+          </p>
+        )}
         <p className="text-neutral-600">Your cart is empty.</p>
         <Link href="/products" className="btn btn-primary mt-4">
           Browse products
@@ -139,6 +168,7 @@ export function CheckoutView({ delivery, paymentMethods, ordersEnabled, contacts
                   items: order.lines.map((line) => ({ id: line.variant_id, name: line.product_name, quantity: line.qty, price: Number(line.unit_price) })),
                 });
               }
+              if (order.payment?.status === 'REDIRECT') rememberSent(order.order_number, orderPhone);
               setPlaced(order);
               setPlacedPhone(orderPhone);
               clear();

@@ -228,4 +228,21 @@ describe('checkout payment choice', () => {
     await waitFor(() => expect(assign).toHaveBeenCalledWith('http://127.0.0.1:1/pay/AGAIN'), wait);
     expect(calls.filter((c) => c.url === '/api/pay/start').map((c) => c.body)).toEqual([{ order: 'W-1042', phone: '01712345678', gateway: 'bkash' }]);
   });
+
+  it('[SF-PAY-024] after Back from a payment page that died, the empty checkout names the order sent to the gateway and links to where it can be paid', async () => {
+    stored();
+    server(() => json(201, placed({ payment_method: 'ONLINE', payment: { status: 'REDIRECT', redirect_url: 'http://127.0.0.1:1/pay/ABC', message: null } })));
+    Object.defineProperty(window, 'location', { value: { ...window.location, assign: vi.fn() }, writable: true });
+    const first = shop();
+    await fillForm();
+    await userEvent.click(screen.getByRole('radio', { name: /Card, bKash, Nagad, banks/ }));
+    await waitFor(() => expect(place().disabled).toBe(false), wait);
+    await userEvent.click(place());
+    expect(await screen.findByText(/Taking you to the payment page/, {}, wait)).toBeTruthy();
+    // Back from the gateway loads the checkout afresh, with the cart already emptied
+    first.unmount();
+    shop();
+    expect(screen.getByRole('link', { name: 'open it to pay' }).getAttribute('href')).toBe('/track?order=W-1042&phone=01712345678');
+    expect(screen.getByText('W-1042')).toBeTruthy();
+  });
 });
