@@ -19,6 +19,8 @@ export default defineConfig({
   webServer: [
     // Step 6: the SSLCommerz and bKash mocks (hosted pages, IPN, refunds) on unusual ports; the API and the worker reach them through .env.e2e
     {command:"npx tsx test/payment-mocks/run.ts 3911 3912",cwd:"../backend",wait:{stdout:/Payment mocks ready/},reuseExistingServer:false,timeout:60000,gracefulShutdown:{signal:"SIGTERM",timeout:10000}},
+    // Step 10: the Meta Graph API mock (Conversions API); the API and the worker reach it through META_GRAPH_URL in .env.e2e
+    {command:"npx tsx test/tracking-mocks/run.ts 3913",cwd:"../backend",wait:{stdout:/Meta mock ready/},reuseExistingServer:false,timeout:60000,gracefulShutdown:{signal:"SIGTERM",timeout:10000}},
     {command:"npm run start:prod --prefix ../backend",url:"http://localhost:8000/api/v1/health",reuseExistingServer:false,timeout:120000,env:stackEnv},
     // Step 1d: the background worker, started from the same built backend with Redis switched on for it alone (the API keeps REDIS_ENABLED=false).
     {command:"npm run start:worker --prefix ../backend",wait:{stdout:/Worker .* is running/},reuseExistingServer:false,timeout:120000,gracefulShutdown:{signal:"SIGTERM",timeout:30000},env:{...stackEnv,REDIS_ENABLED:"true",REDIS_HOST:"localhost",REDIS_PORT:"56380",REDIS_PREFIX:"posbuzz_e2e",WORKER_NOOP_PROCESSORS:"true",OUTBOX_RELAY_POLL_MS:"200"}},
