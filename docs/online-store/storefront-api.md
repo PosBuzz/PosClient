@@ -243,7 +243,8 @@ interface TrackResponse {
   payment_label: string;              // "Cash on delivery: pay ৳1,250 when it arrives" | "Paid"
   address_summary: string;            // area and district only, never the full address or phone
   timeline: Array<{ status: string; label: string; at: string }>;
-  can_pay_online: boolean;            // online payment chosen, not paid, not cancelled: the page offers `payments/start` again (D-100)
+  can_pay_online: boolean;            // online payment chosen, not paid, not cancelled, and not being checked: the page offers `payments/start` again (D-100)
+  payment_checking: boolean;          // a return claimed success less than 10 minutes ago and the gateway has not confirmed it: pay again is on hold (D-102)
 }
 ```
 Never returned: customer id, full address, phone, cost, branch, staff names, internal notes.
@@ -266,7 +267,7 @@ A gateway that is not On is 400 "That payment method is not available. Please ch
 
 `POST /payments/return` `{ gateway, attempt: 'pa_<24 hex>', params: { [name]: string } }` is called when the customer's browser comes back. `params` is what the
 gateway carried (`status`, `tran_id`, `val_id`, `paymentID`, ...) and is a hint only: the server asks the gateway itself and checks the amount and our attempt id.
-It returns `{ attempt_id, order_number, total: Money, currency: 'BDT', status: 'PAID' | 'PENDING' | 'FAILED' | 'CANCELLED', message: string | null, can_retry: boolean }`
+It returns `{ attempt_id, order_number, total: Money, currency: 'BDT', status: 'PAID' | 'PENDING' | 'FAILED' | 'CANCELLED', message: string | null, can_retry: boolean, pay_again_blocked: boolean }`
 and may be called again and again (idempotent). A wrong, foreign or malformed attempt is 404 "We could not find that payment."
 
 The gateway's own notice (IPN) goes to the API's domain, not through the storefront: `POST|GET /api/v1/public/pay/<gateway>/<webhookToken>/ipn`. It is never trusted.
@@ -306,3 +307,4 @@ site data are media ids (`logo_media_id`, `og_media_id`, and `media_id` inside s
   "Confirmed", Returned reads "Cancelled"; `tracking` is accepted and stored (UTM, Meta ids, landing path) but nothing reads it yet; `turnstile_token` is checked
   only when the backend has `TURNSTILE_SECRET_KEY` (the storefront shows no widget yet, so leave it unset). `contracts/storefront/responses.json` records
   `order`, `orderReplay`, `orderRefused`, `orderStock`, `track` and `trackMissing`.
+- 2026-12-02: payment rechecks (D-102): `orders/track` answers `payment_checking`; `payments/return` answers `pay_again_blocked`, and `payments/start` is a 409 while an earlier payment of the order that the customer's return claimed is being confirmed (first 10 minutes). The storefront's own `POST /api/pay/state {order, phone}` answers `{ checking }` from tracking, for the pages that offer to pay again.

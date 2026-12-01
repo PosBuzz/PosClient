@@ -542,7 +542,7 @@ interface PaymentGatewayAdapter {
    - set the order to paid;
    - write the audit entry.
 6. **Make it idempotent.** One attempt is processed once, using a row lock on the attempt. That covers the callback and the IPN arriving together, and refreshes.
-7. **Reconcile.** A job re-verifies attempts still pending after 10 minutes, then hourly for 24 hours. This covers gateways with no IPN (ShurjoPay, Nagad) and customers who close the browser. Attempts unpaid after the window are marked failed. The order stays PENDING for staff, or is cancelled by the hold-expiry rule (D3).
+7. **Reconcile.** A job re-verifies attempts still open at about 2, 5, 10 and 30 minutes, then 1, 3, 6, 12 and 24 hours after the attempt started, and runs every minute so each point is kept (D-102). A return, IPN or staff check never delays a scheduled one. This covers gateways with no IPN and customers who close the browser. After the 24 hour check an attempt that is still unpaid expires and is not asked again; if the customer's return had claimed success, staff are told "Payment unconfirmed, check the gateway panel" and can check again. A return that claims success is never closed by an unpaid answer, and paying again waits 10 minutes. The order stays PENDING for staff, or is cancelled by the hold-expiry rule (D3).
 
 **Recording money in PosBuzz**
 - Add a system-only `PaymentMethodEnum` value **`ONLINE_GATEWAY`**, like the existing `DELIVERY_PARTNER`. The gateway id and transaction id go in `sale_payments.reference` and in `PaymentAttempt`.
