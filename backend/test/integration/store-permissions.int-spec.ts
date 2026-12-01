@@ -625,12 +625,12 @@ describe('store permissions: orders, payments, SEO, promotions, web offers (real
   });
 
   it('[BE-PERM-150] {STORE_ROLE_TEMPLATES} (decision) Order Handler keeps the general Sales permission: without it every call the Online Orders screen makes is refused, with it they all work (D-120)', async () => {
-    await planWith(true);
     const template = (
       await import('../../src/store/store-roles')
     ).STORE_ROLE_TEMPLATES.find((t) => t.name === 'Order Handler')!;
     expect(template.actions).toContain('sales');
     const order = await onlineOrder(true);
+    await planWith(true);
     const withoutSales = await as(
       template.actions.filter((a) => a !== 'sales'),
     );

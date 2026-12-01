@@ -4145,7 +4145,11 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     });
     await db.sale.update({
       where: { id: sale.id },
-      data: { customer_id: customer.id },
+      data: {
+        customer_id: customer.id,
+        received_amount: 50,
+        payment_status: 'partial',
+      },
     });
     await db.salePayment.create({
       data: { sale_id: sale.id, payment_method: 'CREDIT', amount: 50 },
@@ -4200,7 +4204,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     });
     await db.sale.update({
       where: { id: manualSale.id },
-      data: { received_amount: 100 },
+      data: { received_amount: 100, payment_status: 'partial' },
     });
     const plain = await staff.patch(cancelUrl(manualSale.id), {
       status: 'CANCELLED',
