@@ -109,6 +109,8 @@ export const endpoints = {
   storeDomainCheck: (id: number) => `/consumer/store/domains/${id}/check`,
   storeDomainPrimary: (id: number) => `/consumer/store/domains/${id}/primary`,
   storeSeo: "/consumer/store/seo",
+  storeTracking: "/consumer/store/tracking",
+  storeCampaignReport: "/consumer/store/tracking/campaigns",
   storePreviewLink: "/consumer/store/preview-link",
   storeVersions: "/consumer/store/versions",
   storeRestoreVersion: (id: number) => `/consumer/store/versions/${id}/restore`,

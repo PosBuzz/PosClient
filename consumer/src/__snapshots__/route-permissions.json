@@ -8,6 +8,7 @@
   "/online-store/storefront": "online_store.view",
   "/online-store/payments": "online_store.payments",
   "/online-store/seo": "online_store.seo",
+  "/online-store/tracking": "online_store.marketing",
   "/online-store/settings": "online_store.view",
   "/messaging": "messaging.view",
   "/messaging/send": "messaging.send",

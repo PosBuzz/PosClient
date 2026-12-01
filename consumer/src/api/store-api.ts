@@ -15,6 +15,10 @@ import type {
   StorePreviewLink,
   StoreSeo,
   StoreSeoChange,
+  StoreTracking,
+  StoreTrackingChange,
+  CampaignGrouping,
+  CampaignReport,
   StoreProductDetail,
   StoreProductList,
   StoreProductSave,
@@ -37,6 +41,15 @@ export const storeApi = {
     post(endpoints.storeUnpublish, {}),
   chooseOnlineBranch: (branchId: number): Promise<StoreSettings> =>
     put(endpoints.storeOnlineBranch, { branch_id: branchId }),
+
+  tracking: (): Promise<StoreTracking> => get(endpoints.storeTracking),
+  updateTracking: (change: StoreTrackingChange): Promise<StoreTracking> =>
+    patch(endpoints.storeTracking, change),
+  campaignReport: (query: {
+    from: string;
+    to: string;
+    group_by: CampaignGrouping;
+  }): Promise<CampaignReport> => get(endpoints.storeCampaignReport, query),
 
   payments: (): Promise<PaymentsOverview> => get(endpoints.storePayments),
   updateGateway: (

@@ -319,6 +319,15 @@ export const MENU_ITEMS: MenuItem[] = [
         permissions: [Permissions.online_store_seo],
       },
       {
+        label: (
+          <span title="Meta Pixel, Google Analytics and sales by campaign">
+            Tracking & Attribution
+          </span>
+        ),
+        key: "/online-store/tracking",
+        permissions: [Permissions.online_store_marketing],
+      },
+      {
         label: <span title="Store settings">Settings</span>,
         key: "/online-store/settings",
         permissions: [Permissions.online_store_view],

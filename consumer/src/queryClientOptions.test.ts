@@ -73,6 +73,7 @@ const KNOWN_MUTATION_FILES = [
   "pages/online-store/seo.tsx",
   "pages/online-store/settings.tsx",
   "pages/online-store/storefront.tsx",
+  "pages/online-store/tracking-connect.tsx",
   "pages/operational-costs/index.tsx",
   "pages/partial-payments/make-payment.tsx",
   "pages/pending-deliveries/index.tsx",

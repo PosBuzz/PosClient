@@ -332,3 +332,63 @@ export interface StorePreviewLink {
   host: string | null;
   created_at: string;
 }
+
+export interface TrackingEvent {
+  id: number;
+  order_number: string;
+  status: "WAITING" | "PENDING" | "SENT" | "SKIPPED" | "FAILED";
+  value: string;
+  reason: string | null;
+  created_at: string;
+  sent_at: string | null;
+}
+
+export interface StoreTracking {
+  meta_enabled: boolean;
+  meta_pixel_id: string | null;
+  capi_token_set: boolean;
+  capi_token_hint: string | null;
+  meta_test_event_code: string | null;
+  ga4_enabled: boolean;
+  ga4_measurement_id: string | null;
+  encryption_ready: boolean;
+  recent_events: TrackingEvent[];
+}
+
+export interface StoreTrackingChange {
+  meta_enabled?: boolean;
+  meta_pixel_id?: string | null;
+  capi_token?: string;
+  remove_capi_token?: boolean;
+  meta_test_event_code?: string | null;
+  ga4_enabled?: boolean;
+  ga4_measurement_id?: string | null;
+}
+
+export type CampaignGrouping = "campaign" | "source";
+
+export interface CampaignFigures {
+  orders: number;
+  cancelled_orders: number;
+  sales: string;
+  cancelled: string;
+  returned: string;
+  net_sales: string;
+  cost: string;
+  profit: string;
+  units_without_cost: number;
+}
+
+export interface CampaignReportRow extends CampaignFigures {
+  source: string | null;
+  medium: string | null;
+  campaign: string | null;
+}
+
+export interface CampaignReport {
+  from: string;
+  to: string;
+  group_by: CampaignGrouping;
+  rows: CampaignReportRow[];
+  totals: CampaignFigures;
+}
