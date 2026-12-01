@@ -3068,6 +3068,7 @@ enum PaymentGatewayId {
   SHURJOPAY
   PORTWALLET
   EPS
+  PAYSTATION
 }
 
 enum PaymentMode {

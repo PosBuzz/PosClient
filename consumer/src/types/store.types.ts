@@ -237,8 +237,7 @@ export interface PaymentField {
   hint: string | null;
 }
 export interface PaymentGatewayCard {
-  gateway:
-    "sslcommerz" | "bkash" | "aamarpay" | "shurjopay" | "portwallet" | "eps";
+  gateway: "sslcommerz" | "bkash" | "aamarpay" | "shurjopay" | "portwallet" | "eps" | "paystation";
   label: string;
   mode: PaymentMode;
   enabled: boolean;

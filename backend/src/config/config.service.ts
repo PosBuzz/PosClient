@@ -395,6 +395,10 @@ export class ConfigService {
         SANDBOX: 'https://sandboxpgapi.eps.com.bd',
         LIVE: 'https://pgapi.eps.com.bd',
       },
+      paystation: {
+        SANDBOX: 'https://sandbox.paystation.com.bd',
+        LIVE: 'https://api.paystation.com.bd',
+      },
     } as const;
     const name = `${gateway.toUpperCase()}_${mode}_URL`;
     return (
