@@ -53,3 +53,6 @@ CREATE UNIQUE INDEX "email_opt_outs_consumer_id_email_key" ON "email_opt_outs"("
 
 -- AddForeignKey
 ALTER TABLE "email_opt_outs" ADD CONSTRAINT "email_opt_outs_consumer_id_fkey" FOREIGN KEY ("consumer_id") REFERENCES "consumers"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey: a shop's campaign mail log goes with the shop (the consumer purge deletes it)
+ALTER TABLE "email_logs" ADD CONSTRAINT "email_logs_consumer_id_fkey" FOREIGN KEY ("consumer_id") REFERENCES "consumers"("id") ON DELETE CASCADE ON UPDATE CASCADE;

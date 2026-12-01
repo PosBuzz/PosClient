@@ -191,10 +191,7 @@ export class PaymentSettingsController {
     );
   }
 
-  @HasPermissions([
-    GroupPermission.onlineStoreOrders,
-    GroupPermission.onlineStorePaymentsView,
-  ])
+  @HasPermissions([GroupPermission.onlineStoreOrders])
   @Post('orders/:saleId/verify-manual')
   @HttpCode(200)
   async verifyManual(
@@ -214,10 +211,7 @@ export class PaymentSettingsController {
   }
 
   /** Ask the gateway again about one payment of an order (D-102); limited, so a button cannot hammer a gateway */
-  @HasPermissions([
-    GroupPermission.onlineStoreOrders,
-    GroupPermission.onlineStorePaymentsView,
-  ])
+  @HasPermissions([GroupPermission.onlineStoreOrders])
   @Post('orders/:saleId/attempts/:attemptId/check')
   @HttpCode(200)
   async checkAgain(

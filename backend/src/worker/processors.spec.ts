@@ -160,6 +160,111 @@ describe('worker processors', () => {
     expect(reconcilePending).toHaveBeenCalledTimes(1);
   });
 
+  const eventJob = (event_type: string, payload: Record<string, unknown>) =>
+    ({
+      queueName: 'automation.evaluate',
+      name: event_type,
+      data: {
+        consumer_id: 7,
+        event_type,
+        payload,
+        outbox_id: '1',
+        aggregate_type: 'sale',
+        aggregate_id: '9',
+        occurred_at: '2026-12-02T00:00:00.000Z',
+      },
+      attemptsMade: 0,
+      opts: { attempts: 5 },
+    }) as unknown as Job;
+
+  it('[BE-WRK-012] order events go to the order-message handler: online_order.placed and payment.paid, and the automations still hear them', async () => {
+    const onOrderPlaced = jest.fn().mockResolvedValue({ skipped: null });
+    const onPaymentPaid = jest.fn().mockResolvedValue({ skipped: null });
+    const onEvent = jest.fn().mockResolvedValue({ queued: 0 });
+    const processors = buildProcessors({
+      noop: false,
+      retention,
+      orderMessages: { onOrderPlaced, onPaymentPaid },
+      automations: { onEvent, scanDueShops: jest.fn(), processDue: jest.fn() },
+    });
+    const run = processors['automation.evaluate']!;
+    await run(eventJob('online_order.placed', { sale_id: 9 }), 't');
+    expect(onOrderPlaced).toHaveBeenCalledWith(7, 9);
+    await run(
+      eventJob('payment.paid', { sale_id: 9, payment_id: 4, method: 'MFS' }),
+      't',
+    );
+    expect(onPaymentPaid).toHaveBeenCalledWith(7, 9, 4);
+    // the automations were offered both events as well
+    expect(onEvent.mock.calls.map(([, type]) => type)).toEqual([
+      'online_order.placed',
+      'payment.paid',
+    ]);
+    // another event is not an order message
+    await run(eventJob('sale.created', { sale_id: 9 }), 't');
+    expect(onOrderPlaced).toHaveBeenCalledTimes(1);
+    expect(onPaymentPaid).toHaveBeenCalledTimes(1);
+  });
+
+  it('[BE-WRK-013] a failed order message is thrown for the queue to retry, but only after the automations were offered the event', async () => {
+    const onEvent = jest.fn().mockResolvedValue({ queued: 0 });
+    const processors = buildProcessors({
+      noop: false,
+      retention,
+      orderMessages: {
+        onOrderPlaced: jest.fn().mockRejectedValue(new Error('provider down')),
+        onPaymentPaid: jest.fn(),
+      },
+      automations: { onEvent, scanDueShops: jest.fn(), processDue: jest.fn() },
+    });
+    await expect(
+      processors['automation.evaluate']!(
+        eventJob('online_order.placed', { sale_id: 9 }),
+        't',
+      ),
+    ).rejects.toThrow('provider down');
+    expect(onEvent).toHaveBeenCalledTimes(1);
+    // a worker without a provider has no order messages: the event finishes without doing anything
+    const without = buildProcessors({
+      noop: false,
+      retention,
+      automations: { onEvent, scanDueShops: jest.fn(), processDue: jest.fn() },
+    });
+    await expect(
+      without['automation.evaluate']!(
+        eventJob('payment.paid', { sale_id: 9, payment_id: 4 }),
+        't',
+      ),
+    ).resolves.toEqual({ handled: false, event_type: 'payment.paid' });
+  });
+
+  it('[BE-WRK-014] campaign mail is delivered like transactional mail, on its own queue', async () => {
+    const deliver = jest.fn().mockResolvedValue({ status: 'sent' });
+    const processors = buildProcessors({
+      noop: false,
+      retention,
+      email: { deliver },
+    });
+    const message = {
+      to: 'a@b.test',
+      subject: 's',
+      html: 'h',
+      text: 't',
+      kind: 'campaign',
+    };
+    await processors['email.campaign']!(
+      {
+        queueName: 'email.campaign',
+        data: { message, idempotency_key: 'campaign:1:a@b.test' },
+      } as unknown as Job,
+      't',
+    );
+    expect(deliver).toHaveBeenCalledWith(message, 'campaign:1:a@b.test');
+    expect(Object.keys(processors)).toEqual(
+      expect.arrayContaining(['email.transactional', 'email.campaign']),
+    );
+  });
+
   it('[BE-WRK-106] open payments are looked at every minute, so a check due at 2 minutes is not 5 minutes late', () => {
     expect(PAYMENT_RECONCILE_SCHEDULE.pattern).toBe('* * * * *');
   });

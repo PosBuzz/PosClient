@@ -171,11 +171,29 @@
     "module": "POS"
   },
   {
+    "action": "promotions.view",
+    "alt_feature_keys": [],
+    "description": "See the list of promotions, their rules and the sales that used them. Applying a promotion at the counter needs only Sales.",
+    "feature_key": null,
+    "id": 20,
+    "label": "View promotions",
+    "module": "POS"
+  },
+  {
+    "action": "promotions.manage",
+    "alt_feature_keys": [],
+    "description": "Create, change, switch off and delete promotions. A promotion that applies on the website also needs Web offers.",
+    "feature_key": null,
+    "id": 21,
+    "label": "Manage promotions",
+    "module": "POS"
+  },
+  {
     "action": "online_store.view",
     "alt_feature_keys": [],
     "description": "See the Online Store menu and dashboards (read-only).",
     "feature_key": "online_store",
-    "id": 39,
+    "id": 43,
     "label": "View Online Store",
     "module": "ONLINE_STORE"
   },
@@ -184,7 +202,7 @@
     "alt_feature_keys": [],
     "description": "Home page, header, menu, look, about, chat and sections (draft).",
     "feature_key": "online_store",
-    "id": 40,
+    "id": 44,
     "label": "Edit storefront",
     "module": "ONLINE_STORE"
   },
@@ -193,7 +211,7 @@
     "alt_feature_keys": [],
     "description": "Web fields of products: pictures, description, size chart, SEO, collections and tags.",
     "feature_key": "online_store",
-    "id": 41,
+    "id": 45,
     "label": "Edit web products",
     "module": "ONLINE_STORE"
   },
@@ -202,17 +220,17 @@
     "alt_feature_keys": [],
     "description": "Publish the site and products, restore versions.",
     "feature_key": "online_store",
-    "id": 42,
+    "id": 46,
     "label": "Publish",
     "module": "ONLINE_STORE"
   },
   {
     "action": "online_store.seo",
     "alt_feature_keys": [],
-    "description": "The SEO & Google sub-menu.",
+    "description": "Change the SEO and Google settings. Seeing the SEO screen needs only View Online Store.",
     "feature_key": "online_store",
-    "id": 43,
-    "label": "SEO & Google",
+    "id": 47,
+    "label": "Edit SEO & Google",
     "module": "ONLINE_STORE"
   },
   {
@@ -220,26 +238,35 @@
     "alt_feature_keys": [],
     "description": "Marketing and ads reports.",
     "feature_key": "online_store",
-    "id": 44,
+    "id": 48,
     "label": "Marketing & Ads",
     "module": "ONLINE_STORE"
   },
   {
     "action": "online_store.offers",
     "alt_feature_keys": [],
-    "description": "Offers and promo codes for the web.",
+    "description": "Create, change or delete a promotion that applies on the website (an automatic promotion on all branches or on the Online branch). It is needed in addition to Manage promotions.",
     "feature_key": "online_store",
-    "id": 45,
+    "id": 49,
     "label": "Web offers",
     "module": "ONLINE_STORE"
   },
   {
     "action": "online_store.orders",
     "alt_feature_keys": [],
-    "description": "See and process web orders (the Sales permission still applies).",
+    "description": "Change the status of web orders, verify send-money payments, ask the gateway again about a payment and block phone numbers. Needs View web orders (and Sales on the Online Orders screen).",
     "feature_key": "online_store",
-    "id": 46,
-    "label": "Web orders",
+    "id": 50,
+    "label": "Manage web orders",
+    "module": "ONLINE_STORE"
+  },
+  {
+    "action": "online_store.orders.view",
+    "alt_feature_keys": [],
+    "description": "See web orders on the Online Orders screen and the list of blocked phone numbers. Without it a person sees only the online orders staff entered by hand.",
+    "feature_key": "online_store",
+    "id": 51,
+    "label": "View web orders",
     "module": "ONLINE_STORE"
   },
   {
@@ -247,17 +274,35 @@
     "alt_feature_keys": [],
     "description": "Delivery, couriers, alerts, store on/off and domain.",
     "feature_key": "online_store",
-    "id": 47,
+    "id": 52,
     "label": "Store settings",
     "module": "ONLINE_STORE"
   },
   {
     "action": "online_store.payments",
     "alt_feature_keys": [],
-    "description": "Turn payment gateways on and off and see payment status.",
+    "description": "Turn payment gateways and send-money methods on and off, rename them and run the connection test. Keys need Gateway keys. Needs View online payments.",
     "feature_key": "online_store",
-    "id": 48,
-    "label": "Online payments",
+    "id": 53,
+    "label": "Manage online payments",
+    "module": "ONLINE_STORE"
+  },
+  {
+    "action": "online_store.payments.view",
+    "alt_feature_keys": [],
+    "description": "Open the Payments screen (read-only) and the payment window of a web order: attempts, checks and refunds.",
+    "feature_key": "online_store",
+    "id": 54,
+    "label": "View online payments",
+    "module": "ONLINE_STORE"
+  },
+  {
+    "action": "online_store.payments.refund",
+    "alt_feature_keys": [],
+    "description": "Refund an online payment to the customer, or send a refund again. Needs View online payments.",
+    "feature_key": "online_store",
+    "id": 55,
+    "label": "Refund online payments",
     "module": "ONLINE_STORE"
   },
   {
@@ -265,8 +310,26 @@
     "alt_feature_keys": [],
     "description": "Enter or replace gateway keys and Meta/Google tokens. Admin only unless granted.",
     "feature_key": "online_store",
-    "id": 49,
+    "id": 56,
     "label": "Gateway keys",
+    "module": "ONLINE_STORE"
+  },
+  {
+    "action": "online_store.messages.sms",
+    "alt_feature_keys": [],
+    "description": "Switch the automatic order-placed SMS and payment-received SMS of the website on or off. They cost SMS credit.",
+    "feature_key": "messaging.sms",
+    "id": 57,
+    "label": "Order SMS switches",
+    "module": "ONLINE_STORE"
+  },
+  {
+    "action": "online_store.messages.email",
+    "alt_feature_keys": [],
+    "description": "Switch the automatic order-placed email and payment-received email of the website on or off.",
+    "feature_key": "messaging.email",
+    "id": 58,
+    "label": "Order email switches",
     "module": "ONLINE_STORE"
   },
   {
@@ -276,7 +339,7 @@
     ],
     "description": "See messages, balance and delivery status.",
     "feature_key": "messaging.sms",
-    "id": 50,
+    "id": 59,
     "label": "View messaging",
     "module": "MESSAGING"
   },
@@ -287,7 +350,7 @@
     ],
     "description": "Send one-off SMS or email to customers.",
     "feature_key": "messaging.sms",
-    "id": 51,
+    "id": 60,
     "label": "Send messages",
     "module": "MESSAGING"
   },
@@ -298,7 +361,7 @@
     ],
     "description": "Create and edit message templates.",
     "feature_key": "messaging.sms",
-    "id": 52,
+    "id": 61,
     "label": "Message templates",
     "module": "MESSAGING"
   },
@@ -309,7 +372,7 @@
     ],
     "description": "Sender names, quiet hours and opt-out wording.",
     "feature_key": "messaging.sms",
-    "id": 53,
+    "id": 62,
     "label": "Messaging settings",
     "module": "MESSAGING"
   },
@@ -320,7 +383,7 @@
     ],
     "description": "View the credit statement.",
     "feature_key": "messaging.sms",
-    "id": 54,
+    "id": 63,
     "label": "Messaging statement",
     "module": "MESSAGING"
   },
@@ -329,7 +392,7 @@
     "alt_feature_keys": [],
     "description": "See campaigns, automations and their reports.",
     "feature_key": "campaigns",
-    "id": 55,
+    "id": 64,
     "label": "View campaigns",
     "module": "CAMPAIGNS"
   },
@@ -338,17 +401,26 @@
     "alt_feature_keys": [],
     "description": "Create and edit campaigns and automations.",
     "feature_key": "campaigns",
-    "id": 56,
+    "id": 65,
     "label": "Create campaigns",
     "module": "CAMPAIGNS"
   },
   {
     "action": "campaigns.send",
     "alt_feature_keys": [],
-    "description": "Send or schedule a campaign. There is no separate approval step.",
+    "description": "Send or schedule an SMS campaign. There is no separate approval step.",
     "feature_key": "campaigns",
-    "id": 57,
+    "id": 66,
     "label": "Send campaigns",
+    "module": "CAMPAIGNS"
+  },
+  {
+    "action": "campaigns.send_email",
+    "alt_feature_keys": [],
+    "description": "Send or schedule an email campaign. The shop also needs the email feature.",
+    "feature_key": "campaigns",
+    "id": 67,
+    "label": "Send email campaigns",
     "module": "CAMPAIGNS"
   }
 ]

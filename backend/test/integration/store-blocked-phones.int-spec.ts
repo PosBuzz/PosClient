@@ -58,7 +58,10 @@ describe('blocked phone numbers of the web checkout (real Postgres)', () => {
 
   it('[BE-SBLK-001] {StoreBlockedPhonesService.add} {StoreBlockedPhonesService.list} (happy-path) a number is kept as 01XXXXXXXXX however it is typed, newest first, with an audit entry', async () => {
     const tenant = await shop();
-    const staff = await session(tenant, ['online_store.orders']);
+    const staff = await session(tenant, [
+      'online_store.orders',
+      'online_store.orders.view',
+    ]);
     const first = await staff.post('/consumer/store/blocked-phones', {
       phone: '+8801712000001',
       reason: ' prank orders ',
@@ -89,7 +92,10 @@ describe('blocked phone numbers of the web checkout (real Postgres)', () => {
 
   it('[BE-SBLK-002] {StoreBlockedPhonesService.add} (failure) a number that is not a Bangladesh mobile and one already blocked are refused', async () => {
     const tenant = await shop();
-    const staff = await session(tenant, ['online_store.orders']);
+    const staff = await session(tenant, [
+      'online_store.orders',
+      'online_store.orders.view',
+    ]);
     const bad = await staff.post('/consumer/store/blocked-phones', {
       phone: '12345',
     });
@@ -107,7 +113,10 @@ describe('blocked phone numbers of the web checkout (real Postgres)', () => {
 
   it('[BE-SBLK-003] {StoreBlockedPhonesService.remove} (happy-path) a number can be unblocked', async () => {
     const tenant = await shop();
-    const staff = await session(tenant, ['online_store.orders']);
+    const staff = await session(tenant, [
+      'online_store.orders',
+      'online_store.orders.view',
+    ]);
     const added = await staff.post('/consumer/store/blocked-phones', {
       phone: '01712000001',
     });
@@ -123,8 +132,14 @@ describe('blocked phone numbers of the web checkout (real Postgres)', () => {
   it('[BE-SBLK-004] {StoreBlockedPhonesService.remove} (failure) (cross-tenant) another shop’s entry and a missing one are 404, and the other shop keeps its number', async () => {
     const mine = await shop();
     const theirs = await shop();
-    const mineStaff = await session(mine, ['online_store.orders']);
-    const theirStaff = await session(theirs, ['online_store.orders']);
+    const mineStaff = await session(mine, [
+      'online_store.orders',
+      'online_store.orders.view',
+    ]);
+    const theirStaff = await session(theirs, [
+      'online_store.orders',
+      'online_store.orders.view',
+    ]);
     const theirRow = await theirStaff.post('/consumer/store/blocked-phones', {
       phone: '01712000009',
     });

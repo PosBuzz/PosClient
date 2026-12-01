@@ -102,7 +102,7 @@ describe('store permissions: orders, payments, SEO, promotions, web offers (real
 
   // -------------------------------------------------------------- web orders
 
-  it('[BE-PERM-100] {SalesController.findAllOnlineOrders} {SalesController.getOnlineOrderStats} (happy-path) without "View web orders" the Online Orders list and its figures leave out orders placed on the website, and keep the ones staff entered', async () => {
+  it('[BE-PERM-100] (happy-path) without "View web orders" the Online Orders list and its figures leave out orders placed on the website, and keep the ones staff entered', async () => {
     const web = await onlineOrder(true);
     const manual = await onlineOrder(false);
     await planWith(true);
@@ -170,7 +170,7 @@ describe('store permissions: orders, payments, SEO, promotions, web offers (real
     expect(done.body.online_order_status).toBe('CONFIRMED');
   });
 
-  it('[BE-PERM-103] {webOrderAccess} (regression) a shop without the Online Store keeps handling its web orders with Sales alone (it has no way to hold the new keys)', async () => {
+  it('[BE-PERM-103] (regression) a shop without the Online Store keeps handling its web orders with Sales alone (it has no way to hold the new keys)', async () => {
     await planWith(false);
     const web = await onlineOrder(true);
     const cashier = await as(['sales']);
@@ -184,7 +184,7 @@ describe('store permissions: orders, payments, SEO, promotions, web offers (real
     expect(done.status).toBe(200);
   });
 
-  it('[BE-PERM-104] {StoreBlockedPhonesController} (failure) the blocked numbers can be seen with "View web orders", and added or removed only with "Manage web orders"', async () => {
+  it('[BE-PERM-104] (failure) the blocked numbers can be seen with "View web orders", and added or removed only with "Manage web orders"', async () => {
     await planWith(true);
     const manager = await as([
       'online_store.orders',
@@ -217,7 +217,7 @@ describe('store permissions: orders, payments, SEO, promotions, web offers (real
 
   // ------------------------------------------------------------ payments
 
-  it('[BE-PERM-110] {PaymentSettingsController.order} {shapeSummaryFor} (happy-path) the payment window needs "View online payments"; it offers refund and "check again" only to the people who may use them', async () => {
+  it('[BE-PERM-110] (happy-path) the payment window needs "View online payments"; it offers refund and "check again" only to the people who may use them', async () => {
     const web = await onlineOrder(true);
     await planWith(true);
     const path = `/consumer/store/payments/orders/${web.id}`;
@@ -252,15 +252,16 @@ describe('store permissions: orders, payments, SEO, promotions, web offers (real
     });
   });
 
-  it('[BE-PERM-111] {PaymentSettingsController.verifyManual} {PaymentSettingsController.checkAgain} (failure) verifying a send-money payment and asking the gateway again need "Manage web orders" and "View online payments"', async () => {
+  it('[BE-PERM-111] (failure) verifying a send-money payment and asking the gateway again need "Manage web orders", as before; viewing or managing payments is not enough', async () => {
     const web = await onlineOrder(true);
     await planWith(true);
     const verify = `/consumer/store/payments/orders/${web.id}/verify-manual`;
     const check = `/consumer/store/payments/orders/${web.id}/attempts/pa_x/check`;
     for (const permissions of [
-      ['online_store.orders'],
+      ['online_store.orders.view'],
       ['online_store.payments.view'],
       ['online_store.payments'],
+      ['online_store.payments.refund'],
     ]) {
       const session = await as(permissions);
       expect((await session.post(verify, {})).status).toBe(403);
@@ -279,7 +280,7 @@ describe('store permissions: orders, payments, SEO, promotions, web offers (real
     expect(unknown.status).toBe(404);
   });
 
-  it('[BE-PERM-112] {PaymentSettingsController.refund} {PaymentSettingsController.retry} (failure) refunding and sending a refund again need "Refund online payments"; managing the payment settings is not enough', async () => {
+  it('[BE-PERM-112] (failure) refunding and sending a refund again need "Refund online payments"; managing the payment settings is not enough', async () => {
     const web = await onlineOrder(true);
     await planWith(true);
     const manager = await as([
@@ -313,7 +314,7 @@ describe('store permissions: orders, payments, SEO, promotions, web offers (real
     ).toBe(404);
   });
 
-  it('[BE-PERM-113] {PaymentSettingsController.overview} {PaymentSettingsController.update} (failure) the Payments screen opens with "View online payments"; switching a gateway or a method needs "Manage online payments"', async () => {
+  it('[BE-PERM-113] (failure) the Payments screen opens with "View online payments"; switching a gateway or a method needs "Manage online payments"', async () => {
     await planWith(true);
     expect(
       (
@@ -353,7 +354,7 @@ describe('store permissions: orders, payments, SEO, promotions, web offers (real
 
   // ---------------------------------------------------------------- SEO
 
-  it('[BE-PERM-120] {StoreSeoController} (failure) the SEO screen is readable with "View Online Store"; changing it needs "Edit SEO & Google"', async () => {
+  it('[BE-PERM-120] (failure) the SEO screen is readable with "View Online Store"; changing it needs "Edit SEO & Google"', async () => {
     await planWith(true);
     const viewer = await as(['online_store.view']);
     expect((await viewer.get('/consumer/store/seo')).status).toBe(200);
@@ -380,7 +381,7 @@ describe('store permissions: orders, payments, SEO, promotions, web offers (real
     ...extra,
   });
 
-  it('[BE-PERM-130] {PromotionsController} (regression) every cashier still sees the live promotions at the counter; the list, the rules and the figures need "View promotions"; changing them needs "Manage promotions"', async () => {
+  it('[BE-PERM-130] (regression) every cashier still sees the live promotions at the counter; the list, the rules and the figures need "View promotions"; changing them needs "Manage promotions"', async () => {
     await planWith(false);
     const variant = await w.stock({
       price: 100,
@@ -445,7 +446,7 @@ describe('store permissions: orders, payments, SEO, promotions, web offers (real
     ).toBe(200);
   });
 
-  it('[BE-PERM-131] {PromotionsController.choices} the Messaging pickers get id and name of every promotion with "View campaigns", without needing to see the promotions screen', async () => {
+  it('[BE-PERM-131] {PromotionsService.choices} (happy-path) the Messaging pickers get id and name of every promotion with "View campaigns", without needing to see the promotions screen', async () => {
     await planWith(true);
     const variant = await w.stock({
       price: 100,
@@ -588,7 +589,7 @@ describe('store permissions: orders, payments, SEO, promotions, web offers (real
     ).toBe(201);
   });
 
-  it('[BE-PERM-134] {createTenant} the default store roles hold the new keys they need: both order roles see and manage web orders and see their payments, and the manager edits promotions', async () => {
+  it('[BE-PERM-134] the default store roles hold the new keys they need: both order roles see and manage web orders and see their payments, and the manager edits promotions', async () => {
     await planWith(true);
     const roles = await db.role.findMany({
       where: {

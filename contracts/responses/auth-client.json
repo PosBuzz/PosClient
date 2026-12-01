@@ -53,7 +53,9 @@
       "companyProfile",
       "product_audit",
       "receipt_settings",
-      "support"
+      "support",
+      "promotions.view",
+      "promotions.manage"
     ],
     "phone": null,
     "photo_url": null,

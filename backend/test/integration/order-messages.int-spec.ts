@@ -259,7 +259,7 @@ describe('order messages: cash on delivery placed, online payment received (real
 
   // ----------------------------------------------------------------- paid
 
-  it('[BE-OMSG-110] {recordOrderPayment} {PaymentOrdersService.verifyManual} (happy-path) verifying a send-money payment records payment.paid in the same transaction, and the message tells the amount and the reference', async () => {
+  it('[BE-OMSG-110] {PaymentOrdersService.verifyManual} (happy-path) verifying a send-money payment records payment.paid in the same transaction, and the message tells the amount and the reference', async () => {
     await topUp();
     await switches({ paid_sms: true, paid_email: true });
     const order = await webOrder('MANUAL_BKASH');
@@ -339,7 +339,7 @@ describe('order messages: cash on delivery placed, online payment received (real
 
   // ------------------------------------------------------------ the rules
 
-  it('[BE-OMSG-120] {OrderMessageService} (failure) a channel needs its plan feature: SMS needs messaging.sms and email needs messaging.email, and nothing is sent or charged without it', async () => {
+  it('[BE-OMSG-120] (failure) a channel needs its plan feature: SMS needs messaging.sms and email needs messaging.email, and nothing is sent or charged without it', async () => {
     await topUp();
     await switches({ cod_sms: true, cod_email: true });
     await features(['online_store', 'messaging.email']);
@@ -371,7 +371,7 @@ describe('order messages: cash on delivery placed, online payment received (real
     );
   });
 
-  it('[BE-OMSG-121] {OrderMessageService.sendSms} (failure) the SMS balance, the opt-out list and a bad number are respected: nothing is sent, nothing is charged, and the order is untouched', async () => {
+  it('[BE-OMSG-121] (failure) the SMS balance, the opt-out list and a bad number are respected: nothing is sent, nothing is charged, and the order is untouched', async () => {
     await switches({ cod_sms: true });
     const poor = await webOrder();
     // no balance: the message is logged "not sent" and not charged
@@ -396,7 +396,7 @@ describe('order messages: cash on delivery placed, online payment received (real
     }
   });
 
-  it('[BE-OMSG-122] {OrderMessageService.sendEmail} (failure) a suppressed address gets no email; a provider failure throws for the queue to retry, frees the claim, and leaves the order alone', async () => {
+  it('[BE-OMSG-122] (failure) a suppressed address gets no email; a provider failure throws for the queue to retry, frees the claim, and leaves the order alone', async () => {
     await switches({ cod_email: true });
     const order = await webOrder();
     await db.emailSuppression.create({
@@ -426,7 +426,7 @@ describe('order messages: cash on delivery placed, online payment received (real
     ).toBe('PENDING');
   });
 
-  it('[BE-OMSG-123] {OrderMessageService.dispatch} when the SMS fails the email is still sent, and the error is thrown afterwards so the queue retries only what is missing', async () => {
+  it('[BE-OMSG-123] when the SMS fails the email is still sent, and the error is thrown afterwards so the queue retries only what is missing', async () => {
     await topUp();
     await switches({ cod_sms: true, cod_email: true });
     const order = await webOrder();
@@ -442,7 +442,7 @@ describe('order messages: cash on delivery placed, online payment received (real
 
   // -------------------------------------------------------------- settings
 
-  it('[BE-OMSG-130] {OrderMessagesController.view} (happy-path) the screen starts with every switch off and shows what the example SMS costs', async () => {
+  it('[BE-OMSG-130] {OrderMessageSettingsService.view} (happy-path) the screen starts with every switch off and shows what the example SMS costs', async () => {
     const viewer = api(app).as(await w.tenant.user(['online_store.view']));
     const response = await viewer.get('/consumer/store/order-messages');
     expect(response.status).toBe(200);
@@ -462,7 +462,7 @@ describe('order messages: cash on delivery placed, online payment received (real
     }
   });
 
-  it('[BE-OMSG-131] {OrderMessagesController.update} (failure) the SMS switches and the email switches each need their own permission, and a switch of a channel the plan lacks cannot be turned on', async () => {
+  it('[BE-OMSG-131] {OrderMessageSettingsService.update} (failure) the SMS switches and the email switches each need their own permission, and a switch of a channel the plan lacks cannot be turned on', async () => {
     const smsOnly = api(app).as(
       await w.tenant.user(['online_store.view', 'online_store.messages.sms']),
     );

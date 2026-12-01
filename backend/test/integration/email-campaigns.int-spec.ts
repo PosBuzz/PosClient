@@ -138,7 +138,7 @@ describe('email campaigns: audience, sending, unsubscribe, results, pacing, perm
     expect(text).toMatchObject({ channel: 'SMS', subject: null });
   });
 
-  it('[BE-ECAMP-101] {validateCampaign} (failure) an email campaign needs a one-line subject, takes no sender ID, and an SMS campaign takes no subject', async () => {
+  it('[BE-ECAMP-101] (failure) an email campaign needs a one-line subject, takes no sender ID, and an SMS campaign takes no subject', async () => {
     await expect(draft({ subject: undefined })).rejects.toThrow(
       'Write the subject of the email.',
     );
@@ -187,7 +187,7 @@ describe('email campaigns: audience, sending, unsubscribe, results, pacing, perm
 
   // --------------------------------------------------------------- audience
 
-  it('[BE-ECAMP-110] {SegmentService.emailCount} {SegmentService.emailAudience} (happy-path) the audience is customers with a usable address who did not unsubscribe and did not bounce or complain; every other shop is left out', async () => {
+  it('[BE-ECAMP-110] {EmailOptOutService.optOut} {SegmentService.emailCount} {SegmentService.emailAudience} (happy-path) the audience is customers with a usable address who did not unsubscribe and did not bounce or complain; every other shop is left out', async () => {
     const ok = await person('ok@example.test');
     await person('Mixed@Example.TEST');
     await person(null);
@@ -363,7 +363,7 @@ describe('email campaigns: audience, sending, unsubscribe, results, pacing, perm
 
   // ------------------------------------------------------------ unsubscribe
 
-  it('[BE-ECAMP-130] {ShortLinkService.unsubscribe} (happy-path) the visible link shows a page and its button, and the one-click POST of the header, both put the address on the shop’s email opt-out list; the next run skips it', async () => {
+  it('[BE-ECAMP-130] {EmailOptOutService.isOptedOut} {ShortLinkService.unsubscribe} (happy-path) the visible link shows a page and its button, and the one-click POST of the header, both put the address on the shop’s email opt-out list; the next run skips it', async () => {
     await person('ann@example.test');
     await person('bob@example.test');
     const first = await draft();
@@ -575,7 +575,7 @@ describe('email campaigns: audience, sending, unsubscribe, results, pacing, perm
 
   // ------------------------------------------------------------ permissions
 
-  it('[BE-ECAMP-160] {CampaignsController} (failure) sending an email campaign needs "Send email campaigns" and an SMS campaign "Send campaigns": each permission works for its own channel only', async () => {
+  it('[BE-ECAMP-160] {CampaignService.assertCanSend} (failure) sending an email campaign needs "Send email campaigns" and an SMS campaign "Send campaigns": each permission works for its own channel only', async () => {
     await person('ann@example.test');
     const email = await draft();
     const text = await campaigns.create(c.shop, c.manager.id, {
@@ -627,7 +627,7 @@ describe('email campaigns: audience, sending, unsubscribe, results, pacing, perm
     expect(mail.sent.length).toBeGreaterThan(0);
   });
 
-  it('[BE-ECAMP-161] {CampaignsController} (failure) without the plan’s email feature a role holding "Send email campaigns" is refused at the door', async () => {
+  it('[BE-ECAMP-161] (failure) without the plan’s email feature a role holding "Send email campaigns" is refused at the door', async () => {
     const email = await draft();
     await db.planFeature.deleteMany({
       where: { plan_id: c.w.tenant.plan.id, feature_key: 'messaging.email' },

@@ -814,6 +814,10 @@ describe('plan features, overrides and entitlements (real database)', () => {
       const MESSAGING_ACTIONS = PERMISSION_CATALOG.filter(
         (p) => p.module === 'MESSAGING',
       ).map((p) => p.action);
+      // An add-on override of a messaging feature also brings the permission each one gates in another group (D-111): the
+      // order SMS switches need messaging.sms, the order email switches messaging.email
+      const SMS_ADDON = ['online_store.messages.sms'];
+      const EMAIL_ADDON = ['online_store.messages.email'];
       const shopWith = async (name: string, keys: string[]) => {
         const plan = await makePlan(
           name,
@@ -881,7 +885,7 @@ describe('plan features, overrides and entitlements (real database)', () => {
         await overrides.remove(cid(), EMAIL);
         await overrides.upsert(cid(), SMS, { enabled: true });
         expect(await actionsOf(w.tenant.adminRole.id)).toEqual(
-          ['sales', ...MESSAGING_ACTIONS].sort(),
+          ['sales', ...MESSAGING_ACTIONS, ...SMS_ADDON].sort(),
         );
         leaks = (
           await (await import('../helpers/invariants')).findViolations(db)
@@ -899,11 +903,13 @@ describe('plan features, overrides and entitlements (real database)', () => {
         expect(await actionsOf(w.tenant.adminRole.id)).toEqual(['sales']);
         await overrides.upsert(cid(), EMAIL, { enabled: true });
         expect(await actionsOf(w.tenant.adminRole.id)).toEqual(
-          ['sales', ...MESSAGING_ACTIONS].sort(),
+          ['sales', ...MESSAGING_ACTIONS, ...EMAIL_ADDON].sort(),
         );
         expect(
-          (await users.permissionOptions(cid())).map((o: any) => o.action),
-        ).toEqual(['sales', ...MESSAGING_ACTIONS]);
+          (await users.permissionOptions(cid()))
+            .map((o: any) => o.action)
+            .sort(),
+        ).toEqual(['sales', ...MESSAGING_ACTIONS, ...EMAIL_ADDON].sort());
         // and the options say which features unlock each permission
         const send: any = (await users.permissionOptions(cid())).find(
           (o: any) => o.action === 'messaging.send',

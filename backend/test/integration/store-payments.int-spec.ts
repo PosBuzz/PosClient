@@ -629,14 +629,23 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
   it('[BE-SPAY-106] permissions over HTTP: viewing, switching and keys need their own permission, and a plan without the Online Store is refused', async () => {
     const shop = await payShop();
     const view = await shop.tenant.user(['online_store.view']);
-    const payments = await shop.tenant.user(['online_store.payments']);
+    const payments = await shop.tenant.user([
+      'online_store.payments',
+      'online_store.payments.view',
+    ]);
+    const onlySwitch = await shop.tenant.user(['online_store.payments']);
     const keys = await shop.tenant.user([
       'online_store.payments',
+      'online_store.payments.view',
       'online_store.secrets',
     ]);
     const as = (user: { id: number; email: string }) =>
       api(app).as({ id: user.id, email: user.email, consumer_id: shop.id });
     expect((await as(view).get('/consumer/store/payments')).status).toBe(403);
+    // Managing without viewing is not a way in (D-110): the screen is read first
+    expect((await as(onlySwitch).get('/consumer/store/payments')).status).toBe(
+      403,
+    );
     expect((await as(payments).get('/consumer/store/payments')).status).toBe(
       200,
     );

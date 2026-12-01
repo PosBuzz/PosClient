@@ -18,4 +18,7 @@ export enum ConsumerPermission {
   product_audit = 'product_audit',
   receipt_settings = 'receipt_settings',
   support = 'support',
+  // D-110: the promotions screen and its changes; applying a promotion at the counter needs only `sales`
+  promotions_view = 'promotions.view',
+  promotions_manage = 'promotions.manage',
 }

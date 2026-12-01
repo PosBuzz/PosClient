@@ -59,14 +59,10 @@ const migration = readFileSync(
 );
 
 describe('permission catalogue', () => {
-  it('[BE-PGRP-001] every existing POS permission is in the catalogue as POS with a label, and nothing else is POS except the two promotion permissions of D-110', () => {
+  it('[BE-PGRP-001] every existing POS permission is in the catalogue as POS with a label, and nothing else is POS', () => {
     const pos = PERMISSION_CATALOG.filter((p) => p.module === 'POS');
     expect(pos.map((p) => p.action).sort()).toEqual(
-      [
-        ...Object.values(ConsumerPermission),
-        'promotions.view',
-        'promotions.manage',
-      ].sort(),
+      Object.values(ConsumerPermission).sort(),
     );
     for (const p of pos) {
       expect(p.label).toBeTruthy();
