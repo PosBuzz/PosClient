@@ -78,7 +78,7 @@ async function openCancel() {
   const row = within((await screen.findAllByText("W-3001"))[0].closest("tr")!);
   await userEvent.click(row.getByRole("button", { name: /Edit Order/ }));
   const dialog = await screen.findByRole("dialog");
-  await userEvent.click(within(dialog).getByRole("combobox"));
+  await userEvent.click(within(dialog).getAllByRole("combobox")[0]);
   await userEvent.click(
     (await screen.findAllByText("Cancelled")).find((el) =>
       el.closest(".ant-select-item"),
@@ -95,7 +95,7 @@ it("[CO-OCAN-001] cancelling a paid web order says money was received and how mu
   expect(
     await within(dialog).findByText(/Money was received on this order/),
   ).toBeInTheDocument();
-  expect(within(dialog).getByText(/1,?000/)).toBeInTheDocument();
+  expect(within(dialog).getAllByText(/1,?000/).length).toBeGreaterThan(0);
   const refund = within(dialog).getByRole("radio", { name: /Refund .* to the online gateway \(SSLCommerz\)/ });
   const none = within(dialog).getByRole("radio", { name: /Cancel without a refund/ });
   expect(refund).not.toBeChecked();

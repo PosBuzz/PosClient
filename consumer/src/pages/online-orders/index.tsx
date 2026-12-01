@@ -675,7 +675,8 @@ const OnlineOrders = () => {
             {({ getFieldValue }) =>
               getFieldValue("status") === "CANCELLED" &&
               selectedOrder?.online_order_status !== "CANCELLED" &&
-              isWeb(selectedOrder ?? {}) ? (
+              selectedOrder &&
+              isWeb(selectedOrder) ? (
                 <CancelRefundChoice saleId={selectedOrder!.id!} />
               ) : null
             }
