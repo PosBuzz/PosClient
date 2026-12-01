@@ -3213,6 +3213,11 @@ model OnlineOrderMeta {
   event_id        String?
   payment_method  StorePaymentMethodKind @default(COD)
   payment_ref     String?
+  /// Where the web order goes (D-095): the address the customer typed, its delivery area (INSIDE_DHAKA / OUTSIDE_DHAKA), district and note
+  ship_address    String?
+  ship_area       String?
+  ship_district   String?
+  ship_note       String?
   /// Sent by the storefront with every order so a double click or retry places one order
   idempotency_key String
   created_at      DateTime               @default(now())

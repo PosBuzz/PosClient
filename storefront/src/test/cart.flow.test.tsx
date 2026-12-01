@@ -175,10 +175,24 @@ describe('order form', () => {
     await waitFor(() => expect(orders()).toHaveLength(2), wait);
     expect(screen.queryByText('Thank you, your order is placed')).toBeNull();
     expect(stored()).toHaveLength(1);
-    answer = () => json(201, { order_number: 'W-1042', cod_amount: '2705.00', total: '2705.00' });
+    answer = () =>
+      json(201, {
+        order_number: 'W-1042',
+        status: 'PENDING',
+        placed_at: '2026-01-01T00:00:00.000Z',
+        lines: [{ variant_id: 11, product_name: 'Cotton Panjabi', variant_name: 'M', qty: 2, line_total: '2625.00' }],
+        subtotal: '2625.00',
+        discount: '0.00',
+        delivery: '80.00',
+        total: '2705.00',
+        cod_amount: '2705.00',
+        replayed: false,
+      });
     await userEvent.click(place());
     expect(await screen.findByText('Thank you, your order is placed', {}, wait)).toBeTruthy();
     expect(screen.getByText('W-1042')).toBeTruthy();
+    expect(screen.getByText(/2 × Cotton Panjabi/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Track this order' }).getAttribute('href')).toBe('/track?order=W-1042&phone=01712345678');
     expect(stored()).toEqual([]);
     const keys = orders().map((body) => body.idempotency_key);
     expect(new Set(keys).size).toBe(1);

@@ -281,6 +281,14 @@ export async function seedTenant(db: PrismaClient, boot: Boot, marker: string) {
       data: { schema_version: 1, site: { name: `Site ${marker}` } },
     },
   });
+  // A number the shop's web checkout refuses (the blocked-phone routes must never reach another shop's)
+  const blockedPhone = await db.storeBlockedPhone.create({
+    data: {
+      consumer_id: cid,
+      phone: `0171${String(cid).padStart(7, '0').slice(-7)}`,
+      reason: `Blocked ${marker}`,
+    },
+  });
   return {
     tenant,
     marker,
@@ -316,6 +324,7 @@ export async function seedTenant(db: PrismaClient, boot: Boot, marker: string) {
       deliveryPartner: deliveryPartner.id,
       partnerSettlement: partnerSettlement.id,
       version: version.id,
+      blockedPhone: blockedPhone.id,
     },
     variantRow,
   };

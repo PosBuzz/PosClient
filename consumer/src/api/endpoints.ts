@@ -46,6 +46,8 @@ export const endpoints = {
   storePublish: "/consumer/store/publish",
   storeUnpublish: "/consumer/store/unpublish",
   storeOnlineBranch: "/consumer/store/online-branch",
+  storeBlockedPhones: "/consumer/store/blocked-phones",
+  storeBlockedPhone: (id: number) => `/consumer/store/blocked-phones/${id}`,
   storeProducts: "/consumer/store/products",
   storeProduct: (id: number) => `/consumer/store/products/${id}`,
   storeProductsPublish: "/consumer/store/products/publish",

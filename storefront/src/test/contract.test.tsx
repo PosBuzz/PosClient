@@ -9,10 +9,12 @@ import { CartProvider } from '@/components/CartProvider';
 import { Listing } from '@/components/Listing';
 import { responseCache } from '@/lib/api';
 import { publicMessage } from '@/lib/errors';
-import { isQuoteResponse } from '@/lib/forward';
+import { isOrderResponse, isQuoteResponse } from '@/lib/forward';
 import { listingParams } from '@/lib/listing';
 import { sitemapXml } from '@/lib/seo';
 import { buildSite } from '@/lib/site';
+import { parseOrderRequest } from '@/lib/requests';
+import { trackOrder } from '@/lib/track';
 import { apiPath, fakeFetch, json } from './fixtures';
 
 type Answer = { status: number; body: never };
@@ -40,6 +42,8 @@ const routes: Array<[RegExp, string]> = [
   [/^\/products\/old-panjabi$/, 'productMissing'],
   [/^\/products(\?|$)/, 'products'],
   [/^\/slug-redirects\/product\/old-panjabi$/, 'slugRedirect'],
+  [/^\/orders\/track\?order=W-1001&phone=01712000001$/, 'track'],
+  [/^\/orders\/track\?order=W-1001&phone=01799999999$/, 'trackMissing'],
 ];
 
 beforeEach(() => {
@@ -81,5 +85,30 @@ describe('recorded backend answers', () => {
     for (const key of ['subtotal', 'discount', 'delivery', 'total'] as const) expect(quote[key]).toMatch(/^\d+\.\d{2}$/);
     expect(publicMessage(400, recorded.quoteRefused.body)).toBe('One of the items is no longer available.');
     expect(sitemapXml('https://x.example', recorded.sitemap.body)).toContain('/products/cotton-panjabi');
+  });
+  it('[SF-CONTRACT-005] a placed order, its replay and its refusals have the shapes the checkout reads', () => {
+    const order = recorded.order.body as import('@/lib/contract').OrderResponse;
+    expect(recorded.order.status).toBe(201);
+    expect(isOrderResponse(order)).toBe(true);
+    expect(order).toMatchObject({ order_number: 'W-1001', status: 'PENDING', payment_method: 'COD', replayed: false, invoice_url: null });
+    expect(order.cod_amount).toBe(order.total);
+    for (const key of ['subtotal', 'discount', 'delivery', 'total', 'cod_amount'] as const) expect(order[key]).toMatch(/^\d+\.\d{2}$/);
+    expect(recorded.orderReplay.status).toBe(200);
+    expect(recorded.orderReplay.body).toMatchObject({ order_number: 'W-1001', replayed: true });
+    // What the form sends is accepted by the API as recorded: the same fields, nothing else
+    expect(parseOrderRequest({ idempotency_key: 'contract-order-key-0001', items: [{ variant_id: 1, qty: 2 }], customer: { name: 'Rina Akter', phone: '01712000001' }, address: { line: 'House 5, Road 3, Dhanmondi', area: 'INSIDE_DHAKA' }, consent: { terms: true } }).ok).toBe(true);
+    expect(recorded.orderStock.status).toBe(409);
+    expect(publicMessage(409, recorded.orderStock.body)).toBe('Only 2 left of Cotton Panjabi (L). Please update your cart.');
+    expect(recorded.orderRefused.status).toBe(400);
+  });
+  it('[SF-CONTRACT-006] the recorded tracking answer is understood, and a miss is the API\'s own sentence', async () => {
+    const found = await trackOrder('contract-shop.localhost', 'W-1001', '01712000001', null);
+    expect(found).toMatchObject({ kind: 'found', order: { order_number: 'W-1001', status: 'PLACED', status_label: 'We received your order', address_summary: 'Inside Dhaka, Dhaka' } });
+    const text = JSON.stringify(recorded.track.body);
+    for (const never of ['01712000001', 'Dhanmondi', 'Road 3', 'gate', 'consumer', 'branch']) expect(text).not.toContain(never);
+    expect(await trackOrder('contract-shop.localhost', 'W-1001', '01799999999', null)).toEqual({
+      kind: 'refused',
+      message: 'We could not find that order. Check the number and phone.',
+    });
   });
 });

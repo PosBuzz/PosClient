@@ -22,5 +22,7 @@ export default defineConfig({
     {command:"npm run start:worker --prefix ../backend",wait:{stdout:/Worker .* is running/},reuseExistingServer:false,timeout:120000,gracefulShutdown:{signal:"SIGTERM",timeout:30000},env:{...stackEnv,REDIS_ENABLED:"true",REDIS_HOST:"localhost",REDIS_PORT:"56380",REDIS_PREFIX:"posbuzz_e2e",WORKER_NOOP_PROCESSORS:"true",OUTBOX_RELAY_POLL_MS:"200"}},
     {command:"npm run preview --prefix ../consumer -- --host 0.0.0.0",url:"http://localhost:3000",reuseExistingServer:false,timeout:120000},
     {command:"npm run preview --prefix ../admin -- --host 0.0.0.0",url:"http://localhost:3001",reuseExistingServer:false,timeout:120000},
+    // Step 5c-2: the shops' public website, built by prepare.mjs. The shared secret is the backend's development one (the API runs with NODE_ENV=test).
+    {command:"npm run start --prefix ../storefront",url:"http://localhost:3003/api/health",reuseExistingServer:false,timeout:120000,env:{STORE_API_URL:"http://localhost:8000",STORE_INTERNAL_SECRET:"dev-store-internal-secret-not-for-production"}},
   ],
 });

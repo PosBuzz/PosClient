@@ -147,7 +147,7 @@ export interface QuoteResponse {
   messages: QuoteMessage[];
 }
 
-/** `POST /orders` (4.10). Not built in the backend yet (Step 5c-2). */
+/** `POST /orders` (4.10) */
 export interface OrderRequest {
   idempotency_key: string;
   items: Array<{ variant_id: number; qty: number }>;
@@ -172,4 +172,20 @@ export interface OrderResponse {
   cod_amount: Money;
   invoice_url: string | null;
   replayed: boolean;
+}
+
+/** `GET /orders/track` (4.11): what the customer may see of a web order */
+export interface TrackResponse {
+  order_number: string;
+  placed_at: string;
+  status: 'PLACED' | 'CONFIRMED' | 'OUT_FOR_DELIVERY' | 'DELIVERED' | 'CANCELLED';
+  status_label: string;
+  lines: Array<{ product_name: string; variant_name: string; qty: number; unit_price: Money; line_total: Money; image: Image | null }>;
+  subtotal: Money;
+  discount: Money;
+  delivery: Money;
+  total: Money;
+  payment_label: string;
+  address_summary: string;
+  timeline: Array<{ status: string; label: string; at: string }>;
 }

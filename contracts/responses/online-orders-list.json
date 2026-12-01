@@ -109,6 +109,7 @@
         }
       ],
       "notes": null,
+      "online_order_meta": null,
       "online_order_status": "PENDING",
       "partner_settlement_id": null,
       "payment_status": "paid",

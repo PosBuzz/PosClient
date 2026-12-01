@@ -171,6 +171,15 @@ export interface Sale {
   /** Web and POS online orders in a shop with an Online branch hold their stock until Out for delivery */
   stock_mode?: "LEGACY_DEDUCTED" | "HOLD_THEN_DEDUCT";
   stock_state?: "HELD" | "OUT" | "NONE" | null;
+  /** Present on orders placed on the web storefront; where to deliver and how it was paid */
+  online_order_meta?: {
+    source: string;
+    payment_method: string;
+    ship_address: string | null;
+    ship_area: "INSIDE_DHAKA" | "OUTSIDE_DHAKA" | null;
+    ship_district: string | null;
+    ship_note: string | null;
+  } | null;
   /** Set when a Pending order's stock hold ran out ("Hold expired"); confirming it holds the stock again */
   hold_expired_at?: string | null;
   is_delivery_later?: boolean;

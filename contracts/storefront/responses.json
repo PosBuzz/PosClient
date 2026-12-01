@@ -337,5 +337,150 @@
       "error": "Bad Request",
       "statusCode": 400
     }
+  },
+  "order": {
+    "status": 201,
+    "body": {
+      "order_number": "W-1001",
+      "status": "PENDING",
+      "placed_at": "2026-01-01T00:00:00.000Z",
+      "subtotal": "2625.00",
+      "discount": "0.00",
+      "delivery": "80.00",
+      "total": "2705.00",
+      "currency": "BDT",
+      "lines": [
+        {
+          "variant_id": 1,
+          "product_slug": "cotton-panjabi",
+          "product_name": "Cotton Panjabi",
+          "variant_name": "M",
+          "image": {
+            "id": 2,
+            "alt": "contract/panjabi",
+            "width": 800,
+            "height": 1000,
+            "url": "https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,c_limit,w_1200/contract/panjabi",
+            "url_template": "https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,c_limit,w_{w}/contract/panjabi"
+          },
+          "unit_price": "1250.00",
+          "qty": 2,
+          "line_total": "2625.00",
+          "available": true,
+          "max_qty": 20
+        }
+      ],
+      "payment_method": "COD",
+      "cod_amount": "2705.00",
+      "invoice_url": null,
+      "replayed": false
+    }
+  },
+  "orderReplay": {
+    "status": 200,
+    "body": {
+      "order_number": "W-1001",
+      "status": "PENDING",
+      "placed_at": "2026-01-01T00:00:00.000Z",
+      "lines": [
+        {
+          "variant_id": 1,
+          "product_name": "Cotton Panjabi",
+          "variant_name": "M",
+          "image": {
+            "id": 2,
+            "alt": "contract/panjabi",
+            "width": 800,
+            "height": 1000,
+            "url": "https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,c_limit,w_1200/contract/panjabi",
+            "url_template": "https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,c_limit,w_{w}/contract/panjabi"
+          },
+          "unit_price": "1250.00",
+          "qty": 2,
+          "line_total": "2625.00",
+          "product_slug": "cotton-panjabi",
+          "available": true,
+          "max_qty": 2
+        }
+      ],
+      "subtotal": "2625.00",
+      "discount": "0.00",
+      "delivery": "80.00",
+      "total": "2705.00",
+      "currency": "BDT",
+      "payment_method": "COD",
+      "cod_amount": "2705.00",
+      "invoice_url": null,
+      "replayed": true
+    }
+  },
+  "orderRefused": {
+    "status": 400,
+    "body": {
+      "statusCode": 400,
+      "message": "Property total should not exist.",
+      "error": "Bad Request",
+      "errors": [
+        {
+          "field": "total",
+          "message": "Property total should not exist"
+        }
+      ]
+    }
+  },
+  "orderStock": {
+    "status": 409,
+    "body": {
+      "message": "Only 2 left of Cotton Panjabi (L). Please update your cart.",
+      "error": "Conflict",
+      "statusCode": 409
+    }
+  },
+  "track": {
+    "status": 200,
+    "body": {
+      "order_number": "W-1001",
+      "placed_at": "2026-01-01T00:00:00.000Z",
+      "status": "PLACED",
+      "status_label": "We received your order",
+      "lines": [
+        {
+          "product_name": "Cotton Panjabi",
+          "variant_name": "M",
+          "image": {
+            "id": 2,
+            "alt": "contract/panjabi",
+            "width": 800,
+            "height": 1000,
+            "url": "https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,c_limit,w_1200/contract/panjabi",
+            "url_template": "https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,c_limit,w_{w}/contract/panjabi"
+          },
+          "unit_price": "1250.00",
+          "qty": 2,
+          "line_total": "2625.00"
+        }
+      ],
+      "subtotal": "2625.00",
+      "discount": "0.00",
+      "delivery": "80.00",
+      "total": "2705.00",
+      "payment_label": "Cash on delivery: pay ৳2,705 when it arrives",
+      "address_summary": "Inside Dhaka, Dhaka",
+      "timeline": [
+        {
+          "status": "PLACED",
+          "label": "We received your order",
+          "at": "2026-01-01T00:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "trackMissing": {
+    "status": 404,
+    "body": {
+      "message": "We could not find that order. Check the number and phone.",
+      "error": "Not Found",
+      "statusCode": 404
+    }
   }
 }

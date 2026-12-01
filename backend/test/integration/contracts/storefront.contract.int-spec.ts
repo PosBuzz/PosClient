@@ -217,6 +217,19 @@ describe('storefront API contract (real Postgres)', () => {
       return { status: response.status, body: response.body as unknown };
     };
 
+    const order = {
+      idempotency_key: 'contract-order-key-0001',
+      items: [{ variant_id: variants[0].id, qty: 2 }],
+      customer: { name: 'Rina Akter', phone: '01712000001' },
+      address: {
+        line: 'House 5, Road 3, Dhanmondi',
+        area: 'INSIDE_DHAKA',
+        district: 'Dhaka',
+        note: 'Call at the gate',
+      },
+      payment_method: 'COD',
+      consent: { terms: true, marketing: false },
+    };
     const recorded = stable({
       resolve: await call(`/resolve?host=${HOST}`),
       config: await call('/config'),
@@ -237,6 +250,17 @@ describe('storefront API contract (real Postgres)', () => {
       quoteRefused: await call('/quote', {
         items: [{ variant_id: 2147483647, qty: 1 }],
       }),
+      order: await call('/orders', order),
+      orderReplay: await call('/orders', order),
+      orderRefused: await call('/orders', { ...order, total: '1.00' }),
+      orderStock: await call('/orders', {
+        ...order,
+        idempotency_key: 'contract-order-key-0002',
+        customer: { name: 'Nusrat Jahan', phone: '01712000002' },
+        items: [{ variant_id: variants[1].id, qty: 5 }],
+      }),
+      track: await call('/orders/track?order=W-1001&phone=%2B8801712000001'),
+      trackMissing: await call('/orders/track?order=W-1001&phone=01799999999'),
     });
 
     if (process.env.UPDATE_CONTRACTS === '1') {

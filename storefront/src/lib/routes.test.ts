@@ -79,7 +79,8 @@ describe('POST /api/orders', () => {
     consent: { terms: true },
   };
 
-  it('[SF-ORDER-002] is closed until ordering is switched on, and calls nothing', async () => {
+  it('[SF-ORDER-002] is closed while ordering is switched off, and calls nothing', async () => {
+    vi.stubEnv('STOREFRONT_ORDERS_ENABLED', 'false');
     const calls = fakeFetch(() => json(201, {}));
     const response = await orders(post(order));
     expect(response.status).toBe(503);
