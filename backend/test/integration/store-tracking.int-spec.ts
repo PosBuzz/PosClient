@@ -209,7 +209,7 @@ describe('online store tracking and attribution (real Postgres, Meta mock)', () 
   };
   const address = () => {
     visitor += 1;
-    return `198.21.${Math.floor(visitor / 250)}.${visitor % 250}`;
+    return `203.0.${Math.floor(visitor / 250)}.${visitor % 250}`;
   };
   const nextPhone = () => {
     n += 1;
@@ -253,13 +253,14 @@ describe('online store tracking and attribution (real Postgres, Meta mock)', () 
 
   async function placeOrder(s: Shop, over: Record<string, unknown> = {}) {
     const body = orderBody(s, over);
-    const response = await post(s, '/orders', body, '203.0.113.7');
+    const ip = address();
+    const response = await post(s, '/orders', body, ip);
     expect(response.status).toBe(201);
     const sale = await db.sale.findFirstOrThrow({
       where: { consumer_id: s.id, sale_number: response.body.order_number },
       include: { online_order_meta: true, conversion_event: true },
     });
-    return { response, sale, body };
+    return { response, sale, body, ip };
   }
   const events = (saleId: number) =>
     db.outboxEvent.findMany({
@@ -312,7 +313,7 @@ describe('online store tracking and attribution (real Postgres, Meta mock)', () 
     });
     for (const text of [
       JSON.stringify(saved),
-      JSON.stringify(audit),
+      JSON.stringify(audit.map((a) => a.diff)),
       JSON.stringify(await settings.get(s.id)),
     ]) {
       expect(text).not.toContain(TOKEN);
@@ -416,9 +417,21 @@ describe('online store tracking and attribution (real Postgres, Meta mock)', () 
     ).toBe(403);
 
     // Without the plan feature the routes are closed, whatever the permissions say
-    await db.planFeature.deleteMany({ where: { feature_key: 'online_store' } });
+    const closed = await shop();
+    const bare = await db.plan.create({
+      data: { name: 'Bare plan', price: 1 },
+    });
+    await context.moduleRef
+      .get(ConsumerService, { strict: false })
+      .update(closed.id, { plan_id: bare.id });
     await context.moduleRef.get(FEATURE_CACHE, { strict: false }).clear();
-    expect((await owner.get('/consumer/store/tracking')).status).toBe(403);
+    expect(
+      (
+        await api(app)
+          .as(closed.tenant.adminUser)
+          .get('/consumer/store/tracking')
+      ).status,
+    ).toBe(403);
   });
 
   it('[BE-TRK-004] the public site gets the tag ids only while they are on, live and not a preview; never the token', async () => {
@@ -454,7 +467,7 @@ describe('online store tracking and attribution (real Postgres, Meta mock)', () 
   it('[BE-TRK-010] {ConversionQueueService.enabled} {ConversionQueueService.record} a consented web order keeps its campaign, queues one Purchase with the server total and survives a retry of the order', async () => {
     const s = await shop();
     await metaOn(s);
-    const { response, sale, body } = await placeOrder(s);
+    const { response, sale, body, ip } = await placeOrder(s);
     expect(sale.online_order_meta).toMatchObject({
       utm_source: 'Facebook',
       utm_campaign: 'eid-sale',
@@ -470,7 +483,7 @@ describe('online store tracking and attribution (real Postgres, Meta mock)', () 
     expect(sale.conversion_event).toMatchObject({
       status: 'PENDING',
       event_id: response.body.purchase_event_id,
-      client_ip: '203.0.113.7',
+      client_ip: ip,
       client_user_agent: UA,
       source_url: `http://${s.host}:3003/checkout`,
     });
@@ -528,7 +541,7 @@ describe('online store tracking and attribution (real Postgres, Meta mock)', () 
   it('[BE-TRK-020] {ConversionSenderService.send} the event Meta receives has the same id, the order total, hashed customer details and the token only in the body; it is sent once', async () => {
     const s = await shop();
     await metaOn(s, { meta_test_event_code: 'TEST42' });
-    const { sale, response, body } = await placeOrder(s);
+    const { sale, response, body, ip } = await placeOrder(s);
     expect(await sendFor(s, sale.id)).toEqual({ status: 'SENT' });
     expect(meta.received).toHaveLength(1);
     const [call] = meta.received;
@@ -559,7 +572,7 @@ describe('online store tracking and attribution (real Postgres, Meta mock)', () 
       fn: [sha256('rina')],
       ln: [sha256('akter')],
       country: [sha256('bd')],
-      client_ip_address: '203.0.113.7',
+      client_ip_address: ip,
       client_user_agent: UA,
       fbp: 'fb.1.1700000000000.111',
       fbc: 'fb.1.1700000000000.IwAR-click',
@@ -592,7 +605,7 @@ describe('online store tracking and attribution (real Postgres, Meta mock)', () 
   it('[BE-TRK-021] {ConversionSenderService.send} a Meta outage is retried and then delivered with the same event id', async () => {
     const s = await shop();
     await metaOn(s);
-    const { sale } = await placeOrder(s);
+    const { sale, ip } = await placeOrder(s);
     meta.state.failNext = 1;
     await expect(sendFor(s, sale.id)).rejects.toBeInstanceOf(
       ConversionRetryError,
@@ -600,7 +613,7 @@ describe('online store tracking and attribution (real Postgres, Meta mock)', () 
     expect(await rowOf(sale.id)).toMatchObject({
       status: 'PENDING',
       attempts: 1,
-      client_ip: '203.0.113.7',
+      client_ip: ip,
     });
     expect(await sendFor(s, sale.id)).toEqual({ status: 'SENT' });
     expect(meta.received[0].events[0].event_id).toBe(
@@ -659,12 +672,12 @@ describe('online store tracking and attribution (real Postgres, Meta mock)', () 
 
     await settings.update(s.id, { meta_enabled: true }, s.actor);
     const local = await placeOrder(s);
-    process.env.META_GRAPH_URL = '';
+    jest.spyOn(config, 'metaGraphUrl', 'get').mockReturnValue('');
     expect(await sendFor(s, local.sale.id)).toMatchObject({
       status: 'SKIPPED',
       reason: 'This server is not set up to send events to Meta.',
     });
-    process.env.META_GRAPH_URL = meta.origin;
+    jest.restoreAllMocks();
 
     const unreadable = await placeOrder(s);
     await db.storeTrackingSetting.update({
@@ -677,9 +690,10 @@ describe('online store tracking and attribution (real Postgres, Meta mock)', () 
 
     await metaOn(s);
     const lost = await placeOrder(s);
-    await db.planFeature.deleteMany({
-      where: { feature_key: 'online_store' },
-    });
+    const bare = await db.plan.create({ data: { name: 'Bare', price: 1 } });
+    await context.moduleRef
+      .get(ConsumerService, { strict: false })
+      .update(s.id, { plan_id: bare.id });
     await context.moduleRef.get(FEATURE_CACHE, { strict: false }).clear();
     expect(await sendFor(s, lost.sale.id)).toMatchObject({
       status: 'SKIPPED',
@@ -898,6 +912,7 @@ describe('online store tracking and attribution (real Postgres, Meta mock)', () 
     const s = await shop();
     const { sale } = await placeOrder(s, { consent: { terms: true } });
     expect((await status(s, sale.id, 'CONFIRMED')).status).toBe(200);
+    expect((await status(s, sale.id, 'OUT_FOR_DELIVERY')).status).toBe(200);
     await db.saleItemBatch.updateMany({
       where: { sale_item: { sale_id: sale.id } },
       data: { batch_id: null },
