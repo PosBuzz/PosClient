@@ -83,6 +83,16 @@ export interface Resolved {
   is_primary_host: boolean;
   status: StoreStatus;
   currency: string;
+  /** The answer shows the draft, for someone holding the shop's preview link */
+  preview: boolean;
+  seo: {
+    /** Live, public, not a preview, and the owner lets search engines in */
+    indexable: boolean;
+    /** The `content` of Google Search Console's verification tag */
+    search_console_token: string | null;
+    /** The owner agreed to tell search engines the shop's address and phone */
+    local_business: boolean;
+  };
   published_version: {
     id: number;
     published_at: string | null;
@@ -94,6 +104,8 @@ export interface Resolved {
 export interface StoreConfig {
   shop_name: string;
   logo: string | null;
+  /** Only when the owner asked for LocalBusiness data */
+  business: { phone: string | null; address: string | null } | null;
   status: StoreStatus;
   currency: string;
   delivery: {

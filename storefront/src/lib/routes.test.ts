@@ -6,8 +6,11 @@ import { GET as icon } from '@/app/icon.svg/route';
 import { GET as manifest } from '@/app/manifest.webmanifest/route';
 import { GET as robots } from '@/app/robots.txt/route';
 import { GET as sitemap } from '@/app/sitemap.xml/route';
-import { apiPath, config, fakeFetch, json, quote, resolved } from '@/test/fixtures';
-import { responseCache } from './api';
+import { POST as revalidate } from '@/app/api/revalidate/route';
+import { apiPath, config, fakeFetch, json, quote, resolved, SECRET } from '@/test/fixtures';
+import { getResolved, responseCache } from './api';
+import { clearGateCache, gate } from './gate';
+import { signedHeaders } from './sign';
 
 beforeEach(() => {
   responseCache.clear();
@@ -134,6 +137,18 @@ describe('per-shop files', () => {
     expect((await sitemap(get('demo.localhost'))).status).toBe(404);
     expect(await (await robots(get('demo.localhost'))).text()).toContain('Disallow: /\n');
   });
+  it('[SF-FILE-005] an owner who switched search engines off gets no sitemap and no sitemap line, but stays crawlable', async () => {
+    fakeFetch((call) =>
+      apiPath(call) === '/config' ? json(200, config) : json(200, resolved({ seo: { indexable: false, search_console_token: null, local_business: false } })),
+    );
+    expect((await sitemap(get('demo.localhost'))).status).toBe(404);
+    const text = await (await robots(get('demo.localhost'))).text();
+    expect(text).not.toContain('Sitemap');
+    expect(text).toContain('Disallow: /checkout');
+    responseCache.clear();
+    fakeFetch(() => json(500, {}));
+    expect((await robots(get('demo.localhost'))).status).toBe(503);
+  });
   it('[SF-FILE-003] manifest and icon carry the shop\'s name', async () => {
     shopApi();
     expect(await (await manifest(get('demo.localhost'))).json()).toMatchObject({ name: 'Demo Shop', icons: [{ src: '/icon.svg' }] });
@@ -145,5 +160,45 @@ describe('per-shop files', () => {
   });
   it('[SF-FILE-004] the health check needs no API', async () => {
     expect(await health().json()).toEqual({ status: 'ok' });
+  });
+});
+
+describe('POST /api/revalidate', () => {
+  const call = (headers: Record<string, string>) => revalidate(new Request('http://internal/api/revalidate', { method: 'POST', headers }));
+
+  it('[SF-REVAL-001] a signed call forgets that host only, both where it leads and what was read for it', async () => {
+    clearGateCache();
+    const calls = fakeFetch(() => json(200, resolved()));
+    const ask = async () => {
+      for (const host of ['demo.localhost', 'other.localhost']) {
+        await gate({ host, port: null }, '/');
+        await getResolved(host);
+      }
+    };
+    await ask();
+    await ask();
+    expect(calls).toHaveLength(4);
+    const response = await call(signedHeaders('demo.localhost', SECRET));
+    expect(response.status).toBe(200);
+    await ask();
+    expect(calls.slice(4).map((c) => c.headers['x-store-host'])).toEqual(['demo.localhost', 'demo.localhost']);
+  });
+
+  it('[SF-REVAL-002] refuses an unsigned, wrongly signed or old call, and then forgets nothing', async () => {
+    clearGateCache();
+    const calls = fakeFetch(() => json(200, resolved()));
+    await getResolved('demo.localhost');
+    const good = signedHeaders('demo.localhost', SECRET);
+    for (const headers of [
+      {},
+      signedHeaders('demo.localhost', 'another-secret-another-secret-123'),
+      signedHeaders('demo.localhost', SECRET, Date.now() - 6 * 60_000),
+      { ...good, 'x-store-host': 'other.localhost' },
+      { ...good, 'x-store-signature': 'zz' },
+    ] as Record<string, string>[]) {
+      expect((await call(headers)).status).toBe(403);
+    }
+    await getResolved('demo.localhost');
+    expect(calls).toHaveLength(1);
   });
 });

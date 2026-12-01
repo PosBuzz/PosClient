@@ -80,3 +80,69 @@ describe('proxy', () => {
     expect((await proxy(request('http://internal/', '127.0.0.1'))).status).toBe(404);
   });
 });
+
+describe('search engines and previews', () => {
+  const TOKEN = 'p'.repeat(43);
+  const hidden = { indexable: false, search_console_token: null, local_business: false };
+  const draftPreview = resolved({ status: 'DRAFT', preview: true, seo: hidden });
+  const forwarded = (response: Response) => response.headers.get('x-middleware-request-x-store-preview');
+
+  it('[SF-GATE-006] a shop closed to search engines answers every page with noindex', async () => {
+    fakeFetch(() => json(200, resolved({ seo: hidden })));
+    const response = await proxy(request('http://internal/', 'demo.localhost'));
+    expect(response.headers.get('x-robots-tag')).toBe('noindex, nofollow');
+  });
+
+  it('[SF-PREV-001] a preview link keeps the token in a cookie of this host and leaves a clean address', async () => {
+    const calls = fakeFetch(() => json(200, draftPreview));
+    const response = await proxy(request(`http://internal/?preview=${TOKEN}&x=1`, 'demo.localhost:3003'));
+    expect(calls[0].url).toContain(`preview=${TOKEN}`);
+    expect([response.status, response.headers.get('location')]).toEqual([302, 'http://demo.localhost:3003/?x=1']);
+    const cookie = response.headers.get('set-cookie')!;
+    expect(cookie).toContain(`sf_preview=${TOKEN}`);
+    expect(cookie).toMatch(/HttpOnly/i);
+    expect(cookie).not.toMatch(/Secure/i);
+    const real = await proxy(request(`http://internal/?preview=${TOKEN}`, 'www.shop.com'));
+    expect(real.headers.get('set-cookie')).toMatch(/Secure/i);
+  });
+
+  it('[SF-PREV-002] with the cookie the draft is asked afresh every time, never indexed or cached, and handed to the page', async () => {
+    const calls = fakeFetch(() => json(200, draftPreview));
+    const visit = () => proxy(request('http://internal/', 'demo.localhost', { cookie: `sf_preview=${TOKEN}` }));
+    const response = await visit();
+    await visit();
+    expect(calls).toHaveLength(2);
+    expect(response.status).toBe(200);
+    expect(forwarded(response)).toBe(TOKEN);
+    expect(response.headers.get('x-robots-tag')).toBe('noindex, nofollow');
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    // Someone without the cookie still gets the public answer, not this one
+    fakeFetch(() => json(200, resolved({ status: 'DRAFT' })));
+    expect((await proxy(request('http://internal/', 'demo.localhost'))).status).toBe(503);
+  });
+
+  it('[SF-PREV-003] a browser cannot hand the page a token itself; a dead or abandoned token is forgotten', async () => {
+    const calls = fakeFetch(() => json(200, resolved()));
+    const forged = await proxy(request('http://internal/', 'demo.localhost', { 'x-store-preview': TOKEN }));
+    expect(forwarded(forged)).toBeNull();
+    expect(forged.headers.get('x-middleware-override-headers')).not.toContain('x-store-preview');
+    // revoked: the API answers a normal, not-preview shop
+    clearGateCache();
+    const dead = await proxy(request('http://internal/', 'demo.localhost', { cookie: `sf_preview=${TOKEN}` }));
+    expect(forwarded(dead)).toBeNull();
+    expect(dead.headers.get('set-cookie')).toMatch(/sf_preview=;/);
+    const off = await proxy(request('http://internal/?preview=off', 'demo.localhost', { cookie: `sf_preview=${TOKEN}` }));
+    expect([off.status, off.headers.get('location')]).toEqual([302, 'http://demo.localhost/']);
+    expect(off.headers.get('set-cookie')).toMatch(/sf_preview=;/);
+    expect(calls.at(-1)!.url).not.toContain('preview=');
+  });
+
+  it('[SF-PREV-004] a preview of a shop that is not live shows the home and About pages, not the closed catalogue', async () => {
+    fakeFetch(() => json(200, draftPreview));
+    const at = (path: string) => gate({ host: 'demo.localhost', port: null }, path, TOKEN);
+    for (const path of ['/', '/about', '/?x=1']) expect(await at(path)).toEqual({ kind: 'pass', noindex: true, preview: true });
+    for (const path of ['/products', '/checkout', '/categories/c']) expect(await at(path)).toEqual({ kind: 'page', page: 'preview_only' });
+    fakeFetch(() => json(200, resolved({ preview: true, seo: hidden })));
+    expect(await at('/products')).toEqual({ kind: 'pass', noindex: true, preview: true });
+  });
+});

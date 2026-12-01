@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { config, image, product, resolved } from '@/test/fixtures';
+import { config, image, product, resolved, publicShop } from '@/test/fixtures';
 import type { Shop } from './request';
 import { breadcrumbJsonLd, clip, jsonLdText, pageMetadata, productJsonLd, robotsTxt, sitemapXml } from './seo';
 import { buildSite, safeHref, textOn, whatsappLink, messengerLink } from './site';
@@ -76,6 +76,7 @@ describe('published site content', () => {
 });
 
 const shop: Shop = {
+  ...publicShop,
   host: 'demo.localhost',
   origin: 'http://demo.localhost:3003',
   config,
@@ -125,6 +126,18 @@ describe('search engines', () => {
     const robots = robotsTxt('https://a.example', false);
     for (const line of ['Disallow: /checkout', 'Disallow: /track', 'Disallow: /api/', 'Sitemap: https://a.example/sitemap.xml']) expect(robots).toContain(line);
     expect(robotsTxt('https://a.example', true)).toBe('User-agent: *\nDisallow: /\n');
+  });
+  it('[SF-SEO-008] a shop that is hidden from search engines is noindex on every page; the Google code is on the page when set', () => {
+    const hidden = pageMetadata({ ...shop, noindex: true }, { path: '/' });
+    expect(hidden.robots).toEqual({ index: false, follow: false });
+    expect(hidden.verification).toBeUndefined();
+    expect(pageMetadata({ ...shop, googleVerification: 'abc123_code-XYZ' }, { path: '/' }).verification).toEqual({ google: 'abc123_code-XYZ' });
+  });
+  it('[SF-SEO-009] a shop that switched search engines off stays crawlable for the noindex, without a sitemap', () => {
+    const robots = robotsTxt('https://a.example', false, false);
+    expect(robots).not.toContain('Sitemap');
+    expect(robots).not.toContain('Disallow: /\n');
+    expect(robots).toContain('Disallow: /checkout');
   });
   it('[SF-SEO-007] clipping counts characters, not bytes, and ends with an ellipsis', () => {
     expect(clip('  a \n b ', 10)).toBe('a b');

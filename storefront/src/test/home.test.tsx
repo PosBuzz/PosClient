@@ -12,7 +12,7 @@ import { CartProvider } from '@/components/CartProvider';
 import { responseCache } from '@/lib/api';
 import type { Shop } from '@/lib/request';
 import { buildSite } from '@/lib/site';
-import { apiPath, config, fakeFetch, image, json, product, resolved, type Call } from './fixtures';
+import { apiPath, config, fakeFetch, image, json, product, publicShop, resolved, type Call } from './fixtures';
 
 let pathname = '/';
 vi.mock('next/headers', () => ({ headers: async () => new Headers({ host: 'demo.localhost' }) }));
@@ -27,7 +27,7 @@ const sections = [
   { id: 'off', type: 'text', enabled: false, settings: { title: 'Hidden words' } },
 ];
 const siteFor = (data: unknown) => buildSite(resolved({ published_version: { id: 1, published_at: null, data, media: { 1: image(1) } } }), config);
-const shopWith = (data: unknown): Shop => ({ host: 'demo.localhost', origin: 'http://demo.localhost', config, site: siteFor(data) });
+const shopWith = (data: unknown): Shop => ({ ...publicShop, host: 'demo.localhost', origin: 'http://demo.localhost', config, site: siteFor(data) });
 
 const category = { id: 1, slug: 'panjabi', name: 'Panjabi', cover: null, product_count: 1, position: 0 };
 let calls: Call[];
@@ -129,5 +129,29 @@ describe('header, footer and chat', () => {
     };
     expect([shown('/'), shown('/products'), shown('/products/x'), shown('/checkout')]).toEqual([true, true, false, false]);
     expect(render(<ChatButton chat={{ whatsapp: null, messenger: null }} />).container.innerHTML).toBe('');
+  });
+});
+
+describe('the home page of a preview and of a local business', () => {
+  it('[SF-HOME-005] describes the shop as a LocalBusiness only when the owner agreed and there is an address', async () => {
+    const business = { phone: '01712345678', address: '12 Mirpur Road, Dhaka' };
+    const data = async (shop: Shop) => {
+      const page = await serverHtml(<HomeSections shop={shop} />);
+      return [...page.querySelectorAll('script[type="application/ld+json"]')].map((node) => JSON.parse(node.textContent!));
+    };
+    const agreed = { ...shopWith({}), localBusiness: true, config: { ...config, business } };
+    expect(await data(agreed)).toEqual([
+      { '@context': 'https://schema.org', '@type': 'LocalBusiness', name: 'Demo Shop', url: 'http://demo.localhost/', address: business.address, telephone: business.phone },
+    ]);
+    expect(await data({ ...agreed, localBusiness: false })).toEqual([]);
+    expect(await data({ ...agreed, config: { ...config, business: { phone: '1', address: ' ' } } })).toEqual([]);
+    expect(await data({ ...agreed, config: { ...config, business: null } })).toEqual([]);
+  });
+  it('[SF-HOME-006] a preview of a shop that is not live shows its words without asking the closed catalogue', async () => {
+    const page = await serverHtml(<HomeSections shop={{ ...shopWith({ home: { sections } }), preview: true, catalogOpen: false }} />);
+    expect(page.textContent).toContain('Eid is here');
+    expect(page.textContent).toContain('Products show here after the shop is published.');
+    expect(page.textContent).toContain('Categories show here after the shop is published.');
+    expect(calls.filter((call) => /\/(categories|products)/.test(apiPath(call)))).toEqual([]);
   });
 });

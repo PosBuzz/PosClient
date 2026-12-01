@@ -1,4 +1,4 @@
-import { TtlCache } from './cache';
+import { gateCache } from './cache';
 import type { Resolved } from './contract';
 import { originOf, type VisitorHost } from './host';
 import { StoreApiError, storeFetch } from './store-fetch';
@@ -8,25 +8,31 @@ import { StoreApiError, storeFetch } from './store-fetch';
  * live answers 503 with its own page, a secondary host moves to the primary one. Done in the proxy because only there can
  * the status code be chosen.
  */
-export type GatePage = 'unknown' | 'draft' | 'closed' | 'unavailable';
-export type Gate = { kind: 'pass' } | { kind: 'redirect'; location: string } | { kind: 'page'; page: GatePage };
+export type GatePage = 'unknown' | 'draft' | 'closed' | 'unavailable' | 'preview_only';
+export type Gate = { kind: 'pass'; noindex?: true; preview?: true } | { kind: 'redirect'; location: string } | { kind: 'page'; page: GatePage };
 
-const cache = new TtlCache(2000);
+const cache = gateCache();
 export const clearGateCache = () => cache.clear();
 
-function lookup(host: string): Promise<Resolved | null> {
-  return cache.get(host, 15_000, async () => {
-    const { status, body } = await storeFetch(host, `/resolve?host=${encodeURIComponent(host)}`);
-    if (status === 200 && body) return body as Resolved;
-    if (status === 404) return null;
-    throw new StoreApiError(status, body);
-  });
+async function ask(host: string, preview?: string): Promise<Resolved | null> {
+  const query = preview ? `&preview=${encodeURIComponent(preview)}` : '';
+  const { status, body } = await storeFetch(host, `/resolve?host=${encodeURIComponent(host)}${query}`);
+  if (status === 200 && body) return body as Resolved;
+  if (status === 404) return null;
+  throw new StoreApiError(status, body);
 }
 
-export async function gate(visitor: VisitorHost, pathAndQuery: string): Promise<Gate> {
+/** A preview is always asked afresh: it must not be served to, or from, anyone else's cache */
+const lookup = (host: string, preview?: string) =>
+  preview ? ask(host, preview) : cache.get(host, 15_000, () => ask(host));
+
+/** The pages a preview of a shop that is not live can show: its catalogue only answers once it is published */
+const PREVIEW_PAGES = /^\/(about)?(\?.*)?$|^\/(icon\.svg|manifest\.webmanifest|robots\.txt)$/;
+
+export async function gate(visitor: VisitorHost, pathAndQuery: string, preview?: string): Promise<Gate> {
   let shop: Resolved | null;
   try {
-    shop = await lookup(visitor.host);
+    shop = await lookup(visitor.host, preview);
   } catch (error) {
     console.error(`resolve failed: ${(error as Error).message}`);
     return { kind: 'page', page: 'unavailable' };
@@ -35,9 +41,13 @@ export async function gate(visitor: VisitorHost, pathAndQuery: string): Promise<
   if (!shop.is_primary_host && shop.primary_host !== visitor.host) {
     return { kind: 'redirect', location: `${originOf(shop.primary_host, visitor.port)}${pathAndQuery}` };
   }
+  if (shop.preview) {
+    if (shop.status !== 'LIVE' && !PREVIEW_PAGES.test(pathAndQuery)) return { kind: 'page', page: 'preview_only' };
+    return { kind: 'pass', noindex: true, preview: true };
+  }
   if (shop.status === 'DRAFT') return { kind: 'page', page: 'draft' };
   if (shop.status !== 'LIVE') return { kind: 'page', page: 'closed' };
-  return { kind: 'pass' };
+  return shop.seo?.indexable === false ? { kind: 'pass', noindex: true } : { kind: 'pass' };
 }
 
 const PAGES: Record<GatePage, { status: number; title: string; text: string }> = {
@@ -45,6 +55,7 @@ const PAGES: Record<GatePage, { status: number; title: string; text: string }> =
   draft: { status: 503, title: 'Coming soon', text: 'This shop is getting ready. Please come back soon.' },
   closed: { status: 503, title: 'Temporarily closed', text: 'This shop is not taking orders right now. Please check back later.' },
   unavailable: { status: 503, title: 'Be right back', text: 'We cannot open the shop right now. Please try again in a minute.' },
+  preview_only: { status: 503, title: 'Not in the preview', text: 'Products and checkout can be seen after the shop is published. Go back to preview the home page and the About page.' },
 };
 
 /** A complete page with no dependency on the shop's data or on any script */

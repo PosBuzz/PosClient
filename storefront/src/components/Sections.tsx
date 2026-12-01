@@ -3,6 +3,8 @@ import { getCategories, getProducts } from '@/lib/api';
 import type { Shop } from '@/lib/request';
 import type { Section } from '@/lib/site';
 import { categoryPath, tagPath } from '@/lib/slug';
+import { localBusinessJsonLd } from '@/lib/seo';
+import { JsonLd } from './JsonLd';
 import { ProductGrid } from './ProductCard';
 import { ShopImage } from './ShopImage';
 
@@ -133,11 +135,21 @@ export function HomeSections({ shop }: { shop: Shop }) {
     ? shop.site.sections
     : [{ ...blank('hero'), subtitle: shop.site.tagline }, blank('categories'), blank('products')];
   const hasTitle = sections[0].type === 'hero';
+  const business = localBusinessJsonLd(shop);
   return (
     <>
+      {business && <JsonLd data={business} />}
       {!hasTitle && <h1 className="sr-only">{shop.site.name}</h1>}
       {sections.map((section, index) => {
         const key = `${section.id}-${index}`;
+        // A preview of a shop that is not live yet: the catalogue answers only after publishing
+        if (!shop.catalogOpen && (section.type === 'products' || section.type === 'categories')) {
+          return (
+            <p key={key} className="wrap py-8 text-neutral-600">
+              {section.type === 'products' ? 'Products' : 'Categories'} show here after the shop is published.
+            </p>
+          );
+        }
         switch (section.type) {
           case 'hero':
             return <Hero key={key} section={section} first={index === 0} fallbackTitle={shop.site.name} />;
