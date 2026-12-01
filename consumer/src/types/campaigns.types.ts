@@ -34,10 +34,15 @@ export interface CampaignRun {
   finished_at: string | null;
 }
 
+export type CampaignChannel = "SMS" | "EMAIL";
+
 export interface Campaign {
   id: number;
   name: string;
   kind: CampaignKind;
+  channel: CampaignChannel;
+  /** Email campaigns only */
+  subject: string | null;
   status: CampaignStatus;
   body: string;
   template_id: number | null;
@@ -61,6 +66,9 @@ export interface Campaign {
 export interface CampaignInput {
   name: string;
   kind: CampaignKind;
+  /** Chosen when the campaign is made; it cannot change afterwards */
+  channel?: CampaignChannel;
+  subject?: string | null;
   body: string;
   template_id?: number | null;
   segment_id?: number | null;
@@ -76,6 +84,7 @@ export interface CampaignInput {
 }
 
 export interface CampaignEstimate {
+  channel?: CampaignChannel;
   audience: { reachable: number; opted_out: number };
   sender: string | null;
   sender_problem: string | null;
@@ -95,7 +104,9 @@ export interface CampaignRecipient {
   id: number;
   run_id: number;
   customer_name: string | null;
-  phone: string;
+  /** Null for a recipient of an email campaign */
+  phone: string | null;
+  email?: string | null;
   status: string;
   error: string | null;
   message_status: string | null;
@@ -118,6 +129,9 @@ export interface MessageReport {
   sales_attributed: number;
   sales_attributed_amount: number;
   attribution_days: number;
+  /** Email campaigns: the provider said the address bounced / the person marked it as spam */
+  bounced?: number;
+  complained?: number;
 }
 
 export interface SegmentFilter {

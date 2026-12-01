@@ -579,6 +579,11 @@ const CASES: Case[] = [
     { method: "GET", path: "/consumer/promotions/options" },
   ],
   [
+    "promotionApi.getChoices",
+    () => promotionApi.getChoices(),
+    { method: "GET", path: "/consumer/promotions/choices" },
+  ],
+  [
     "promotionApi.getActivePromotions",
     () => promotionApi.getActivePromotions(2),
     {

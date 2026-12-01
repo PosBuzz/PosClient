@@ -222,14 +222,17 @@ describe("menu against routes", () => {
     expect(labels([])).toEqual(["/"]);
     const salesOnly = labels([Permissions.sales]);
     expect(salesOnly).toEqual(
-      expect.arrayContaining([
-        "/sales-menu",
-        "/sales/new",
-        "/returns",
-        "/promotions",
-      ]),
+      expect.arrayContaining(["/sales-menu", "/sales/new", "/returns"]),
     );
     expect(salesOnly).not.toContain("/inventory");
+    // The promotions screen needs its own permission (D-110); applying a promotion at the counter does not
+    expect(salesOnly).not.toContain("/promotions");
+    expect(labels([Permissions.sales, Permissions.promotions_view])).toContain(
+      "/promotions",
+    );
+    expect(labels([Permissions.promotions_manage])).not.toContain(
+      "/promotions",
+    );
     expect(labels(Object.values(Permissions)).length).toBeGreaterThan(45);
   });
 

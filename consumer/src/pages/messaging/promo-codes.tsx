@@ -43,7 +43,7 @@ export default function PromoCodes() {
   });
   const promotions = useQuery({
     queryKey: ["promotions-for-campaigns"],
-    queryFn: promotionApi.getPromotions,
+    queryFn: promotionApi.getChoices,
   });
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: [queryKeys.promoCodes] });

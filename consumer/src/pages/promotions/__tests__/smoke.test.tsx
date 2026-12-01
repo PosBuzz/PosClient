@@ -29,7 +29,9 @@ it("[CO-SMOKE-promotions-create] creates a product promotion from the primary dr
     ),
   );
   const created = captureRequests("post", endpoints.createPromotion);
-  const { user } = renderWithProviders(<Page />);
+  const { user } = renderWithProviders(<Page />, {
+    permissions: ["promotions.view", "promotions.manage"],
+  });
   await user.click(screen.getByRole("button", { name: /Add Promotion/ }));
   await user.type(
     await screen.findByLabelText("Promotion Name"),
@@ -50,4 +52,36 @@ it("[CO-SMOKE-promotions-create] creates a product promotion from the primary dr
     variant_ids: [1],
   });
   expect(errors).not.toHaveBeenCalled();
+});
+
+it("[CO-PERM-020] a person who may only view promotions sees the list and the figures but no Add, Edit or Delete (D-110)", async () => {
+  server.use(
+    http.get(`${API}${endpoints.getPromotions}`, () =>
+      ok(responseContract("promotions-list")),
+    ),
+  );
+  const first = responseContract<Array<{ name: string }>>("promotions-list")[0];
+  renderWithProviders(<Page />, { permissions: ["promotions.view"] });
+  expect(await screen.findByText(first.name)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Add Promotion/ })).toBeNull();
+  expect(screen.queryByRole("columnheader", { name: "Actions" })).toBeNull();
+});
+
+it("[CO-PERM-021] a person who may manage promotions sees Add, Edit and Delete", async () => {
+  server.use(
+    http.get(`${API}${endpoints.getPromotions}`, () =>
+      ok(responseContract("promotions-list")),
+    ),
+  );
+  const first = responseContract<Array<{ name: string }>>("promotions-list")[0];
+  renderWithProviders(<Page />, {
+    permissions: ["promotions.view", "promotions.manage"],
+  });
+  expect(await screen.findByText(first.name)).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: /Add Promotion/ }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("columnheader", { name: "Actions" }),
+  ).toBeInTheDocument();
 });

@@ -184,7 +184,7 @@ export default function Automations() {
   });
   const promotions = useQuery({
     queryKey: ["promotions-for-campaigns"],
-    queryFn: promotionApi.getPromotions,
+    queryFn: promotionApi.getChoices,
   });
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: [queryKeys.automations] });

@@ -198,6 +198,27 @@ export interface UploadedSiteImage {
   alt: string | null;
 }
 
+/** Online Store → Settings → Order messages (D-111): four switches, all off until the shop turns them on */
+export type OrderMessageSwitch =
+  "cod_sms" | "cod_email" | "paid_sms" | "paid_email";
+
+export interface OrderMessageSample {
+  text: string;
+  segments: number;
+  encoding: string;
+  unit_poisha: number;
+  per_message_poisha: number;
+}
+
+export interface OrderMessageSettings extends Record<
+  OrderMessageSwitch,
+  boolean
+> {
+  sms_available: boolean;
+  email_available: boolean;
+  samples: { cod_sms: OrderMessageSample; paid_sms: OrderMessageSample };
+}
+
 /** A phone number the web checkout refuses (01XXXXXXXXX) */
 export interface BlockedPhone {
   id: number;
@@ -216,7 +237,8 @@ export interface PaymentField {
   hint: string | null;
 }
 export interface PaymentGatewayCard {
-  gateway: "sslcommerz" | "bkash" | "aamarpay" | "shurjopay" | "portwallet" | "eps";
+  gateway:
+    "sslcommerz" | "bkash" | "aamarpay" | "shurjopay" | "portwallet" | "eps";
   label: string;
   mode: PaymentMode;
   enabled: boolean;
@@ -242,7 +264,12 @@ export interface PaymentsOverview {
   gateways: PaymentGatewayCard[];
   manual: ManualPaymentMethod[];
   support_session: { expires_at: string } | null;
-  activity: Array<{ action: string; target: string | null; at: string; by: string }>;
+  activity: Array<{
+    action: string;
+    target: string | null;
+    at: string;
+    by: string;
+  }>;
 }
 /** One question to the gateway about a payment, as staff see it */
 export interface PaymentCheckEntry {
@@ -268,6 +295,13 @@ export interface OrderPaymentSummary {
   payment_status: string;
   due: number;
   can_verify_manual: boolean;
+  /** What the signed-in person may do in this window (the server hides the rest, D-110) */
+  access: {
+    /** Verify a send-money payment and ask the gateway again (Manage web orders) */
+    manage_order: boolean;
+    /** Refund, or send a refund again (Refund online payments) */
+    refund: boolean;
+  };
   attempts: Array<{
     id: string;
     gateway: string;
@@ -279,7 +313,12 @@ export interface OrderPaymentSummary {
     risk_flagged?: boolean;
     transaction_id: string | null;
     created_at: string;
-    refunds: Array<{ id: number; amount: number; status: string; message: string | null }>;
+    refunds: Array<{
+      id: number;
+      amount: number;
+      status: string;
+      message: string | null;
+    }>;
     unconfirmed?: boolean;
     checks?: PaymentCheckEntry[];
   }>;

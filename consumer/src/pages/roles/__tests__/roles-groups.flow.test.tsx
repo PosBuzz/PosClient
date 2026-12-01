@@ -30,7 +30,7 @@ it("[CO-PGRP-010] the role editor groups permissions by module with readable lab
   expect(within(store).getByText("Online Store")).toBeInTheDocument();
   // labels and descriptions come from the server, not raw keys
   expect(within(store).getByText("View Online Store")).toBeInTheDocument();
-  expect(within(store).getByText("Web orders")).toBeInTheDocument();
+  expect(within(store).getByText("Manage web orders")).toBeInTheDocument();
   expect(within(store).queryByText("online_store.view")).toBeNull(); // no raw keys
   // groups the shop's plan lacks are not shown at all
   expect(screen.queryByTestId("permission-group-CAMPAIGNS")).toBeNull();
@@ -68,12 +68,12 @@ it("[CO-PGRP-011] editing a role shows its permissions ticked across groups and 
   );
   const { user } = renderWithProviders(<Page />);
   const row = (await screen.findByText("Store clerk")).closest("tr")!;
-  expect(within(row).getByText("Web orders")).toBeInTheDocument();
+  expect(within(row).getByText("Manage web orders")).toBeInTheDocument();
   expect(within(row).getByText("Sales")).toBeInTheDocument();
   await user.click(within(row).getByRole("button", { name: /edit/i }));
   const store = await screen.findByTestId("permission-group-ONLINE_STORE");
   expect(
-    within(store).getByRole("checkbox", { name: "Web orders" }),
+    within(store).getByRole("checkbox", { name: "Manage web orders" }),
   ).toBeChecked();
   expect(
     within(store).getByRole("checkbox", { name: "View Online Store" }),

@@ -26,6 +26,7 @@ import type { StoreSettings } from "../../types/store.types";
 import { getErrorMessage } from "../../utils/api-error";
 import { setPageTitle } from "../../utils/setPageTitle";
 import DomainTab from "./domain-tab";
+import OrderMessagesCard from "./OrderMessagesCard";
 
 const STATUS: Record<string, { color: string; text: string }> = {
   LIVE: { color: "green", text: "Live" },
@@ -299,6 +300,7 @@ export default function OnlineStoreSettings() {
               </Form>
             </Card>
           ) : null}
+          <OrderMessagesCard />
           {canSettings ? (
             <Card title="Sell from another branch">
               <p>

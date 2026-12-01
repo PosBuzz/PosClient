@@ -220,7 +220,9 @@ export const routes = [
       {
         path: "online-store/payments",
         element: (
-          <RequirePermission permission={Permissions.online_store_payments}>
+          <RequirePermission
+            permission={Permissions.online_store_payments_view}
+          >
             <RequireFeature feature={PlanFeatures.onlineStore}>
               <OnlineStorePayments />
             </RequireFeature>
@@ -230,7 +232,7 @@ export const routes = [
       {
         path: "online-store/seo",
         element: (
-          <RequirePermission permission={Permissions.online_store_seo}>
+          <RequirePermission permission={Permissions.online_store_view}>
             <RequireFeature feature={PlanFeatures.onlineStore}>
               <OnlineStoreSeo />
             </RequireFeature>
@@ -642,7 +644,7 @@ export const routes = [
       {
         path: "promotions",
         element: (
-          <RequirePermission permission={Permissions.sales}>
+          <RequirePermission permission={Permissions.promotions_view}>
             <Promotions />
           </RequirePermission>
         ),

@@ -140,6 +140,7 @@ const summary = (over = {}) => ({
   payment_status: "due",
   due: 1080,
   can_verify_manual: true,
+  access: { manage_order: true, refund: true },
   attempts: [],
   refund: null,
   ...over,
