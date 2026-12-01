@@ -1572,47 +1572,6 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     expect((await saleOf(sale.id)).payment_status).toBe('paid');
   });
 
-  it('[BE-SSL-009] {PaymentRefundService.reconcilePending} (happy-path) a refund SSLCommerz only started stays PENDING until the gateway reports it paid back; one it never heard of fails and the money counts as not refunded', async () => {
-    const shop = await payShop();
-    await turnOn(shop, 'sslcommerz');
-    const order = await paidAndOut(shop, 'sslcommerz');
-    const started = await refunds.refundOrder({
-      consumerId: shop.id,
-      saleId: order.sale.id,
-      amount: 300,
-      actor: shop.actor,
-    });
-    expect(started.status).toBe('PENDING');
-    const later = new Date(Date.now() + 10 * 60_000);
-    expect(await refunds.reconcilePending(later)).toMatchObject({
-      checked: 1,
-      done: 0,
-      failed: 0,
-    });
-    const row = () =>
-      db.paymentRefund.findUniqueOrThrow({ where: { id: started.refund_id } });
-    expect((await row()).status).toBe('PENDING');
-    await fetch(`${ssl.origin}/__mock/settle-refunds`, { method: 'POST' });
-    expect(await refunds.reconcilePending(later)).toMatchObject({ done: 1 });
-    expect((await row()).status).toBe('DONE');
-    expect((await attemptOf(order.attempt.id)).status).toBe('PARTIAL_REFUNDED');
-    // A refund reference the gateway does not know is a failed refund: the attempt is whole again
-    const ghost = await db.paymentRefund.create({
-      data: {
-        consumer_id: shop.id,
-        attempt_id: order.attempt.id,
-        amount: 100,
-        status: 'PENDING',
-        gateway_ref: 'nosuchref',
-      },
-    });
-    expect(await refunds.reconcilePending(later)).toMatchObject({ failed: 1 });
-    expect(
-      (await db.paymentRefund.findUniqueOrThrow({ where: { id: ghost.id } }))
-        .status,
-    ).toBe('FAILED');
-  });
-
   it('[BE-SSL-010] {PaymentPipelineService.settle} (happy-path) a payment SSLCommerz flags "Success with risk" is paid and staff see a risk entry in the history', async () => {
     const shop = await payShop();
     await turnOn(shop, 'sslcommerz');
@@ -1627,6 +1586,9 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
         where: { consumer_id: shop.id, action: 'payment.risk_flagged' },
       }),
     ).toBe(1);
+    expect((await orders.summary(shop.id, sale.id)).attempts).toEqual([
+      expect.objectContaining({ status: 'PAID', risk_flagged: true }),
+    ]);
   });
 
   it('[BE-SSL-011] {PaymentPipelineService.settle} (failure) a payment SSLCommerz reports in another currency than BDT is never recorded as paid', async () => {
@@ -1720,15 +1682,24 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
       'ONLINE_GATEWAY',
       80,
     )) as { gateway_refunds: Array<{ status: string }> };
-    // SSLCommerz takes one refund per bank transaction: the second is refused and staff do the rest in the panel
+    // SSLCommerz starts no second refund while one is under way: it is refused and can be tried again later
     expect(second.gateway_refunds[0]).toMatchObject({
       status: 'FAILED',
-      message: expect.stringContaining('already has a refund'),
+      message: expect.stringContaining('already has a refund under way'),
     });
     expect((await attemptOf(order.attempt.id)).status).toBe('PARTIAL_REFUNDED');
     expect((await orders.summary(shop.id, order.sale.id)).refund).toMatchObject(
       { amount_left: 580, can_refund: true },
     );
+    // Once the first is paid back, the refused one goes through when tried again
+    await fetch(`${ssl.origin}/__mock/settle-refunds`, { method: 'POST' });
+    const failedRow = await db.paymentRefund.findFirstOrThrow({
+      where: { attempt_id: order.attempt.id, status: 'FAILED' },
+    });
+    expect(
+      await refunds.retry(shop.id, failedRow.id, shop.actor),
+    ).toMatchObject({ status: 'PENDING' });
+    expect((await attemptOf(order.attempt.id)).status).toBe('REFUNDED');
   });
 
   it('[BE-SPAY-141] {ReturnService.create} (failure) a gateway refund for an order not paid online, or for more than was paid, is refused before anything is recorded; a gateway that fails leaves a retryable refund and the return stays', async () => {
@@ -1873,13 +1844,60 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     );
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(2);
     expect(results.filter((r) => r.status === 'rejected')).toHaveLength(1);
-    // The gateway takes one refund per payment: one is under way, the other was refused
+    // One refund is under way at the gateway; the other asked at the same moment was refused
     const rows = await db.paymentRefund.findMany();
     const sum = rows
       .filter((r) => r.status === 'PENDING' || r.status === 'DONE')
       .reduce((s, r) => s + Number(r.amount), 0);
     expect(sum).toBe(500);
     expect(rows.filter((r) => r.status === 'FAILED')).toHaveLength(1);
+  });
+
+  it('[BE-SSL-009] {PaymentRefundService.reconcilePending} (happy-path) a refund SSLCommerz only started stays PENDING until the gateway reports it paid back; one it never heard of fails and the money counts as not refunded', async () => {
+    const shop = await payShop();
+    await turnOn(shop, 'sslcommerz');
+    const order = await paidAndOut(shop, 'sslcommerz');
+    const returned = (await makeReturn(shop, order, 500)) as {
+      payments: Array<{ id: number }>;
+    };
+    const started = await db.paymentRefund.findFirstOrThrow({
+      where: { attempt_id: order.attempt.id },
+    });
+    expect(started.status).toBe('PENDING');
+    const line = () =>
+      db.returnPayment.findUniqueOrThrow({
+        where: { id: returned.payments[0].id },
+      });
+    expect((await line()).reference).toBe('Gateway refund pending');
+    const later = new Date(Date.now() + 10 * 60_000);
+    expect(await refunds.reconcilePending(later)).toMatchObject({
+      checked: 1,
+      done: 0,
+      failed: 0,
+    });
+    const row = () =>
+      db.paymentRefund.findUniqueOrThrow({ where: { id: started.id } });
+    expect((await row()).status).toBe('PENDING');
+    await fetch(`${ssl.origin}/__mock/settle-refunds`, { method: 'POST' });
+    expect(await refunds.reconcilePending(later)).toMatchObject({ done: 1 });
+    expect((await row()).status).toBe('DONE');
+    expect((await line()).reference).toBe('Refunded to the gateway');
+    expect((await attemptOf(order.attempt.id)).status).toBe('PARTIAL_REFUNDED');
+    // A refund reference the gateway does not know is a failed refund: the attempt is whole again
+    const ghost = await db.paymentRefund.create({
+      data: {
+        consumer_id: shop.id,
+        attempt_id: order.attempt.id,
+        amount: 100,
+        status: 'PENDING',
+        gateway_ref: 'nosuchref',
+      },
+    });
+    expect(await refunds.reconcilePending(later)).toMatchObject({ failed: 1 });
+    expect(
+      (await db.paymentRefund.findUniqueOrThrow({ where: { id: ghost.id } }))
+        .status,
+    ).toBe('FAILED');
   });
 
   // ---------------------------------------------------------------- manual bKash / Nagad

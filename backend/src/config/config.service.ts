@@ -378,8 +378,8 @@ export class ConfigService {
         LIVE: 'https://securepay.sslcommerz.com',
       },
       bkash: {
-        SANDBOX: 'https://tokenized.sandbox.bka.sh/v1.2.0-beta',
-        LIVE: 'https://tokenized.pay.bka.sh/v1.2.0-beta',
+        SANDBOX: 'https://tokenized.sandbox.bka.sh/v2',
+        LIVE: 'https://tokenized.pay.bka.sh/v2',
       },
     } as const;
     const name = `${gateway.toUpperCase()}_${mode}_URL`;

@@ -91,9 +91,14 @@ export default function OrderPaymentModal({
                         <Tag color="red">Needs attention: {a.failure_reason.replace(/_/g, " ").toLowerCase()}</Tag>
                       </div>
                     ) : null}
+                    {a.risk_flagged ? (
+                      <div>
+                        <Tag color="orange">Risky payment: check it before you ship</Tag>
+                      </div>
+                    ) : null}
                     {a.refunds.map((r) => (
                       <div key={r.id}>
-                        Refund ৳{r.amount.toFixed(2)}: {r.status.toLowerCase()}
+                        Refund ৳{r.amount.toFixed(2)}: {r.status === "PENDING" ? "started, not paid back yet" : r.status.toLowerCase()}
                         {r.message ? ` (${r.message})` : ""}
                         {r.status === "FAILED" ? (
                           <Button size="small" type="link" onClick={() => run(() => storeApi.retryRefund(r.id), "Refund sent again.")}>

@@ -232,6 +232,22 @@ export class PaymentRefundService {
                 answer.state === 'FAILED' ? (answer.message ?? null) : null,
             },
           });
+          if (refund.return_id) {
+            // The return's own line says what happened to the money
+            await tx.returnPayment.updateMany({
+              where: {
+                return_id: refund.return_id,
+                payment_method: 'ONLINE_GATEWAY',
+                reference: 'Gateway refund pending',
+              },
+              data: {
+                reference:
+                  answer.state === 'DONE'
+                    ? 'Refunded to the gateway'
+                    : 'Gateway refund failed: refund it in the gateway panel or retry',
+              },
+            });
+          }
           const active = await tx.paymentRefund.aggregate({
             where: {
               attempt_id: refund.attempt_id,

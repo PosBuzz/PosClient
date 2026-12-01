@@ -5,6 +5,7 @@ import {
   PaymentGatewayAdapter,
   PayStatus,
   poisha,
+  RefundInput,
   twoDecimals,
   VerifyResult,
   text,
@@ -22,13 +23,16 @@ const WRONG_APP = 'Wrong username, password, app key or app secret.';
 const ALREADY_DONE = new Set(['2062', '2068', '2117', '2119']);
 
 /**
- * What the customer reads for the bKash error codes a shopper can act on (payment and refund code lists, bKash developer
- * docs). Anything else gets the generic sentence: bKash's own English text is shown only for codes listed here.
+ * What the customer reads for the bKash error codes a shopper can act on (payment code list, bKash developer docs).
+ * Any other code gets the generic sentence, so no internal wording of bKash reaches a customer.
  */
 const CUSTOMER_MESSAGE: Record<string, string> = {
   '2006': 'bKash does not accept this amount. Please contact the shop.',
+  '2009': 'This bKash number cannot be used. Please try another wallet.',
   '2010': 'The verification code was not correct. Please try again.',
   '2011': 'The PIN was not correct. Please try again.',
+  '2013':
+    'The verification code was sent too many times. Please try again later.',
   '2014': 'The bKash PIN was wrong. Please try again.',
   '2015': 'Wrong PIN was entered too many times. Please try again later.',
   '2016': 'The verification code was wrong. Please try again.',
@@ -38,26 +42,101 @@ const CUSTOMER_MESSAGE: Record<string, string> = {
   '2019': 'The PIN entry time has expired. Please start the payment again.',
   '2023': 'Your bKash balance is not enough for this payment.',
   '2029':
-    'This payment was already started. Please check your order or contact the shop.',
+    'bKash refused this as a repeat of a recent payment. Please wait a few minutes and try again.',
   '2056':
     'This payment can no longer be completed. Please start the payment again.',
+  '2057': 'This number has no bKash account. Please try another wallet.',
+  '2058': 'This bKash number is not a customer wallet. Please try another.',
   '2068': 'This payment was already completed.',
   '2069': 'This payment was cancelled.',
+  '503': 'bKash is under maintenance. Please try again later.',
+};
+/** What shop staff read when a refund is refused (refund code list): 2023 here is the shop's own balance */
+const REFUND_MESSAGE: Record<string, string> = {
+  '2023': 'The shop bKash balance is not enough for this refund.',
+  '2070': 'bKash does not know this transaction.',
+  '2071': 'It is too late to refund this payment through bKash.',
   '2072': 'The refund amount is not valid for this payment.',
-  '2077':
-    'bKash does not know this transaction. Check it in the bKash merchant panel.',
+  '2074': 'bKash cannot reverse this transaction.',
+  '2077': 'bKash does not know this transaction.',
+  '2080': 'This bKash account is not allowed to refund.',
+  '2081': 'The state of one of the bKash accounts does not allow a refund.',
+  '2082': 'This bKash merchant account is not allowed to refund.',
   '2127': 'The payment is not completed yet, so it cannot be refunded.',
   '503': 'bKash is under maintenance. Please try again later.',
 };
 const GENERIC_FAILED = 'bKash did not complete the payment.';
+/** Codes that say bKash could not tell: ask Query Payment instead of calling the payment failed */
+const UNDECIDED = new Set(['', '2003', '2020', '2024', '9999']);
 
-/** bKash code of an error answer: V1 `statusCode`, Tokenized V2 `externalCode` */
+/** Tokenized V2 is chosen by the base URL ending in `/v2`; anything else speaks legacy Tokenized v1.2.0-beta */
+const isV2 = (ctx: GatewayContext) => /\/v2$/.test(ctx.baseUrl);
+const PATHS = {
+  v1: {
+    grant: 'tokenized/checkout/token/grant',
+    refresh: 'tokenized/checkout/token/refresh',
+    create: 'tokenized/checkout/create',
+    execute: 'tokenized/checkout/execute',
+    query: 'tokenized/checkout/payment/status',
+    refund: 'tokenized/checkout/payment/refund',
+    refundStatus: 'tokenized/checkout/payment/refund',
+  },
+  v2: {
+    grant: 'tokenized-checkout/auth/grant-token',
+    refresh: 'tokenized-checkout/auth/refresh-token',
+    create: 'tokenized-checkout/payment/create',
+    execute: 'tokenized-checkout/payment/execute',
+    query: 'tokenized-checkout/query/payment',
+    refund: 'tokenized-checkout/refund/payment/transaction',
+    refundStatus: 'tokenized-checkout/refund/payment/status',
+  },
+} as const;
+type Operation = keyof (typeof PATHS)['v1'];
+const urlOf = (ctx: GatewayContext, operation: Operation) =>
+  `${ctx.baseUrl}/${PATHS[isV2(ctx) ? 'v2' : 'v1'][operation]}`;
+/** V2 spells the ids `paymentId` / `trxId`; V1 `paymentID` / `trxID` */
+const idOf = (ctx: GatewayContext, paymentId: string | null) =>
+  isV2(ctx) ? { paymentId } : { paymentID: paymentId };
+
+/**
+ * A V2 answer in V1's words, so one reading serves both: success carries no `statusCode`, errors are HTTP 400 with
+ * `externalCode` / `errorMessageEn`.
+ */
+function fromV2(status: number, body: Record<string, unknown>) {
+  const ok = status < 300 && !body.externalCode;
+  return {
+    ...body,
+    statusCode:
+      str(body.externalCode) || str(body.statusCode) || (ok ? '0000' : ''),
+    statusMessage: str(body.errorMessageEn) || str(body.statusMessage),
+    paymentID: body.paymentId ?? body.paymentID,
+    trxID: body.trxId ?? body.trxID,
+  } as Record<string, unknown>;
+}
+
+/** bKash code of an error answer */
 const codeOf = (body: Record<string, unknown>) =>
   str(body.statusCode) || str(body.externalCode);
 
 /** The sentence for an error answer: our wording for known codes, otherwise a generic one */
 function messageFor(body: Record<string, unknown>, fallback = GENERIC_FAILED) {
   return CUSTOMER_MESSAGE[codeOf(body)] ?? fallback;
+}
+
+/** For staff: our sentence when there is one, plus bKash's own short English text and code */
+function refundRefusal(body: Record<string, unknown>) {
+  const code = codeOf(body);
+  const own = str(body.statusMessage || body.errorMessageEn)
+    .replace(/[^A-Za-z0-9 .,'-]/g, '')
+    .slice(0, 100)
+    .trim();
+  const said = code
+    ? ` (bKash code ${code}${own ? `: ${own.replace(/\.$/, '')}` : ''})`
+    : '';
+  return `${REFUND_MESSAGE[code] ?? 'bKash refused the refund.'}${said}. Refund it in the bKash merchant panel if needed.`.replace(
+    /\.(?= \(bKash)/,
+    '',
+  );
 }
 
 export const CANCELLED_MESSAGE =
@@ -73,7 +152,7 @@ async function requestToken(
   const c = ctx.credentials;
   const response = await ctx.http.request({
     method: 'POST',
-    url: `${ctx.baseUrl}/tokenized/checkout/token/${kind}`,
+    url: urlOf(ctx, kind),
     timeoutMs: BKASH_TIMEOUT_MS,
     headers: { username: c.username ?? '', password: c.password ?? '' },
     json: {
@@ -101,7 +180,7 @@ async function requestToken(
 
 async function call(
   ctx: GatewayContext,
-  path: string,
+  operation: Operation,
   json: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
   const token = await ctx.tokens.token((kind, refresh) =>
@@ -110,7 +189,7 @@ async function call(
   const send = (idToken: string) =>
     ctx.http.request({
       method: 'POST',
-      url: `${ctx.baseUrl}/tokenized/checkout/${path}`,
+      url: urlOf(ctx, operation),
       headers: {
         authorization: idToken,
         'x-app-key': ctx.credentials.app_key ?? '',
@@ -127,7 +206,7 @@ async function call(
     );
     response = await send(again);
   }
-  return response.body;
+  return isV2(ctx) ? fromV2(response.status, response.body) : response.body;
 }
 
 function mapTransaction(word: string): PayStatus {
@@ -173,7 +252,7 @@ function result(
 }
 
 /**
- * bKash Tokenized Checkout (PLAN 13.3): grant token, create, redirect, then **execute** (mandatory). Tokens come from the
+ * bKash Tokenized Checkout, V2 or legacy v1.2.0-beta by base URL (PLAN 13.3, D-100): grant token, create, redirect, then **execute** (mandatory). Tokens come from the
  * shop's cached token (two grant or refresh calls an hour are all bKash allows per app). The browser's `status` is a hint:
  * the execute and query answers decide, and the invoice number in them must be our attempt.
  */
@@ -217,7 +296,8 @@ export const bkashAdapter: PaymentGatewayAdapter = {
       );
     }
     const body = await call(ctx, 'create', {
-      mode: '0011',
+      // V1 names the checkout mode; V2 has no such field
+      ...(isV2(ctx) ? {} : { mode: '0011' }),
       payerReference: input.customer.phone,
       callbackURL: input.returnUrl,
       amount: input.amount,
@@ -230,7 +310,9 @@ export const bkashAdapter: PaymentGatewayAdapter = {
       !str(body.bkashURL) ||
       !str(body.paymentID)
     ) {
-      throw new GatewayError('bKash did not accept the request.');
+      throw new GatewayError(
+        messageFor(body, 'bKash did not accept the request.'),
+      );
     }
     return { redirectUrl: str(body.bkashURL), gatewayRef: str(body.paymentID) };
   },
@@ -265,12 +347,11 @@ export const bkashAdapter: PaymentGatewayAdapter = {
       return { status: 'PENDING', matchesOrder: false, raw: {} };
     }
 
-    const query = async () =>
-      call(ctx, 'payment/status', { paymentID: paymentId });
+    const query = async () => call(ctx, 'query', idOf(ctx, paymentId));
     // bKash: when Execute does not answer within 30 s, ask Query Payment before anything else (never execute twice blind)
     const execute = async () => {
       try {
-        return await call(ctx, 'execute', { paymentID: paymentId });
+        return await call(ctx, 'execute', idOf(ctx, paymentId));
       } catch (error) {
         if (error instanceof GatewayError && error.retryable) return query();
         throw error;
@@ -287,8 +368,8 @@ export const bkashAdapter: PaymentGatewayAdapter = {
     if (hint?.status === 'PAID') {
       const executed = await execute();
       const code = codeOf(executed);
-      if (code === '0000' || ALREADY_DONE.has(code)) {
-        // An answer that is not a completed payment (already executed before) is asked again by query
+      if (code === '0000' || ALREADY_DONE.has(code) || UNDECIDED.has(code)) {
+        // An answer that is not a completed payment (already executed before, or bKash could not say) is asked by query
         const body = code === '0000' ? executed : await query();
         return result(body, attempt, paymentId);
       }
@@ -300,7 +381,7 @@ export const bkashAdapter: PaymentGatewayAdapter = {
 
     const status = await query();
     const code = codeOf(status);
-    if (code && code !== '0000') {
+    if (code !== '0000') {
       if (code === '503') throw new GatewayError(messageFor(status), true);
       // Unknown payment or an error answer: nothing is decided here, the next check asks again
       return {
@@ -320,7 +401,7 @@ export const bkashAdapter: PaymentGatewayAdapter = {
       const executed = await execute();
       const executedCode = codeOf(executed);
       if (executedCode === '0000') return result(executed, attempt, paymentId);
-      if (executedCode && !ALREADY_DONE.has(executedCode)) {
+      if (!ALREADY_DONE.has(executedCode) && !UNDECIDED.has(executedCode)) {
         if (executedCode === '503') {
           throw new GatewayError(messageFor(executed), true);
         }
@@ -351,10 +432,11 @@ export const bkashAdapter: PaymentGatewayAdapter = {
     const sentAt = Date.now();
     let body: Record<string, unknown>;
     try {
-      body = await call(ctx, 'payment/refund', {
-        paymentID: input.attempt.gatewayRef,
-        amount: input.amount,
-        trxID: input.attempt.gatewayTxnId,
+      body = await call(ctx, 'refund', {
+        ...idOf(ctx, input.attempt.gatewayRef),
+        ...(isV2(ctx)
+          ? { refundAmount: input.amount, trxId: input.attempt.gatewayTxnId }
+          : { amount: input.amount, trxID: input.attempt.gatewayTxnId }),
         sku: 'order',
         reason: input.reason.slice(0, 100),
       });
@@ -363,71 +445,90 @@ export const bkashAdapter: PaymentGatewayAdapter = {
       // No answer: the refund may have gone through. Never send it again; read Refund Status instead
       return refundAfterTimeout(ctx, input, sentAt);
     }
-    return refundOutcome(body, input.amount);
+    return refundOutcome(body, input);
   },
 };
 
-/** bKash prints times as "2026-12-01T19:14:54:242 GMT+0600" */
+/** bKash prints times as "2026-12-01T19:14:54:242 GMT+0600" (Refund Status V2 may leave the zone out: it is Dhaka) */
 function bkashTime(value: unknown): number | null {
-  const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2}):\d+ GMT([+-]\d{4})$/.exec(
-    str(value),
-  );
+  const m =
+    /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2}):\d+(?: GMT([+-]\d{4}))?$/.exec(
+      str(value),
+    );
   if (!m) return null;
+  const zone = m[3] ?? '+0600';
   const time = Date.parse(
-    `${m[1]}T${m[2]}${m[3].slice(0, 3)}:${m[3].slice(3)}`,
+    `${m[1]}T${m[2]}${zone.slice(0, 3)}:${zone.slice(3)}`,
   );
   return Number.isNaN(time) ? null : time;
 }
 
-function refundOutcome(body: Record<string, unknown>, amount: string) {
-  const code = codeOf(body);
-  if (code === '0000' && str(body.transactionStatus) === 'Completed') {
-    // bKash (v1.2.0-beta) answers a second refund of the same payment with the FIRST refund's record: only an answer for
-    // the amount we asked for is our refund
-    if (twoDecimals(str(body.amount) || '0') !== twoDecimals(amount)) {
+const refundIdOf = (body: Record<string, unknown>) =>
+  str(body.refundTrxID) || str(body.refundTrxId);
+
+/** One refund record, V1 or V2, if it is a completed refund of `amount` that we have not recorded before */
+function isNewRefund(
+  record: Record<string, unknown>,
+  input: RefundInput,
+): 'new' | 'earlier' | 'not-completed' {
+  const state = str(record.transactionStatus || record.refundTransactionStatus);
+  if (state !== 'Completed') return 'not-completed';
+  const amount = str(record.refundAmount || record.amount) || '0';
+  // bKash (v1.2.0-beta) answers a second refund of the same payment with the FIRST refund's record, even when the
+  // amounts are equal: an id we already hold, or another amount, is not our refund
+  if (
+    twoDecimals(amount) !== twoDecimals(input.amount) ||
+    input.earlierRefundIds?.includes(refundIdOf(record))
+  ) {
+    return 'earlier';
+  }
+  return 'new';
+}
+
+function refundOutcome(body: Record<string, unknown>, input: RefundInput) {
+  if (codeOf(body) === '0000') {
+    const verdict = isNewRefund(body, input);
+    if (verdict === 'new') {
+      return { ok: true, refundId: refundIdOf(body) || undefined };
+    }
+    if (verdict === 'earlier') {
       return {
         ok: false,
         message:
           'bKash answered with an earlier refund of this payment, not this one. Check the bKash merchant panel before trying again.',
       };
     }
-    return {
-      ok: true,
-      refundId: str(body.refundTrxID) || str(body.refundTrxId) || undefined,
-    };
   }
-  return {
-    ok: false,
-    message: CUSTOMER_MESSAGE[code]
-      ? `${CUSTOMER_MESSAGE[code]} Refund it in the bKash merchant panel if needed.`
-      : 'bKash refused the refund. Refund it in the bKash merchant panel.',
-  };
+  return { ok: false, message: refundRefusal(body) };
 }
 
 async function refundAfterTimeout(
   ctx: GatewayContext,
-  input: Parameters<NonNullable<PaymentGatewayAdapter['refund']>>[1],
+  input: RefundInput,
   sentAt: number,
 ) {
   try {
-    const status = await call(ctx, 'payment/refund', {
-      paymentID: input.attempt.gatewayRef,
-      trxID: input.attempt.gatewayTxnId,
+    const status = await call(ctx, 'refundStatus', {
+      ...idOf(ctx, input.attempt.gatewayRef),
+      ...(isV2(ctx)
+        ? { trxId: input.attempt.gatewayTxnId }
+        : { trxID: input.attempt.gatewayTxnId }),
     });
-    const done = bkashTime(status.completedTime);
-    // The record must be for this amount and made after we sent (V1 only shows the first refund of a payment)
-    if (
-      codeOf(status) === '0000' &&
-      str(status.transactionStatus) === 'Completed' &&
-      twoDecimals(str(status.amount) || '0') === twoDecimals(input.amount) &&
-      done !== null &&
-      done >= sentAt - 120_000
-    ) {
-      return {
-        ok: true,
-        refundId:
-          str(status.refundTrxID) || str(status.refundTrxId) || undefined,
-      };
+    // V2 lists every refund of the payment; V1 shows one record
+    const records = Array.isArray(status.refundTransactions)
+      ? (status.refundTransactions as Record<string, unknown>[])
+      : [status];
+    // The record must be for this amount and made after we sent
+    const ours = records.find((r) => {
+      const done = bkashTime(r.completedTime);
+      return (
+        isNewRefund(r, input) === 'new' &&
+        done !== null &&
+        done >= sentAt - 120_000
+      );
+    });
+    if (codeOf(status) === '0000' && ours) {
+      return { ok: true, refundId: refundIdOf(ours) || undefined };
     }
   } catch (error) {
     if (!(error instanceof GatewayError)) throw error;

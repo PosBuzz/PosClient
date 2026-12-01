@@ -307,7 +307,7 @@ describe('SSLCommerz adapter against its mock', () => {
     ).toMatchObject({ state: 'FAILED' });
   });
 
-  it('[BE-SSL-002] sslcommerzAdapter.refund (failure) a second refund of the same bank transaction (answered with the FIRST refund_ref_id) is refused, never recorded as a new refund', async () => {
+  it('[BE-SSL-002] sslcommerzAdapter.refund (failure) a second refund while one is under way (answered with the EARLIER refund_ref_id) is refused, never recorded as a new refund', async () => {
     const id = attemptId(14);
     await start(id);
     await settle(id, 'success');
@@ -328,7 +328,7 @@ describe('SSLCommerz adapter against its mock', () => {
     });
     expect(second.ok).toBe(false);
     expect(second.refundId).toBeUndefined();
-    expect(second.message).toMatch(/already has a refund/);
+    expect(second.message).toMatch(/already has a refund under way/);
     // The same refusal holds when the answer carries no wording but names a refund we already know
     const bare = await sslcommerzAdapter.refund!(ctx(), {
       attempt,

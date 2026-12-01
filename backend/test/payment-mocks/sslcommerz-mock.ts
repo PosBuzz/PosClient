@@ -8,7 +8,8 @@ import { autoPost, escapeHtml, html, listen, send } from './http-util';
  * an element with status INVALID, a session nobody finished is PROCESSING, wrong store credentials answer APIConnect
  * FAILED with no_of_trans_found 0, a val_id it does not know answers INVALID_TRANSACTION, a refund answers `success` when it
  * is only started and the refund query then shows `processing` with refunded_on 0000-00-00 until the bank has paid it, a
- * second refund of the same bank transaction answers 'Already refund initiated!' with the FIRST refund_ref_id, `Success
+ * refund asked for while another was just started answers 'Already refund initiated!' with that EARLIER refund_ref_id (a
+ * few minutes later a new one is taken; the 10-minute window here is a guess), `Success
  * with risk` is a valid payment with risk_level 1, and duplicate or long tran_ids are accepted. It is a mock, not a recording.
  */
 export interface SslMockOptions {
@@ -31,7 +32,12 @@ interface Session {
   status: 'PROCESSING' | 'VALID' | 'VALIDATED' | 'FAILED' | 'CANCELLED';
   val_id?: string;
   bank_tran_id?: string;
-  refunds: Array<{ ref: string; amount: string; settled: boolean }>;
+  refunds: Array<{
+    ref: string;
+    amount: string;
+    settled: boolean;
+    at: number;
+  }>;
   /** `Success with risk`: paid, risk_level 1 */
   risky?: boolean;
   /** What val_id reports as `currency` */
@@ -224,14 +230,15 @@ export async function startSslcommerzMock(options: SslMockOptions = {}) {
           Number(s.amount) -
           s.refunds.reduce((sum, r) => sum + Number(r.amount), 0);
         const want = Number(q.get('refund_amount'));
-        if (s.refunds.length > 0) {
-          // Real sandbox: the answer carries the FIRST refund's reference; no second refund is made
+        const last = s.refunds[s.refunds.length - 1];
+        if (last && !last.settled && Date.now() - last.at < 10 * 60_000) {
+          // Real sandbox: the answer carries the EARLIER refund's reference; no second refund is made
           return send(res, 200, {
             APIConnect: 'DONE',
             bank_tran_id: s.bank_tran_id,
             trans_id: s.val_id,
-            refund_ref_id: s.refunds[0].ref,
-            status: 'success',
+            refund_ref_id: last.ref,
+            status: 'processing',
             errorReason: 'Already refund initiated!',
           });
         }
@@ -243,7 +250,12 @@ export async function startSslcommerzMock(options: SslMockOptions = {}) {
           });
         }
         const ref = `RF${randomBytes(4).toString('hex')}`;
-        s.refunds.push({ ref, amount: want.toFixed(2), settled: false });
+        s.refunds.push({
+          ref,
+          amount: want.toFixed(2),
+          settled: false,
+          at: Date.now(),
+        });
         return send(res, 200, {
           APIConnect: 'DONE',
           bank_tran_id: s.bank_tran_id,

@@ -169,7 +169,8 @@ export const sslcommerzAdapter: PaymentGatewayAdapter = {
     }
     const refundId = str(body.refund_ref_id) || undefined;
     const said = `${str(body.errorReason)} ${str(body.status)} ${str(body.message)}`;
-    // A second refund on the same bank transaction is answered with the FIRST refund's reference: it is not a new refund
+    // A refund asked for while another is under way is answered 'Already refund initiated!' with the EARLIER refund's
+    // reference (a few minutes later the sandbox takes a new one): it is not a new refund
     if (
       /already\s+refund/i.test(said) ||
       (refundId && input.earlierRefundIds?.includes(refundId))
@@ -177,7 +178,7 @@ export const sslcommerzAdapter: PaymentGatewayAdapter = {
       return {
         ok: false,
         message:
-          'SSLCommerz already has a refund for this payment and takes no second one. Refund the rest in the SSLCommerz panel.',
+          'SSLCommerz already has a refund under way for this payment, so no new one was started. Try again in a few minutes, or refund it in the SSLCommerz panel.',
       };
     }
     const state = str(body.status).toLowerCase();

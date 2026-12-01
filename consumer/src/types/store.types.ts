@@ -260,6 +260,8 @@ export interface OrderPaymentSummary {
     amount: number;
     status: string;
     failure_reason: string | null;
+    /** The gateway marked this paid payment as not safe */
+    risk_flagged?: boolean;
     transaction_id: string | null;
     created_at: string;
     refunds: Array<{ id: number; amount: number; status: string; message: string | null }>;

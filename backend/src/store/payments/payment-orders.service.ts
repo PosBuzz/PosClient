@@ -85,6 +85,10 @@ export class PaymentOrdersService {
         amount: Number(a.amount),
         status: a.status,
         failure_reason: a.failure_reason,
+        // Paid, but SSLCommerz marked it risk level 1: staff check it before shipping
+        risk_flagged:
+          a.gateway === 'SSLCOMMERZ' &&
+          (a.raw_last as { risk_level?: unknown } | null)?.risk_level === '1',
         transaction_id: a.gateway_txn_id,
         created_at: a.created_at,
         refunds: a.refunds.map((r) => ({
