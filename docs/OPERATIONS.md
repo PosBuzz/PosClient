@@ -187,11 +187,14 @@ polled and server-side Purchase events are not sent. Do not offer online payment
 - **SSLCommerz refunds:** ask SSLCommerz to register the server's outbound IP (`curl -4 https://ifconfig.me` on the server)
   for the shop's store ID; refunds are refused from unregistered addresses. bKash may ask for the same IP at onboarding.
 - **Notification (IPN) addresses:** set `PUBLIC_API_URL` first. The shop copies the address from POS -> Online Store ->
-  Payments ("What to give your gateway") and sends it to the support of **aamarPay**, **bKash** and **ShurjoPay**. SSLCommerz
+  Payments ("What to give your gateway") and sends it to the support of **aamarPay**, **bKash**, **ShurjoPay** and **PayStation** (PayStation sends it for successful payments only). SSLCommerz
   and PortWallet receive it with each payment; EPS has none we can read. "Make a new address" kills the old one.
   For bKash, Amazon SNS sends a confirmation first; the server answers it by itself.
 - **A 10 taka pilot for every gateway before shops are told about it:** Live keys, "Test connection" in Live, switch On,
-  one real order of 10 taka. Check: the order turns Paid once, the money is in the gateway panel, the Payment dialog's history
+  one real order of 10 taka. PayStation (D-103) was built from its documentation and never run against a real sandbox: the shop signs up at
+  https://merchant.paystation.com.bd/registration (Merchant ID and password; PayStation says whether the live API needs the server's IP or
+  the shop's domain registered, ask at registration), tries Sandbox first with the sandbox merchant ID and password it publishes in its
+  documentation, then Live. Check: the order turns Paid once, the money is in the gateway panel, the Payment dialog's history
   of checks shows the answers, close the browser on a second try and see the recheck record it, then refund (from PosBuzz for
-  SSLCommerz, bKash and PortWallet; in the gateway panel for the others). Where there is an IPN, check it arrived
+  SSLCommerz, bKash and PortWallet; in the gateway panel for the others, PayStation included). Where there is an IPN, check it arrived
   (`payment_webhook_logs`). None of the gateways has been tried with a real merchant account.

@@ -1,7 +1,7 @@
 import { test, expect } from '../support/fixtures';
 import { CONSUMER } from '../support/env';
 
-// Online Store step 9, journey J30: aamarPay, ShurjoPay, PortWallet and EPS, each against its mock (backend/test/payment-mocks, started by
+// Online Store step 9, journey J30 (PayStation added with D-103): aamarPay, ShurjoPay, PortWallet, EPS and PayStation, each against its mock (backend/test/payment-mocks, started by
 // playwright.config). The owner sets aamarPay up on the Payments screen and the other two through the same routes; customers pay, fail
 // and cancel on the mock pages; the shop sees the money in Online Orders; a PortWallet refund through Returns stays "pending" and
 // aamarPay offers no refund. The mocks send the IPNs (aamarPay after its support registers the address, PortWallet with each
@@ -12,13 +12,14 @@ const STAMP = Date.now();
 const tail = String(STAMP).slice(-6);
 const SHOP = 'http://consumer1.localhost:3003';
 const SHOTS = process.env.E2E_SHOTS;
-const MOCK = { aamarpay: 'http://127.0.0.1:3914', shurjopay: 'http://127.0.0.1:3915', portwallet: 'http://127.0.0.1:3916' };
+const MOCK = { aamarpay: 'http://127.0.0.1:3914', shurjopay: 'http://127.0.0.1:3915', portwallet: 'http://127.0.0.1:3916', paystation: 'http://127.0.0.1:3918' };
 const AAMAR = { store_id: 'aamarmockstore', signature_key: 'mock-aamarpay-signature-key' };
 const SHURJO = { username: 'sp_mock', password: 'pyaabhmf', prefix: 'NOK' };
 const PORT = { app_key: 'pwtestappkey', secret_key: 'pwtestsecret' };
+const PAYSTATION = { merchant_id: '900-mockpaystation', password: 'mock-paystation-password' };
 const EPS = { merchant_id: '11111111-1111-4111-8111-111111111111', store_id: '22222222-2222-4222-8222-222222222222', username: 'eps-mock@example.test', password: 'eps-mock-password', hash_key: 'mock-eps-hash-key' };
 
-test('[E2E-J30] web payments II: aamarPay, ShurjoPay, PortWallet and EPS take payments, show failures and cancels, and PortWallet refunds stay pending', async ({ consumerPage: page, api, db, browser }) => {
+test('[E2E-J30] web payments II: aamarPay, ShurjoPay, PortWallet, EPS and PayStation take payments, show failures and cancels, and PortWallet refunds stay pending', async ({ consumerPage: page, api, db, browser }) => {
   test.setTimeout(300_000);
   // ---- Setup: store, a product with stock in the Online branch
   const settings = await api.get('/consumer/store/settings');
@@ -40,7 +41,7 @@ test('[E2E-J30] web payments II: aamarPay, ShurjoPay, PortWallet and EPS take pa
   // ---- The owner sets aamarPay up on the Payments screen: the form comes from the gateway's required fields
   await page.goto(`${CONSUMER}/online-store/payments`);
   const cardOf = (label: string) => page.locator('.ant-card').filter({ has: page.getByText(label, { exact: true }) }).first();
-  for (const label of ['aamarPay', 'ShurjoPay', 'PortWallet', 'EPS']) await expect(page.getByText(label, { exact: true }).first()).toBeVisible();
+  for (const label of ['aamarPay', 'ShurjoPay', 'PortWallet', 'EPS', 'PayStation']) await expect(page.getByText(label, { exact: true }).first()).toBeVisible();
   const aamar = cardOf('aamarPay');
   await aamar.getByLabel('Store ID').fill(AAMAR.store_id);
   await aamar.getByLabel('Signature key').fill('wrong-signature-key');
@@ -73,6 +74,28 @@ test('[E2E-J30] web payments II: aamarPay, ShurjoPay, PortWallet and EPS take pa
   expect((await api.post('/consumer/store/payments/gateways/eps/test', {})).ok).toBe(true);
   await api.patch('/consumer/store/payments/gateways/eps', { enabled: true });
   await page.reload();
+  // PayStation through the screen: a wrong password is refused in plain words, then the right one connects and it goes On
+  const pay = cardOf('PayStation');
+  await pay.getByLabel('Merchant ID').fill(PAYSTATION.merchant_id);
+  await pay.getByLabel('Password').fill('wrong-password');
+  await pay.getByRole('button', { name: 'Save keys' }).click();
+  await expect(page.getByText(/Keys saved/)).toBeVisible();
+  await pay.getByRole('button', { name: 'Test connection' }).click();
+  await expect(pay.getByText('Wrong merchant ID or password.')).toBeVisible();
+  await pay.getByLabel('Password').fill(PAYSTATION.password);
+  await pay.getByRole('button', { name: 'Save keys' }).click();
+  await expect(pay.getByPlaceholder(/^••••/)).toBeVisible();
+  await pay.getByRole('button', { name: 'Test connection' }).click();
+  await expect(pay.getByText('Connected to PayStation.')).toBeVisible();
+  await pay.getByRole('switch', { name: 'PayStation on or off' }).click();
+  await expect(pay.getByRole('switch', { name: 'PayStation on or off' })).toBeChecked();
+  // PayStation's notice address is given to its support: the mock is told it
+  const psOverview = await api.get('/consumer/store/payments');
+  const psIpn = psOverview.gateways.find((g: { gateway: string }) => g.gateway === 'paystation').webhook;
+  expect(psIpn.setup).toBe('ask-support');
+  await expect(pay.getByText(psIpn.url)).toBeVisible();
+  expect((await fetch(`${MOCK.paystation}/__mock/ipn-target`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ url: psIpn.url }).toString() })).ok).toBe(true);
+  await page.reload();
   // ShurjoPay's notice is a POST to an address the shop gives them (D-102); EPS has no address at all
   await expect(cardOf('ShurjoPay').getByText(/Notification \(IPN\) address: /)).toBeVisible();
   await expect(cardOf('EPS').getByText(/payments need no notification address/)).toBeVisible();
@@ -80,16 +103,18 @@ test('[E2E-J30] web payments II: aamarPay, ShurjoPay, PortWallet and EPS take pa
     await cardOf('ShurjoPay').screenshot({ path: `${SHOTS}/pay2-shurjopay-card-desktop.png` });
     await page.setViewportSize({ width: 390, height: 844 });
     await cardOf('ShurjoPay').screenshot({ path: `${SHOTS}/pay2-shurjopay-card-phone.png` });
+    await cardOf('PayStation').screenshot({ path: `${SHOTS}/pay3-paystation-card-phone.png` });
     await page.setViewportSize({ width: 1280, height: 720 });
+    await cardOf('PayStation').screenshot({ path: `${SHOTS}/pay3-paystation-card-desktop.png` });
   }
-  for (const label of ['aamarPay', 'ShurjoPay', 'PortWallet', 'EPS']) await expect(cardOf(label).locator('.ant-card-head .ant-tag')).toHaveText('On');
+  for (const label of ['aamarPay', 'ShurjoPay', 'PortWallet', 'EPS', 'PayStation']) await expect(cardOf(label).locator('.ant-card-head .ant-tag')).toHaveText('On');
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/pay2-settings-desktop.png`, fullPage: true, animations: 'disabled' });
   // The keys never reach the browser again, the database keeps them sealed
-  const rows = await db.rows("SELECT gateway, credentials_enc, credentials_hint::text AS hint FROM store_payment_gateways WHERE gateway IN ('AAMARPAY','SHURJOPAY','PORTWALLET','EPS') AND consumer_id = (SELECT id FROM consumers WHERE subdomain = 'consumer1')");
-  expect(rows).toHaveLength(4);
+  const rows = await db.rows("SELECT gateway, credentials_enc, credentials_hint::text AS hint FROM store_payment_gateways WHERE gateway IN ('AAMARPAY','SHURJOPAY','PORTWALLET','EPS','PAYSTATION') AND consumer_id = (SELECT id FROM consumers WHERE subdomain = 'consumer1')");
+  expect(rows).toHaveLength(5);
   for (const r of rows) {
     expect(r.credentials_enc).toMatch(/^v1\./);
-    for (const secret of [AAMAR.signature_key, SHURJO.password, PORT.secret_key, EPS.password, EPS.hash_key]) expect(r.credentials_enc + r.hint).not.toContain(secret);
+    for (const secret of [AAMAR.signature_key, SHURJO.password, PORT.secret_key, EPS.password, EPS.hash_key, PAYSTATION.password]) expect(r.credentials_enc + r.hint).not.toContain(secret);
   }
 
   // ---- The customer pays
@@ -212,6 +237,48 @@ test('[E2E-J30] web payments II: aamarPay, ShurjoPay, PortWallet and EPS take pa
   expect(epSale.payment_status).toBe('paid');
   expect((await db.rows("SELECT status FROM payment_attempts WHERE sale_id = $1 ORDER BY created_at", [epSale.id])).map((a) => a.status)).toEqual(['CANCELLED', 'PAID']);
 
+  // PayStation: Cancel (the return says canceled, the attempt is closed as cancelled), then pay on a new attempt; its notice arrives before the browser
+  const PS = `0175${tail}6`;
+  await fillCheckout(PS, /^PayStation/);
+  if (SHOTS) await site.screenshot({ path: `${SHOTS}/pay3-checkout-desktop.png`, fullPage: true });
+  await site.getByRole('button', { name: /Place order/ }).click();
+  await expect(site.getByRole('heading', { name: 'PayStation (mock)' })).toBeVisible();
+  if (SHOTS) await site.screenshot({ path: `${SHOTS}/pay3-paystation-page-desktop.png` });
+  await site.getByRole('button', { name: 'Cancel' }).click();
+  await expect(site.getByRole('heading', { name: 'Payment cancelled' })).toBeVisible();
+  const psOrder = await orderOnPage();
+  expect((await saleOf(psOrder)).payment_status).toBe('due');
+  await site.getByLabel('Mobile number you ordered with').fill(PS);
+  await site.getByRole('button', { name: 'Pay now' }).click();
+  await expect(site.getByRole('heading', { name: 'PayStation (mock)' })).toBeVisible();
+  await site.getByRole('button', { name: 'Pay now' }).click();
+  await expect(site.getByRole('heading', { name: 'Payment received' })).toBeVisible();
+  if (SHOTS) await site.screenshot({ path: `${SHOTS}/pay3-received-desktop.png` });
+  const psSale = await saleOf(psOrder);
+  expect(psSale.payment_status).toBe('paid');
+  expect(Number(psSale.received_amount)).toBe(1330);
+  expect((await db.rows("SELECT status FROM payment_attempts WHERE sale_id = $1 ORDER BY created_at", [psSale.id])).map((a) => a.status)).toEqual(['CANCELLED', 'PAID']);
+  expect(await db.rows("SELECT payment_method, reference FROM sale_payments WHERE sale_id = $1", [psSale.id])).toEqual([expect.objectContaining({ payment_method: 'ONLINE_GATEWAY', reference: expect.stringMatching(/^PayStation PS/) })]);
+  const [psLog] = await db.rows("SELECT count(*)::int AS n, bool_or(verified) AS verified FROM payment_webhook_logs WHERE gateway = 'PAYSTATION' AND attempt_id IN (SELECT id FROM payment_attempts WHERE sale_id = $1)", [psSale.id]);
+  expect(psLog).toMatchObject({ n: 1, verified: true });
+  // PayStation documents no refund call: Returns offers none
+  const shipOutLater = async (saleId: number) => {
+    await api.patch(`/consumer/sales/online-orders/${saleId}/status`, { status: 'CONFIRMED' });
+    await api.patch(`/consumer/sales/online-orders/${saleId}/status`, { status: 'OUT_FOR_DELIVERY' });
+    const detail = await api.get(`/consumer/sales/${saleId}`);
+    const line = detail.items[0];
+    const batch = (await db.rows('SELECT batch_id FROM sale_item_batches WHERE sale_item_id = $1 LIMIT 1', [line.id]))[0];
+    return { line, batch };
+  };
+  const ps = await shipOutLater(psSale.id);
+  await expect(
+    api.post('/consumer/returns', {
+      original_sale_id: psSale.id, branch_id: online.id, reason: 'Defective',
+      items: [{ sale_item_id: ps.line.id, variant_id: variant.id, batch_id: ps.batch.batch_id, quantity: 1 }],
+      payments: [{ payment_method: 'ONLINE_GATEWAY', amount: 1250 }],
+    }),
+  ).rejects.toThrow(/can refund it/);
+
   // ---- The shop sees the money in Online Orders; PortWallet refunds through Returns and stays pending; aamarPay offers no refund
   await page.goto(`${CONSUMER}/online-orders`);
   await page.getByRole('row').filter({ hasText: pwOrder }).getByRole('button', { name: 'Payment' }).click();
@@ -265,6 +332,6 @@ test('[E2E-J30] web payments II: aamarPay, ShurjoPay, PortWallet and EPS take pa
     await phoneCtx.close();
   }
   // Leave the shop as found: the three gateways Off, so later journeys see only the ones they set up
-  for (const slug of ['aamarpay', 'shurjopay', 'portwallet', 'eps']) await api.patch(`/consumer/store/payments/gateways/${slug}`, { enabled: false });
+  for (const slug of ['aamarpay', 'shurjopay', 'portwallet', 'eps', 'paystation']) await api.patch(`/consumer/store/payments/gateways/${slug}`, { enabled: false });
   await shopper.close();
 });
