@@ -9,6 +9,7 @@
       "status": "LIVE",
       "currency": "BDT",
       "preview": false,
+      "tracking": null,
       "seo": {
         "indexable": true,
         "search_console_token": null,
@@ -381,6 +382,7 @@
       "cod_amount": "2705.00",
       "payment": null,
       "invoice_url": null,
+      "purchase_event_id": "purchase_cd1a78a5b324a14bfbac6cca5e7fab21",
       "replayed": false
     }
   },
@@ -420,6 +422,7 @@
       "cod_amount": "2705.00",
       "payment": null,
       "invoice_url": null,
+      "purchase_event_id": "purchase_cd1a78a5b324a14bfbac6cca5e7fab21",
       "replayed": true
     }
   },
