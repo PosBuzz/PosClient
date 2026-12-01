@@ -13,6 +13,7 @@ import { CampaignReportService } from './campaign-report.service';
 import { CampaignRunnerService } from './campaign-runner.service';
 import { CampaignSettingsService } from './campaign-settings.service';
 import { CampaignService } from './campaign.service';
+import { EmailAllowanceService } from './email-allowance.service';
 import { EmailOptOutService } from './email-opt-out.service';
 import { MessageTemplateService } from './message-template.service';
 import { PromoCodeService } from './promo-code.service';
@@ -28,6 +29,7 @@ const SERVICES = [
   CampaignRunnerService,
   CampaignSettingsService,
   CampaignService,
+  EmailAllowanceService,
   EmailOptOutService,
   MessageTemplateService,
   PromoCodeService,

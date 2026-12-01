@@ -710,3 +710,35 @@ export interface SaleResponsePayment extends Omit<
   reference?: string | null;
   payment_type?: PaymentType | null;
 }
+
+/** What cancelling a website order would do (D-120) */
+export interface CancelPreview {
+  is_web: boolean;
+  already_cancelled: boolean;
+  received_amount: number;
+  gateway: {
+    gateway: string;
+    label: string;
+    amount_left: number;
+    can_refund: boolean;
+  } | null;
+  other_amount: number;
+  points_to_return: number;
+  can_refund_permission: boolean;
+  needs_choice: boolean;
+}
+
+/** What a cancel did with the money and the points */
+export interface CancelResult {
+  choice: "REFUND_TO_GATEWAY" | "NO_REFUND" | null;
+  received_amount: number;
+  refund: {
+    id: number | null;
+    status: string;
+    amount: number;
+    gateway: string | null;
+    message: string | null;
+  } | null;
+  other_amount: number;
+  points_returned: number;
+}

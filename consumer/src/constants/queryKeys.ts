@@ -26,6 +26,7 @@ export const queryKeys = {
   invoiceSettings: "invoice-settings",
   campaigns: "campaigns",
   campaign: "campaign",
+  campaignEmailAllowance: "campaign-email-allowance",
   audiences: "audiences",
   automations: "automations",
   promoCodes: "promo-codes",
@@ -157,6 +158,7 @@ export const queryStaleTimeMap = {
 
   [queryKeys.campaigns]: staleTimeConfig.realTime,
   [queryKeys.campaign]: staleTimeConfig.realTime,
+  [queryKeys.campaignEmailAllowance]: staleTimeConfig.realTime,
   [queryKeys.audiences]: staleTimeConfig.dynamic,
   [queryKeys.automations]: staleTimeConfig.realTime,
   [queryKeys.promoCodes]: staleTimeConfig.realTime,

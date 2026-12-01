@@ -24,6 +24,7 @@ import { RequireFeature } from '../common/features/require-feature.decorator';
 import { HasPermissions } from '../decorators/hasPermissions.decorator';
 import { normalizeBdMobile } from '../sms/sms-phone';
 import { AutomationService } from './automation.service';
+import { EmailAllowanceService } from './email-allowance.service';
 import { CampaignEstimateService } from './campaign-estimate.service';
 import { CampaignReportService } from './campaign-report.service';
 import { CampaignSettingsService } from './campaign-settings.service';
@@ -69,6 +70,7 @@ export class CampaignsController {
     private readonly campaigns: CampaignService,
     private readonly estimator: CampaignEstimateService,
     private readonly reports: CampaignReportService,
+    private readonly allowances: EmailAllowanceService,
   ) {}
 
   @HasPermissions([GroupPermission.campaignsView])
@@ -84,6 +86,13 @@ export class CampaignsController {
   @Get()
   list(@Query('status') status: string | undefined, @Req() req: Request) {
     return this.campaigns.list(consumerId(req), status);
+  }
+
+  /** This month's campaign email allowance and how much of it is used (D-120); no limit gives `limit: null` */
+  @HasPermissions([GroupPermission.campaignsView])
+  @Get('email-allowance')
+  emailAllowance(@Req() req: Request) {
+    return this.allowances.status(consumerId(req));
   }
 
   /** Audience size and cost for a text and audience, live while the shop writes it */

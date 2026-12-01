@@ -623,4 +623,44 @@ describe('store permissions: orders, payments, SEO, promotions, web offers (real
     );
     expect(held('Store Editor')).not.toContain('online_store.orders.view');
   });
+
+  it('[BE-PERM-150] {STORE_ROLE_TEMPLATES} (decision) Order Handler keeps the general Sales permission: without it every call the Online Orders screen makes is refused, with it they all work (D-120)', async () => {
+    await planWith(true);
+    const template = (
+      await import('../../src/store/store-roles')
+    ).STORE_ROLE_TEMPLATES.find((t) => t.name === 'Order Handler')!;
+    expect(template.actions).toContain('sales');
+    const order = await onlineOrder(true);
+    const withoutSales = await as(
+      template.actions.filter((a) => a !== 'sales'),
+    );
+    const withSales = await as([...template.actions]);
+    const calls: Array<[string, string, object?]> = [
+      ['get', '/consumer/sales/online-orders/list'],
+      ['get', '/consumer/sales/online-orders/stats'],
+      ['get', `/consumer/sales/online-orders/${order.id}/cancel-preview`],
+      [
+        'patch',
+        `/consumer/sales/online-orders/${order.id}/status`,
+        { status: 'CONFIRMED' },
+      ],
+      ['get', '/consumer/delivery-partners'],
+    ];
+    for (const [method, url, body] of calls) {
+      const refused = await (
+        withoutSales as never as Record<
+          string,
+          (u: string, b?: object) => Promise<{ status: number }>
+        >
+      )[method](url, body);
+      expect([method, url, refused.status]).toEqual([method, url, 403]);
+      const allowed = await (
+        withSales as never as Record<
+          string,
+          (u: string, b?: object) => Promise<{ status: number }>
+        >
+      )[method](url, body);
+      expect([method, url, allowed.status < 400]).toEqual([method, url, true]);
+    }
+  });
 });

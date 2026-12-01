@@ -26,6 +26,7 @@ import { salesApi } from "../../api/sales-api";
 import { storeApi } from "../../api/store-api";
 import BlockedPhonesModal from "./BlockedPhonesModal";
 import OrderPaymentModal from "./OrderPaymentModal";
+import CancelRefundChoice from "./CancelRefundChoice";
 import { Money } from "../../components/Currency";
 import PageTitle from "../../components/PageTitle";
 import PdfPreviewModal, {
@@ -210,8 +211,11 @@ const OnlineOrders = () => {
       setUpdatingStatus(true);
 
       const partnerId = values.delivery_partner_id ?? null;
-      await salesApi.updateOnlineOrderStatus(selectedOrder!.id!, {
+      const updated = await salesApi.updateOnlineOrderStatus(selectedOrder!.id!, {
         status: values.status,
+        ...(values.status === "CANCELLED" && values.refund_choice
+          ? { refund_choice: values.refund_choice }
+          : {}),
         // Only send the partner when it changed, so an old free-text name survives a status edit
         ...(partnerId !== (selectedOrder!.delivery_partner_id ?? null)
           ? { delivery_partner_id: partnerId }
@@ -229,7 +233,23 @@ const OnlineOrders = () => {
       queryClient.invalidateQueries({ queryKey: ["online-order-stats"] });
       invalidateSalesReports(queryClient);
 
-      messageApi?.success("Order updated successfully");
+      const cancelled = updated?.cancellation;
+      if (cancelled?.refund) {
+        const r = cancelled.refund;
+        messageApi?.[r.status === "FAILED" || r.status === "NOT_STARTED" ? "warning" : "success"](
+          r.status === "DONE"
+            ? `Order cancelled and ${r.amount.toFixed(2)} refunded to the customer.`
+            : r.status === "PENDING"
+              ? `Order cancelled. The refund of ${r.amount.toFixed(2)} was sent and is waiting for the gateway.`
+              : `Order cancelled, but the refund did not go through. ${r.message ?? ""} Retry it from the order's payment window, or refund it in the gateway panel.`,
+        );
+      } else if (cancelled && cancelled.received_amount > 0) {
+        messageApi?.success(
+          "Order cancelled without a refund. This choice is recorded.",
+        );
+      } else {
+        messageApi?.success("Order updated successfully");
+      }
       setStatusModalVisible(false);
       setSelectedOrder(null);
       form.resetFields();
@@ -651,6 +671,15 @@ const OnlineOrders = () => {
               message={`Recorded as "${selectedOrder.delivery_partner}", which is not in your partner list. Choose a partner to track what is owed.`}
             />
           ) : null}
+          <Form.Item noStyle dependencies={["status"]}>
+            {({ getFieldValue }) =>
+              getFieldValue("status") === "CANCELLED" &&
+              selectedOrder?.online_order_status !== "CANCELLED" &&
+              isWeb(selectedOrder ?? {}) ? (
+                <CancelRefundChoice saleId={selectedOrder!.id!} />
+              ) : null
+            }
+          </Form.Item>
           <Form.Item label="Delivery Partner" name="delivery_partner_id">
             <Select
               placeholder="No partner"

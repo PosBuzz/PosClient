@@ -17,6 +17,10 @@ import {
 import { SegmentFilter } from './segment-filter';
 import { SegmentService } from './segment.service';
 import { CampaignEstimateService } from './campaign-estimate.service';
+import {
+  EmailAllowance,
+  EmailAllowanceService,
+} from './email-allowance.service';
 
 export const CAMPAIGN_EXPAND_JOB = 'campaign.expand';
 export const BATCH = 200;
@@ -44,6 +48,7 @@ export class CampaignRunnerService {
     private readonly estimator: CampaignEstimateService,
     private readonly config: ConfigService,
     private readonly email: EmailService,
+    private readonly allowances: EmailAllowanceService,
   ) {}
 
   /** Called every minute by the worker: starts what is due and re-queues runs a dead worker left behind */
@@ -314,11 +319,23 @@ export class CampaignRunnerService {
         await this.enqueueRun(runId, new Date(), true, EMAIL_WAIT_MS);
         return { result: 'waiting' as const };
       }
+      // The plan's monthly allowance (D-120): send up to what is left, then pause with the reason. No overdraft.
+      const allowance = await this.allowances.status(campaign.consumer_id);
+      if (allowance.remaining !== null && allowance.remaining <= 0) {
+        const more = await this.segments.emailAudience(
+          campaign.consumer_id,
+          filter,
+          cursor,
+          1,
+        );
+        if (more.rows.length === 0) break;
+        return this.pauseForAllowance(runId, campaign.id, allowance);
+      }
       const page = await this.segments.emailAudience(
         campaign.consumer_id,
         filter,
         cursor,
-        Math.min(batch - handled, room),
+        Math.min(batch - handled, room, allowance.remaining ?? Infinity),
       );
       const outcome = await this.handleEmailPage(
         runId,
@@ -357,6 +374,26 @@ export class CampaignRunnerService {
     await this.finishRun(runId, 'COMPLETED', null);
     await this.afterRun(campaign.id);
     return { result: 'completed' as const };
+  }
+
+  /** The allowance ran out with people still to mail: the run and the campaign pause, and say why in plain words */
+  private async pauseForAllowance(
+    runId: number,
+    campaignId: number,
+    allowance: EmailAllowance,
+  ) {
+    const sentence = `Paused: ${this.allowances.usedUpMessage(allowance)} The rest of the audience was not mailed. Resume after it resets.`;
+    await this.prisma.$transaction([
+      this.prisma.campaignRun.update({
+        where: { id: runId },
+        data: { status: 'PAUSED', error: sentence },
+      }),
+      this.prisma.campaign.updateMany({
+        where: { id: campaignId, status: 'RUNNING' },
+        data: { status: 'PAUSED' },
+      }),
+    ]);
+    return { result: 'paused' as const };
   }
 
   private touch(runId: number, cursor: number) {
@@ -612,7 +649,11 @@ export class CampaignRunnerService {
       if (!this.email.isConfigured()) {
         return 'Email sending is not available right now.';
       }
-      // No balance check: email is not charged yet (PLAN Q4)
+      // No balance check: email is not charged yet (PLAN Q4). The plan's monthly allowance is a hard stop (D-120).
+      const allowance = await this.allowances.status(consumerId);
+      if (allowance.remaining !== null && allowance.remaining <= 0) {
+        return this.allowances.usedUpMessage(allowance);
+      }
       return null;
     }
     if (!(await this.features.has(consumerId, FEATURE_KEYS.messagingSms))) {

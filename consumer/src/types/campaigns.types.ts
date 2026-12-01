@@ -83,8 +83,26 @@ export interface CampaignInput {
   recurrence?: Recurrence | null;
 }
 
+/** This month's campaign email allowance (D-120); `limit: null` means the plan has no limit */
+export interface EmailAllowance {
+  limit: number | null;
+  used: number;
+  remaining: number | null;
+  month: string;
+  resets_on: string;
+  /** "1 January" */
+  resets_text: string;
+}
+
 export interface CampaignEstimate {
   channel?: CampaignChannel;
+  /** Email campaigns only: does the audience fit in what is left this month */
+  email_allowance?: EmailAllowance & {
+    audience: number;
+    will_send: number;
+    fits: boolean;
+    message: string | null;
+  };
   audience: { reachable: number; opted_out: number };
   sender: string | null;
   sender_problem: string | null;

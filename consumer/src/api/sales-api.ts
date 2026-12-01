@@ -11,6 +11,8 @@ import {
   EODReportResponse,
   DashboardAnalyticsResponse,
   OnlineOrderStatus,
+  CancelPreview,
+  CancelResult,
 } from "../types/sale.types";
 import axiosInstance from "./axiosInstance";
 import type { ReceiptPresetType } from "./receipt-settings-api";
@@ -368,6 +370,11 @@ export const salesApi = {
     return await get(`${endpoints.getSales}/online-orders/stats`, params);
   },
 
+  // What cancelling a website order would do: money on it, the gateway, reward points (D-120)
+  getCancelPreview: async (id: number): Promise<CancelPreview> => {
+    return await get(`${endpoints.getSales}/online-orders/${id}/cancel-preview`);
+  },
+
   // Update online order status
   updateOnlineOrderStatus: async (
     id: number,
@@ -378,8 +385,10 @@ export const salesApi = {
       cod_amount?: number;
       delivery_charge?: number;
       cod_fee?: number;
+      /** Cancelling a website order with money on it needs this (D-120) */
+      refund_choice?: "REFUND_TO_GATEWAY" | "NO_REFUND";
     },
-  ): Promise<Sale> => {
+  ): Promise<Sale & { cancellation?: CancelResult | null }> => {
     return await patch(
       `${endpoints.getSales}/online-orders/${id}/status`,
       data,

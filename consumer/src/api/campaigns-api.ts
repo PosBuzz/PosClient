@@ -12,6 +12,7 @@ import type {
   CampaignRecipient,
   CampaignSettings,
   CampaignSummary,
+  EmailAllowance,
   MessageReport,
   MessageTemplate,
   PromoCode,
@@ -22,6 +23,8 @@ import type {
 export const campaignsApi = {
   meta: (): Promise<CampaignMeta> => get(endpoints.campaignsMeta),
   list: (): Promise<Campaign[]> => get(endpoints.campaigns),
+  emailAllowance: (): Promise<EmailAllowance> =>
+    get(endpoints.campaignsEmailAllowance),
   get: (id: number): Promise<Campaign> => get(endpoints.campaign(id)),
   create: (input: CampaignInput): Promise<Campaign> =>
     post(endpoints.campaigns, input),

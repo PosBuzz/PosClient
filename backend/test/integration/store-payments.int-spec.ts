@@ -3757,4 +3757,325 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     expect((await saleOf(unpaid.sale.id)).payments).toEqual([]);
     expect((await saleOf(sale.id)).payments).toEqual([]);
   });
+
+  // ---------------------------------------------------------------- cancelling a paid web order (D-120)
+
+  /** A web order paid through SSLCommerz and confirmed (stock held), plus staff with the keys a cancel needs */
+  async function paidConfirmed(shop: Shop) {
+    await turnOn(shop, 'sslcommerz');
+    const placed = await placeOnline(shop, 'sslcommerz');
+    await returnTo(
+      shop,
+      'sslcommerz',
+      placed.attempt.id,
+      await sslCustomer(placed.attempt.id),
+    );
+    await sales.updateOnlineOrderStatus(
+      placed.sale.id,
+      { status: 'CONFIRMED' } as never,
+      shop.id,
+      shop.actor.userId,
+    );
+    const staff = async (permissions: string[]) => {
+      const user = await shop.tenant.user(permissions as never[]);
+      return api(app).as({
+        id: user.id,
+        email: user.email,
+        consumer_id: shop.id,
+      });
+    };
+    return {
+      ...placed,
+      handler: await staff([
+        'sales',
+        'online_store.orders',
+        'online_store.orders.view',
+      ]),
+      refunder: await staff([
+        'sales',
+        'online_store.orders',
+        'online_store.orders.view',
+        'online_store.payments.refund',
+      ]),
+    };
+  }
+  const cancelUrl = (saleId: number) =>
+    `/consumer/sales/online-orders/${saleId}/status`;
+  const MONEY_HINT = /paid on it\. Choose what to do with the money/;
+
+  it('[BE-OCAN-100] {OnlineOrderCancelService.updateStatus} (failure) cancelling a web order with money on it without the refund choice is refused with a readable message and changes nothing', async () => {
+    const shop = await payShop();
+    const order = await paidConfirmed(shop);
+    const refused = await order.refunder.patch(cancelUrl(order.sale.id), {
+      status: 'CANCELLED',
+    });
+    expect(refused.status).toBe(400);
+    expect(refused.body.message).toMatch(MONEY_HINT);
+    expect(refused.body.message).toContain('৳');
+    const after = await db.sale.findUniqueOrThrow({
+      where: { id: order.sale.id },
+    });
+    expect(after.online_order_status).toBe('CONFIRMED');
+    expect(await db.paymentRefund.count()).toBe(0);
+    expect(await db.onlineOrderCancellation.count()).toBe(0);
+    // An unknown choice is a validation error, not a way round
+    const junk = await order.refunder.patch(cancelUrl(order.sale.id), {
+      status: 'CANCELLED',
+      refund_choice: 'MAYBE',
+    });
+    expect(junk.status).toBe(400);
+    // Another status needs no choice
+    const moved = await order.refunder.patch(cancelUrl(order.sale.id), {
+      status: 'PROCESSING',
+    });
+    expect(moved.status).toBe(200);
+  });
+
+  it('[BE-OCAN-101] {OnlineOrderCancelService.updateStatus} (happy-path) cancel and refund to the gateway: the order is cancelled, stock back, one refund of what was paid is sent, it is recorded, and a repeated request refunds nothing more', async () => {
+    const shop = await payShop();
+    const order = await paidConfirmed(shop);
+    const total = Number(
+      (await db.sale.findUniqueOrThrow({ where: { id: order.sale.id } }))
+        .total_amount,
+    );
+    const preview = await order.refunder.get(
+      `/consumer/sales/online-orders/${order.sale.id}/cancel-preview`,
+    );
+    expect(preview.status).toBe(200);
+    expect(preview.body).toMatchObject({
+      is_web: true,
+      needs_choice: true,
+      received_amount: total,
+      can_refund_permission: true,
+      gateway: { label: 'SSLCommerz', can_refund: true, amount_left: total },
+    });
+    const done = await order.refunder.patch(cancelUrl(order.sale.id), {
+      status: 'CANCELLED',
+      refund_choice: 'REFUND_TO_GATEWAY',
+    });
+    expect(done.status).toBe(200);
+    expect(done.body.online_order_status).toBe('CANCELLED');
+    expect(done.body.cancellation).toMatchObject({
+      choice: 'REFUND_TO_GATEWAY',
+      received_amount: total,
+      other_amount: 0,
+      refund: { status: 'PENDING', amount: total },
+    });
+    const rows = await db.paymentRefund.findMany();
+    expect(rows).toHaveLength(1);
+    expect(Number(rows[0].amount)).toBe(total);
+    expect(rows[0].return_id).toBeNull();
+    const record = await db.onlineOrderCancellation.findFirstOrThrow();
+    expect(record).toMatchObject({
+      choice: 'REFUND_TO_GATEWAY',
+      sale_id: order.sale.id,
+      refund_status: 'PENDING',
+      refund_id: rows[0].id,
+    });
+    expect((await attemptOf(order.attempt.id)).status).toBe('REFUNDED');
+    expect(
+      await db.storeAuditLog.count({
+        where: { action: 'order.cancelled_refund_requested' },
+      }),
+    ).toBe(1);
+    // The held stock went back with the cancel
+    const batch = await db.inventoryBatch.findUniqueOrThrow({
+      where: { id: shop.batchId },
+    });
+    expect(Number(batch.reserved_quantity)).toBe(0);
+
+    // The same request again (a double click, a retry): nothing more is refunded or recorded
+    const again = await order.refunder.patch(cancelUrl(order.sale.id), {
+      status: 'CANCELLED',
+      refund_choice: 'REFUND_TO_GATEWAY',
+    });
+    expect(again.status).toBe(200);
+    expect(again.body.cancellation).toBeNull();
+    expect(await db.paymentRefund.count()).toBe(1);
+    expect(await db.onlineOrderCancellation.count()).toBe(1);
+    // A refunded order is not reopened: its money has gone back
+    const reopen = await order.refunder.patch(cancelUrl(order.sale.id), {
+      status: 'CONFIRMED',
+    });
+    expect(reopen.status).toBe(409);
+    expect(reopen.body.message).toContain('refunded, so it can');
+    expect(
+      (await db.sale.findUniqueOrThrow({ where: { id: order.sale.id } }))
+        .online_order_status,
+    ).toBe('CANCELLED');
+  });
+
+  it('[BE-OCAN-102] {OnlineOrderCancelService.updateStatus} (permission) without the refund permission a refund choice is refused, and cancel without a refund works only as a recorded choice', async () => {
+    const shop = await payShop();
+    const order = await paidConfirmed(shop);
+    const denied = await order.handler.patch(cancelUrl(order.sale.id), {
+      status: 'CANCELLED',
+      refund_choice: 'REFUND_TO_GATEWAY',
+    });
+    expect(denied.status).toBe(403);
+    expect(denied.body.message).toContain(
+      'permission to refund online payments',
+    );
+    expect(denied.body.message).toContain('cancel it without a refund');
+    expect(await db.paymentRefund.count()).toBe(0);
+    const preview = await order.handler.get(
+      `/consumer/sales/online-orders/${order.sale.id}/cancel-preview`,
+    );
+    expect(preview.body.can_refund_permission).toBe(false);
+
+    const cancelled = await order.handler.patch(cancelUrl(order.sale.id), {
+      status: 'CANCELLED',
+      refund_choice: 'NO_REFUND',
+    });
+    expect(cancelled.status).toBe(200);
+    expect(cancelled.body.cancellation).toMatchObject({
+      choice: 'NO_REFUND',
+      refund: null,
+    });
+    expect(await db.paymentRefund.count()).toBe(0);
+    expect((await attemptOf(order.attempt.id)).status).toBe('PAID');
+    const record = await db.onlineOrderCancellation.findFirstOrThrow();
+    expect(record).toMatchObject({ choice: 'NO_REFUND', refund_status: null });
+    expect(record.user_id).not.toBeNull();
+    const audit = await db.storeAuditLog.findFirstOrThrow({
+      where: { action: 'order.cancelled_without_refund' },
+    });
+    expect(audit.user_id).toBe(record.user_id);
+    expect(audit.entity_id).toBe(String(order.sale.id));
+    // Money was only recorded as not refunded: the order may be reopened by staff who chose that
+    const reopen = await order.handler.patch(cancelUrl(order.sale.id), {
+      status: 'CONFIRMED',
+    });
+    expect(reopen.status).toBe(200);
+  });
+
+  it('[BE-OCAN-103] {OnlineOrderCancelService.updateStatus} (failure) a gateway that cannot refund tells staff to use its panel; a gateway that is down leaves the order cancelled and a refund staff can retry', async () => {
+    const shop = await payShop();
+    const order = await paidConfirmed(shop);
+    await db.paymentAttempt.update({
+      where: { id: order.attempt.id },
+      data: { gateway: 'AAMARPAY' },
+    });
+    const panel = await order.refunder.patch(cancelUrl(order.sale.id), {
+      status: 'CANCELLED',
+      refund_choice: 'REFUND_TO_GATEWAY',
+    });
+    expect(panel.status).toBe(400);
+    expect(panel.body.message).toMatch(/refunds are done in the .* panel/);
+    expect(
+      (await db.sale.findUniqueOrThrow({ where: { id: order.sale.id } }))
+        .online_order_status,
+    ).toBe('CONFIRMED');
+    const preview = await order.refunder.get(
+      `/consumer/sales/online-orders/${order.sale.id}/cancel-preview`,
+    );
+    expect(preview.body.gateway).toMatchObject({ can_refund: false });
+    await db.paymentAttempt.update({
+      where: { id: order.attempt.id },
+      data: { gateway: 'SSLCOMMERZ' },
+    });
+    ssl.state.failNext = 3;
+    const down = await order.refunder.patch(cancelUrl(order.sale.id), {
+      status: 'CANCELLED',
+      refund_choice: 'REFUND_TO_GATEWAY',
+    });
+    expect(down.status).toBe(200);
+    expect(down.body.online_order_status).toBe('CANCELLED');
+    expect(down.body.cancellation.refund.status).toBe('FAILED');
+    const failed = await db.paymentRefund.findFirstOrThrow();
+    expect(failed.status).toBe('FAILED');
+    ssl.state.failNext = 0;
+    expect(await refunds.retry(shop.id, failed.id, shop.actor)).toMatchObject({
+      status: 'PENDING',
+    });
+    expect(await db.paymentRefund.count()).toBe(1);
+  });
+
+  it('[BE-OCAN-104] {OnlineOrderCancelService.updateStatus} (happy-path) points the customer spent on a web order are given back once on cancel; an order paid in cash on delivery needs no choice; a hand-entered online order is cancelled as before', async () => {
+    const shop = await payShop();
+    const cod = await place(shop, orderBody(shop));
+    expect(cod.status).toBe(201);
+    const sale = await db.sale.findFirstOrThrow({
+      where: { consumer_id: shop.id, sale_number: cod.body.order_number },
+    });
+    const user = await shop.tenant.user([
+      'sales',
+      'online_store.orders',
+      'online_store.orders.view',
+    ] as never[]);
+    const staff = api(app).as({
+      id: user.id,
+      email: user.email,
+      consumer_id: shop.id,
+    });
+    // Points spent on the order: a credit line and the customer's ledger
+    const customer = await db.customer.findFirstOrThrow({
+      where: { consumer_id: shop.id },
+    });
+    await db.sale.update({
+      where: { id: sale.id },
+      data: { customer_id: customer.id },
+    });
+    await db.salePayment.create({
+      data: { sale_id: sale.id, payment_method: 'CREDIT', amount: 50 },
+    });
+    const preview = await staff.get(
+      `/consumer/sales/online-orders/${sale.id}/cancel-preview`,
+    );
+    expect(preview.body).toMatchObject({
+      needs_choice: false,
+      received_amount: 0,
+      points_to_return: 5000,
+    });
+    const first = await staff.patch(cancelUrl(sale.id), {
+      status: 'CANCELLED',
+    });
+    expect(first.status).toBe(200);
+    expect(first.body.cancellation).toMatchObject({
+      points_returned: 5000,
+      refund: null,
+    });
+    const ledger = () =>
+      db.rewardsPointTransaction.findMany({
+        where: { reference: `CANCEL-CREDIT-REFUND-${sale.id}` },
+      });
+    expect(await ledger()).toHaveLength(1);
+    expect(
+      (
+        await db.customerRewardsPoints.findUniqueOrThrow({
+          where: { customer_id: customer.id },
+        })
+      ).total_points,
+    ).toBe(5000);
+    // Reopening is refused: the points are back, and the order would use them twice
+    const reopen = await staff.patch(cancelUrl(sale.id), { status: 'PENDING' });
+    expect(reopen.status).toBe(409);
+    expect(reopen.body.message).toContain('reward points were given back');
+    // Cancelling again gives nothing more back
+    await staff.patch(cancelUrl(sale.id), { status: 'CANCELLED' });
+    expect(await ledger()).toHaveLength(1);
+
+    // A hand-entered online order (not from the website) keeps the old behaviour: no choice asked, nothing refunded
+    const manual = await place(shop, orderBody(shop));
+    const manualSale = await db.sale.findFirstOrThrow({
+      where: { consumer_id: shop.id, sale_number: manual.body.order_number },
+    });
+    await db.onlineOrderMeta.update({
+      where: { sale_id: manualSale.id },
+      data: { source: 'POS' },
+    });
+    await db.salePayment.create({
+      data: { sale_id: manualSale.id, payment_method: 'CASH', amount: 100 },
+    });
+    await db.sale.update({
+      where: { id: manualSale.id },
+      data: { received_amount: 100 },
+    });
+    const plain = await staff.patch(cancelUrl(manualSale.id), {
+      status: 'CANCELLED',
+    });
+    expect(plain.status).toBe(200);
+    expect(plain.body.cancellation).toBeNull();
+    expect(await db.onlineOrderCancellation.count()).toBe(1);
+  });
 });

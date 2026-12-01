@@ -10,6 +10,7 @@ export const PlanFeatures = {
   messagingSms: "messaging.sms",
   messagingEmail: "messaging.email",
   messagingMonthlyFreeCredit: "messaging.monthly_free_credit",
+  messagingMonthlyEmailAllowance: "messaging.monthly_email_allowance",
   campaigns: "campaigns",
   securityTwoFactor: "security.two_factor",
 } as const;

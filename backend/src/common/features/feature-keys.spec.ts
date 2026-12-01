@@ -13,6 +13,7 @@ describe('feature registry', () => {
       [
         'campaigns',
         'messaging.email',
+        'messaging.monthly_email_allowance',
         'messaging.monthly_free_credit',
         'messaging.sms',
         'online_store',
@@ -41,6 +42,7 @@ describe('feature registry', () => {
         .map((f) => f.key)
         .sort(),
     ).toEqual([
+      'messaging.monthly_email_allowance',
       'messaging.monthly_free_credit',
       'online_store.custom_domains',
       'online_store.payment_gateways',

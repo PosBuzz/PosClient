@@ -13,6 +13,7 @@ export const FEATURE_KEYS = {
   messagingSms: 'messaging.sms',
   messagingEmail: 'messaging.email',
   messagingMonthlyFreeCredit: 'messaging.monthly_free_credit',
+  messagingMonthlyEmailAllowance: 'messaging.monthly_email_allowance',
   campaigns: 'campaigns',
   securityTwoFactor: 'security.two_factor',
 } as const;
@@ -76,6 +77,14 @@ export const FEATURES: readonly FeatureDefinition[] = [
     description: 'SMS credit added to the shop every month.',
     group: 'Messaging',
     limitLabel: 'Free SMS per month (blank = none set)',
+  },
+  {
+    key: FEATURE_KEYS.messagingMonthlyEmailAllowance,
+    label: 'Monthly email allowance',
+    description:
+      'Caps the campaign emails a shop sends in a calendar month (Asia/Dhaka). Switched off, or on with the number left blank, there is no limit.',
+    group: 'Messaging',
+    limitLabel: 'Campaign emails per month (blank = unlimited)',
   },
   {
     key: FEATURE_KEYS.campaigns,

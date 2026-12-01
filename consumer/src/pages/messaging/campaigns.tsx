@@ -6,6 +6,9 @@ import { campaignsApi } from "../../api/campaigns-api";
 import PageTitle from "../../components/PageTitle";
 import { Permissions } from "../../constants/permissions";
 import { queryKeys, queryStaleTimeMap } from "../../constants/queryKeys";
+import { PlanFeatures } from "../../constants/planFeatures";
+import { usePlanFeatures } from "../../hooks/usePlanFeatures";
+import EmailAllowanceUsage from "./EmailAllowanceUsage";
 import { useCan } from "../../hooks/useCan";
 import { useMessageStore } from "../../stores/messageStore";
 import type {
@@ -54,6 +57,8 @@ export default function Campaigns() {
   const canCreate = useCan(Permissions.campaigns_create);
   const canSendSms = useCan(Permissions.campaigns_send);
   const canSendEmail = useCan(Permissions.campaigns_send_email);
+  const { hasFeature } = usePlanFeatures();
+  const emailPlan = hasFeature(PlanFeatures.messagingEmail);
   // Sending needs the permission of the campaign's channel (D-112)
   const canSendFor = (c: Campaign) =>
     c.channel === "EMAIL" ? canSendEmail : canSendSms;
@@ -104,6 +109,11 @@ export default function Campaigns() {
           ) : undefined
         }
       />
+      {emailPlan ? (
+        <Card className="mb-4">
+          <EmailAllowanceUsage />
+        </Card>
+      ) : null}
       <Card>
         <Space wrap className="mb-4">
           <Select
@@ -153,8 +163,15 @@ export default function Campaigns() {
               {
                 title: "Status",
                 dataIndex: "status",
-                render: (s: CampaignStatus) => (
-                  <Tag color={STATUS_COLOUR[s]}>{STATUS_LABEL[s]}</Tag>
+                render: (s: CampaignStatus, c: Campaign) => (
+                  <>
+                    <Tag color={STATUS_COLOUR[s]}>{STATUS_LABEL[s]}</Tag>
+                    {s === "PAUSED" && c.last_run?.error ? (
+                      <div style={{ fontSize: 12, maxWidth: 320 }}>
+                        {c.last_run.error}
+                      </div>
+                    ) : null}
+                  </>
                 ),
               },
               {

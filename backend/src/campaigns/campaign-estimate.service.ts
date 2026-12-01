@@ -6,6 +6,7 @@ import { SmsSenderService } from '../sms/sms-sender.service';
 import { formatTaka, routeFor } from '../sms/sms-routes';
 import { contentWarnings, sampleText } from './campaign-input';
 import type { ContentWarning } from '../sms/sms-compliance';
+import { EmailAllowanceService, formatCount } from './email-allowance.service';
 import { SegmentService } from './segment.service';
 import { shortUrl } from './short-link';
 
@@ -25,6 +26,7 @@ export class CampaignEstimateService {
     private readonly credit: SmsCreditService,
     private readonly senders: SmsSenderService,
     private readonly config: ConfigService,
+    private readonly allowances: EmailAllowanceService,
   ) {}
 
   /**
@@ -36,7 +38,28 @@ export class CampaignEstimateService {
       ? (await this.segments.get(consumerId, draft.segment_id)).filter
       : null;
     const counted = await this.segments.emailCount(consumerId, filter);
+    const allowance = await this.allowances.status(consumerId);
+    // The campaign sends up to what is left and then pauses (D-120), so say how many of the audience that is
+    const willSend =
+      allowance.remaining === null
+        ? counted.reachable
+        : Math.min(counted.reachable, allowance.remaining);
+    const unsent = counted.reachable - willSend;
     return {
+      email_allowance: {
+        ...allowance,
+        audience: counted.reachable,
+        will_send: willSend,
+        fits: unsent === 0,
+        message:
+          allowance.limit === null
+            ? null
+            : allowance.remaining === 0
+              ? this.allowances.usedUpMessage(allowance)
+              : unsent > 0
+                ? `Only ${formatCount(allowance.remaining ?? 0)} emails are left this month. This campaign sends to the first ${formatCount(willSend)} of ${formatCount(counted.reachable)} people, then pauses. The rest can be sent after the allowance resets on ${allowance.resets_text}.`
+                : `Fits in what is left this month (${formatCount(allowance.remaining ?? 0)} emails).`,
+      },
       channel: 'EMAIL' as const,
       audience: {
         reachable: counted.reachable,

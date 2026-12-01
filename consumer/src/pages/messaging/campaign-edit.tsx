@@ -38,6 +38,7 @@ import { getErrorMessage } from "../../utils/api-error";
 import { setPageTitle } from "../../utils/setPageTitle";
 import { formatPoisha } from "../../utils/sms-money";
 import { KIND_LABEL, STATUS_LABEL } from "./campaigns";
+import EmailAllowanceUsage from "./EmailAllowanceUsage";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const EDITABLE = ["DRAFT", "SCHEDULED", "PAUSED"];
@@ -263,7 +264,13 @@ export default function CampaignEdit() {
   };
   const setRecurrence = (change: Partial<Recurrence>) =>
     set({ recurrence: { ...recurrence, ...change } });
-  const blocked = estimate !== null && estimate.shortfall_poisha > 0;
+  const allowanceUsedUp =
+    isEmail &&
+    estimate?.email_allowance?.remaining !== null &&
+    estimate?.email_allowance?.remaining !== undefined &&
+    estimate.email_allowance.remaining <= 0;
+  const blocked =
+    (estimate !== null && estimate.shortfall_poisha > 0) || allowanceUsedUp;
   const title = campaign ? campaign.name : "New campaign";
 
   return (
@@ -281,6 +288,15 @@ export default function CampaignEdit() {
         <p role="alert">
           {getErrorMessage(existing.error, "Could not load the campaign.")}
         </p>
+      ) : null}
+      {isEmail ? <EmailAllowanceUsage className="mb-4" /> : null}
+      {campaign?.status === "PAUSED" && campaign.runs?.[0]?.error ? (
+        <Alert
+          className="mb-4"
+          type="warning"
+          showIcon
+          message={campaign.runs[0].error}
+        />
       ) : null}
       {campaign ? (
         <Card className="mb-4">
@@ -671,6 +687,14 @@ export default function CampaignEdit() {
                   {estimate.audience.opted_out} opted out and are left out.
                 </p>
               ) : null}
+              {estimate.email_allowance?.message ? (
+                <Alert
+                  className="mt-3"
+                  type={estimate.email_allowance.fits ? "info" : "warning"}
+                  showIcon
+                  message={estimate.email_allowance.message}
+                />
+              ) : null}
               {estimate.shortfall_text ? (
                 <Alert
                   className="mt-3"
@@ -753,7 +777,12 @@ export default function CampaignEdit() {
                   ? "Send now"
                   : "Schedule"}
               </Button>
-              {blocked ? (
+              {allowanceUsedUp ? (
+                <p>
+                  You cannot send until the email allowance resets on{" "}
+                  {estimate?.email_allowance?.resets_text}.
+                </p>
+              ) : blocked ? (
                 <p>You cannot send until the balance covers the cost.</p>
               ) : null}
             </Space>

@@ -25,6 +25,7 @@ import { GroupPermission } from '../common/features/permission-catalog';
 import { nextRunAt, Recurrence } from './campaign-schedule';
 import { CampaignMessengerService } from './campaign-messenger.service';
 import { CampaignInput, sampleText, validateCampaign } from './campaign-input';
+import { EmailAllowanceService } from './email-allowance.service';
 import { CampaignEstimateService } from './campaign-estimate.service';
 import { CampaignRunnerService } from './campaign-runner.service';
 import { SegmentService } from './segment.service';
@@ -56,6 +57,7 @@ export class CampaignService {
     private readonly runner: CampaignRunnerService,
     private readonly messenger: CampaignMessengerService,
     private readonly email: EmailService,
+    private readonly allowances: EmailAllowanceService,
   ) {}
 
   async list(consumerId: number, status?: string) {
@@ -273,6 +275,7 @@ export class CampaignService {
     if (estimate.audience.reachable === 0) {
       throw new BadRequestException('This audience has nobody to send to.');
     }
+    await this.assertEmailAllowance(consumerId, campaign.channel);
     if (estimate.shortfall_poisha > 0) {
       throw new ConflictException(
         `Not enough balance. ${estimate.shortfall_text} Top up and try again.`,
@@ -317,6 +320,7 @@ export class CampaignService {
     if (campaign.status !== 'PAUSED') {
       throw new ConflictException('Only a paused campaign can be resumed.');
     }
+    await this.assertEmailAllowance(consumerId, campaign.channel);
     const now = new Date();
     const paused = await this.prisma.campaignRun.findFirst({
       where: { campaign_id: id, status: 'PAUSED' },
@@ -508,6 +512,18 @@ export class CampaignService {
           ? 'You need the Send email campaigns permission for an email campaign.'
           : 'You need the Send campaigns permission for an SMS campaign.',
       );
+    }
+  }
+
+  /** An email campaign cannot be started or resumed once the plan's monthly email allowance is used up (D-120); the test send is exempt */
+  private async assertEmailAllowance(
+    consumerId: number,
+    channel: 'SMS' | 'EMAIL',
+  ) {
+    if (channel !== 'EMAIL') return;
+    const allowance = await this.allowances.status(consumerId);
+    if (allowance.remaining !== null && allowance.remaining <= 0) {
+      throw new ConflictException(this.allowances.usedUpMessage(allowance));
     }
   }
 

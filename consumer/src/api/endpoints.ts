@@ -41,6 +41,7 @@ export const endpoints = {
   campaigns: "/consumer/campaigns",
   campaignsMeta: "/consumer/campaigns/meta",
   campaignsEstimate: "/consumer/campaigns/estimate",
+  campaignsEmailAllowance: "/consumer/campaigns/email-allowance",
   campaign: (id: number) => `/consumer/campaigns/${id}`,
   campaignSend: (id: number) => `/consumer/campaigns/${id}/send`,
   campaignPause: (id: number) => `/consumer/campaigns/${id}/pause`,

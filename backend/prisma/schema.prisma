@@ -273,72 +273,73 @@ model Consumer {
   deleted_by_id Int?
   delete_reason String?
 
-  plan                     Plan                      @relation(fields: [plan_id], references: [id], onDelete: Restrict)
-  feature_overrides        ConsumerFeatureOverride[]
-  outbox_events            OutboxEvent[]
-  credit_balances          CreditBalance[]
-  credit_ledger            CreditLedger[]
-  sms_messages             SmsMessage[]
-  sms_price_overrides      SmsPriceOverride[]
-  sms_shop_control         SmsShopControl?
-  sms_admin_audit          SmsAdminAudit[]
-  sms_sender_assignments   SmsSenderAssignment[]
-  sms_masking_requests     SmsMaskingRequest[]
-  sms_opt_outs             SmsOptOut[]
-  sms_shop_settings        SmsShopSettings?
-  invoice_settings         InvoiceSettings?
-  store                    Store?
-  store_domains            StoreDomain[]
-  storefront_versions      StorefrontVersion[]
-  store_media              StoreMedia[]
-  product_web              ProductWeb[]
-  variant_web_prices       VariantWebPrice[]
-  product_web_images       ProductWebImage[]
-  category_web             CategoryWeb[]
-  tag_web                  TagWeb[]
-  slug_redirects           SlugRedirect[]
-  store_delivery_setting   StoreDeliverySetting?
-  store_payment_methods    StorePaymentMethod[]
-  store_payment_gateways   StorePaymentGateway[]
-  payment_attempts         PaymentAttempt[]
-  payment_checks           PaymentCheck[]
-  payment_refunds          PaymentRefund[]
-  gateway_tokens           GatewayToken[]
-  payment_webhook_logs     PaymentWebhookLog[]
-  store_support_sessions   StoreSupportSession[]
-  online_order_metas       OnlineOrderMeta[]
-  store_audit_logs         StoreAuditLog[]
-  store_blocked_phones     StoreBlockedPhone[]
-  store_tracking_setting   StoreTrackingSetting?
-  conversion_events        ConversionEvent[]
-  invoice_links            InvoiceLink[]
-  invoice_deliveries       InvoiceDelivery[]
-  store_message_setting    StoreMessageSetting?
-  store_message_deliveries StoreMessageDelivery[]
-  email_opt_outs           EmailOptOut[]
-  email_logs               EmailLog[]
-  message_daily_stats      MessageDailyStat[]
-  deleted_by               SuperAdmin?               @relation("ConsumerDeletedBy", fields: [deleted_by_id], references: [id], onDelete: SetNull)
-  users                    User[]
-  roles                    Role[]
-  billing_logs             BillingHistory[]
-  Product                  Product[]
-  Tag                      Tag[]
-  Unit                     Unit[]
-  Category                 Category[]
-  Brand                    Brand[]
-  Branch                   Branch[]
-  Vendor                   Vendor[]
-  DeliveryPartners         DeliveryPartner[]
-  VariantAttribute         VariantAttribute[]
-  Promotion                Promotion[]
-  Customer                 Customer[]
-  Sales                    Sale[]
-  Returns                  Return[]
-  RewardsSettings          RewardsSettings?
-  CustomerRewardsPoints    CustomerRewardsPoints[]
-  RewardsPointTransactions RewardsPointTransaction[]
-  inventory_audit_logs     InventoryAuditLog[]
+  plan                       Plan                      @relation(fields: [plan_id], references: [id], onDelete: Restrict)
+  feature_overrides          ConsumerFeatureOverride[]
+  outbox_events              OutboxEvent[]
+  credit_balances            CreditBalance[]
+  credit_ledger              CreditLedger[]
+  sms_messages               SmsMessage[]
+  sms_price_overrides        SmsPriceOverride[]
+  sms_shop_control           SmsShopControl?
+  sms_admin_audit            SmsAdminAudit[]
+  sms_sender_assignments     SmsSenderAssignment[]
+  sms_masking_requests       SmsMaskingRequest[]
+  sms_opt_outs               SmsOptOut[]
+  sms_shop_settings          SmsShopSettings?
+  invoice_settings           InvoiceSettings?
+  store                      Store?
+  store_domains              StoreDomain[]
+  storefront_versions        StorefrontVersion[]
+  store_media                StoreMedia[]
+  product_web                ProductWeb[]
+  variant_web_prices         VariantWebPrice[]
+  product_web_images         ProductWebImage[]
+  category_web               CategoryWeb[]
+  tag_web                    TagWeb[]
+  slug_redirects             SlugRedirect[]
+  store_delivery_setting     StoreDeliverySetting?
+  store_payment_methods      StorePaymentMethod[]
+  store_payment_gateways     StorePaymentGateway[]
+  payment_attempts           PaymentAttempt[]
+  payment_checks             PaymentCheck[]
+  payment_refunds            PaymentRefund[]
+  online_order_cancellations OnlineOrderCancellation[]
+  gateway_tokens             GatewayToken[]
+  payment_webhook_logs       PaymentWebhookLog[]
+  store_support_sessions     StoreSupportSession[]
+  online_order_metas         OnlineOrderMeta[]
+  store_audit_logs           StoreAuditLog[]
+  store_blocked_phones       StoreBlockedPhone[]
+  store_tracking_setting     StoreTrackingSetting?
+  conversion_events          ConversionEvent[]
+  invoice_links              InvoiceLink[]
+  invoice_deliveries         InvoiceDelivery[]
+  store_message_setting      StoreMessageSetting?
+  store_message_deliveries   StoreMessageDelivery[]
+  email_opt_outs             EmailOptOut[]
+  email_logs                 EmailLog[]
+  message_daily_stats        MessageDailyStat[]
+  deleted_by                 SuperAdmin?               @relation("ConsumerDeletedBy", fields: [deleted_by_id], references: [id], onDelete: SetNull)
+  users                      User[]
+  roles                      Role[]
+  billing_logs               BillingHistory[]
+  Product                    Product[]
+  Tag                        Tag[]
+  Unit                       Unit[]
+  Category                   Category[]
+  Brand                      Brand[]
+  Branch                     Branch[]
+  Vendor                     Vendor[]
+  DeliveryPartners           DeliveryPartner[]
+  VariantAttribute           VariantAttribute[]
+  Promotion                  Promotion[]
+  Customer                   Customer[]
+  Sales                      Sale[]
+  Returns                    Return[]
+  RewardsSettings            RewardsSettings?
+  CustomerRewardsPoints      CustomerRewardsPoints[]
+  RewardsPointTransactions   RewardsPointTransaction[]
+  inventory_audit_logs       InventoryAuditLog[]
 
   // ERP
   erp_settings              ERPSettings?
@@ -1491,6 +1492,7 @@ model Sale {
   items                      SaleItem[]
   payments                   SalePayment[]
   payment_attempts           PaymentAttempt[]
+  online_order_cancellations OnlineOrderCancellation[]
   returns_as_original        Return[]                     @relation("OriginalSale")
   returns_as_exchange        Return[]                     @relation("ExchangeSale")
   rewards_point_transactions RewardsPointTransaction[]
@@ -3473,6 +3475,33 @@ model PaymentRefund {
   @@index([attempt_id])
   @@index([return_id])
   @@map("payment_refunds")
+}
+
+/// What staff chose when they cancelled a website order that had money on it (D-120): the audit of "cancel and refund" and
+/// of "cancel without refund", and the guard that stops a refunded order from being reopened. One row per cancellation.
+model OnlineOrderCancellation {
+  id              Int      @id @default(autoincrement())
+  consumer_id     Int
+  sale_id         Int
+  user_id         Int?
+  /// REFUND_TO_GATEWAY or NO_REFUND
+  choice          String
+  /// Money recorded on the order when it was cancelled (everything but redeemed points and partner cash)
+  received_amount Decimal  @db.Decimal(10, 2)
+  /// What was asked of the gateway; 0 for NO_REFUND
+  refund_amount   Decimal  @default(0) @db.Decimal(10, 2)
+  refund_id       Int?
+  /// PENDING, DONE, FAILED, or NOT_STARTED (the gateway refund could not be created)
+  refund_status   String?
+  points_returned Int      @default(0)
+  created_at      DateTime @default(now())
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  sale     Sale     @relation(fields: [sale_id], references: [id], onDelete: Cascade)
+
+  @@index([sale_id])
+  @@index([consumer_id, created_at])
+  @@map("online_order_cancellations")
 }
 
 /// bKash and ShurjoPay (later EPS) access tokens per shop and mode. Refreshed under an advisory lock; `calls_in_hour`

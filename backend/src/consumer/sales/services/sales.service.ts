@@ -4429,6 +4429,11 @@ export class SalesService {
     userId: number | null = null,
     /** false = the caller lacks "Manage web orders" (D-110): an order placed on the website is refused, a hand-entered online order is not */
     canManageWeb = true,
+    /** Wraps the update in the same transaction (D-120: the cancel choice, refund record and points); `apply` runs the update */
+    wrap?: (
+      tx: Prisma.TransactionClient,
+      apply: () => Promise<unknown>,
+    ) => Promise<unknown>,
   ) {
     try {
       if (!canManageWeb) {
@@ -4438,9 +4443,11 @@ export class SalesService {
         });
         if (web) throw new ForbiddenException(WEB_ORDER_MANAGE_DENIED);
       }
-      await this.prisma.$transaction((tx) =>
-        applyOnlineOrderUpdate(tx, id, consumerId, userId, dto, this.outbox),
-      );
+      await this.prisma.$transaction((tx) => {
+        const apply = () =>
+          applyOnlineOrderUpdate(tx, id, consumerId, userId, dto, this.outbox);
+        return wrap ? wrap(tx, apply) : apply();
+      });
 
       return await this.prisma.sale.findUniqueOrThrow({
         where: { id },

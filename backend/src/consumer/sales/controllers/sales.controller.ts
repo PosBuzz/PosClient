@@ -36,6 +36,7 @@ import { UpdateOnlineOrderStatusDto } from '../dto/update-online-order-status.dt
 import { UpdateSaleNoteDto } from '../dto/update-sale-note.dto';
 import { DeleteSaleDto } from '../dto/delete-sale.dto';
 import { SalesService } from '../services/sales.service';
+import { OnlineOrderCancelService } from '../online-order-cancel.service';
 import { QuotationPdfService } from 'src/consumer/receipt-pdf/services/quotation-pdf.service';
 import { BusinessReportPdfService } from '../services/business-report-pdf.service';
 
@@ -49,6 +50,7 @@ export class SalesController {
     private readonly salesPdfService: SalesPdfService,
     private readonly quotationPdfService: QuotationPdfService,
     private readonly businessReportPdfService: BusinessReportPdfService,
+    private readonly cancels: OnlineOrderCancelService,
   ) {}
 
   @Post()
@@ -455,6 +457,19 @@ export class SalesController {
     );
   }
 
+  /** What cancelling a web order would do: the money on it, whether the gateway can give it back, the points that return */
+  @Get('online-orders/:id/cancel-preview')
+  async cancelPreview(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: Request,
+  ) {
+    return this.cancels.preview(
+      req.user.consumer_id!,
+      id,
+      req.user.permissions,
+    );
+  }
+
   @Patch('online-orders/:id/status')
   async updateOnlineOrderStatus(
     @Param('id', ParseIntPipe) id: number,
@@ -466,12 +481,14 @@ export class SalesController {
       req.user.consumer_id!,
       req.user.permissions,
     );
-    return this.salesService.updateOnlineOrderStatus(
+    return this.cancels.updateStatus(
       id,
       updateStatusDto,
       req.user.consumer_id!,
       req.user.id,
       access.manage,
+      req.user.permissions,
+      req.ip ?? null,
     );
   }
 
