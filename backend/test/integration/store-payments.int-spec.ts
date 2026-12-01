@@ -92,7 +92,6 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     await seedPermissionCatalog(db);
     ssl.state.ipn = 'off';
     ssl.state.failNext = 0;
-    ssl.state.refundProcessing = false;
     ssl.sessions.clear();
     ssl.byTran.clear();
     bkash.payments.clear();
@@ -875,9 +874,10 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
       val_id: 'made-up-val-id',
       amount: '1080.00',
     });
-    expect(claim.body).toMatchObject({ status: 'FAILED', can_retry: true });
+    // A val_id SSLCommerz does not know says nothing: the attempt stays open (asked again by tran_id) and can still be paid
+    expect(claim.body).toMatchObject({ status: 'PENDING', can_retry: false });
     expect((await saleOf(forged.sale.id)).payment_status).toBe('due');
-    expect((await attemptOf(forged.attempt.id)).status).toBe('FAILED');
+    expect((await attemptOf(forged.attempt.id)).status).toBe('REDIRECTED');
 
     const failed = await placeOnline(shop, 'sslcommerz');
     const failedBack = await returnTo(
@@ -1037,7 +1037,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     });
     expect(forged.status).toBe(200);
     expect((await saleOf(sale.id)).payments).toEqual([]);
-    expect((await attemptOf(attempt.id)).status).toBe('FAILED');
+    expect((await attemptOf(attempt.id)).status).toBe('REDIRECTED');
     // Rotating the token kills the old URL at once
     await gateways.rotateWebhookToken(shop.id, 'sslcommerz', shop.actor);
     expect((await post('sslcommerz', row.webhook_token, {})).status).toBe(404);
@@ -1234,8 +1234,9 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
       { amount: 1080 },
     );
     expect(refundedHttp.status).toBe(200);
+    // SSLCommerz only starts the refund: it stays pending until the gateway reports it paid back
     expect(refundedHttp.body).toMatchObject({
-      status: 'DONE',
+      status: 'PENDING',
       gateway: 'sslcommerz',
     });
     expect((await attemptOf(closed.attempt.id)).status).toBe('REFUNDED');
@@ -1490,6 +1491,158 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     expect((await saleOf(sale.id)).payment_status).toBe('paid');
   });
 
+  it('[BE-BKASH-008] {PaymentPipelineService.reconcile} (happy-path) a bKash payment that was completed but not recorded is found by Query Payment (which names the invoice merchantInvoice) and recorded as paid, not as an order mismatch', async () => {
+    const shop = await payShop();
+    await turnOn(shop, 'bkash');
+    const { attempt, sale } = await placeOnline(shop, 'bkash');
+    const payment = bkash.payments.get(attempt.gateway_ref!)!;
+    payment.verified = true;
+    payment.status = 'Completed';
+    payment.trxID = 'TRXLATE0001';
+    expect(
+      await pipeline.reconcile(
+        new Date(attempt.created_at.getTime() + 11 * 60_000),
+      ),
+    ).toMatchObject({ checked: 1, paid: 1 });
+    expect(await attemptOf(attempt.id)).toMatchObject({
+      status: 'PAID',
+      failure_reason: null,
+      gateway_txn_id: 'TRXLATE0001',
+    });
+    expect((await saleOf(sale.id)).payment_status).toBe('paid');
+  });
+
+  it('[BE-BKASH-009] {PaymentPipelineService.handleReturn} (failure) a cancelled or failed bKash payment tells the customer clearly, and a refresh of the page gives the same answer and the way to pay again', async () => {
+    const shop = await payShop();
+    await turnOn(shop, 'bkash');
+    const cancelled = await placeOnline(shop, 'bkash');
+    const params = await bkashCustomer(
+      cancelled.response.body.payment.redirect_url,
+      'cancel',
+    );
+    const first = await returnTo(shop, 'bkash', cancelled.attempt.id, params);
+    expect(first.body).toMatchObject({
+      status: 'CANCELLED',
+      can_retry: true,
+      message: expect.stringContaining('cancelled the payment in bKash'),
+    });
+    const refreshed = await returnTo(
+      shop,
+      'bkash',
+      cancelled.attempt.id,
+      params,
+    );
+    expect(refreshed.body).toMatchObject({
+      status: 'CANCELLED',
+      can_retry: true,
+    });
+    const failed = await placeOnline(shop, 'bkash');
+    const f = await returnTo(
+      shop,
+      'bkash',
+      failed.attempt.id,
+      await bkashCustomer(failed.response.body.payment.redirect_url, 'failure'),
+    );
+    expect(f.body).toMatchObject({
+      status: 'FAILED',
+      can_retry: true,
+      message: expect.stringContaining('did not take the money'),
+    });
+  });
+
+  it('[BE-SSL-008] {PaymentPipelineService.handleReturn} (failure) a forged return with a made-up val_id does not close the open attempt: the real payment that follows still pays the order', async () => {
+    const shop = await payShop();
+    await turnOn(shop, 'sslcommerz');
+    const { attempt, sale } = await placeOnline(shop, 'sslcommerz');
+    const forged = await returnTo(shop, 'sslcommerz', attempt.id, {
+      status: 'VALID',
+      tran_id: attempt.id,
+      val_id: 'made-up-val-id',
+      amount: '1080.00',
+    });
+    expect(forged.body.status).toBe('PENDING');
+    expect((await attemptOf(attempt.id)).status).toBe('REDIRECTED');
+    const real = await returnTo(
+      shop,
+      'sslcommerz',
+      attempt.id,
+      await sslCustomer(attempt.id),
+    );
+    expect(real.body.status).toBe('PAID');
+    expect((await saleOf(sale.id)).payment_status).toBe('paid');
+  });
+
+  it('[BE-SSL-009] {PaymentRefundService.reconcilePending} (happy-path) a refund SSLCommerz only started stays PENDING until the gateway reports it paid back; one it never heard of fails and the money counts as not refunded', async () => {
+    const shop = await payShop();
+    await turnOn(shop, 'sslcommerz');
+    const order = await paidAndOut(shop, 'sslcommerz');
+    const started = await refunds.refundOrder({
+      consumerId: shop.id,
+      saleId: order.sale.id,
+      amount: 300,
+      actor: shop.actor,
+    });
+    expect(started.status).toBe('PENDING');
+    const later = new Date(Date.now() + 10 * 60_000);
+    expect(await refunds.reconcilePending(later)).toMatchObject({
+      checked: 1,
+      done: 0,
+      failed: 0,
+    });
+    const row = () =>
+      db.paymentRefund.findUniqueOrThrow({ where: { id: started.refund_id } });
+    expect((await row()).status).toBe('PENDING');
+    await fetch(`${ssl.origin}/__mock/settle-refunds`, { method: 'POST' });
+    expect(await refunds.reconcilePending(later)).toMatchObject({ done: 1 });
+    expect((await row()).status).toBe('DONE');
+    expect((await attemptOf(order.attempt.id)).status).toBe('PARTIAL_REFUNDED');
+    // A refund reference the gateway does not know is a failed refund: the attempt is whole again
+    const ghost = await db.paymentRefund.create({
+      data: {
+        consumer_id: shop.id,
+        attempt_id: order.attempt.id,
+        amount: 100,
+        status: 'PENDING',
+        gateway_ref: 'nosuchref',
+      },
+    });
+    expect(await refunds.reconcilePending(later)).toMatchObject({ failed: 1 });
+    expect(
+      (await db.paymentRefund.findUniqueOrThrow({ where: { id: ghost.id } }))
+        .status,
+    ).toBe('FAILED');
+  });
+
+  it('[BE-SSL-010] {PaymentPipelineService.settle} (happy-path) a payment SSLCommerz flags "Success with risk" is paid and staff see a risk entry in the history', async () => {
+    const shop = await payShop();
+    await turnOn(shop, 'sslcommerz');
+    const { attempt, sale } = await placeOnline(shop, 'sslcommerz');
+    const params = await sslCustomer(attempt.id);
+    ssl.byTran.get(attempt.id)!.risky = true;
+    const result = await returnTo(shop, 'sslcommerz', attempt.id, params);
+    expect(result.body.status).toBe('PAID');
+    expect((await saleOf(sale.id)).payment_status).toBe('paid');
+    expect(
+      await db.storeAuditLog.count({
+        where: { consumer_id: shop.id, action: 'payment.risk_flagged' },
+      }),
+    ).toBe(1);
+  });
+
+  it('[BE-SSL-011] {PaymentPipelineService.settle} (failure) a payment SSLCommerz reports in another currency than BDT is never recorded as paid', async () => {
+    const shop = await payShop();
+    await turnOn(shop, 'sslcommerz');
+    const { attempt, sale } = await placeOnline(shop, 'sslcommerz');
+    const params = await sslCustomer(attempt.id);
+    ssl.byTran.get(attempt.id)!.report_currency = 'USD';
+    await returnTo(shop, 'sslcommerz', attempt.id, params);
+    expect(await attemptOf(attempt.id)).toMatchObject({
+      status: 'FAILED',
+      failure_reason: 'AMOUNT_MISMATCH',
+    });
+    expect((await saleOf(sale.id)).payments).toEqual([]);
+  });
+
   // ---------------------------------------------------------------- refunds and Returns
 
   async function paidAndOut(shop: Shop, slug: 'sslcommerz' | 'bkash') {
@@ -1547,7 +1700,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
       payments: Array<{ id: number }>;
     };
     expect(first.gateway_refunds).toEqual([
-      expect.objectContaining({ status: 'DONE' }),
+      expect.objectContaining({ status: 'PENDING' }),
     ]);
     expect((await attemptOf(order.attempt.id)).status).toBe('PARTIAL_REFUNDED');
     const line = await db.returnPayment.findFirstOrThrow({
@@ -1555,13 +1708,11 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     });
     expect(line).toMatchObject({
       payment_method: 'ONLINE_GATEWAY',
-      reference: 'Refunded to the gateway',
+      reference: 'Gateway refund pending',
     });
     expect(
       ssl.sessions.get(ssl.byTran.get(order.attempt.id)!.key)!.refunds,
-    ).toEqual([
-      expect.objectContaining({ amount: '500.00', status: 'success' }),
-    ]);
+    ).toEqual([expect.objectContaining({ amount: '500.00', settled: false })]);
     const second = (await makeReturn(
       shop,
       order,
@@ -1569,10 +1720,14 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
       'ONLINE_GATEWAY',
       80,
     )) as { gateway_refunds: Array<{ status: string }> };
-    expect(second.gateway_refunds[0].status).toBe('DONE');
-    expect((await attemptOf(order.attempt.id)).status).toBe('REFUNDED');
+    // SSLCommerz takes one refund per bank transaction: the second is refused and staff do the rest in the panel
+    expect(second.gateway_refunds[0]).toMatchObject({
+      status: 'FAILED',
+      message: expect.stringContaining('already has a refund'),
+    });
+    expect((await attemptOf(order.attempt.id)).status).toBe('PARTIAL_REFUNDED');
     expect((await orders.summary(shop.id, order.sale.id)).refund).toMatchObject(
-      { amount_left: 0, can_refund: false },
+      { amount_left: 580, can_refund: true },
     );
   });
 
@@ -1718,10 +1873,13 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     );
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(2);
     expect(results.filter((r) => r.status === 'rejected')).toHaveLength(1);
-    const sum = (
-      await db.paymentRefund.findMany({ where: { status: 'DONE' } })
-    ).reduce((s, r) => s + Number(r.amount), 0);
-    expect(sum).toBe(1000);
+    // The gateway takes one refund per payment: one is under way, the other was refused
+    const rows = await db.paymentRefund.findMany();
+    const sum = rows
+      .filter((r) => r.status === 'PENDING' || r.status === 'DONE')
+      .reduce((s, r) => s + Number(r.amount), 0);
+    expect(sum).toBe(500);
+    expect(rows.filter((r) => r.status === 'FAILED')).toHaveLength(1);
   });
 
   // ---------------------------------------------------------------- manual bKash / Nagad
@@ -2570,7 +2728,6 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
       can_refund: true,
       unrecorded: false,
     });
-    ssl.state.refundProcessing = false;
     const refund = await db.paymentRefund.create({
       data: {
         consumer_id: a.id,
@@ -2583,7 +2740,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     });
     const done = await refunds.retry(a.id, refund.id, a.actor);
     expect(done).toMatchObject({
-      status: 'DONE',
+      status: 'PENDING',
       gateway: 'sslcommerz',
       message: null,
     });
@@ -2619,7 +2776,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
         mode: 'SANDBOX',
         amount: 1080,
         status: 'PARTIAL_REFUNDED',
-        refunds: [expect.objectContaining({ amount: 100, status: 'DONE' })],
+        refunds: [expect.objectContaining({ amount: 100, status: 'PENDING' })],
       }),
     ]);
     expect(JSON.stringify(summary)).not.toContain('raw_last');
