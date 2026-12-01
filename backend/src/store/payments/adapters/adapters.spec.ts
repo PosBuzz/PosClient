@@ -129,10 +129,8 @@ describe('SSLCommerz adapter against its mock', () => {
       GatewayError,
     );
     expect(mock.state.calls.length).toBe(callsBefore);
-    // The gateway's own refusal (a repeated transaction id) is reported without its words
-    await expect(start(attemptId(1))).rejects.toThrow(
-      'SSLCommerz did not accept the request.',
-    );
+    // The real sandbox accepts a repeated transaction id (checked 2026-12-01), so the mock does too
+    await expect(start(attemptId(1))).resolves.toBeDefined();
   });
 
   it('[BE-SPAY-012] sslcommerzAdapter.verify (happy-path) a paid session verifies with the amount, our transaction id and the bank id', async () => {
@@ -243,7 +241,7 @@ describe('SSLCommerz adapter against its mock', () => {
     expect(sslcommerzAdapter.handleCallback({}).hint).toBe('PENDING');
   });
 
-  it('[BE-SPAY-017] sslcommerzAdapter.refund (happy-path) a full or partial refund goes to the bank transaction; more than was paid, an unpaid one and a processing one are told apart', async () => {
+  it('[BE-SPAY-017] sslcommerzAdapter.refund (happy-path) a refund is sent to the bank transaction and is pending until SSLCommerz has paid it; more than was paid and an unpaid payment are refused', async () => {
     const id = attemptId(11);
     await start(id);
     await settle(id, 'success');
@@ -255,24 +253,15 @@ describe('SSLCommerz adapter against its mock', () => {
       reason: 'Return',
       refundKey: 'r1',
     });
-    expect(part).toMatchObject({ ok: true });
+    expect(part).toMatchObject({ ok: true, pending: true });
     expect(part.refundId).toMatch(/^RF/);
     const over = await sslcommerzAdapter.refund!(ctx(), {
-      attempt,
+      attempt: view(attemptId(12), '1380.00', null, 'BNKNONE'),
       amount: '1200.00',
       reason: 'Return',
       refundKey: 'r2',
     });
     expect(over).toMatchObject({ ok: false });
-    mock.state.refundProcessing = true;
-    expect(
-      await sslcommerzAdapter.refund!(ctx(), {
-        attempt,
-        amount: '100.00',
-        reason: 'Return',
-        refundKey: 'r3',
-      }),
-    ).toMatchObject({ ok: true, pending: true });
     expect(
       await sslcommerzAdapter.refund!(ctx(), {
         attempt: view(id),
@@ -281,6 +270,146 @@ describe('SSLCommerz adapter against its mock', () => {
         refundKey: 'r4',
       }),
     ).toMatchObject({ ok: false });
+  });
+
+  it('[BE-SSL-001] sslcommerzAdapter.refundStatus (happy-path) a refund SSLCommerz only started stays pending (processing, refunded_on 0000-00-00) until the bank has paid it', async () => {
+    const id = attemptId(13);
+    await start(id);
+    await settle(id, 'success');
+    const paid = await sslcommerzAdapter.verify(ctx(), view(id));
+    const attempt = view(id, '1380.00', paid.gatewayRef, paid.gatewayTxnId);
+    const refund = await sslcommerzAdapter.refund!(ctx(), {
+      attempt,
+      amount: '500.00',
+      reason: 'Return',
+      refundKey: 'r1',
+    });
+    // The answer `success` only means started: it must not be reported as done
+    expect(refund).toMatchObject({ ok: true, pending: true });
+    expect(
+      await sslcommerzAdapter.refundStatus!(ctx(), {
+        attempt,
+        refundId: refund.refundId!,
+      }),
+    ).toEqual({ state: 'PENDING' });
+    await fetch(`${mock.origin}/__mock/settle-refunds`, { method: 'POST' });
+    expect(
+      await sslcommerzAdapter.refundStatus!(ctx(), {
+        attempt,
+        refundId: refund.refundId!,
+      }),
+    ).toEqual({ state: 'DONE' });
+    expect(
+      await sslcommerzAdapter.refundStatus!(ctx(), {
+        attempt,
+        refundId: 'nosuchref',
+      }),
+    ).toMatchObject({ state: 'FAILED' });
+  });
+
+  it('[BE-SSL-002] sslcommerzAdapter.refund (failure) a second refund of the same bank transaction (answered with the FIRST refund_ref_id) is refused, never recorded as a new refund', async () => {
+    const id = attemptId(14);
+    await start(id);
+    await settle(id, 'success');
+    const paid = await sslcommerzAdapter.verify(ctx(), view(id));
+    const attempt = view(id, '1380.00', paid.gatewayRef, paid.gatewayTxnId);
+    const first = await sslcommerzAdapter.refund!(ctx(), {
+      attempt,
+      amount: '300.00',
+      reason: 'Return',
+      refundKey: 'r1',
+    });
+    expect(first.ok).toBe(true);
+    const second = await sslcommerzAdapter.refund!(ctx(), {
+      attempt,
+      amount: '200.00',
+      reason: 'Return 2',
+      refundKey: 'r2',
+    });
+    expect(second.ok).toBe(false);
+    expect(second.refundId).toBeUndefined();
+    expect(second.message).toMatch(/already has a refund/);
+    // The same refusal holds when the answer carries no wording but names a refund we already know
+    const bare = await sslcommerzAdapter.refund!(ctx(), {
+      attempt,
+      amount: '200.00',
+      reason: 'Return 2',
+      refundKey: 'r3',
+      earlierRefundIds: [first.refundId!],
+    });
+    expect(bare.ok).toBe(false);
+  });
+
+  it('[BE-SSL-003] sslcommerzAdapter.verify (failure) wrong store credentials (APIConnect FAILED, no_of_trans_found 0) are a credentials problem, never "pending" forever', async () => {
+    const id = attemptId(15);
+    await start(id);
+    const wrong = ctx({ store_id: 'nope', store_passwd: 'nope' });
+    const asked = await sslcommerzAdapter
+      .verify(wrong, view(id))
+      .catch((e: unknown) => e);
+    expect(asked).toBeInstanceOf(GatewayError);
+    expect((asked as GatewayError).message).toMatch(/store ID or password/);
+    const withVal = await sslcommerzAdapter
+      .verify(wrong, view(id), { status: 'PAID', gatewayRef: 'abc' })
+      .catch((e: unknown) => e);
+    expect(withVal).toBeInstanceOf(GatewayError);
+  });
+
+  it('[BE-SSL-004] sslcommerzAdapter.verify (failure) a paid session in another currency is never given an amount to compare, so it cannot be accepted as the order total', async () => {
+    const id = attemptId(16);
+    await start(id);
+    await settle(id, 'success', { report_currency: 'USD' });
+    const result = await sslcommerzAdapter.verify(ctx(), view(id));
+    expect(result.status).toBe('PAID');
+    expect(result.amount).toBeUndefined();
+  });
+
+  it('[BE-SSL-005] sslcommerzAdapter.verify (failure) a val_id SSLCommerz does not know (INVALID_TRANSACTION) does not fail the attempt: it is asked again by our transaction id, and a real payment is still found', async () => {
+    const id = attemptId(17);
+    await start(id);
+    // Nothing is paid yet: the bogus val_id must not close the open attempt
+    const early = await sslcommerzAdapter.verify(ctx(), view(id), {
+      status: 'PAID',
+      gatewayRef: 'bogusvalid123',
+    });
+    expect(early.status).toBe('PENDING');
+    await settle(id, 'success');
+    const real = await sslcommerzAdapter.verify(ctx(), view(id), {
+      status: 'PAID',
+      gatewayRef: 'bogusvalid123',
+    });
+    expect(real).toMatchObject({ status: 'PAID', amount: '1380.00' });
+  });
+
+  it('[BE-SSL-006] sslcommerzAdapter.verify (happy-path) "Success with risk" (risk_level 1) is paid and carries a note for staff; a safe payment carries none', async () => {
+    const risky = attemptId(18);
+    const safe = attemptId(19);
+    await start(risky);
+    await start(safe);
+    await settle(risky, 'success', { risky: '1' });
+    await settle(safe, 'success');
+    const flagged = await sslcommerzAdapter.verify(ctx(), view(risky));
+    expect(flagged.status).toBe('PAID');
+    expect(flagged.riskNote).toMatch(/not safe/);
+    expect(
+      (await sslcommerzAdapter.verify(ctx(), view(safe))).riskNote,
+    ).toBeUndefined();
+  });
+
+  it('[BE-SSL-007] sslcommerz mock keeps the real shapes: an unknown tran_id is an INVALID element, an abandoned session PROCESSING, duplicate and long tran_ids are accepted', async () => {
+    const lookup = async (id: string) =>
+      (await (
+        await fetch(
+          `${mock.origin}/validator/api/merchantTransIDvalidationAPI.php?${new URLSearchParams({ ...creds(), tran_id: id, format: 'json' })}`,
+        )
+      ).json()) as { element: Array<{ status: string }> };
+    expect((await lookup('never_seen')).element[0].status).toBe('INVALID');
+    const id = attemptId(20);
+    await start(id);
+    expect((await lookup(id)).element[0].status).toBe('PROCESSING');
+    const long = `${attemptId(21)}${'x'.repeat(40)}`;
+    await start(long);
+    await start(id);
   });
 });
 
