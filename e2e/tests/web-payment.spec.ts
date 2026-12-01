@@ -136,7 +136,7 @@ test('[E2E-J27] web payment: the customer pays through a gateway and the shop se
   const dialog = page.getByRole('dialog').filter({ hasText: `Payment for ${failedOrder}` });
   await expect(dialog.getByText('Online payment', { exact: true })).toBeVisible();
   await expect(dialog.getByText(/SSLCommerz \(Sandbox\): ৳1330.00, paid/)).toBeVisible();
-  await expect(dialog.getByText(/failed/)).toBeVisible();
+  await expect(dialog.getByText(/SSLCommerz \(Sandbox\): ৳1330.00, failed/)).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/pay-pos-order-desktop.png`, animations: 'disabled' });
   await dialog.getByRole('button', { name: 'Close' }).first().click();
   await api.patch(`/consumer/sales/online-orders/${sale.id}/status`, { status: 'CONFIRMED' });

@@ -73,7 +73,15 @@ test('[E2E-J30] web payments II: aamarPay, ShurjoPay, PortWallet and EPS take pa
   expect((await api.post('/consumer/store/payments/gateways/eps/test', {})).ok).toBe(true);
   await api.patch('/consumer/store/payments/gateways/eps', { enabled: true });
   await page.reload();
-  await expect(cardOf('ShurjoPay').getByText(/payments need no notification address/)).toBeVisible();
+  // ShurjoPay's notice is a POST to an address the shop gives them (D-102); EPS has no address at all
+  await expect(cardOf('ShurjoPay').getByText(/Notification \(IPN\) address: /)).toBeVisible();
+  await expect(cardOf('EPS').getByText(/payments need no notification address/)).toBeVisible();
+  if (SHOTS) {
+    await cardOf('ShurjoPay').screenshot({ path: `${SHOTS}/pay2-shurjopay-card-desktop.png` });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await cardOf('ShurjoPay').screenshot({ path: `${SHOTS}/pay2-shurjopay-card-phone.png` });
+    await page.setViewportSize({ width: 1280, height: 720 });
+  }
   for (const label of ['aamarPay', 'ShurjoPay', 'PortWallet', 'EPS']) await expect(cardOf(label).locator('.ant-card-head .ant-tag')).toHaveText('On');
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/pay2-settings-desktop.png`, fullPage: true, animations: 'disabled' });
   // The keys never reach the browser again, the database keeps them sealed
@@ -209,7 +217,7 @@ test('[E2E-J30] web payments II: aamarPay, ShurjoPay, PortWallet and EPS take pa
   await page.getByRole('row').filter({ hasText: pwOrder }).getByRole('button', { name: 'Payment' }).click();
   const dialog = page.getByRole('dialog').filter({ hasText: `Payment for ${pwOrder}` });
   await expect(dialog.getByText(/PortWallet \(Sandbox\): ৳1330.00, paid/)).toBeVisible();
-  await expect(dialog.getByText(/cancelled/i).first()).toBeVisible();
+  await expect(dialog.getByText(/PortWallet \(Sandbox\): ৳1330.00, cancelled/)).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/pay2-pos-order-desktop.png`, animations: 'disabled' });
   await dialog.getByRole('button', { name: 'Close' }).first().click();
   const shipOut = async (saleId: number) => {
