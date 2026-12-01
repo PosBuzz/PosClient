@@ -162,6 +162,12 @@ export const configValidationSchema = Joi.object({
     .uri({ scheme: ['http', 'https'] })
     .default('https://challenges.cloudflare.com/turnstile/v0/siteverify'),
 
+  // The storefront's internal address (for example http://storefront:3000); unset = no cache clearing, the short TTLs apply
+  STOREFRONT_INTERNAL_URL: Joi.string()
+    .uri({ scheme: ['http', 'https'] })
+    .allow('')
+    .optional(),
+
   // Custom domains (docs/online-store/PLAN.md 4.3, Step 8). `mock` is the default outside production; production stays `none`
   // until Cloudflare for SaaS is set up (CF_API_TOKEN needs "Custom Hostnames: edit" on CF_ZONE_ID only).
   CF_HOSTNAMES_PROVIDER: Joi.string()

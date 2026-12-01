@@ -16,6 +16,7 @@ import { FeatureService } from '../../common/features/feature.service';
 import { FEATURE_KEYS } from '../../common/features/feature-keys';
 import { PrismaService } from '../../prisma/prisma.service';
 import { writeStoreAudit } from '../store-provisioning';
+import { StorefrontRevalidateService } from '../storefront-revalidate.service';
 import {
   CLOUDFLARE_HOSTNAMES,
   CloudflareError,
@@ -67,6 +68,7 @@ export class StoreDomainsService {
     @Inject(CLOUDFLARE_HOSTNAMES)
     private readonly cloudflare: CloudflareHostnamesPort | null,
     private readonly sync: StoreDomainSyncService,
+    private readonly revalidate: StorefrontRevalidateService,
   ) {}
 
   // ---- the shop's side ---------------------------------------------------------------------------------------------
@@ -332,12 +334,8 @@ export class StoreDomainsService {
         diff: { hostname: row.hostname },
       });
     });
+    void this.revalidate.trigger(consumerId, [row.hostname]);
     return this.list(consumerId);
-  }
-
-  /** Called when a shop loses the custom-domain feature or its store: the main address goes back to the free one */
-  async fallBackToFreeAddress(consumerId: number) {
-    await this.prisma.$transaction((tx) => promoteSubdomain(tx, consumerId));
   }
 
   // ---- the super-admin's side ---------------------------------------------------------------------------------------
@@ -442,6 +440,7 @@ export class StoreDomainsService {
         diff: { hostname: row.hostname, by_admin: adminId, note: note ?? null },
       });
     });
+    void this.revalidate.trigger(row.consumer_id);
     return { success: true };
   }
 
@@ -461,6 +460,7 @@ export class StoreDomainsService {
         diff: { hostname: row.hostname, by_admin: adminId },
       });
     });
+    void this.revalidate.trigger(row.consumer_id);
     return { success: true };
   }
 }

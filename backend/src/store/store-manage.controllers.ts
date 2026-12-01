@@ -9,6 +9,7 @@ import {
   Query,
   Req,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { Request } from 'express';
 import { ClientAuthGuard } from '../auth/guards/client.auth.guard';
@@ -30,6 +31,7 @@ import {
 import { StoreProductsService } from './store-products.service';
 import { SaveSiteDto } from './store-site.dto';
 import { StoreSiteService } from './store-site.service';
+import { StorefrontRevalidateInterceptor } from './storefront-revalidate.interceptor';
 
 /**
  * The POS screens of the Online Store: products, collections, pictures and the site's content. Like `StoreController`,
@@ -47,6 +49,7 @@ const actor = (req: Request) => ({
 
 @UseGuards(ClientAuthGuard, FeatureGuard, PermissionsGuard)
 @RequireFeature(FEATURE_KEYS.onlineStore)
+@UseInterceptors(StorefrontRevalidateInterceptor)
 @Controller('consumer/store/products')
 export class StoreProductsController {
   constructor(private readonly products: StoreProductsService) {}
@@ -95,6 +98,7 @@ export class StoreProductsController {
 
 @UseGuards(ClientAuthGuard, FeatureGuard, PermissionsGuard)
 @RequireFeature(FEATURE_KEYS.onlineStore)
+@UseInterceptors(StorefrontRevalidateInterceptor)
 @Controller('consumer/store/collections')
 export class StoreCollectionsController {
   constructor(private readonly collections: StoreCollectionsService) {}
@@ -134,6 +138,7 @@ export class StoreCollectionsController {
 
 @UseGuards(ClientAuthGuard, FeatureGuard, PermissionsGuard)
 @RequireFeature(FEATURE_KEYS.onlineStore)
+@UseInterceptors(StorefrontRevalidateInterceptor)
 @Controller('consumer/store')
 export class StoreSiteController {
   constructor(

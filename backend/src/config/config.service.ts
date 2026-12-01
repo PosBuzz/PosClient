@@ -320,6 +320,13 @@ export class ConfigService {
       .filter(Boolean);
   }
 
+  /** The storefront's address inside the server network; unset means it is not told to clear its cache */
+  get storefrontInternalUrl(): string {
+    return (
+      this.configService.get<string>('STOREFRONT_INTERNAL_URL') ?? ''
+    ).replace(/\/+$/, '');
+  }
+
   /** Shared with the storefront, which signs every call (PLAN 4.4). Empty = every signed check fails. */
   get storeInternalSecret(): string {
     return this.configService.get<string>('STORE_INTERNAL_SECRET') ?? '';

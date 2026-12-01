@@ -42,6 +42,8 @@ import { StoreDomainPollTimer } from './domains/store-domain-poll.timer';
 import { StoreDomainSyncService } from './domains/store-domain-sync';
 import { StoreDomainsService } from './domains/store-domains.service';
 import { StoreSeoService } from './store-seo.service';
+import { StorefrontRevalidateInterceptor } from './storefront-revalidate.interceptor';
+import { StorefrontRevalidateService } from './storefront-revalidate.service';
 
 /** Chooses the Cloudflare adapter from CF_HOSTNAMES_PROVIDER; `none` yields null and adding a domain says it is not available */
 export function cloudflareHostnamesFor(
@@ -95,6 +97,8 @@ import { StoreSignatureGuard } from './store-signature.guard';
     StoreDomainSyncService,
     StoreDomainPollTimer,
     StoreSeoService,
+    StorefrontRevalidateService,
+    StorefrontRevalidateInterceptor,
     {
       provide: CLOUDFLARE_HOSTNAMES,
       inject: [ConfigService],

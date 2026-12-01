@@ -11,6 +11,7 @@ import {
   Query,
   Req,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { Request } from 'express';
 import { AdminPermission } from '../../auth/enums/adminPermissions.enum';
@@ -27,6 +28,7 @@ import { StoreSeoService } from '../store-seo.service';
 import { StoreService } from '../store.service';
 import { SuspendDomainDto, AdminDomainsQueryDto } from './store-domains.dto';
 import { StoreDomainsService } from './store-domains.service';
+import { StorefrontRevalidateInterceptor } from '../storefront-revalidate.interceptor';
 
 const consumerId = (req: Request) => Number(req.user.consumer_id);
 const actor = (req: Request) => ({
@@ -41,6 +43,7 @@ const actor = (req: Request) => ({
  */
 @UseGuards(ClientAuthGuard, FeatureGuard, PermissionsGuard)
 @RequireFeature(FEATURE_KEYS.onlineStore)
+@UseInterceptors(StorefrontRevalidateInterceptor)
 @Controller('consumer/store/domains')
 export class StoreDomainsController {
   constructor(
@@ -84,6 +87,7 @@ export class StoreDomainsController {
 /** The SEO & Google tab and the preview link */
 @UseGuards(ClientAuthGuard, FeatureGuard, PermissionsGuard)
 @RequireFeature(FEATURE_KEYS.onlineStore)
+@UseInterceptors(StorefrontRevalidateInterceptor)
 @Controller('consumer/store')
 export class StoreSeoController {
   constructor(private readonly seo: StoreSeoService) {}
