@@ -38,6 +38,7 @@ export const resolved = (over: Partial<Resolved> = {}): Resolved => ({
   status: 'LIVE',
   currency: 'BDT',
   preview: false,
+  tracking: null,
   seo: { indexable: true, search_console_token: null, local_business: false },
   published_version: null,
   ...over,
@@ -126,4 +127,4 @@ export function fakeFetch(answer: (call: Call) => Response | Promise<Response>):
 export const apiPath = (call: Call) => call.url.replace(/^.*\/api\/v1\/public\/store/, '');
 
 /** The parts of a `Shop` that come from the resolve answer, as a live public shop has them */
-export const publicShop = { preview: false, catalogOpen: true, noindex: false, googleVerification: null, localBusiness: false };
+export const publicShop = { preview: false, catalogOpen: true, noindex: false, googleVerification: null, localBusiness: false, tracking: null };

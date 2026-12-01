@@ -168,6 +168,13 @@ export const configValidationSchema = Joi.object({
     .allow('')
     .optional(),
 
+  // Meta's Graph API for the Conversions API (Online Store Step 10). Defaults to the real one in production only; elsewhere
+  // unset means nothing is sent, so a development or test run never reaches Meta. Point it at the mock for QA.
+  META_GRAPH_URL: Joi.string()
+    .uri({ scheme: ['http', 'https'] })
+    .allow('')
+    .optional(),
+
   // Custom domains (docs/online-store/PLAN.md 4.3, Step 8). `mock` is the default outside production; production stays `none`
   // until Cloudflare for SaaS is set up (CF_API_TOKEN needs "Custom Hostnames: edit" on CF_ZONE_ID only).
   CF_HOSTNAMES_PROVIDER: Joi.string()

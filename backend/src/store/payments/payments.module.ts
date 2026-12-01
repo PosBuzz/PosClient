@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { PrismaModule } from '../../prisma/prisma.module';
+import { ConversionModule } from '../tracking/conversion.module';
 import { GatewayTokenService } from './gateway-token.service';
 import { PaymentGatewaysService } from './payment-gateways.service';
 import { PaymentOrdersService } from './payment-orders.service';
@@ -13,7 +14,7 @@ import { PaymentRefundService } from './payment-refund.service';
  * It depends on the global features and config modules only, so the Returns module and the worker can use it too.
  */
 @Module({
-  imports: [PrismaModule],
+  imports: [PrismaModule, ConversionModule],
   providers: [
     GatewayTokenService,
     PaymentGatewaysService,

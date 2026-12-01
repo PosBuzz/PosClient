@@ -9,7 +9,7 @@ import { StoreApiError, storeFetch } from './store-fetch';
  * the status code be chosen.
  */
 export type GatePage = 'unknown' | 'draft' | 'closed' | 'unavailable' | 'preview_only';
-export type Gate = { kind: 'pass'; noindex?: true; preview?: true } | { kind: 'redirect'; location: string } | { kind: 'page'; page: GatePage };
+export type Gate = { kind: 'pass'; noindex?: true; preview?: true; tracking?: { meta: boolean; ga4: boolean } } | { kind: 'redirect'; location: string } | { kind: 'page'; page: GatePage };
 
 const cache = gateCache();
 export const clearGateCache = () => cache.clear();
@@ -47,7 +47,8 @@ export async function gate(visitor: VisitorHost, pathAndQuery: string, preview?:
   }
   if (shop.status === 'DRAFT') return { kind: 'page', page: 'draft' };
   if (shop.status !== 'LIVE') return { kind: 'page', page: 'closed' };
-  return shop.seo?.indexable === false ? { kind: 'pass', noindex: true } : { kind: 'pass' };
+  const tags = shop.tracking && { meta: Boolean(shop.tracking.meta_pixel_id), ga4: Boolean(shop.tracking.ga4_measurement_id) };
+  return { kind: 'pass', ...(shop.seo?.indexable === false ? { noindex: true as const } : {}), ...(tags ? { tracking: tags } : {}) };
 }
 
 const PAGES: Record<GatePage, { status: number; title: string; text: string }> = {

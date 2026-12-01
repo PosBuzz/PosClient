@@ -11,6 +11,7 @@ import {
   ValidationPipe,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
+import { isIP } from 'node:net';
 import { validationExceptionFactory } from '../common/errors/validation-exception.factory';
 import { NO_STORE, StoreCache } from './store-cache.interceptor';
 import { OrderRequestDto, TrackQueryDto } from './store-orders.dto';
@@ -38,6 +39,20 @@ const strictBody = new ValidationPipe({
   forbidNonWhitelisted: true,
   exceptionFactory: validationExceptionFactory,
 });
+
+/**
+ * The shopper as an ad platform needs them: only what the storefront itself said about its visitor. Without the forwarded
+ * address the connection is the storefront's own, which must not be reported as the visitor.
+ */
+function visitorOf(request: Request) {
+  const forwarded = request.get('x-forwarded-for')
+    ? visitorAddress(request)
+    : '';
+  return {
+    ip: isIP(forwarded) ? forwarded : null,
+    userAgent: request.get('x-visitor-user-agent')?.slice(0, 500) || null,
+  };
+}
 
 /** Placing and following a web order (docs/online-store/storefront-api.md 4.10 and 4.11) */
 @UseGuards(StoreSignatureGuard, StoreRateLimitGuard)
@@ -69,6 +84,7 @@ export class StoreOrdersController {
       body,
       visitorAddress(request),
       originOf(request, host),
+      visitorOf(request),
     );
     response.status(result.created ? 201 : 200);
     return result.body;

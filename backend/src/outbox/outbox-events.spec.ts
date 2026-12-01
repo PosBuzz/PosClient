@@ -20,6 +20,7 @@ describe('outbox event definitions', () => {
       'customer.created',
       'payment.paid',
       'sms.balance_low',
+      'conversion.purchase',
     ]);
     for (const type of OUTBOX_EVENT_TYPES) {
       expect(OUTBOX_AGGREGATE_TYPES[type]).toMatch(/^[a-z]+$/);

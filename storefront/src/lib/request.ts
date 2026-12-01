@@ -7,6 +7,7 @@ import { originOf, parseHost } from './host';
 import { env } from './env';
 import { isPreviewToken, PREVIEW_HEADER } from './preview';
 import { buildSite, type Site } from './site';
+import { trackingConfig, type TrackingConfig } from './tracking';
 
 export interface Shop {
   host: string;
@@ -23,6 +24,8 @@ export interface Shop {
   googleVerification: string | null;
   /** Whether to describe the shop to search engines as a LocalBusiness */
   localBusiness: boolean;
+  /** The ad and analytics tags the shop switched on; null in a preview */
+  tracking: TrackingConfig | null;
 }
 
 /**
@@ -50,5 +53,6 @@ export const getShop = cache(async (): Promise<Shop> => {
     noindex: env().noindex || resolved.seo?.indexable === false,
     googleVerification: resolved.seo?.search_console_token ?? null,
     localBusiness: resolved.seo?.local_business === true,
+    tracking: preview ? null : trackingConfig(resolved.tracking),
   };
 });

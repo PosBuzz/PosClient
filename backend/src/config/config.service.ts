@@ -320,6 +320,16 @@ export class ConfigService {
       .filter(Boolean);
   }
 
+  /**
+   * Where Conversions API events are posted (Online Store Step 10). Unset: the real Graph API in production, nowhere
+   * elsewhere (tests and local runs point it at the mock).
+   */
+  get metaGraphUrl(): string {
+    const set = this.configService.get<string>('META_GRAPH_URL');
+    if (set !== undefined && set !== '') return set.replace(/\/+$/, '');
+    return this.isProduction ? 'https://graph.facebook.com/v24.0' : '';
+  }
+
   /** The storefront's address inside the server network; unset means it is not told to clear its cache */
   get storefrontInternalUrl(): string {
     return (

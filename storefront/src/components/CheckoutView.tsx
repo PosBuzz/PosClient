@@ -1,9 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { DeliveryArea, OrderResponse, PaymentGateway, StoreConfig } from '@/lib/contract';
 import { formatMoney, isZero } from '@/lib/money';
+import { consent, subscribeConsent, trackEvent, trackPurchase } from '@/lib/tracking';
 import { useQuote } from '@/lib/use-quote';
 import { CartLines, CartMessages } from './CartLines';
 import { useCart } from './CartProvider';
@@ -30,6 +31,17 @@ export function CheckoutView({ delivery, paymentMethods, ordersEnabled, contacts
   const [placedPhone, setPlacedPhone] = useState('');
   const state = useQuote(items, area, phone);
   const quote = state.status === 'ready' ? state.quote : state.status === 'loading' ? state.quote : null;
+
+  // Reported once per visit to checkout, as soon as the server has priced the cart (or the visitor accepts)
+  const answer = useSyncExternalStore(subscribeConsent, consent, () => null);
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current || placed || state.status !== 'ready' || !state.quote.lines.length) return;
+    started.current = trackEvent('InitiateCheckout', {
+      value: Number(state.quote.total),
+      items: state.quote.lines.map((line) => ({ id: line.variant_id, name: line.product_name, quantity: line.qty, price: Number(line.unit_price) })),
+    });
+  }, [state, placed, answer]);
 
   if (placed) {
     const track = `/track?order=${encodeURIComponent(placed.order_number)}&phone=${encodeURIComponent(placedPhone)}`;
@@ -60,9 +72,10 @@ export function CheckoutView({ delivery, paymentMethods, ordersEnabled, contacts
           </li>
         </ul>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <Link href={track} className="btn btn-primary">
+          {/* A whole page load: this address carries the phone number, which no analytics tag may see */}
+          <a href={track} className="btn btn-primary">
             Track this order
-          </Link>
+          </a>
           <Link href="/products" className="btn btn-outline">
             Continue shopping
           </Link>
@@ -117,6 +130,15 @@ export function CheckoutView({ delivery, paymentMethods, ordersEnabled, contacts
             onPhone={setPhone}
             onStale={state.retry}
             onPlaced={(order, orderPhone) => {
+              // An order paid at a gateway is a purchase once the money is confirmed (the payment result page)
+              if (order.payment_method !== 'ONLINE') {
+                trackPurchase({
+                  eventId: order.purchase_event_id,
+                  orderNumber: order.order_number,
+                  value: Number(order.total),
+                  items: order.lines.map((line) => ({ id: line.variant_id, name: line.product_name, quantity: line.qty, price: Number(line.unit_price) })),
+                });
+              }
               setPlaced(order);
               setPlacedPhone(orderPhone);
               clear();

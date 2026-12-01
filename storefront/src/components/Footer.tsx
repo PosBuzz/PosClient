@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { messengerLink, whatsappLink, type Site } from '@/lib/site';
+import { CookieSettings } from './Tracking';
 
-export function Footer({ site }: { site: Site }) {
+export function Footer({ site, cookies = false }: { site: Site; cookies?: boolean }) {
   const { whatsapp, messenger } = site.chat;
   return (
     <footer className="mt-12 border-t border-neutral-200 bg-neutral-50 pb-20">
@@ -12,9 +13,11 @@ export function Footer({ site }: { site: Site }) {
         </div>
         <ul className="flex flex-col gap-2">
           <li>
-            <Link href="/track" className="link">
+            {/* A whole page load: the tracking page's address names an order, so no analytics tag may carry over to it */}
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+            <a href="/track" className="link">
               Track your order
-            </Link>
+            </a>
           </li>
           {site.footer.links.map((item) => (
             <li key={`${item.label}${item.href}`}>
@@ -41,6 +44,11 @@ export function Footer({ site }: { site: Site }) {
               <a href={messengerLink(messenger)} className="link" rel="noopener">
                 Messenger
               </a>
+            </li>
+          )}
+          {cookies && (
+            <li>
+              <CookieSettings />
             </li>
           )}
         </ul>

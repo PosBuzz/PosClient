@@ -6,6 +6,7 @@ import type { DeliveryArea, OrderResponse, PaymentMethodInfo, QuoteResponse } fr
 import { formatMoney } from '@/lib/money';
 import { newIdempotencyKey } from '@/lib/idempotency';
 import { normalizePhone, parseOrderRequest } from '@/lib/requests';
+import { orderAttribution } from '@/lib/tracking';
 
 const keyOf = (m: PaymentMethodInfo) => (m.method === 'ONLINE' ? `ONLINE:${m.gateway}` : m.method);
 
@@ -68,7 +69,14 @@ export function OrderForm({
     const fingerprint = JSON.stringify(order);
     if (attempt.current?.order !== fingerprint) attempt.current = { order: fingerprint, key: newIdempotencyKey() };
 
-    const parsed = parseOrderRequest({ ...order, idempotency_key: attempt.current.key });
+    // Read at the moment of ordering; it is not part of the order's fingerprint, so a retry stays the same order
+    const from = orderAttribution();
+    const parsed = parseOrderRequest({
+      ...order,
+      consent: { ...order.consent, tracking: from.consent },
+      tracking: from.tracking,
+      idempotency_key: attempt.current.key,
+    });
     if (!parsed.ok) {
       setError(parsed.message);
       return;

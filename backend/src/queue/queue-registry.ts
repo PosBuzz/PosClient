@@ -28,6 +28,7 @@ export const QUEUE_NAMES = [
   'domain.poll',
   'stock-hold.expire',
   'webhook.process',
+  'conversion.send',
 ] as const;
 export type QueueName = (typeof QUEUE_NAMES)[number];
 
@@ -96,6 +97,8 @@ export const QUEUE_SETTINGS: Record<AnyQueueName, QueueSettings> = {
   'domain.poll': settings(2, 10, 60_000),
   'stock-hold.expire': settings(2, 5, 10_000),
   'webhook.process': settings(10, 8, 5_000),
+  // Conversions API: 1, 2, 4 ... 64 minutes, about two hours in all, well inside Meta's 7-day event window
+  'conversion.send': settings(5, 8, 60_000),
   'system.maintenance': settings(1, 3, 60_000, { age: 7 * DAY, count: 100 }),
   // The record of a dead job is the thing we keep, so it is never trimmed by count before 30 days
   'system.dead-letter': {
@@ -157,6 +160,7 @@ export interface QueuePayloads {
   'domain.poll': JsonObject;
   'stock-hold.expire': JsonObject;
   'webhook.process': JsonObject;
+  'conversion.send': OutboxJobData;
   'system.maintenance': JsonObject;
   'system.dead-letter': DeadLetterRecord;
 }

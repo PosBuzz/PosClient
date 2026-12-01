@@ -1,9 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { ProductDetail } from '@/lib/contract';
 import { imageAt } from '@/lib/images';
 import { formatMoney } from '@/lib/money';
+import { consent, subscribeConsent, trackEvent } from '@/lib/tracking';
 import { useCart } from './CartProvider';
 import { QtyStepper } from './QtyStepper';
 import { ShopImage } from './ShopImage';
@@ -18,6 +19,13 @@ export function ProductView({ product, askLinks }: { product: ProductDetail; ask
   const [imageId, setImageId] = useState<number | null>(null);
   const [qty, setQty] = useState(1);
   const [notice, setNotice] = useState('');
+
+  // The product was looked at (also when the visitor accepts tracking while on this page)
+  const answer = useSyncExternalStore(subscribeConsent, consent, () => null);
+  useEffect(() => {
+    const first = product.variants[0];
+    trackEvent('ViewContent', { value: Number(first.price), items: [{ id: first.id, name: product.name, quantity: 1, price: Number(first.price) }] });
+  }, [product, answer]);
 
   const variant = product.variants.find((item) => item.id === variantId)!;
   const max = variant.stock.max_per_order;
@@ -37,6 +45,7 @@ export function ProductView({ product, askLinks }: { product: ProductDetail; ask
       max,
     );
     if (result.added) {
+      trackEvent('AddToCart', { value: Number(variant.price) * qty, items: [{ id: variant.id, name: product.name, quantity: qty, price: Number(variant.price) }] });
       setNotice(result.reason ? 'Added as many as can be ordered.' : 'Added to your cart.');
       openCart();
     } else {

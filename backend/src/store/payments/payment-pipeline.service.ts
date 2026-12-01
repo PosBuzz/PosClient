@@ -10,6 +10,8 @@ import { PaymentAttempt, Prisma } from '@prisma/client';
 import { FEATURE_KEYS } from '../../common/features/feature-keys';
 import { FeatureService } from '../../common/features/feature.service';
 import { PrismaService } from '../../prisma/prisma.service';
+import { ConversionQueueService } from '../tracking/conversion-queue.service';
+import { purchaseEventId } from '../tracking/purchase-event';
 import { ADAPTERS, adapterBySlug } from './adapters';
 import {
   AttemptView,
@@ -61,6 +63,7 @@ export class PaymentPipelineService {
     private readonly prisma: PrismaService,
     private readonly gateways: PaymentGatewaysService,
     private readonly features: FeatureService,
+    private readonly conversions: ConversionQueueService,
   ) {}
 
   /** The gateways a shop may show at checkout now: On, and inside what the plan allows (the first N by position) */
@@ -400,6 +403,14 @@ export class PaymentPipelineService {
           method: 'ONLINE_GATEWAY',
           reference: `${adapter.label} ${txn ?? attempt.id}`,
         });
+        // The order is now paid for: its server-side Purchase goes out, once (Step 10)
+        if (recorded.recorded && recorded.paymentStatus === 'paid') {
+          await this.conversions.releaseAfterPayment(
+            tx,
+            attempt.consumer_id,
+            attempt.sale_id,
+          );
+        }
         const updated = await tx.paymentAttempt.update({
           where: { id: attemptId },
           data: {
@@ -480,6 +491,8 @@ export class PaymentPipelineService {
     return {
       attempt_id: attemptId,
       order_number: sale.sale_number,
+      // The browser's Purchase event uses the server's id, so Meta counts it once
+      purchase_event_id: purchaseEventId(consumerId, result.saleId),
       total: twoDecimals(Number(sale.total_amount)),
       currency: 'BDT' as const,
       status: state,

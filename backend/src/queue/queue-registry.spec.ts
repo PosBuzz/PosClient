@@ -10,7 +10,7 @@ import {
 } from './queue-registry';
 
 describe('queue registry (PLAN section 20.1)', () => {
-  it('[BE-QUE-001] the business queues are exactly the eleven of the plan, in order', () => {
+  it('[BE-QUE-001] the business queues are the eleven of the plan and the conversion queue, in order', () => {
     expect([...QUEUE_NAMES]).toEqual([
       'sms.transactional',
       'sms.promotional',
@@ -23,6 +23,7 @@ describe('queue registry (PLAN section 20.1)', () => {
       'domain.poll',
       'stock-hold.expire',
       'webhook.process',
+      'conversion.send',
     ]);
     expect(ALL_QUEUE_NAMES).toEqual([...QUEUE_NAMES, ...SYSTEM_QUEUE_NAMES]);
     expect(new Set(ALL_QUEUE_NAMES).size).toBe(ALL_QUEUE_NAMES.length);

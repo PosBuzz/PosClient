@@ -30,7 +30,7 @@ export async function proxy(request: NextRequest) {
 
   const { noindex, production } = env();
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
-  const csp = contentSecurityPolicy(nonce, !production);
+  const csp = contentSecurityPolicy(nonce, !production, decision.tracking);
   // Next reads the nonce from the request's own CSP header and puts it on its scripts
   const headers = new Headers(request.headers);
   headers.set('x-nonce', nonce);

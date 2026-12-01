@@ -25,6 +25,8 @@ import { SmsMonitorService } from '../sms/sms-monitor.service';
 import { SmsService } from '../sms/sms.service';
 import { PaymentPipelineService } from '../store/payments/payment-pipeline.service';
 import { PaymentsModule } from '../store/payments/payments.module';
+import { ConversionModule } from '../store/tracking/conversion.module';
+import { ConversionSenderService } from '../store/tracking/conversion-sender.service';
 import { FeaturesModule } from '../common/features/features.module';
 import { WORKER_PROCESSORS, buildProcessors } from './processors';
 import { WorkerRuntimeService } from './worker-runtime.service';
@@ -46,6 +48,7 @@ import { WorkerRuntimeService } from './worker-runtime.service';
     CampaignsCoreModule,
     FeaturesModule,
     PaymentsModule,
+    ConversionModule,
   ],
   providers: [
     OnlineOrderStockService,
@@ -72,6 +75,7 @@ import { WorkerRuntimeService } from './worker-runtime.service';
         AutomationEngineService,
         PaymentPipelineService,
         StoreDomainSyncService,
+        ConversionSenderService,
       ],
       useFactory: (
         config: ConfigService,
@@ -88,12 +92,14 @@ import { WorkerRuntimeService } from './worker-runtime.service';
         automations: AutomationEngineService,
         payments: PaymentPipelineService,
         domains: StoreDomainSyncService,
+        conversions: ConversionSenderService,
       ) =>
         buildProcessors({
           noop: config.workerNoopProcessors,
           retention,
           onlineHolds: onlineStock,
           payments,
+          conversions,
           // The in-memory mock lives in the API process, which polls it itself (StoreDomainPollTimer)
           domains: domains.pollsInWorker ? domains : undefined,
           email: email.isConfigured() ? email : undefined,

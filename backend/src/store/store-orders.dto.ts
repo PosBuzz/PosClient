@@ -90,6 +90,11 @@ export class OrderConsentDto {
   @IsOptional()
   @IsBoolean({ message: 'Marketing consent must be yes or no' })
   marketing?: boolean;
+
+  /** The visitor accepted the shop's tracking cookies (Meta, Google) on the website */
+  @IsOptional()
+  @IsBoolean({ message: 'Tracking consent must be yes or no' })
+  tracking?: boolean;
 }
 
 const short = (field: string) => `${field} is too long`;
@@ -131,6 +136,10 @@ export class OrderTrackingDto {
   @IsString()
   @MaxLength(100, { message: short('event_id') })
   event_id?: string;
+  @IsOptional()
+  @IsString()
+  @MaxLength(300, { message: short('gclid') })
+  gclid?: string;
   @IsOptional()
   @IsString()
   @MaxLength(300, { message: short('landing_path') })

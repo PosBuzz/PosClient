@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PayNow } from '@/components/PayNow';
+import { PurchaseEvent } from '@/components/Tracking';
 import type { PaymentGateway, PaymentResult } from '@/lib/contract';
 import { env } from '@/lib/env';
 import { formatMoney } from '@/lib/money';
@@ -44,9 +45,12 @@ export default async function PayResult({ params, searchParams }: { params: Prom
           <p className="mt-3">
             Order <strong>{result.order_number}</strong> is paid: {formatMoney(result.total)}. The shop will confirm it soon.
           </p>
-          <Link href="/track" className="btn btn-primary mt-6">
+          {/* A whole page load: no analytics tag carries over to the tracking page */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a href="/track" className="btn btn-primary mt-6">
             Track this order
-          </Link>
+          </a>
+          <PurchaseEvent eventId={result.purchase_event_id} orderNumber={result.order_number} value={Number(result.total)} />
         </>
       )}
       {result?.status === 'PENDING' && (

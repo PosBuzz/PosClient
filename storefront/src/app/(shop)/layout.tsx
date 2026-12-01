@@ -3,6 +3,7 @@ import { CartProvider } from '@/components/CartProvider';
 import { ChatButton } from '@/components/Chat';
 import { Footer } from '@/components/Footer';
 import { Header } from '@/components/Header';
+import { Tracking } from '@/components/Tracking';
 import { getShop } from '@/lib/request';
 
 export async function generateViewport() {
@@ -11,7 +12,7 @@ export async function generateViewport() {
 }
 
 export default async function ShopLayout({ children }: { children: ReactNode }) {
-  const { site, preview } = await getShop();
+  const { site, preview, tracking } = await getShop();
   const theme = {
     '--brand': site.theme.primary,
     '--on-brand': site.theme.onPrimary,
@@ -38,8 +39,9 @@ export default async function ShopLayout({ children }: { children: ReactNode }) 
         <main id="content" className="flex-1">
           {children}
         </main>
-        <Footer site={site} />
+        <Footer site={site} cookies={tracking !== null} />
         <ChatButton chat={site.chat} />
+        {!preview && <Tracking config={tracking} />}
       </CartProvider>
     </div>
   );

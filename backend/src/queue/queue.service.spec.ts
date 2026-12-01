@@ -153,7 +153,7 @@ describe('QueueService', () => {
       failed: 0,
       completed: 0,
     });
-    expect(Object.keys(counts)).toHaveLength(11);
+    expect(Object.keys(counts)).toHaveLength(12);
     expect(counts['dlr.poll']).toEqual({
       waiting: 2,
       active: 0,

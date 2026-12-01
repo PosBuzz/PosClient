@@ -1,4 +1,4 @@
-import type { DeliveryArea, OrderRequest, PaymentGateway, PaymentMethod, PaymentReturnRequest, PaymentStartRequest, QuoteRequest } from './contract';
+import { TRACKING_FIELDS, type DeliveryArea, OrderRequest, PaymentGateway, PaymentMethod, PaymentReturnRequest, PaymentStartRequest, QuoteRequest } from './contract';
 
 /**
  * What the browser sends to our route handlers, rebuilt field by field: only the documented fields reach the API (it refuses
@@ -88,6 +88,14 @@ export function parseOrderRequest(body: unknown): Parsed<OrderRequest> {
     return fail('Enter the transaction ID from bKash or Nagad (6 to 20 letters and numbers).');
   }
 
+  const given = object(input.tracking);
+  const tracking: NonNullable<OrderRequest['tracking']> = {};
+  for (const field of TRACKING_FIELDS) {
+    // Cut to the API's own limits, so a long ad link never refuses an order
+    const value = text(given[field]).slice(0, field.startsWith('utm_') ? (field === 'utm_source' || field === 'utm_medium' ? 100 : 150) : 300);
+    if (value) tracking[field] = value;
+  }
+
   return {
     ok: true,
     value: {
@@ -98,7 +106,8 @@ export function parseOrderRequest(body: unknown): Parsed<OrderRequest> {
       payment_method: method,
       ...(method === 'ONLINE' ? { payment_gateway: gateway } : {}),
       ...(method === 'MANUAL_BKASH' || method === 'MANUAL_NAGAD' ? { payment_ref: reference } : {}),
-      consent: { terms: true, marketing: consent.marketing === true },
+      consent: { terms: true, marketing: consent.marketing === true, ...(consent.tracking === true ? { tracking: true } : {}) },
+      ...(Object.keys(tracking).length ? { tracking } : {}),
     },
   };
 }

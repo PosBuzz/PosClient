@@ -59,6 +59,7 @@ export async function forwardPost<T>(
       body: parsed.value,
       clientIp: clientIp(request.headers, env().clientIpHeader),
       origin: requestOrigin(request),
+      userAgent: options.path === '/orders' ? request.headers.get('user-agent') : null,
     });
     if (status >= 200 && status < 300 && options.accept(body)) return answer(status, body);
     if (status >= 400 && status < 500) {

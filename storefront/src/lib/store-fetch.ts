@@ -18,7 +18,7 @@ const TIMEOUT_MS = 8000;
 export async function storeFetch(
   host: string,
   path: string,
-  init: { method?: 'GET' | 'POST'; body?: unknown; clientIp?: string | null; origin?: string | null } = {},
+  init: { method?: 'GET' | 'POST'; body?: unknown; clientIp?: string | null; origin?: string | null; userAgent?: string | null } = {},
 ): Promise<{ status: number; body: unknown; retryAfter: string | null }> {
   const { apiUrl, secret } = env();
   const headers: Record<string, string> = { accept: 'application/json', ...signedHeaders(host, secret) };
@@ -26,6 +26,8 @@ export async function storeFetch(
   if (init.clientIp) headers['x-forwarded-for'] = init.clientIp;
   // The address the customer is on, so the gateway sends them back to it; the API accepts it only for the signed host
   if (init.origin) headers['x-store-origin'] = init.origin;
+  // The visitor's browser, for the shop's server-side ad events (sent only when the visitor accepted them)
+  if (init.userAgent) headers['x-visitor-user-agent'] = init.userAgent.slice(0, 500);
   const response = await fetch(`${apiUrl}${BASE}${path}`, {
     method: init.method ?? 'GET',
     headers,

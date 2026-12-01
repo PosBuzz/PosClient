@@ -8,6 +8,7 @@ import { previewTokenMatches } from './store-preview';
 import { StoreImage, toStoreImage } from './store-image';
 import { siteMediaIds } from './store-site-media';
 import { PaymentPipelineService } from './payments/payment-pipeline.service';
+import { publicTracking } from './tracking/tracking-settings.service';
 
 export const STORE_NOT_FOUND = 'Store not found.';
 
@@ -88,6 +89,15 @@ export class StorePublicService {
       : status === 'LIVE'
         ? store.published_version
         : null;
+    // Tags load only on a live, public site: never in a preview, never for a closed or suspended shop
+    const tracking =
+      status === 'LIVE' && !previewing
+        ? publicTracking(
+            await this.prisma.storeTrackingSetting.findUnique({
+              where: { consumer_id: store.consumer_id },
+            }),
+          )
+        : null;
     return {
       shop_id: store.consumer_id,
       host,
@@ -96,6 +106,7 @@ export class StorePublicService {
       status,
       currency: store.currency,
       preview: previewing,
+      tracking,
       seo: {
         // Search engines may index only a live, public, non-preview site
         indexable:

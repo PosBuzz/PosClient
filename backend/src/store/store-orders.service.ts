@@ -23,6 +23,8 @@ import { quoteResponse, StoreQuoteService } from './store-quote.service';
 import { TurnstileService } from './turnstile.service';
 import { PaymentPipelineService } from './payments/payment-pipeline.service';
 import { StartPaymentDto } from './payments/payments.dto';
+import { ConversionQueueService } from './tracking/conversion-queue.service';
+import { purchaseEventId } from './tracking/purchase-event';
 
 /** The one answer to every fake-order control, so a visitor is never told which one fired (storefront-api.md 4.10) */
 export const ORDER_REFUSED =
@@ -80,6 +82,12 @@ const AREA_TEXT = {
   OUTSIDE_DHAKA: 'Outside Dhaka',
 } as const;
 
+/** The shopper's address and browser, as the storefront saw them */
+export interface Visitor {
+  ip: string | null;
+  userAgent: string | null;
+}
+
 type Db = Prisma.TransactionClient | PrismaService;
 const dec = (value: Prisma.Decimal | number | string) => toPoisha(value);
 
@@ -107,6 +115,7 @@ export class StoreOrdersService {
     private readonly turnstile: TurnstileService,
     private readonly config: ConfigService,
     private readonly payments: PaymentPipelineService,
+    private readonly conversions: ConversionQueueService,
   ) {}
 
   /** The phone as stored (01XXXXXXXXX), or a plain 400 */
@@ -117,7 +126,13 @@ export class StoreOrdersService {
   }
 
   /** `POST /public/store/orders`: 201 with the new order, or 200 with `replayed` when the key already placed it */
-  async place(host: string, dto: OrderRequestDto, ip: string, origin: string) {
+  async place(
+    host: string,
+    dto: OrderRequestDto,
+    ip: string,
+    origin: string,
+    visitor: Visitor = { ip: null, userAgent: null },
+  ) {
     const shop = await this.catalog.liveShop(host);
     const phone = this.nationalPhone(dto.customer.phone);
 
@@ -142,10 +157,17 @@ export class StoreOrdersService {
     const quote = await this.quotes.price(shop, input);
     if (!quote.canOrder) throw new ConflictException(stockMessage(quote));
 
+    // A server-side Purchase only for a visitor who accepted tracking, in a shop that set the Conversions API up
+    const conversion =
+      dto.consent.tracking === true &&
+      (await this.conversions.enabled(this.prisma, shop.consumerId))
+        ? { ...visitor, sourceUrl: `${origin}/checkout` }
+        : null;
+
     let outcome: { saleId: number; replayed: boolean };
     try {
       outcome = await this.prisma.$transaction((tx) =>
-        this.create(tx, shop, dto, phone, quote, ip),
+        this.create(tx, shop, dto, phone, quote, ip, conversion),
       );
     } catch (error) {
       if (error instanceof OnlineStockShortError) {
@@ -194,6 +216,7 @@ export class StoreOrdersService {
           dto.payment_method === 'COD' ? money(quote.total) : money(0),
         payment,
         invoice_url: null,
+        purchase_event_id: purchaseEventId(shop.consumerId, outcome.saleId),
         replayed: false,
       },
     };
@@ -315,6 +338,7 @@ export class StoreOrdersService {
     phone: string,
     quote: QuoteResult,
     ip: string,
+    conversion: (Visitor & { sourceUrl: string }) | null,
   ): Promise<{ saleId: number; replayed: boolean }> {
     const key = `web-order:${shop.consumerId}:${dto.idempotency_key}`;
     const [{ ok }] = await tx.$queryRaw<
@@ -362,9 +386,12 @@ export class StoreOrdersService {
     const consent = {
       terms: true,
       marketing: dto.consent.marketing === true,
+      tracking: dto.consent.tracking === true,
       at: new Date().toISOString(),
     };
     const t = dto.tracking ?? {};
+    // Campaign labels are the shop's own bookkeeping; the ad platforms' identifiers need the visitor's consent
+    const ids = dto.consent.tracking === true ? t : {};
     const sale = await this.stock.placeOnlineOrder(tx, {
       consumerId: shop.consumerId,
       userId: null,
@@ -396,9 +423,10 @@ export class StoreOrdersService {
         utm_campaign: t.utm_campaign ?? null,
         utm_term: t.utm_term ?? null,
         utm_content: t.utm_content ?? null,
-        fbclid: t.fbclid ?? null,
-        fbc: t.fbc ?? null,
-        fbp: t.fbp ?? null,
+        fbclid: ids.fbclid ?? null,
+        fbc: ids.fbc ?? null,
+        fbp: ids.fbp ?? null,
+        gclid: ids.gclid ?? null,
         event_id: t.event_id ?? null,
         landing_path: t.landing_path ?? null,
         consent,
@@ -413,6 +441,18 @@ export class StoreOrdersService {
         ship_note: dto.address.note ?? null,
       },
     });
+    if (conversion) {
+      await this.conversions.record(tx, {
+        consumerId: shop.consumerId,
+        saleId: sale.id,
+        value: money(quote.total),
+        // An online gateway order is a purchase once the gateway confirms the money
+        awaitingPayment: dto.payment_method === 'ONLINE',
+        sourceUrl: conversion.sourceUrl,
+        clientIp: conversion.ip,
+        userAgent: conversion.userAgent,
+      });
+    }
     await this.outbox.record(tx, {
       consumerId: shop.consumerId,
       type: 'online_order.placed',
@@ -524,6 +564,7 @@ export class StoreOrdersService {
       cod_amount: money(dec(sale.cod_amount)),
       payment: null,
       invoice_url: null,
+      purchase_event_id: purchaseEventId(shop.consumerId, sale.id),
       replayed: true,
     };
   }

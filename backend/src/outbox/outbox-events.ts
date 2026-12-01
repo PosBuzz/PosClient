@@ -14,6 +14,7 @@ export const OUTBOX_EVENT_TYPES = [
   'customer.created',
   'payment.paid',
   'sms.balance_low',
+  'conversion.purchase',
 ] as const;
 export type OutboxEventType = (typeof OUTBOX_EVENT_TYPES)[number];
 
@@ -49,6 +50,11 @@ export interface OutboxPayloads {
     payment_id: number;
     method: string;
   };
+  /** A web order's server-side Purchase is due (Step 10); the personal data stays in the database */
+  'conversion.purchase': {
+    sale_id: number;
+    conversion_id: number;
+  };
   /** A shop's credit fell below its low-balance threshold (PLAN section 22.2); amounts are whole poisha */
   'sms.balance_low': {
     channel: string;
@@ -66,6 +72,7 @@ export const OUTBOX_AGGREGATE_TYPES: Record<OutboxEventType, string> = {
   'customer.created': 'customer',
   'payment.paid': 'payment',
   'sms.balance_low': 'credit',
+  'conversion.purchase': 'sale',
 };
 
 /**
@@ -73,7 +80,10 @@ export const OUTBOX_AGGREGATE_TYPES: Record<OutboxEventType, string> = {
  * SMS) and may turn this into a list when one event feeds two consumers.
  */
 /** The queues outbox events can be published to (their jobs carry OutboxJobData) */
-export type OutboxQueueName = 'automation.evaluate' | 'payment.reconcile';
+export type OutboxQueueName =
+  | 'automation.evaluate'
+  | 'payment.reconcile'
+  | 'conversion.send';
 
 export const OUTBOX_EVENT_QUEUE: Record<OutboxEventType, OutboxQueueName> = {
   'sale.created': 'automation.evaluate',
@@ -83,6 +93,7 @@ export const OUTBOX_EVENT_QUEUE: Record<OutboxEventType, OutboxQueueName> = {
   'customer.created': 'automation.evaluate',
   'payment.paid': 'payment.reconcile',
   'sms.balance_low': 'automation.evaluate',
+  'conversion.purchase': 'conversion.send',
 };
 
 export type OutboxEventInput = {

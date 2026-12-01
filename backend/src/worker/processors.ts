@@ -22,6 +22,7 @@ import { SmsLogService } from '../sms/sms-log.service';
 import { SmsMonitorService } from '../sms/sms-monitor.service';
 import { SmsJobData, SmsSendError } from '../sms/sms.types';
 import { PaymentPipelineService } from '../store/payments/payment-pipeline.service';
+import { ConversionSenderService } from '../store/tracking/conversion-sender.service';
 
 /** The queue → processor table of the worker. Later steps add their real processors here, one queue at a time. */
 export type ProcessorMap = Partial<Record<AnyQueueName, Processor>>;
@@ -92,6 +93,8 @@ export function buildProcessors(options: {
   >;
   /** Re-checks online payments that are still open (customer closed the browser, gateway without IPN) */
   payments?: Pick<PaymentPipelineService, 'reconcile' | 'purgeOldWebhookLogs'>;
+  /** Sends the server-side Purchase of web orders to Meta (`conversion.send`) */
+  conversions?: Pick<ConversionSenderService, 'send'>;
   /** Delivery reports, the hourly master-balance monitor, the nightly ledger check, the daily roll-up and log retention */
   smsOps?: SmsOperations;
 }): ProcessorMap {
@@ -209,6 +212,20 @@ export function buildProcessors(options: {
         throw new UnrecoverableError('A campaign job needs a run_id.');
       }
       return runner.processRun(data.run_id as number);
+    };
+  }
+  const conversions = options.conversions;
+  if (conversions) {
+    // A retryable failure is thrown by the sender and BullMQ backs off; on the last attempt it records FAILED instead
+    processors['conversion.send'] = async (job: Job) => {
+      const data = job.data as OutboxJobData;
+      const id = Number(data.payload?.conversion_id);
+      if (!Number.isInteger(id)) {
+        throw new UnrecoverableError('A conversion job needs a conversion_id.');
+      }
+      return conversions.send(data.consumer_id, id, {
+        lastAttempt: job.attemptsMade + 1 >= (job.opts.attempts ?? 1),
+      });
     };
   }
   const sms = options.sms;

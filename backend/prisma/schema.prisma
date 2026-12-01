@@ -308,6 +308,8 @@ model Consumer {
   online_order_metas       OnlineOrderMeta[]
   store_audit_logs         StoreAuditLog[]
   store_blocked_phones     StoreBlockedPhone[]
+  store_tracking_setting   StoreTrackingSetting?
+  conversion_events        ConversionEvent[]
   invoice_links            InvoiceLink[]
   invoice_deliveries       InvoiceDelivery[]
   message_daily_stats      MessageDailyStat[]
@@ -1488,6 +1490,7 @@ model Sale {
   invoice_deliveries         InvoiceDelivery[]
   online_order_meta          OnlineOrderMeta?
   revenue_periods            SaleRevenuePeriod[]
+  conversion_event           ConversionEvent?
 
   @@unique([sale_number, consumer_id])
   @@index([consumer_id, sale_date]) // Sales report for tenant over period — primary query
@@ -3430,6 +3433,8 @@ model OnlineOrderMeta {
   fbclid          String?
   fbc             String?
   fbp             String?
+  /// Google's ad click id (Step 10); like `fbclid`, kept only when the visitor accepted tracking
+  gclid           String?
   consent         Json?
   landing_path    String?
   event_id        String?
@@ -3892,4 +3897,66 @@ model LinkClick {
   @@index([short_link_id, clicked_at])
   @@index([consumer_id, clicked_at])
   @@map("link_clicks")
+}
+
+/// A shop's own Meta Pixel, Conversions API and Google Analytics settings (PLAN 27.6, Step 10). The token is sealed
+/// (AES-256-GCM) and write-only: the screen only ever gets `capi_token_hint`.
+model StoreTrackingSetting {
+  id                   Int      @id @default(autoincrement())
+  consumer_id          Int      @unique
+  meta_enabled         Boolean  @default(false)
+  meta_pixel_id        String?
+  capi_token_enc       String?
+  capi_token_hint      String?
+  /// Meta's "test events" code: while set, server events show in Events Manager's test tab
+  meta_test_event_code String?
+  ga4_enabled          Boolean  @default(false)
+  ga4_measurement_id   String?
+  created_at           DateTime @default(now())
+  updated_at           DateTime @updatedAt
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@map("store_tracking_settings")
+}
+
+enum ConversionStatus {
+  /// An online payment that has not been verified yet
+  WAITING
+  /// Queued through the outbox for the worker
+  PENDING
+  SENT
+  SKIPPED
+  FAILED
+}
+
+/// The one server-side Purchase event of a web order (Step 10). One row per sale, so it is sent once whatever happens
+/// (a retried order, the gateway's IPN and the customer's return together).
+model ConversionEvent {
+  id                Int              @id @default(autoincrement())
+  consumer_id       Int
+  sale_id           Int              @unique
+  /// The same id the browser Pixel sends, so Meta counts the purchase once
+  event_id          String
+  status            ConversionStatus
+  /// The server's order total when the event was queued
+  value             Decimal          @db.Decimal(10, 2)
+  /// When the purchase happened: placement, or the verified online payment
+  event_time        DateTime?
+  source_url        String?
+  /// The visitor's address and browser, kept only until the event is sent or given up
+  client_ip         String?
+  client_user_agent String?
+  attempts          Int              @default(0)
+  /// A short reason, never a token or personal data
+  last_error        String?
+  sent_at           DateTime?
+  created_at        DateTime         @default(now())
+  updated_at        DateTime         @updatedAt
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  sale     Sale     @relation(fields: [sale_id], references: [id], onDelete: Cascade)
+
+  @@index([consumer_id, created_at])
+  @@map("conversion_events")
 }

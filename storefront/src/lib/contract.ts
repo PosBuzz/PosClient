@@ -85,6 +85,8 @@ export interface Resolved {
   currency: string;
   /** The answer shows the draft, for someone holding the shop's preview link */
   preview: boolean;
+  /** The public ids of the tags the shop switched on; null when none, and always null in a preview */
+  tracking: { meta_pixel_id: string | null; ga4_measurement_id: string | null } | null;
   seo: {
     /** Live, public, not a preview, and the owner lets search engines in */
     indexable: boolean;
@@ -169,6 +171,8 @@ export interface QuoteResponse {
 }
 
 /** `POST /orders` (4.10) */
+export const TRACKING_FIELDS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'fbclid', 'gclid', 'fbc', 'fbp', 'landing_path'] as const;
+
 export interface OrderRequest {
   idempotency_key: string;
   items: Array<{ variant_id: number; qty: number }>;
@@ -180,7 +184,9 @@ export interface OrderRequest {
   /** The transaction ID the customer got when sending money, for MANUAL_BKASH and MANUAL_NAGAD */
   payment_ref?: string;
   promo_code?: string;
-  consent: { terms: true; marketing?: boolean };
+  consent: { terms: true; marketing?: boolean; tracking?: boolean };
+  /** Campaign labels, and with consent the ad platforms' ids */
+  tracking?: Partial<Record<(typeof TRACKING_FIELDS)[number], string>>;
 }
 
 export interface OrderResponse {
@@ -198,6 +204,8 @@ export interface OrderResponse {
   /** For ONLINE: where to send the customer to pay, or why that did not start; null for the other methods */
   payment: { status: 'REDIRECT'; redirect_url: string; message: null } | { status: 'FAILED'; redirect_url: null; message: string } | null;
   invoice_url: string | null;
+  /** The id the browser's Purchase event uses, the same as the server's */
+  purchase_event_id: string;
   replayed: boolean;
 }
 
@@ -221,6 +229,7 @@ export interface TrackResponse {
 export interface PaymentResult {
   attempt_id: string;
   order_number: string;
+  purchase_event_id: string;
   total: Money;
   currency: 'BDT';
   status: 'PAID' | 'PENDING' | 'FAILED' | 'CANCELLED';

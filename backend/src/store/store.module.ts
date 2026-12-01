@@ -25,6 +25,10 @@ import { TurnstileService } from './turnstile.service';
 import { StoreQuoteService } from './store-quote.service';
 import { StoreRateLimitGuard } from './store-rate-limit.guard';
 import { StoreRateLimiter } from './store-rate-limiter';
+import { CampaignReportService } from './tracking/campaign-report.service';
+import { ConversionModule } from './tracking/conversion.module';
+import { TrackingSettingsService } from './tracking/tracking-settings.service';
+import { StoreTrackingController } from './tracking/tracking.controllers';
 import { StoreService } from './store.service';
 import { ConfigService } from '../config/config.service';
 import {
@@ -79,6 +83,7 @@ import {
     SalesModule,
     OutboxWriterModule,
     PaymentsModule,
+    ConversionModule,
   ],
   controllers: [
     StoreController,
@@ -95,8 +100,11 @@ import {
     StoreDomainsController,
     StoreSeoController,
     StoreDomainsAdminController,
+    StoreTrackingController,
   ],
   providers: [
+    TrackingSettingsService,
+    CampaignReportService,
     StoreService,
     StoreProductsService,
     StoreCollectionsService,
