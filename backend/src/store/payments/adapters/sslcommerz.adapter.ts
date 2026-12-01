@@ -194,6 +194,8 @@ export const sslcommerzAdapter: PaymentGatewayAdapter = {
   },
 
   async refundStatus(ctx, input) {
+    // SSLCommerz is asked by its own refund reference; without one there is nothing to ask
+    if (!input.refundId) return { state: 'PENDING' };
     const response = await ctx.http.request({
       method: 'GET',
       url: `${ctx.baseUrl}/validator/api/merchantTransIDvalidationAPI.php`,

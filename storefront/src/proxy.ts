@@ -17,8 +17,8 @@ export async function proxy(request: NextRequest) {
     : ({ kind: 'page', page: 'unknown' } as const);
 
   if (decision.kind === 'redirect') {
-    // A preview answer is this visitor's only; browsers keep a 301 for good, so it gets a temporary redirect
-    return NextResponse.redirect(decision.location, preview ? 302 : 301);
+    // Domain redirects are temporary (D-104): the main address can change, and browsers keep a 301 for good
+    return NextResponse.redirect(decision.location, 302);
   }
   if (visitor && asked !== null && (decision.kind !== 'page' || !['unknown', 'unavailable'].includes(decision.page))) {
     return keepPreview(request, visitor, preview);

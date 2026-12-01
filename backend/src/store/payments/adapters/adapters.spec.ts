@@ -290,6 +290,8 @@ describe('SSLCommerz adapter against its mock', () => {
       await sslcommerzAdapter.refundStatus!(ctx(), {
         attempt,
         refundId: refund.refundId!,
+        amount: '500.00',
+        requestedAt: Date.now(),
       }),
     ).toEqual({ state: 'PENDING' });
     await fetch(`${mock.origin}/__mock/settle-refunds`, { method: 'POST' });
@@ -297,12 +299,16 @@ describe('SSLCommerz adapter against its mock', () => {
       await sslcommerzAdapter.refundStatus!(ctx(), {
         attempt,
         refundId: refund.refundId!,
+        amount: '500.00',
+        requestedAt: Date.now(),
       }),
     ).toEqual({ state: 'DONE' });
     expect(
       await sslcommerzAdapter.refundStatus!(ctx(), {
         attempt,
         refundId: 'nosuchref',
+        amount: '500.00',
+        requestedAt: Date.now(),
       }),
     ).toMatchObject({ state: 'FAILED' });
   });
@@ -1273,5 +1279,145 @@ describe('bKash adapter against its mock', () => {
     expect(
       (await bkashAdapter.verify(c, view(id, '100.00', 'TR1'))).status,
     ).toBe('PENDING');
+  });
+  it('[BE-SPAY-600] bkashAdapter.refundStatus (happy-path) Tokenized V2 Refund Status lists the refunds: ours is the Completed one of our amount that is not held for another refund, found by its id or, with no id, by time', async () => {
+    const stamp = (ms: number) =>
+      `${new Date(ms + 6 * 3_600_000).toISOString().slice(0, 19)}:000`;
+    const sentAt = Date.now();
+    let body: Record<string, unknown> | 'error' = {};
+    const calls: Array<{ path: string; json: Record<string, unknown> }> = [];
+    const http: GatewayContext['http'] = {
+      async request(input) {
+        const op = new URL(input.url).pathname.replace(
+          '/v2/tokenized-checkout/',
+          '',
+        );
+        if (op === 'auth/grant-token') {
+          return {
+            status: 200,
+            body: {
+              statusCode: '0000',
+              id_token: 't',
+              refresh_token: 'r',
+              expires_in: 3600,
+            },
+          };
+        }
+        calls.push({ path: op, json: (input.json ?? {}) as never });
+        return body === 'error'
+          ? {
+              status: 400,
+              body: {
+                externalCode: '2056',
+                errorMessageEn: 'Invalid Payment State',
+              },
+            }
+          : { status: 200, body };
+      },
+    };
+    const v2: GatewayContext = {
+      ...ctx(),
+      baseUrl: 'https://tokenized.test/v2',
+      http,
+      tokens: memoryTokens(),
+    };
+    const record = (
+      id: string,
+      amount: string,
+      at: number,
+      state = 'Completed',
+    ) => ({
+      refundTrxId: id,
+      refundTransactionStatus: state,
+      refundAmount: amount,
+      completedTime: stamp(at),
+    });
+    const ask = (extra: Record<string, unknown> = {}) =>
+      bkashAdapter.refundStatus!(v2, {
+        attempt: view('a', '100.00', 'TR2', 'TRX2'),
+        refundId: null,
+        amount: '40.00',
+        requestedAt: sentAt,
+        ...extra,
+      });
+
+    body = {
+      originalTrxId: 'TRX2',
+      refundTransactions: [
+        record('RFOLD', '40.00', sentAt - 3_600_000),
+        record('RFOTHER', '25.00', sentAt + 5_000),
+        record('RFNEW', '40.00', sentAt + 5_000),
+      ],
+    };
+    // No id of ours: the old one is before we sent, the other has another amount
+    expect(await ask()).toEqual({ state: 'DONE', refundId: 'RFNEW' });
+    expect(calls[0]).toEqual({
+      path: 'refund/payment/status',
+      json: { paymentId: 'TR2', trxId: 'TRX2' },
+    });
+    // The record is already held for another of our refunds: not this one
+    expect(await ask({ earlierRefundIds: ['RFNEW'] })).toEqual({
+      state: 'PENDING',
+    });
+    // With our id the record must carry that id and our amount
+    expect(await ask({ refundId: 'RFNEW' })).toEqual({
+      state: 'DONE',
+      refundId: 'RFNEW',
+    });
+    expect(await ask({ refundId: 'RFOTHER' })).toEqual({ state: 'PENDING' });
+    expect(await ask({ refundId: 'RFNEW', amount: '41.00' })).toEqual({
+      state: 'PENDING',
+    });
+    // A lagging status (no records yet) and an error answer are not failures
+    body = { originalTrxId: 'TRX2', refundTransactions: [] };
+    expect(await ask()).toEqual({ state: 'PENDING' });
+    body = 'error';
+    expect(await ask()).toEqual({ state: 'PENDING' });
+  });
+
+  it('[BE-SPAY-601] bkashAdapter.refundStatus (failure) legacy Refund Status shows one record: another amount, an id we already hold, a time before we sent and a refund that is not Completed are not ours', async () => {
+    const attempt = await paidAttempt(36);
+    const made = await bkashAdapter.refund!(ctx(), {
+      attempt,
+      amount: '300.00',
+      reason: 'x',
+      refundKey: 'r1',
+    });
+    const base = {
+      attempt,
+      refundId: null,
+      amount: '300.00',
+      requestedAt: Date.now() - 60_000,
+    };
+    expect(await bkashAdapter.refundStatus!(ctx(), base)).toEqual({
+      state: 'DONE',
+      refundId: made.refundId,
+    });
+    expect(
+      await bkashAdapter.refundStatus!(ctx(), { ...base, amount: '301.00' }),
+    ).toEqual({ state: 'PENDING' });
+    expect(
+      await bkashAdapter.refundStatus!(ctx(), {
+        ...base,
+        earlierRefundIds: [made.refundId!],
+      }),
+    ).toEqual({ state: 'PENDING' });
+    expect(
+      await bkashAdapter.refundStatus!(ctx(), {
+        ...base,
+        requestedAt: Date.now() + 60 * 60_000,
+      }),
+    ).toEqual({ state: 'PENDING' });
+    expect(
+      await bkashAdapter.refundStatus!(ctx(), {
+        ...base,
+        refundId: 'RFSOMEONEELSE',
+      }),
+    ).toEqual({ state: 'PENDING' });
+    // A payment that was never refunded: bKash answers an error code, which is "not yet", never a failure
+    const unrefunded = await paidAttempt(37);
+    expect(
+      await bkashAdapter.refundStatus!(ctx(), { ...base, attempt: unrefunded }),
+    ).toEqual({ state: 'PENDING' });
   });
 });

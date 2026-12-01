@@ -1972,6 +1972,137 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     ).toBe('FAILED');
   });
 
+  /** A bKash order, refunded through the real path, then its refund row put back as if bKash's answer had been lost */
+  async function lostBkashRefund(amount: number) {
+    const shop = await payShop();
+    await turnOn(shop, 'bkash');
+    const order = await paidAndOut(shop, 'bkash');
+    const first = await refunds.refundOrder({
+      consumerId: shop.id,
+      saleId: order.sale.id,
+      amount,
+      actor: shop.actor,
+    });
+    expect(first.status).toBe('DONE');
+    const row = await db.paymentRefund.findUniqueOrThrow({
+      where: { id: first.refund_id },
+    });
+    expect(row.gateway_ref).toMatch(/^RF/);
+    const asLost = async (id: number) => {
+      await db.$executeRaw`UPDATE "payment_refunds" SET "status" = 'PENDING', "gateway_ref" = NULL, "updated_at" = (now() AT TIME ZONE 'UTC') - interval '6 minutes' WHERE "id" = ${id}`;
+    };
+    await asLost(row.id);
+    return { shop, order, row, asLost };
+  }
+  const refundRow = (id: number) =>
+    db.paymentRefund.findUniqueOrThrow({ where: { id } });
+
+  it("[BE-SPAY-602] {PaymentRefundService.reconcilePending} (happy-path) a bKash refund whose answer was lost stays PENDING, then bKash Refund Status shows it done: it becomes DONE with bKash's refund id, counted once", async () => {
+    const { row, order, shop } = await lostBkashRefund(100);
+    expect((await refundRow(row.id)).status).toBe('PENDING');
+    const later = new Date(Date.now() + 10 * 60_000);
+    expect(await refunds.reconcilePending(later)).toMatchObject({
+      checked: 1,
+      done: 1,
+      failed: 0,
+    });
+    const after = await refundRow(row.id);
+    expect(after.status).toBe('DONE');
+    expect(after.gateway_ref).toMatch(/^RF/);
+    expect((await attemptOf(order.attempt.id)).status).toBe('PARTIAL_REFUNDED');
+    // One audit line when the refund was first sent, one when the job found it done
+    expect(
+      await db.storeAuditLog.count({
+        where: {
+          consumer_id: shop.id,
+          action: 'payment.refund_done',
+          entity_id: order.attempt.id,
+        },
+      }),
+    ).toBe(2);
+    // Done is done: not asked again, and the amount left is unchanged
+    expect(await refunds.reconcilePending(later)).toMatchObject({ checked: 0 });
+    expect(
+      (await refunds.refundableFor(shop.id, order.sale.id))!.amount_left,
+    ).toBe(Number(order.attempt.amount) - 100);
+  });
+
+  it('[BE-SPAY-603] {PaymentRefundService.reconcilePending} (failure) bKash saying nothing, another amount, or a record from before the refund was sent is never read as a failure or taken as our refund', async () => {
+    const { row, order, asLost } = await lostBkashRefund(100);
+    const later = new Date(Date.now() + 10 * 60_000);
+    // bKash lags (or never made it): the refund made is another amount than the pending row says
+    await db.paymentRefund.update({
+      where: { id: row.id },
+      data: { amount: 150 },
+    });
+    await asLost(row.id);
+    expect(await refunds.reconcilePending(later)).toMatchObject({
+      checked: 1,
+      done: 0,
+      failed: 0,
+    });
+    expect((await refundRow(row.id)).status).toBe('PENDING');
+    // The money still counts as refunded, so the order cannot be refunded twice meanwhile
+    expect((await attemptOf(order.attempt.id)).status).toBe('PARTIAL_REFUNDED');
+    // The refund row was sent after bKash's record: that record is not ours
+    await db.paymentRefund.update({
+      where: { id: row.id },
+      data: { amount: 100, created_at: new Date(Date.now() + 9 * 60_000) },
+    });
+    await asLost(row.id);
+    expect(await refunds.reconcilePending(later)).toMatchObject({
+      done: 0,
+      failed: 0,
+    });
+    expect((await refundRow(row.id)).status).toBe('PENDING');
+    // A row of its own with the right time and amount does take it
+    await db.paymentRefund.update({
+      where: { id: row.id },
+      data: { created_at: new Date(Date.now() - 60_000) },
+    });
+    await asLost(row.id);
+    expect(await refunds.reconcilePending(later)).toMatchObject({ done: 1 });
+  });
+
+  it('[BE-SPAY-604] {PaymentRefundService.reconcilePending} (failure) one bKash refund is never counted for two of ours, an id of another refund is not trusted, and a refund older than 30 days is not asked about', async () => {
+    const { row, order, shop, asLost } = await lostBkashRefund(100);
+    const later = new Date(Date.now() + 10 * 60_000);
+    // A second refund row of the same amount: bKash has made only one
+    const twin = await db.paymentRefund.create({
+      data: {
+        consumer_id: shop.id,
+        attempt_id: order.attempt.id,
+        amount: 100,
+        status: 'PENDING',
+        created_at: new Date(Date.now() - 30_000),
+      },
+    });
+    await db.$executeRaw`UPDATE "payment_refunds" SET "updated_at" = (now() AT TIME ZONE 'UTC') - interval '6 minutes' WHERE "id" = ${twin.id}`;
+    expect(await refunds.reconcilePending(later)).toMatchObject({
+      checked: 2,
+      done: 1,
+    });
+    const rows = await db.paymentRefund.findMany({
+      where: { id: { in: [row.id, twin.id] } },
+      orderBy: { id: 'asc' },
+    });
+    expect(rows.map((r) => r.status)).toEqual(['DONE', 'PENDING']);
+    expect(rows[1].gateway_ref).toBeNull();
+    // Our own refund id on the row must be the record's id
+    await asLost(row.id);
+    await db.$executeRaw`UPDATE "payment_refunds" SET "gateway_ref" = 'RFNOTOURS', "updated_at" = (now() AT TIME ZONE 'UTC') - interval '6 minutes' WHERE "id" = ${row.id}`;
+    // (the twin was asked a moment ago, so only this row is due now)
+    expect(await refunds.reconcilePending(new Date())).toMatchObject({
+      checked: 1,
+      done: 0,
+    });
+    expect((await refundRow(row.id)).status).toBe('PENDING');
+    // Older than 30 days: left for staff
+    await db.$executeRaw`UPDATE "payment_refunds" SET "created_at" = now() - interval '31 days', "updated_at" = (now() AT TIME ZONE 'UTC') - interval '31 days' WHERE "id" = ${twin.id}`;
+    await db.paymentRefund.delete({ where: { id: row.id } });
+    expect(await refunds.reconcilePending(later)).toMatchObject({ checked: 0 });
+  });
+
   // ---------------------------------------------------------------- manual bKash / Nagad
 
   it('[BE-SPAY-150] {PaymentOrdersService.verifyManual} (happy-path) a customer sends money and gives the transaction ID; staff verify it and the order is paid by MFS, once', async () => {
