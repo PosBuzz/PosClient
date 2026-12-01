@@ -185,17 +185,32 @@ export class PaymentRefundService {
     const due = await this.prisma.paymentRefund.findMany({
       where: {
         status: 'PENDING',
-        gateway_ref: { not: null },
         updated_at: { lt: new Date(now.getTime() - 5 * 60_000) },
         created_at: { gt: new Date(now.getTime() - 30 * 86_400_000) },
-        // Only gateways that can be asked: PortWallet's pending refunds would otherwise fill every batch
-        attempt: {
-          gateway: {
-            in: Object.values(ADAPTERS)
-              .filter((adapter) => 'refundStatus' in adapter)
-              .map((adapter) => adapter.prismaId),
+        // Only gateways that can be asked: PortWallet's pending refunds would otherwise fill every batch. A refund without
+        // a gateway id (sent, no answer) can only be looked up on a gateway that lists a payment's refunds (bKash).
+        OR: [
+          {
+            gateway_ref: { not: null },
+            attempt: {
+              gateway: {
+                in: Object.values(ADAPTERS)
+                  .filter((adapter) => 'refundStatus' in adapter)
+                  .map((adapter) => adapter.prismaId),
+              },
+            },
           },
-        },
+          {
+            gateway_ref: null,
+            attempt: {
+              gateway: {
+                in: Object.values(ADAPTERS)
+                  .filter((adapter) => 'refundStatusByPayment' in adapter)
+                  .map((adapter) => adapter.prismaId),
+              },
+            },
+          },
+        ],
       },
       orderBy: { updated_at: 'asc' },
       take: batch,
@@ -212,6 +227,15 @@ export class PaymentRefundService {
           undefined,
           refund.attempt.mode,
         );
+        // The ids of this payment's other refunds, so one gateway record is never matched to two of our refunds
+        const others = await this.prisma.paymentRefund.findMany({
+          where: {
+            attempt_id: refund.attempt_id,
+            id: { not: refund.id },
+            gateway_ref: { not: null },
+          },
+          select: { gateway_ref: true },
+        });
         const answer = await adapter.refundStatus!(ctx, {
           attempt: {
             id: refund.attempt.id,
@@ -219,7 +243,10 @@ export class PaymentRefundService {
             gatewayRef: refund.attempt.gateway_ref,
             gatewayTxnId: refund.attempt.gateway_txn_id,
           },
-          refundId: refund.gateway_ref as string,
+          refundId: refund.gateway_ref,
+          amount: twoDecimals(Number(refund.amount)),
+          requestedAt: refund.created_at.getTime(),
+          earlierRefundIds: others.map((r) => r.gateway_ref as string),
         });
         if (answer.state === 'PENDING') {
           // Touch the row so the next batch asks the others first
@@ -237,6 +264,10 @@ export class PaymentRefundService {
               status: answer.state,
               message:
                 answer.state === 'FAILED' ? (answer.message ?? null) : null,
+              // A refund found by its payment gets the gateway's id now, so no other refund of ours can claim it
+              ...(answer.refundId && !refund.gateway_ref
+                ? { gateway_ref: answer.refundId }
+                : {}),
             },
           });
           if (refund.return_id) {

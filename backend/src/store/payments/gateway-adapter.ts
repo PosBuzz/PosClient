@@ -124,6 +124,17 @@ export interface RefundInput {
   earlierRefundIds?: string[];
 }
 
+export interface RefundStatusInput {
+  attempt: AttemptView;
+  refundId: string | null;
+  /** What this refund was for, in the same format as `RefundInput.amount` */
+  amount: string;
+  /** When we sent it (ms): a record from before this is not ours */
+  requestedAt: number;
+  /** The gateway ids of the payment's other refunds: a record that names one of them is not this refund */
+  earlierRefundIds?: string[];
+}
+
 /** The gateway names as written in URLs and requests */
 export const GATEWAY_SLUGS = [
   'sslcommerz',
@@ -170,11 +181,21 @@ export interface PaymentGatewayAdapter {
     pending?: boolean;
     message?: string;
   }>;
-  /** Asks a gateway that finishes refunds later (SSLCommerz) whether a pending refund is done */
+  /**
+   * Asks a gateway that finishes refunds later (SSLCommerz) or whose answer was lost (bKash) whether a pending refund is
+   * done. `refundId` is null for a refund sent without an answer; only an adapter with `refundStatusByPayment` is asked then.
+   */
   refundStatus?(
     ctx: GatewayContext,
-    input: { attempt: AttemptView; refundId: string },
-  ): Promise<{ state: 'DONE' | 'PENDING' | 'FAILED'; message?: string }>;
+    input: RefundStatusInput,
+  ): Promise<{
+    state: 'DONE' | 'PENDING' | 'FAILED';
+    message?: string;
+    /** The gateway's id of the refund that was found, to be kept so no other refund is matched to it */
+    refundId?: string;
+  }>;
+  /** The gateway lists a payment's refunds instead of answering for one refund id (bKash) */
+  refundStatusByPayment?: true;
 }
 
 /** "1380" and "1380.00" and 1380 are the same amount; money is compared in poisha */

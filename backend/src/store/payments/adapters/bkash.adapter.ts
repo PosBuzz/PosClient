@@ -454,6 +454,47 @@ export const bkashAdapter: PaymentGatewayAdapter = {
     }
     return refundOutcome(body, input);
   },
+
+  refundStatusByPayment: true,
+
+  /**
+   * Refund Status of a refund bKash may or may not have made (we sent it and got no answer, or never kept its id). V2 lists
+   * every refund of the payment, V1 shows one record. A record is ours only when it is Completed, has exactly our amount,
+   * is not one we already hold for another refund and, without our own refund id, was completed after we sent. Anything
+   * else, an error answer included, is "not yet": bKash's status lags its refunds, so absence is never read as failure.
+   */
+  async refundStatus(ctx, input) {
+    const status = await call(ctx, 'refundStatus', {
+      ...idOf(ctx, input.attempt.gatewayRef),
+      ...(isV2(ctx)
+        ? { trxId: input.attempt.gatewayTxnId }
+        : { trxID: input.attempt.gatewayTxnId }),
+    });
+    if (codeOf(status) !== '0000') return { state: 'PENDING' };
+    const records = Array.isArray(status.refundTransactions)
+      ? (status.refundTransactions as Record<string, unknown>[])
+      : [status];
+    const ours = records.find((record) => {
+      const id = refundIdOf(record);
+      const done = bkashTime(record.completedTime);
+      if (
+        isNewRefund(record, {
+          attempt: input.attempt,
+          amount: input.amount,
+          reason: '',
+          refundKey: '',
+          earlierRefundIds: input.earlierRefundIds,
+        }) !== 'new'
+      ) {
+        return false;
+      }
+      if (input.refundId) return id === input.refundId;
+      return id !== '' && done !== null && done >= input.requestedAt - 120_000;
+    });
+    return ours
+      ? { state: 'DONE', refundId: refundIdOf(ours) }
+      : { state: 'PENDING' };
+  },
 };
 
 /** bKash prints times as "2026-12-01T19:14:54:242 GMT+0600" (Refund Status V2 may leave the zone out: it is Dhaka) */

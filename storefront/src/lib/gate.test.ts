@@ -68,10 +68,10 @@ describe('proxy', () => {
     fakeFetch(() => json(200, resolved()));
     expect((await proxy(request('http://internal/', 'demo.localhost'))).headers.get('x-robots-tag')).toBe('noindex, nofollow');
   });
-  it('[SF-PROXY-004] answers 301 for a secondary host, 503 for a closed shop, 404 for a bad one', async () => {
+  it('[SF-PROXY-004] answers 302 (temporary, never 301) for a secondary host, 503 for a closed shop, 404 for a bad one', async () => {
     fakeFetch(() => json(200, resolved({ is_primary_host: false, primary_host: 'shop.example.com' })));
     const moved = await proxy(request('http://internal/about?x=1', 'demo.localhost'));
-    expect([moved.status, moved.headers.get('location')]).toEqual([301, 'https://shop.example.com/about?x=1']);
+    expect([moved.status, moved.headers.get('location')]).toEqual([302, 'https://shop.example.com/about?x=1']);
     clearGateCache();
     fakeFetch(() => json(200, resolved({ status: 'SUSPENDED' })));
     const closed = await proxy(request('http://internal/', 'demo.localhost'));
