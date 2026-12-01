@@ -80,7 +80,7 @@ export class SegmentPreviewDto {
 class MessageFieldsDto {
   @IsOptional()
   @IsString()
-  @MaxLength(1000)
+  @MaxLength(5000)
   body?: string;
 
   @IsOptional()
@@ -123,6 +123,17 @@ export class CampaignDto extends MessageFieldsDto {
   @MaxLength(100)
   name: string;
 
+  /** SMS (default) or EMAIL. Chosen once; a later change is refused. */
+  @IsOptional()
+  @IsIn(['SMS', 'EMAIL'])
+  channel?: 'SMS' | 'EMAIL';
+
+  /** Email only */
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  subject?: string | null;
+
   @IsOptional()
   @IsIn(KINDS)
   kind?: (typeof KINDS)[number];
@@ -155,8 +166,12 @@ export class UpdateCampaignDto extends CampaignDto {
 
 export class EstimateDto {
   @IsOptional()
+  @IsIn(['SMS', 'EMAIL'])
+  channel?: 'SMS' | 'EMAIL';
+
+  @IsOptional()
   @IsString()
-  @MaxLength(1000)
+  @MaxLength(5000)
   body?: string;
 
   @IsOptional()
@@ -175,9 +190,17 @@ export class EstimateDto {
 }
 
 export class TestSendDto {
+  /** SMS campaign: the shop's own number */
+  @IsOptional()
   @IsString()
   @MaxLength(30)
-  phone: string;
+  phone?: string;
+
+  /** Email campaign: the shop's own address */
+  @IsOptional()
+  @IsString()
+  @MaxLength(254)
+  email?: string;
 
   @IsString()
   @MinLength(8)

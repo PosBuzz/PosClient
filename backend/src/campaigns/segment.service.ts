@@ -34,6 +34,25 @@ const DIGITS = Prisma.sql`regexp_replace(c.phone, '[^0-9]', '', 'g')`;
 const SENDABLE = Prisma.sql`${DIGITS} ~ '^(88)?01[3-9][0-9]{8}$'
   AND NOT EXISTS (SELECT 1 FROM sms_opt_outs o WHERE o.consumer_id = c.consumer_id AND o.phone = '88' || right(${DIGITS}, 11))`;
 
+/**
+ * Customers with a plausible email address who are not on the shop's email opt-out list and not on the platform's suppression
+ * list (a permanent bounce or a spam complaint): who an email campaign may reach (D-112).
+ */
+const EMAIL = Prisma.sql`lower(btrim(c.email))`;
+const EMAIL_SENDABLE = Prisma.sql`c.email IS NOT NULL
+  AND ${EMAIL} ~ '^[^[:space:]@<>"]+@[^[:space:]@<>"]+[.][^[:space:]@<>"]{2,}$'
+  AND NOT EXISTS (SELECT 1 FROM email_opt_outs o WHERE o.consumer_id = c.consumer_id AND o.email = ${EMAIL})
+  AND NOT EXISTS (SELECT 1 FROM email_suppressions x WHERE x.email = ${EMAIL})`;
+
+export interface EmailAudienceRow extends AudienceRow {
+  email: string;
+}
+
+export interface EmailAudiencePage {
+  rows: EmailAudienceRow[];
+  next_cursor: number | null;
+}
+
 const view = (row: {
   id: number;
   name: string;
@@ -256,6 +275,86 @@ export class SegmentService {
         customer_id: row.customer_id,
         name: row.name,
         phone: row.phone,
+        points: row.points,
+        due: Number(row.due),
+        last_purchase: row.last_purchase,
+      })),
+      next_cursor:
+        found.length > limit ? page[page.length - 1].customer_id : null,
+    };
+  }
+
+  /**
+   * How many people an email campaign reaches now, and how many the filter holds back: no address (or a broken one), an
+   * unsubscribe, or an address that bounced or complained. A pasted list of phone numbers has no addresses, so it reaches nobody.
+   */
+  async emailCount(
+    consumerId: number,
+    filter: SegmentFilter | null,
+    now: Date = new Date(),
+  ): Promise<{ reachable: number; held_back: number }> {
+    if (filter?.mode === 'LIST') return { reachable: 0, held_back: 0 };
+    const conditions = Prisma.join(
+      [
+        Prisma.sql`c.consumer_id = ${consumerId}`,
+        ...(filter ? segmentConditions(filter, now) : []),
+      ],
+      ' AND ',
+    );
+    const [row] = await this.prisma.$queryRaw<
+      { reachable: bigint; held_back: bigint }[]
+    >(Prisma.sql`
+      SELECT COUNT(*) FILTER (WHERE ${EMAIL_SENDABLE}) AS reachable,
+             COUNT(*) FILTER (WHERE c.email IS NOT NULL AND btrim(c.email) <> '' AND NOT (${EMAIL_SENDABLE})) AS held_back
+        FROM customers c ${STATS_JOIN}
+       WHERE ${conditions}`);
+    return {
+      reachable: Number(row.reachable),
+      held_back: Number(row.held_back),
+    };
+  }
+
+  /** The next page of an email campaign's audience (keyset by customer id, like `audience`) */
+  async emailAudience(
+    consumerId: number,
+    filter: SegmentFilter | null,
+    cursor: number,
+    limit: number,
+    now: Date = new Date(),
+  ): Promise<EmailAudiencePage> {
+    if (filter?.mode === 'LIST') return { rows: [], next_cursor: null };
+    const conditions = Prisma.join(
+      [
+        Prisma.sql`c.consumer_id = ${consumerId}`,
+        Prisma.sql`c.id > ${cursor}`,
+        ...(filter ? segmentConditions(filter, now) : []),
+      ],
+      ' AND ',
+    );
+    const found = await this.prisma.$queryRaw<
+      {
+        customer_id: number;
+        name: string;
+        phone: string;
+        email: string;
+        points: number;
+        due: Prisma.Decimal;
+        last_purchase: Date | null;
+      }[]
+    >(Prisma.sql`
+      SELECT c.id AS customer_id, c.name, c.phone, ${EMAIL} AS email, COALESCE(rp.total_points, 0)::int AS points,
+             COALESCE(st.due, 0) AS due, st.last_at AS last_purchase
+        FROM customers c ${STATS_JOIN}
+       WHERE ${EMAIL_SENDABLE} AND ${conditions}
+       ORDER BY c.id
+       LIMIT ${limit + 1}`);
+    const page = found.slice(0, limit);
+    return {
+      rows: page.map((row) => ({
+        customer_id: row.customer_id,
+        name: row.name,
+        phone: row.phone,
+        email: row.email,
         points: row.points,
         due: Number(row.due),
         last_purchase: row.last_purchase,

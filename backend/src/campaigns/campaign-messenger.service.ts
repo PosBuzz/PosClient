@@ -9,6 +9,15 @@ import {
   TemplateValues,
   withOptOutLine,
 } from './campaign-template';
+import { ConfigService } from '../config/config.service';
+import { EmailService } from '../email/email.service';
+import { EmailOptOutService } from './email-opt-out.service';
+import {
+  fromWithShopName,
+  looksLikeEmail,
+  renderCampaignEmail,
+  unsubscribeHeaders,
+} from './campaign-email';
 import { PromoCodeService } from './promo-code.service';
 import { ShortLinkService } from './short-link.service';
 
@@ -27,6 +36,23 @@ export interface MessageSpec {
   offerUrl?: string | null;
   optOutLink: boolean;
 }
+
+export interface EmailSpec {
+  consumerId: number;
+  shopName: string;
+  /** The shop's own address: the Reply-To of every campaign email */
+  shopEmail: string;
+  subject: string;
+  body: string;
+  campaignId: number;
+  promotionId?: number | null;
+  uniqueCodes: boolean;
+  offerUrl?: string | null;
+}
+
+export type EmailSendResult =
+  | { status: 'queued' | 'sent' }
+  | { status: 'opted_out' | 'suppressed' | 'invalid_email' | 'no_provider' };
 
 export interface Person {
   customerId: number | null;
@@ -82,7 +108,110 @@ export class CampaignMessengerService {
     private readonly credit: SmsCreditService,
     private readonly codes: PromoCodeService,
     private readonly links: ShortLinkService,
+    private readonly config: ConfigService,
+    private readonly email: EmailService,
+    private readonly emailOptOuts: EmailOptOutService,
   ) {}
+
+  /**
+   * One campaign email for one person (D-112): their own code and links, a visible unsubscribe link and the one-click headers,
+   * the shop's name as the display name and the shop's address as Reply-To, on the `campaign` stream (its own queue and tag, so a
+   * complaint about a campaign never touches a sign-in code). Opted-out and suppressed addresses are never mailed.
+   */
+  async sendEmail(
+    spec: EmailSpec,
+    person: Person & { email: string },
+    idempotencyKey: string,
+    recipientId: bigint | null,
+  ): Promise<EmailSendResult> {
+    if (!looksLikeEmail(person.email)) return { status: 'invalid_email' };
+    if (await this.emailOptOuts.isOptedOut(spec.consumerId, person.email)) {
+      return { status: 'opted_out' };
+    }
+    const used = [
+      ...extractVariables(spec.body),
+      ...extractVariables(spec.subject),
+    ];
+    const owner = {
+      consumerId: spec.consumerId,
+      campaignId: spec.campaignId,
+      automationId: null,
+      recipientId,
+      customerId: person.customerId,
+      phone: person.phone,
+    };
+    const values: TemplateValues = {
+      customer_name: person.name,
+      shop_name: spec.shopName,
+      points: String(person.points),
+      due_amount: String(Math.max(0, Math.round(person.due))),
+      last_purchase_date: dateText(person.lastPurchase),
+    };
+    let code: string | null = null;
+    if (used.includes('coupon_code') && spec.uniqueCodes && spec.promotionId) {
+      code = await this.codeFor(
+        {
+          consumerId: spec.consumerId,
+          campaignId: spec.campaignId,
+          promotionId: spec.promotionId,
+        },
+        person,
+      );
+      values.coupon_code = code;
+    }
+    if (used.includes('offer_link') && spec.offerUrl) {
+      values.offer_link = await this.reuseOrCreate(owner, 'OFFER', () =>
+        this.links.createOffer(
+          this.prisma,
+          owner,
+          spec.offerUrl as string,
+          code,
+        ),
+      );
+    }
+    // Always: a campaign email carries an unsubscribe link, even when the text never mentions it
+    const unsubscribeUrl = await this.reuseOrCreate(
+      { ...owner, email: person.email },
+      'UNSUBSCRIBE',
+      () =>
+        this.links.createUnsubscribe(this.prisma, {
+          ...owner,
+          email: person.email,
+        }),
+    );
+    values.unsubscribe_link = unsubscribeUrl;
+    const token = unsubscribeUrl.slice(unsubscribeUrl.lastIndexOf('/') + 1);
+    const rendered = renderCampaignEmail({
+      subject: renderTemplate(spec.subject, values).replace(/\s+/g, ' ').trim(),
+      shop: spec.shopName,
+      body: renderTemplate(spec.body, values),
+      unsubscribeUrl,
+    });
+    const outcome = await this.email.send(
+      {
+        to: person.email,
+        subject: rendered.subject,
+        html: rendered.html,
+        text: rendered.text,
+        from: fromWithShopName(this.config.emailFrom, spec.shopName),
+        replyTo: spec.shopEmail || undefined,
+        kind: 'campaign',
+        stream: 'campaign',
+        headers: unsubscribeHeaders(
+          `${this.config.publicApiUrl}/api/v1/public/c/${token}/unsubscribe`,
+        ),
+        context: {
+          consumerId: spec.consumerId,
+          campaignId: spec.campaignId,
+          recipientId: recipientId === null ? undefined : String(recipientId),
+        },
+      },
+      { idempotencyKey },
+    );
+    if (outcome.status === 'suppressed') return { status: 'suppressed' };
+    if (outcome.status === 'no_provider') return { status: 'no_provider' };
+    return { status: outcome.status === 'queued' ? 'queued' : 'sent' };
+  }
 
   async send(
     spec: MessageSpec,
@@ -210,7 +339,13 @@ export class CampaignMessengerService {
     return cancelled;
   }
 
-  private async codeFor(spec: MessageSpec, person: Person): Promise<string> {
+  private async codeFor(
+    spec: Pick<
+      MessageSpec,
+      'consumerId' | 'campaignId' | 'automationId' | 'promotionId'
+    >,
+    person: Person,
+  ): Promise<string> {
     const existing = await this.prisma.promoCode.findFirst({
       where: {
         consumer_id: spec.consumerId,
@@ -242,6 +377,7 @@ export class CampaignMessengerService {
       automationId: number | null;
       recipientId: bigint | null;
       phone: string;
+      email?: string;
     },
     kind: 'OFFER' | 'UNSUBSCRIBE',
     make: () => Promise<string>,

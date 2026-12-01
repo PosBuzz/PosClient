@@ -69,8 +69,11 @@ export class EmailService {
       options.idempotencyKey ?? `${message.kind}:${randomUUID()}`;
     if (!options.direct && this.queue.isEnabled()) {
       try {
+        // Campaign mail has its own queue, so a big campaign never waits in front of a sign-in code or an invoice (D-112)
         await this.queue.enqueue(
-          'email.transactional',
+          message.stream === 'campaign'
+            ? 'email.campaign'
+            : 'email.transactional',
           message.kind,
           { message: prepared, idempotency_key: idempotencyKey },
           { idempotencyKey },
@@ -96,7 +99,15 @@ export class EmailService {
   ): Promise<SendOutcome> {
     if (!this.provider) return { status: 'no_provider' };
     if (await this.suppression.isSuppressed(message.to)) {
-      await this.log(message.to, message.kind, 'SUPPRESSED', null, null);
+      await this.log(
+        message.to,
+        message.kind,
+        'SUPPRESSED',
+        null,
+        null,
+        message.stream,
+        message.context,
+      );
       return { status: 'suppressed' };
     }
     try {
@@ -115,6 +126,7 @@ export class EmailService {
         result.providerMessageId,
         null,
         message.stream,
+        message.context,
       );
       return { status: 'sent', providerMessageId: result.providerMessageId };
     } catch (error) {
@@ -125,6 +137,7 @@ export class EmailService {
         null,
         errorMessage(error),
         message.stream,
+        message.context,
       );
       throw error instanceof EmailSendError
         ? error
@@ -139,6 +152,7 @@ export class EmailService {
     providerMessageId: string | null,
     error: string | null,
     stream: string = 'transactional',
+    context?: EmailMessage['context'],
   ): Promise<void> {
     try {
       await this.prisma.emailLog.create({
@@ -150,6 +164,11 @@ export class EmailService {
           provider_message_id: providerMessageId,
           status,
           error: error?.slice(0, 500) ?? null,
+          consumer_id: context?.consumerId ?? null,
+          campaign_id: context?.campaignId ?? null,
+          recipient_id: context?.recipientId
+            ? BigInt(context.recipientId)
+            : null,
         },
       });
     } catch (logError) {

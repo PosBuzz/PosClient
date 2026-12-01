@@ -23,6 +23,13 @@ export interface EmailMessage {
   stream?: EmailStream;
   /** Extra headers, for example List-Unsubscribe on campaign mail */
   headers?: Record<string, string>;
+  /** Who the mail is for, kept on the send log so a campaign's delivery, bounce and complaint results can be counted (D-112). Plain JSON: it travels through the queue. */
+  context?: {
+    consumerId?: number;
+    campaignId?: number;
+    /** `campaign_recipients.id` as text (a BigInt does not survive JSON) */
+    recipientId?: string;
+  };
 }
 
 export interface ProviderSendResult {

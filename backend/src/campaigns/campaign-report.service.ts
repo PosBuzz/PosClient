@@ -27,6 +27,9 @@ export interface MessageReport {
   sales_attributed: number;
   sales_attributed_amount: number;
   attribution_days: number;
+  /** Email only (D-112): the provider's webhook said the address bounced / the person marked it as spam. 0 for SMS. */
+  bounced: number;
+  complained: number;
 }
 
 /**
@@ -44,9 +47,10 @@ export class CampaignReportService {
   async campaign(consumerId: number, id: number): Promise<MessageReport> {
     const found = await this.prisma.campaign.findFirst({
       where: { id, consumer_id: consumerId },
-      select: { id: true },
+      select: { id: true, channel: true },
     });
     if (!found) throw new NotFoundException('Campaign not found.');
+    if (found.channel === 'EMAIL') return this.emailCampaign(consumerId, id);
     const messages = await this.prisma.$queryRaw<MessageRow[]>(Prisma.sql`
       SELECT r.status AS recipient_status, m.status AS message_status, m.delivery_status,
              COUNT(*)::int AS n, COALESCE(SUM(m.charged_poisha), 0)::int AS cost
@@ -70,6 +74,59 @@ export class CampaignReportService {
        WHERE o.automation_id = ${id} AND o.consumer_id = ${consumerId}
        GROUP BY 1, 2, 3`);
     return this.build(consumerId, 'automation', id, messages);
+  }
+
+  /**
+   * An email campaign (D-112): what happened to each mail comes from the send log the provider's webhook keeps up to date
+   * (delivered, bounced, complained). Nothing is charged, so the cost is 0; links, codes and sales work as for SMS.
+   */
+  private async emailCampaign(
+    consumerId: number,
+    id: number,
+  ): Promise<MessageReport> {
+    const rows = await this.prisma.$queryRaw<
+      { recipient_status: string; log_status: string | null; n: number }[]
+    >(Prisma.sql`
+      SELECT r.status AS recipient_status,
+             COALESCE(l.status::text, CASE WHEN r.status = 'ACCEPTED' THEN 'QUEUED' END) AS log_status,
+             COUNT(*)::int AS n
+        FROM campaign_recipients r
+        LEFT JOIN LATERAL (SELECT status FROM email_logs WHERE recipient_id = r.id ORDER BY id DESC LIMIT 1) l ON TRUE
+       WHERE r.campaign_id = ${id} AND r.consumer_id = ${consumerId}
+       GROUP BY 1, 2`);
+    const mapped: MessageRow[] = rows.map((row) => ({
+      recipient_status: row.recipient_status,
+      // QUEUED/SENT/DELIVERED/BOUNCED/COMPLAINED all mean the mail was handed on
+      message_status: ['FAILED', 'SUPPRESSED'].includes(row.log_status ?? '')
+        ? row.log_status
+        : row.log_status
+          ? 'SENT'
+          : null,
+      delivery_status:
+        row.log_status === 'DELIVERED' || row.log_status === 'COMPLAINED'
+          ? 'DELIVERED'
+          : row.log_status === 'BOUNCED'
+            ? 'UNDELIVERED'
+            : null,
+      n: row.n,
+      cost: 0,
+    }));
+    const report = await this.build(consumerId, 'campaign', id, mapped);
+    const count = (status: string) =>
+      rows
+        .filter((row) => row.log_status === status)
+        .reduce((total, row) => total + row.n, 0);
+    return {
+      ...report,
+      // A mail the provider refused or an address we would not mail is held back, not a failure of the shop's
+      held_back:
+        report.held_back +
+        rows
+          .filter((row) => row.log_status === 'SUPPRESSED')
+          .reduce((total, row) => total + row.n, 0),
+      bounced: count('BOUNCED'),
+      complained: count('COMPLAINED'),
+    };
   }
 
   /** The last 30 days over all campaigns and automations of the shop, for the reports page */
@@ -164,6 +221,8 @@ export class CampaignReportService {
       sales_attributed: sales.n,
       sales_attributed_amount: Number(sales.amount),
       attribution_days: days,
+      bounced: 0,
+      complained: 0,
     };
   }
 }

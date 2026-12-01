@@ -123,47 +123,74 @@ export class CampaignsController {
     return { deleted: true };
   }
 
-  @HasPermissions([GroupPermission.campaignsSend])
+  // Sending needs the permission of the campaign's channel (SMS: campaigns.send, email: campaigns.send_email), which the guard
+  // cannot choose; `assertCanSend` checks it first (D-112)
+  @HasPermissions([GroupPermission.campaignsView])
   @Post(':id/test-send')
   @HttpCode(200)
-  testSend(
+  async testSend(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: TestSendDto,
     @Req() req: Request,
   ) {
+    await this.campaigns.assertCanSend(
+      consumerId(req),
+      id,
+      req.user.permissions,
+    );
     return this.campaigns.testSend(
       consumerId(req),
       id,
-      dto.phone,
+      { phone: dto.phone, email: dto.email },
       dto.idempotency_key,
     );
   }
 
-  @HasPermissions([GroupPermission.campaignsSend])
+  @HasPermissions([GroupPermission.campaignsView])
   @Post(':id/send')
   @HttpCode(200)
-  send(@Param('id', ParseIntPipe) id: number, @Req() req: Request) {
+  async send(@Param('id', ParseIntPipe) id: number, @Req() req: Request) {
+    await this.campaigns.assertCanSend(
+      consumerId(req),
+      id,
+      req.user.permissions,
+    );
     return this.campaigns.send(consumerId(req), id);
   }
 
-  @HasPermissions([GroupPermission.campaignsSend])
+  @HasPermissions([GroupPermission.campaignsView])
   @Post(':id/pause')
   @HttpCode(200)
-  pause(@Param('id', ParseIntPipe) id: number, @Req() req: Request) {
+  async pause(@Param('id', ParseIntPipe) id: number, @Req() req: Request) {
+    await this.campaigns.assertCanSend(
+      consumerId(req),
+      id,
+      req.user.permissions,
+    );
     return this.campaigns.pause(consumerId(req), id);
   }
 
-  @HasPermissions([GroupPermission.campaignsSend])
+  @HasPermissions([GroupPermission.campaignsView])
   @Post(':id/resume')
   @HttpCode(200)
-  resume(@Param('id', ParseIntPipe) id: number, @Req() req: Request) {
+  async resume(@Param('id', ParseIntPipe) id: number, @Req() req: Request) {
+    await this.campaigns.assertCanSend(
+      consumerId(req),
+      id,
+      req.user.permissions,
+    );
     return this.campaigns.resume(consumerId(req), id);
   }
 
-  @HasPermissions([GroupPermission.campaignsSend])
+  @HasPermissions([GroupPermission.campaignsView])
   @Post(':id/cancel')
   @HttpCode(200)
-  cancel(@Param('id', ParseIntPipe) id: number, @Req() req: Request) {
+  async cancel(@Param('id', ParseIntPipe) id: number, @Req() req: Request) {
+    await this.campaigns.assertCanSend(
+      consumerId(req),
+      id,
+      req.user.permissions,
+    );
     return this.campaigns.cancel(consumerId(req), id);
   }
 

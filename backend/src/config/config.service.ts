@@ -419,6 +419,18 @@ export class ConfigService {
     );
   }
 
+  /** Most campaign emails one shop sends in an hour (D-112) */
+  get emailCampaignMaxPerHour(): number {
+    return Number(
+      this.configService.get<number>('EMAIL_CAMPAIGN_MAX_PER_HOUR') ?? 2000,
+    );
+  }
+
+  /** Campaign emails one run sends before it hands over to the next shop's run */
+  get emailCampaignBatch(): number {
+    return Number(this.configService.get<number>('EMAIL_CAMPAIGN_BATCH') ?? 50);
+  }
+
   get smsLogRetentionMonths(): number {
     return Number(
       this.configService.get<number>('SMS_LOG_RETENTION_MONTHS') ?? 13,
