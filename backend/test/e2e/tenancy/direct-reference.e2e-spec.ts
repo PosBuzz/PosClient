@@ -25,6 +25,16 @@ const NOT_A_RESOURCE: Record<string, string> = {
   'GET /api/v1/consumer/import/:entity/template': 'an import kind, not an id',
   'POST /api/v1/consumer/import/:entity': 'an import kind, not an id',
   'POST /api/v1/consumer/import/:entity/preview': 'an import kind, not an id',
+  'PATCH /api/v1/consumer/store/payments/gateways/:gateway':
+    'a gateway name, not an id: each shop acts on its own row (BE-PAY-105)',
+  'PUT /api/v1/consumer/store/payments/gateways/:gateway/credentials':
+    'a gateway name, not an id: each shop acts on its own row (BE-PAY-105)',
+  'POST /api/v1/consumer/store/payments/gateways/:gateway/rotate-webhook':
+    'a gateway name, not an id: each shop acts on its own row (BE-PAY-105)',
+  'POST /api/v1/consumer/store/payments/gateways/:gateway/test':
+    'a gateway name, not an id: each shop acts on its own row (BE-PAY-105)',
+  'PATCH /api/v1/consumer/store/payments/manual/:method':
+    'a payment method name, not an id: each shop acts on its own row',
 };
 // Routes that cannot be driven with the sweep's plain requests (file uploads), with the reason
 const SKIPPED: Record<string, string> = {

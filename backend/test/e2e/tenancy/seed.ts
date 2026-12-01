@@ -330,6 +330,28 @@ export async function seedTenant(db: PrismaClient, boot: Boot, marker: string) {
       reason: `Blocked ${marker}`,
     },
   });
+  // A web payment with a refund that failed (the payment routes must never reach another shop's)
+  const paymentAttempt = await db.paymentAttempt.create({
+    data: {
+      id: `pa_${String(cid).padStart(24, '0')}`,
+      consumer_id: cid,
+      sale_id: onlineSale.id,
+      gateway: 'SSLCOMMERZ',
+      mode: 'SANDBOX',
+      amount: 1,
+      status: 'FAILED',
+      gateway_txn_id: `Txn ${marker}`,
+    },
+  });
+  const paymentRefund = await db.paymentRefund.create({
+    data: {
+      consumer_id: cid,
+      attempt_id: paymentAttempt.id,
+      amount: 1,
+      status: 'FAILED',
+      message: `Refund ${marker}`,
+    },
+  });
   return {
     tenant,
     marker,
@@ -371,6 +393,7 @@ export async function seedTenant(db: PrismaClient, boot: Boot, marker: string) {
       partnerSettlement: partnerSettlement.id,
       version: version.id,
       blockedPhone: blockedPhone.id,
+      paymentRefund: paymentRefund.id,
     },
     variantRow,
   };

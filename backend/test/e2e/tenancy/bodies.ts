@@ -22,6 +22,11 @@ export function bodyFor(
       /^PATCH consumer\/operational-costs\/:id$/,
       { name: 'hijacked', amount: 1, incurred_on: '2026-03-14' },
     ],
+    [
+      /^POST consumer\/store\/payments\/orders\/:saleId\/refund$/,
+      { amount: 1 },
+    ],
+    [/^POST consumer\/store\/payments\/orders\/:saleId\/verify-manual$/, {}],
     [/^PATCH consumer\/users\/roles\/:id$/, named],
     [/^PATCH consumer\/users\/:id$/, { name: 'hijacked' }],
     [/^PATCH consumer\/sales\/:id\/note$/, { notes: 'hijacked' }],
