@@ -243,6 +243,13 @@ describe('PayStation adapter against its mock', () => {
     expect(paystationAdapter.handleCallback({ status: 'Failed' }).hint).toBe(
       'FAILED',
     );
+    // the words seen on the real sandbox's return
+    expect(
+      paystationAdapter.handleCallback({ status: 'Successful' }).hint,
+    ).toBe('PAID');
+    expect(paystationAdapter.handleCallback({ status: 'Canceled' }).hint).toBe(
+      'CANCELLED',
+    );
     expect(paystationAdapter.handleCallback({ status: 'canceled' }).hint).toBe(
       'CANCELLED',
     );
@@ -279,5 +286,41 @@ describe('PayStation adapter against its mock', () => {
     expect(result.status).toBe('PENDING');
     expect(result.amount).toBeUndefined();
     expect(result.message).toMatch(/refunded/);
+  });
+
+  it('[BE-SPAY-508] paystation.adapter.verify (happy-path) the words the real sandbox answered with: "cancelled" closes the attempt itself, "successful" pays, "processing" waits; its 1001 login refusal and 2001 not-found are never payments', async () => {
+    const answer = (data: Record<string, unknown> | null, code = '200') =>
+      ({
+        request: () =>
+          Promise.resolve({
+            status: 200,
+            body: data
+              ? { status_code: code, status: 'success', data }
+              : { status_code: code, status: 'failed', message: 'x' },
+          }),
+      }) as GatewayHttp;
+    const id = attemptId(12);
+    const row = (trx_status: string) => ({
+      invoice_number: id,
+      trx_status,
+      trx_id: trx_status === 'successful' ? '7961600584786032104805' : '',
+      request_amount: '1380.00',
+      payment_amount: '1380.00',
+      payment_method: 'CyberSource',
+    });
+    const check = (http: GatewayHttp) =>
+      paystationAdapter.verify({ ...ctx(), http }, view(id));
+    expect(await check(answer(row('cancelled')))).toMatchObject({
+      status: 'CANCELLED',
+    });
+    expect((await check(answer(row('cancelled')))).provisional).toBeUndefined();
+    expect(await check(answer(row('successful')))).toMatchObject({
+      status: 'PAID',
+      amount: '1380.00',
+      gatewayTxnId: '7961600584786032104805',
+    });
+    expect((await check(answer(row('processing')))).status).toBe('PENDING');
+    expect((await check(answer(null, '1001'))).status).toBe('PENDING');
+    expect((await check(answer(null, '2001'))).status).toBe('PENDING');
   });
 });

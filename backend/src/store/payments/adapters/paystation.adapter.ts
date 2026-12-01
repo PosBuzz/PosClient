@@ -42,7 +42,7 @@ function statusOf(word: string): PayStatus {
     case 'fail':
       return 'FAILED';
     default:
-      // processing, refund and any word we do not know leave the payment open
+      // processing (observed), refund and any word we do not know leave the payment open
       return 'PENDING';
   }
 }
@@ -90,7 +90,9 @@ async function startSession(ctx: GatewayContext, input: InitiateInput) {
  * the merchant id in a header) decides. Its notice (IPN) is one address per merchant that PayStation support is given
  * (`ask-support`), sent for successful payments only and unsigned; nothing waits for it, the reconcile job asks too.
  * No refund call: PayStation documents none, so refunds are made in its merchant panel.
- * Built from PayStation's official documentation and its official WooCommerce plugin; NOT verified against a real sandbox.
+ * Built from PayStation's official documentation and its official WooCommerce plugin, then checked by hand against the real sandbox
+ * (D-103): `trx_status` reads processing / successful / cancelled (lower case), the return says `status=Successful` or `Canceled`.
+ * Not seen on the sandbox: a failed payment's words, the IPN, live behaviour.
  */
 export const paystationAdapter: PaymentGatewayAdapter = {
   id: 'paystation',

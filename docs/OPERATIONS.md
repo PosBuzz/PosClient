@@ -191,7 +191,7 @@ polled and server-side Purchase events are not sent. Do not offer online payment
   and PortWallet receive it with each payment; EPS has none we can read. "Make a new address" kills the old one.
   For bKash, Amazon SNS sends a confirmation first; the server answers it by itself.
 - **A 10 taka pilot for every gateway before shops are told about it:** Live keys, "Test connection" in Live, switch On,
-  one real order of 10 taka. PayStation (D-103) was built from its documentation and never run against a real sandbox: the shop signs up at
+  one real order of 10 taka. PayStation (D-103) was built from its documentation and checked by hand against its real sandbox (never with a merchant account of a real shop): the shop signs up at
   https://merchant.paystation.com.bd/registration (Merchant ID and password; PayStation says whether the live API needs the server's IP or
   the shop's domain registered, ask at registration), tries Sandbox first with the sandbox merchant ID and password it publishes in its
   documentation, then Live. Check: the order turns Paid once, the money is in the gateway panel, the Payment dialog's history

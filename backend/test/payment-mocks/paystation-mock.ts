@@ -5,9 +5,12 @@ import { escapeHtml, html, listen, send, asText } from './http-util';
  * A stand-in for PayStation (docs/SYSTEM.md D-103): `POST /initiate-payment` (form fields, answers `payment_url`),
  * a hosted page, the browser's GET back to `callback_url` with `status`, `invoice_number` and `trx_id` added, an optional
  * IPN (JSON, successful payments only) and `POST /transaction-status` (the merchant id in a header, `invoice_number` in the
- * form). Field names and answers are those of PayStation's official documentation and its official WooCommerce plugin. What
- * the documentation does not say is a mock decision, marked "assumed" below, and is checked at the live pilot: this is a
- * mock, not a recording of a real sandbox.
+ * form). Shapes were observed on the real sandbox (sandbox.paystation.com.bd, 2026-12-02, D-103): `status_code` "1001"
+ * "Invalid Credential." for a wrong login, 1008 for a repeated invoice, 2001 "Transaction not found in system" for an unknown
+ * invoice or merchant id, `trx_status` "processing" / "successful" / "cancelled", the browser's return `status=Successful` or
+ * `status=Canceled` with `invoice_number` and `trx_id`, and a cancel from the card page that the status API still reads as
+ * "processing". Not observed (a mock decision, marked "unobserved"): the words of a failed payment and the IPN, which the
+ * sandbox cannot send to a local address.
  */
 export interface PaystationMockOptions {
   port?: number;
@@ -21,9 +24,9 @@ interface Payment {
   checkout: string;
   amount: string;
   callback: string;
-  status: 'processing' | 'Success' | 'Failed';
-  /** What the browser is told on its way back (assumed words: the plugin shows `canceled`) */
-  returned: 'success' | 'failed' | 'canceled';
+  status: 'processing' | 'successful' | 'failed' | 'cancelled';
+  /** What the browser is told on its way back (observed: Successful, Canceled; Failed is unobserved) */
+  returned: 'Successful' | 'Failed' | 'Canceled';
   trxId: string;
   /** What the status API reports as `payment_amount` (a tampered or mismatching payment) */
   reportAmount?: string;
@@ -54,20 +57,20 @@ export async function startPaystationMock(options: PaystationMockOptions = {}) {
         body.merchantId !== creds.merchant_id ||
         body.password !== creds.password
       ) {
-        // Assumed: a wrong login is a failed answer; the documented codes are 200, 1008 and 2001
         return send(res, 200, {
-          status_code: '2001',
+          status_code: '1001',
           status: 'failed',
-          message: 'Invalid merchant credentials.',
+          message: 'Invalid Credential.',
         });
       }
       const invoice = asText(body.invoice_number);
       const amount = Number(body.payment_amount);
-      if (!invoice || !(amount > 0) || !body.callback_url || !body.cust_phone) {
+      // The real sandbox does not insist on the customer fields; it takes any amount, decimals included
+      if (!invoice || !body.callback_url) {
         return send(res, 200, {
           status_code: '1000',
           status: 'failed',
-          message: 'Required fields are missing.',
+          message: 'Required fields are missing (unobserved).',
         });
       }
       if (payments.has(invoice)) {
@@ -84,7 +87,7 @@ export async function startPaystationMock(options: PaystationMockOptions = {}) {
         amount: amount.toFixed(2),
         callback: asText(body.callback_url),
         status: 'processing',
-        returned: 'failed',
+        returned: 'Failed',
         trxId: '',
       };
       payments.set(invoice, payment);
@@ -93,7 +96,7 @@ export async function startPaystationMock(options: PaystationMockOptions = {}) {
         status_code: '200',
         status: 'success',
         message: 'Payment Link Created Successfully.',
-        payment_amount: String(amount),
+        payment_amount: asText(body.payment_amount),
         invoice_number: invoice,
         payment_url: `${instance.origin}/checkout/${checkout}`,
       });
@@ -127,14 +130,11 @@ export async function startPaystationMock(options: PaystationMockOptions = {}) {
         state.failNext--;
         return send(res, 503, { error: 'down' });
       }
-      if (req.headers.merchantid !== creds.merchant_id) {
-        return send(res, 200, {
-          status_code: '2001',
-          status: 'failed',
-          message: 'Invalid Token.',
-        });
-      }
-      const p = payments.get(body.invoice_number ?? '');
+      const p =
+        req.headers.merchantid === creds.merchant_id
+          ? payments.get(body.invoice_number ?? '')
+          : undefined;
+      // Observed: an unknown invoice and a wrong merchant id read the same way
       if (!p) {
         return send(res, 200, {
           status_code: '2001',
@@ -150,12 +150,16 @@ export async function startPaystationMock(options: PaystationMockOptions = {}) {
           invoice_number: p.reportInvoice ?? p.invoice,
           trx_status: p.status,
           trx_id: p.trxId,
+          request_amount: p.amount,
           payment_amount: p.reportAmount ?? p.amount,
           order_date_time: '2026-12-05 10:25:30',
-          payer_mobile_no: p.status === 'Success' ? '01700000001' : '',
-          payment_method: p.status === 'Success' ? 'bKash' : '',
-          reference: 'Order',
-          checkout_items: '',
+          payer_mobile_no: p.status === 'successful' ? '01700000001' : '',
+          payment_method: p.status === 'successful' ? 'CyberSource' : '',
+          reference: null,
+          checkout_items: null,
+          opt_a: null,
+          opt_b: null,
+          opt_c: null,
         },
       });
     }
@@ -184,16 +188,16 @@ export async function startPaystationMock(options: PaystationMockOptions = {}) {
 
   function settle(p: Payment, outcome: 'success' | 'fail' | 'cancel') {
     if (outcome === 'success') {
-      p.status = 'Success';
-      p.returned = 'success';
+      p.status = 'successful';
+      p.returned = 'Successful';
       p.trxId = `PS${randomBytes(5).toString('hex').toUpperCase()}`;
     } else if (outcome === 'fail') {
-      p.status = 'Failed';
-      p.returned = 'failed';
+      p.status = 'failed';
+      p.returned = 'Failed';
     } else {
-      // Assumed: a cancelled checkout still reads unpaid ("processing") on the status API
+      // Observed on the card page: the return says Canceled, the status API still reads "processing" and the page opens again
       p.status = 'processing';
-      p.returned = 'canceled';
+      p.returned = 'Canceled';
     }
   }
 
@@ -210,13 +214,13 @@ export async function startPaystationMock(options: PaystationMockOptions = {}) {
   async function postIpn(p: Payment) {
     const target = ipnTargets.get('default');
     // Only successful payments are announced
-    if (!target || p.status !== 'Success') return;
+    if (!target || p.status !== 'successful') return;
     await fetch(target, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         invoice_number: p.invoice,
-        trx_status: 'Success',
+        trx_status: 'Success', // as documented; the real notice could not be received
         trx_id: p.trxId,
         trx_amount: Number(p.reportAmount ?? p.amount),
         order_date_time: '2026-12-05 10:25:30',

@@ -408,7 +408,7 @@ describe('online store payments III: PayStation (real Postgres, gateway mock)', 
     expect(mock.payments.get(attempt.id)).toMatchObject({ amount: '1080.00' });
     const params = await customer(attempt.id);
     expect(params).toMatchObject({
-      status: 'success',
+      status: 'Successful',
       invoice_number: attempt.id,
     });
     const first = await returnTo(shop, slug, attempt.id, params);
@@ -784,7 +784,7 @@ describe('online store payments III: PayStation (real Postgres, gateway mock)', 
       const order = await placeOnline(shop, slug);
       const link = await customer(order.attempt.id, 'cancel');
       expect(link).toMatchObject({
-        status: 'canceled',
+        status: 'Canceled',
         invoice_number: order.attempt.id,
       });
       const back = await returnTo(shop, slug, order.attempt.id, link);
