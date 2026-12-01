@@ -177,6 +177,100 @@ export class PaymentRefundService {
     );
   }
 
+  /**
+   * Asks the gateway about refunds it only started (SSLCommerz: `success` means initiated, then `processing`): a finished one
+   * becomes DONE, a refused one FAILED and the money counts as not refunded again. Called by the payment reconcile job.
+   */
+  async reconcilePending(now = new Date(), batch = 50) {
+    const due = await this.prisma.paymentRefund.findMany({
+      where: {
+        status: 'PENDING',
+        gateway_ref: { not: null },
+        updated_at: { lt: new Date(now.getTime() - 5 * 60_000) },
+        created_at: { gt: new Date(now.getTime() - 30 * 86_400_000) },
+      },
+      orderBy: { updated_at: 'asc' },
+      take: batch,
+      include: { attempt: true },
+    });
+    let done = 0;
+    let failed = 0;
+    for (const refund of due) {
+      const adapter = ADAPTERS[refund.attempt.gateway];
+      if (!adapter.refundStatus) continue;
+      try {
+        const { ctx } = await this.gateways.contextFor(
+          refund.consumer_id,
+          adapter,
+          undefined,
+          refund.attempt.mode,
+        );
+        const answer = await adapter.refundStatus(ctx, {
+          attempt: {
+            id: refund.attempt.id,
+            amount: twoDecimals(Number(refund.attempt.amount)),
+            gatewayRef: refund.attempt.gateway_ref,
+            gatewayTxnId: refund.attempt.gateway_txn_id,
+          },
+          refundId: refund.gateway_ref as string,
+        });
+        if (answer.state === 'PENDING') {
+          // Touch the row so the next batch asks the others first
+          await this.prisma.paymentRefund.update({
+            where: { id: refund.id },
+            data: { message: refund.message },
+          });
+          continue;
+        }
+        await this.prisma.$transaction(async (tx) => {
+          await tx.$queryRaw`SELECT "id" FROM "payment_attempts" WHERE "id" = ${refund.attempt_id} FOR UPDATE`;
+          await tx.paymentRefund.updateMany({
+            where: { id: refund.id, status: 'PENDING' },
+            data: {
+              status: answer.state,
+              message:
+                answer.state === 'FAILED' ? (answer.message ?? null) : null,
+            },
+          });
+          const active = await tx.paymentRefund.aggregate({
+            where: {
+              attempt_id: refund.attempt_id,
+              status: { in: ['PENDING', 'DONE'] },
+            },
+            _sum: { amount: true },
+          });
+          const total = cents(active._sum.amount);
+          await tx.paymentAttempt.update({
+            where: { id: refund.attempt_id },
+            data: {
+              status:
+                total <= 0
+                  ? 'PAID'
+                  : total >= cents(refund.attempt.amount)
+                    ? 'REFUNDED'
+                    : 'PARTIAL_REFUNDED',
+            },
+          });
+          await this.gateways.audit(
+            tx,
+            refund.consumer_id,
+            {},
+            `payment.refund_${answer.state.toLowerCase()}`,
+            refund.attempt_id,
+            { refund_id: refund.id },
+          );
+        });
+        if (answer.state === 'DONE') done++;
+        else failed++;
+      } catch (error) {
+        this.logger.warn(
+          `Refund ${refund.id} status check failed: ${(error as Error).name}`,
+        );
+      }
+    }
+    return { checked: due.length, done, failed };
+  }
+
   private async send(
     attempt: PaymentAttempt,
     refund: PaymentRefund,
@@ -203,7 +297,16 @@ export class PaymentRefundService {
         gatewayRef: attempt.gateway_ref,
         gatewayTxnId: attempt.gateway_txn_id,
       };
+      const earlier = await this.prisma.paymentRefund.findMany({
+        where: {
+          attempt_id: attempt.id,
+          id: { not: refund.id },
+          gateway_ref: { not: null },
+        },
+        select: { gateway_ref: true },
+      });
       outcome = await adapter.refund!(ctx, {
+        earlierRefundIds: earlier.map((r) => r.gateway_ref as string),
         attempt: view,
         amount: twoDecimals(Number(refund.amount)),
         reason,

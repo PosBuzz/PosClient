@@ -24,6 +24,7 @@ import { SmsLogService } from '../sms/sms-log.service';
 import { SmsMonitorService } from '../sms/sms-monitor.service';
 import { SmsService } from '../sms/sms.service';
 import { PaymentPipelineService } from '../store/payments/payment-pipeline.service';
+import { PaymentRefundService } from '../store/payments/payment-refund.service';
 import { PaymentsModule } from '../store/payments/payments.module';
 import { ConversionModule } from '../store/tracking/conversion.module';
 import { ConversionSenderService } from '../store/tracking/conversion-sender.service';
@@ -74,6 +75,7 @@ import { WorkerRuntimeService } from './worker-runtime.service';
         CampaignRunnerService,
         AutomationEngineService,
         PaymentPipelineService,
+        PaymentRefundService,
         StoreDomainSyncService,
         ConversionSenderService,
       ],
@@ -91,6 +93,7 @@ import { WorkerRuntimeService } from './worker-runtime.service';
         campaigns: CampaignRunnerService,
         automations: AutomationEngineService,
         payments: PaymentPipelineService,
+        refunds: PaymentRefundService,
         domains: StoreDomainSyncService,
         conversions: ConversionSenderService,
       ) =>
@@ -99,6 +102,7 @@ import { WorkerRuntimeService } from './worker-runtime.service';
           retention,
           onlineHolds: onlineStock,
           payments,
+          refunds,
           conversions,
           // The in-memory mock lives in the API process, which polls it itself (StoreDomainPollTimer)
           domains: domains.pollsInWorker ? domains : undefined,

@@ -4,7 +4,12 @@ import { autoPost, escapeHtml, html, listen, send } from './http-util';
 /**
  * A stand-in for SSLCommerz (PLAN 27.2): the session API, the hosted payment page, the validation API, the transaction query
  * and the refund API, with the answers' real field names. It also posts the IPN, optionally before the browser returns
- * (the race the pipeline has to survive). Shapes follow SSLCommerz's public developer docs; it is a mock, not a recording.
+ * (the race the pipeline has to survive). Shapes follow SSLCommerz's docs AND what the real sandbox answered on 2026-12-01 (D-100): a tran_id it never saw is
+ * an element with status INVALID, a session nobody finished is PROCESSING, wrong store credentials answer APIConnect
+ * FAILED with no_of_trans_found 0, a val_id it does not know answers INVALID_TRANSACTION, a refund answers `success` when it
+ * is only started and the refund query then shows `processing` with refunded_on 0000-00-00 until the bank has paid it, a
+ * second refund of the same bank transaction answers 'Already refund initiated!' with the FIRST refund_ref_id, `Success
+ * with risk` is a valid payment with risk_level 1, and duplicate or long tran_ids are accepted. It is a mock, not a recording.
  */
 export interface SslMockOptions {
   /** Fixed port (default: any free one) */
@@ -23,10 +28,14 @@ interface Session {
   fail_url: string;
   cancel_url: string;
   ipn_url: string;
-  status: 'PENDING' | 'VALID' | 'VALIDATED' | 'FAILED' | 'CANCELLED';
+  status: 'PROCESSING' | 'VALID' | 'VALIDATED' | 'FAILED' | 'CANCELLED';
   val_id?: string;
   bank_tran_id?: string;
-  refunds: Array<{ ref: string; amount: string; status: string }>;
+  refunds: Array<{ ref: string; amount: string; settled: boolean }>;
+  /** `Success with risk`: paid, risk_level 1 */
+  risky?: boolean;
+  /** What val_id reports as `currency` */
+  report_currency?: string;
   /** What val_id reports as `amount` (a tampered or mismatching payment) */
   report_amount?: string;
 }
@@ -44,8 +53,6 @@ export async function startSslcommerzMock(options: SslMockOptions = {}) {
     calls: [] as string[],
     /** Answer the next N validation / query calls with a server error (gateway down) */
     failNext: 0,
-    /** Make the next refund answer `processing` */
-    refundProcessing: false,
   };
 
   const authOk = (q: URLSearchParams | Record<string, string>) => {
@@ -70,22 +77,10 @@ export async function startSslcommerzMock(options: SslMockOptions = {}) {
         });
       }
       const amount = Number(body.total_amount);
-      if (
-        !(amount >= 10 && amount <= 500000) ||
-        !body.tran_id ||
-        body.tran_id.length > 30
-      ) {
+      if (!(amount >= 10 && amount <= 500000) || !body.tran_id) {
         return send(res, 200, {
           status: 'FAILED',
           failedreason: 'Invalid amount or transaction id',
-          sessionkey: '',
-          GatewayPageURL: '',
-        });
-      }
-      if (byTran.has(body.tran_id)) {
-        return send(res, 200, {
-          status: 'FAILED',
-          failedreason: 'Duplicate transaction id',
           sessionkey: '',
           GatewayPageURL: '',
         });
@@ -99,7 +94,7 @@ export async function startSslcommerzMock(options: SslMockOptions = {}) {
         fail_url: body.fail_url,
         cancel_url: body.cancel_url,
         ipn_url: body.ipn_url,
-        status: 'PENDING',
+        status: 'PROCESSING',
         refunds: [],
       };
       sessions.set(key, session);
@@ -142,7 +137,16 @@ export async function startSslcommerzMock(options: SslMockOptions = {}) {
         return send(res, 200, { status: 'INVALID_TRANSACTION' });
       }
       const s = byVal.get(url.searchParams.get('val_id') ?? '');
-      if (!s) return send(res, 200, { status: 'INVALID_TRANSACTION' });
+      if (!s) {
+        return send(res, 200, {
+          status: 'INVALID_TRANSACTION',
+          tran_id: '',
+          val_id: url.searchParams.get('val_id'),
+          amount: '',
+          currency: 'BDT',
+          APIConnect: 'DONE',
+        });
+      }
       const first = s.status === 'VALID';
       if (first) s.status = 'VALIDATED';
       return send(res, 200, {
@@ -152,11 +156,13 @@ export async function startSslcommerzMock(options: SslMockOptions = {}) {
         val_id: s.val_id,
         amount: s.report_amount ?? s.amount,
         store_amount: s.amount,
-        currency: 'BDT',
+        currency: s.report_currency ?? 'BDT',
+        currency_type: s.report_currency ?? 'BDT',
         bank_tran_id: s.bank_tran_id,
         card_type: 'BKASH-BKash',
-        risk_level: '0',
-        risk_title: 'Safe',
+        risk_level: s.risky ? '1' : '0',
+        risk_title: s.risky ? 'Not Safe' : 'Safe',
+        APIConnect: 'DONE',
       });
     }
 
@@ -167,13 +173,47 @@ export async function startSslcommerzMock(options: SslMockOptions = {}) {
       }
       const q = url.searchParams;
       if (!authOk(q)) {
-        return send(res, 200, { APIConnect: 'INVALID_CREDENTIAL' });
+        return send(res, 200, {
+          APIConnect: 'FAILED',
+          no_of_trans_found: 0,
+          element: [],
+        });
+      }
+      if (q.get('refund_ref_id')) {
+        const ref = q.get('refund_ref_id');
+        const owner = [...sessions.values()].find((x) =>
+          x.refunds.some((r) => r.ref === ref),
+        );
+        const r = owner?.refunds.find((x) => x.ref === ref);
+        if (!owner || !r) {
+          return send(res, 200, {
+            APIConnect: 'DONE',
+            bank_tran_id: '',
+            tran_id: '',
+            initiated_on: '0000-00-00 00:00:00',
+            refunded_on: '0000-00-00 00:00:00',
+            status: 'failed',
+            refund_ref_id: ref,
+            errorReason: 'Unknown Refund Ref ID',
+          });
+        }
+        return send(res, 200, {
+          APIConnect: 'DONE',
+          bank_tran_id: owner.bank_tran_id,
+          tran_id: owner.tran_id,
+          initiated_on: '2026-12-01 19:21:44',
+          refunded_on: r.settled
+            ? '2026-12-02 10:00:00'
+            : '0000-00-00 00:00:00',
+          status: r.settled ? 'refunded' : 'processing',
+          refund_ref_id: ref,
+        });
       }
       if (q.get('bank_tran_id')) {
         const s = [...sessions.values()].find(
           (x) => x.bank_tran_id === q.get('bank_tran_id'),
         );
-        if (!s || s.status === 'PENDING') {
+        if (!s || s.status === 'PROCESSING') {
           return send(res, 200, {
             APIConnect: 'DONE',
             status: 'failed',
@@ -184,6 +224,17 @@ export async function startSslcommerzMock(options: SslMockOptions = {}) {
           Number(s.amount) -
           s.refunds.reduce((sum, r) => sum + Number(r.amount), 0);
         const want = Number(q.get('refund_amount'));
+        if (s.refunds.length > 0) {
+          // Real sandbox: the answer carries the FIRST refund's reference; no second refund is made
+          return send(res, 200, {
+            APIConnect: 'DONE',
+            bank_tran_id: s.bank_tran_id,
+            trans_id: s.val_id,
+            refund_ref_id: s.refunds[0].ref,
+            status: 'success',
+            errorReason: 'Already refund initiated!',
+          });
+        }
         if (!(want > 0) || want > paid + 0.001) {
           return send(res, 200, {
             APIConnect: 'DONE',
@@ -192,14 +243,13 @@ export async function startSslcommerzMock(options: SslMockOptions = {}) {
           });
         }
         const ref = `RF${randomBytes(4).toString('hex')}`;
-        const status = state.refundProcessing ? 'processing' : 'success';
-        s.refunds.push({ ref, amount: want.toFixed(2), status });
+        s.refunds.push({ ref, amount: want.toFixed(2), settled: false });
         return send(res, 200, {
           APIConnect: 'DONE',
           bank_tran_id: s.bank_tran_id,
           trans_id: s.val_id,
           refund_ref_id: ref,
-          status,
+          status: 'success',
           errorReason: '',
         });
       }
@@ -208,7 +258,7 @@ export async function startSslcommerzMock(options: SslMockOptions = {}) {
         return send(res, 200, {
           APIConnect: 'DONE',
           no_of_trans_found: 0,
-          element: [],
+          element: [{ tran_id: q.get('tran_id') ?? '', status: 'INVALID' }],
         });
       }
       return send(res, 200, {
@@ -216,12 +266,13 @@ export async function startSslcommerzMock(options: SslMockOptions = {}) {
         no_of_trans_found: 1,
         element: [
           {
-            status: s.status === 'PENDING' ? 'PENDING' : s.status,
+            status: s.status,
             tran_id: s.tran_id,
             val_id: s.val_id ?? '',
             amount: s.amount,
             bank_tran_id: s.bank_tran_id ?? '',
-            currency: 'BDT',
+            currency: s.report_currency ?? 'BDT',
+            risk_level: s.risky ? '1' : '0',
           },
         ],
       });
@@ -232,10 +283,19 @@ export async function startSslcommerzMock(options: SslMockOptions = {}) {
       const s = byTran.get(body.tran_id);
       if (!s) return send(res, 404, { error: 'unknown tran_id' });
       if (body.report_amount) s.report_amount = body.report_amount;
+      if (body.report_currency) s.report_currency = body.report_currency;
+      if (body.risky) s.risky = true;
       await finish(
         s,
         (body.outcome as 'success' | 'fail' | 'cancel') ?? 'success',
       );
+      return send(res, 200, { ok: true });
+    }
+    if (path === '/__mock/settle-refunds' && req.method === 'POST') {
+      // The bank has paid the refunds back
+      for (const s of sessions.values()) {
+        for (const r of s.refunds) r.settled = true;
+      }
       return send(res, 200, { ok: true });
     }
     if (path === '/__mock/state') {
@@ -265,7 +325,7 @@ export async function startSslcommerzMock(options: SslMockOptions = {}) {
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
-        status: s.status === 'PENDING' ? 'FAILED' : s.status,
+        status: s.status === 'PROCESSING' ? 'FAILED' : s.status,
         tran_id: s.tran_id,
         val_id: s.val_id ?? '',
         amount: s.amount,

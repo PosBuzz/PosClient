@@ -22,6 +22,7 @@ import { SmsLogService } from '../sms/sms-log.service';
 import { SmsMonitorService } from '../sms/sms-monitor.service';
 import { SmsJobData, SmsSendError } from '../sms/sms.types';
 import { PaymentPipelineService } from '../store/payments/payment-pipeline.service';
+import { PaymentRefundService } from '../store/payments/payment-refund.service';
 import { ConversionSenderService } from '../store/tracking/conversion-sender.service';
 
 /** The queue → processor table of the worker. Later steps add their real processors here, one queue at a time. */
@@ -93,6 +94,8 @@ export function buildProcessors(options: {
   >;
   /** Re-checks online payments that are still open (customer closed the browser, gateway without IPN) */
   payments?: Pick<PaymentPipelineService, 'reconcile' | 'purgeOldWebhookLogs'>;
+  /** Refunds a gateway only started (SSLCommerz) are asked about until they are done */
+  refunds?: Pick<PaymentRefundService, 'reconcilePending'>;
   /** Sends the server-side Purchase of web orders to Meta (`conversion.send`) */
   conversions?: Pick<ConversionSenderService, 'send'>;
   /** Delivery reports, the hourly master-balance monitor, the nightly ledger check, the daily roll-up and log retention */
@@ -129,7 +132,10 @@ export function buildProcessors(options: {
       if (options.payments && job.name === PAYMENT_RECONCILE_JOB) {
         const reconciled = await options.payments.reconcile();
         const purged = await options.payments.purgeOldWebhookLogs();
-        return { ...reconciled, purged: purged.deleted };
+        const refunds = options.refunds
+          ? await options.refunds.reconcilePending()
+          : undefined;
+        return { ...reconciled, purged: purged.deleted, refunds };
       }
       const ops = options.smsOps;
       if (ops && job.name === SMS_MASTER_MONITOR_JOB) {

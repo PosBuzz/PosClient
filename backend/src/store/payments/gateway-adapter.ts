@@ -101,6 +101,8 @@ export interface VerifyResult {
   matchesOrder: boolean;
   /** A plain reason when the payment did not go through */
   message?: string;
+  /** Set on a payment that is paid but that the gateway flags (SSLCommerz "Success with risk"): shown to staff */
+  riskNote?: string;
   /** The answer with secrets removed, kept for support */
   raw: Record<string, unknown>;
 }
@@ -111,6 +113,8 @@ export interface RefundInput {
   reason: string;
   /** Our id for this refund, so a retry is not a second refund */
   refundKey: string;
+  /** The gateway ids of this payment's earlier refunds: an answer that names one of them is not a new refund */
+  earlierRefundIds?: string[];
 }
 
 export interface PaymentGatewayAdapter {
@@ -147,6 +151,11 @@ export interface PaymentGatewayAdapter {
     pending?: boolean;
     message?: string;
   }>;
+  /** Asks a gateway that finishes refunds later (SSLCommerz) whether a pending refund is done */
+  refundStatus?(
+    ctx: GatewayContext,
+    input: { attempt: AttemptView; refundId: string },
+  ): Promise<{ state: 'DONE' | 'PENDING' | 'FAILED'; message?: string }>;
 }
 
 /** "1380" and "1380.00" and 1380 are the same amount; money is compared in poisha */

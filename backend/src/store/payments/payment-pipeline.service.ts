@@ -404,6 +404,21 @@ export class PaymentPipelineService {
           method: 'ONLINE_GATEWAY',
           reference: `${adapter.label} ${txn ?? attempt.id}`,
         });
+        if (verified.riskNote) {
+          // Paid, but the gateway flags it (SSLCommerz risk level 1): staff see it in the order's history
+          await this.gateways.audit(
+            tx,
+            attempt.consumer_id,
+            {},
+            'payment.risk_flagged',
+            attempt.id,
+            {
+              sale_id: attempt.sale_id,
+              gateway: adapter.id,
+              note: verified.riskNote,
+            },
+          );
+        }
         // The order is now paid for: its server-side Purchase goes out, once (Step 10)
         if (recorded.recorded && recorded.paymentStatus === 'paid') {
           await this.conversions.releaseAfterPayment(
