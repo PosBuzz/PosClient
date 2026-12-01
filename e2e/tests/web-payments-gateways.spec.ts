@@ -257,7 +257,8 @@ test('[E2E-J30] web payments II: aamarPay, ShurjoPay, PortWallet, EPS and PaySta
   const psSale = await saleOf(psOrder);
   expect(psSale.payment_status).toBe('paid');
   expect(Number(psSale.received_amount)).toBe(1330);
-  expect((await db.rows("SELECT status FROM payment_attempts WHERE sale_id = $1 ORDER BY created_at", [psSale.id])).map((a) => a.status)).toEqual(['CANCELLED', 'PAID']);
+  // The cancel was only the browser's word and PayStation's record still read unpaid, so that attempt stays open (provisional, as aamarPay's)
+  expect((await db.rows("SELECT status FROM payment_attempts WHERE sale_id = $1 ORDER BY created_at", [psSale.id])).map((a) => a.status)).toEqual(['REDIRECTED', 'PAID']);
   expect(await db.rows("SELECT payment_method, reference FROM sale_payments WHERE sale_id = $1", [psSale.id])).toEqual([expect.objectContaining({ payment_method: 'ONLINE_GATEWAY', reference: expect.stringMatching(/^PayStation PS/) })]);
   const [psLog] = await db.rows("SELECT count(*)::int AS n, bool_or(verified) AS verified FROM payment_webhook_logs WHERE gateway = 'PAYSTATION' AND attempt_id IN (SELECT id FROM payment_attempts WHERE sale_id = $1)", [psSale.id]);
   expect(psLog).toMatchObject({ n: 1, verified: true });
