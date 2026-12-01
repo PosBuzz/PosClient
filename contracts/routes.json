@@ -2557,6 +2557,20 @@
     ]
   },
   {
+    "method": "GET",
+    "path": "/api/v1/consumer/campaigns/email-allowance",
+    "controller": "CampaignsController",
+    "handler": "emailAllowance",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.view"
+    ]
+  },
+  {
     "method": "POST",
     "path": "/api/v1/consumer/campaigns/estimate",
     "controller": "CampaignsController",
@@ -4467,6 +4481,19 @@
     "path": "/api/v1/consumer/sales/:id/restore",
     "controller": "SalesController",
     "handler": "restore",
+    "guards": [
+      "ClientAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "sales"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/sales/online-orders/:id/cancel-preview",
+    "controller": "SalesController",
+    "handler": "cancelPreview",
     "guards": [
       "ClientAuthGuard",
       "PermissionsGuard"

@@ -46,6 +46,13 @@
     "limitLabel": "Free SMS per month (blank = none set)"
   },
   {
+    "description": "Caps the campaign emails a shop sends in a calendar month (Asia/Dhaka). Switched off, or on with the number left blank, there is no limit.",
+    "group": "Messaging",
+    "key": "messaging.monthly_email_allowance",
+    "label": "Monthly email allowance",
+    "limitLabel": "Campaign emails per month (blank = unlimited)"
+  },
+  {
     "description": "Campaigns and automations.",
     "group": "Campaigns",
     "key": "campaigns",
