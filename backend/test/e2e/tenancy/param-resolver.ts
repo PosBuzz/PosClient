@@ -22,7 +22,7 @@ const RULES: Array<[RegExp, Record<string, Resolve>]> = [
   [/^consumer\/store\/blocked-phones\/:id/, { id: (s) => s.ids.blockedPhone }],
   [
     /^consumer\/store\/payments\/orders\/:saleId/,
-    { saleId: (s) => s.ids.onlineSale },
+    { saleId: (s) => s.ids.onlineSale, attemptId: (s) => s.ids.paymentAttempt },
   ],
   [
     /^consumer\/store\/payments\/refunds\/:id/,

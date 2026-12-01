@@ -402,6 +402,7 @@ export async function seedTenant(db: PrismaClient, boot: Boot, marker: string) {
       partnerSettlement: partnerSettlement.id,
       version: version.id,
       blockedPhone: blockedPhone.id,
+      paymentAttempt: paymentAttempt.id,
       paymentRefund: paymentRefund.id,
       domain: domain.id,
     },
