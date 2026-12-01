@@ -7,6 +7,12 @@ import { createTenant, seedPermissionCatalog } from '../factories';
 import { ALL_FEATURE_KEYS } from '../../src/common/features/feature-keys';
 import { PERMISSION_CATALOG } from '../../src/common/features/permission-catalog';
 
+/** Features a later migration brought (each has its own test): the Enterprise migration of 29 Nov could not list them */
+const ADDED_LATER = ['messaging.monthly_email_allowance'];
+const FEATURES_OF_THE_ENTERPRISE_MIGRATION = ALL_FEATURE_KEYS.filter(
+  (key) => !ADDED_LATER.includes(key),
+);
+
 const MIGRATIONS = join(__dirname, '../../prisma/migrations');
 const read = (folder: string) =>
   readFileSync(join(MIGRATIONS, folder, 'migration.sql'), 'utf8');
@@ -109,7 +115,7 @@ describe('data migrations of the plan features work (real database, seeded like 
       where: { plan_id: enterprise.plan.id },
     });
     expect(features.map((f) => f.feature_key).sort()).toEqual(
-      [...ALL_FEATURE_KEYS].sort(),
+      [...FEATURES_OF_THE_ENTERPRISE_MIGRATION].sort(),
     );
     expect(features.every((f) => f.limit_value === null)).toBe(true);
 
@@ -152,7 +158,9 @@ describe('data migrations of the plan features work (real database, seeded like 
     });
     await run(db, ENTERPRISE);
     const afterFirst = await counts();
-    expect(afterFirst.features).toBe(ALL_FEATURE_KEYS.length);
+    expect(afterFirst.features).toBe(
+      FEATURES_OF_THE_ENTERPRISE_MIGRATION.length,
+    );
     await run(db, ENTERPRISE);
     expect(await counts()).toEqual(afterFirst);
     const row = await db.planFeature.findUniqueOrThrow({
@@ -227,7 +235,9 @@ describe('data migrations of the plan features work (real database, seeded like 
     const listed = [...sql.matchAll(/^\s*\('([a-z_.]+)'\),?$/gm)].map(
       (m) => m[1],
     );
-    expect(listed.sort()).toEqual([...ALL_FEATURE_KEYS].sort());
+    expect(listed.sort()).toEqual(
+      [...FEATURES_OF_THE_ENTERPRISE_MIGRATION].sort(),
+    );
     expect(sql).not.toMatch(/\b(DROP|DELETE|TRUNCATE|UPDATE)\b/i);
     expect(sql.match(/ON CONFLICT/g)).toHaveLength(3);
     expect(sql).toContain(`"module" <> 'POS'`);
@@ -600,5 +610,32 @@ describe('data migrations of the plan features work (real database, seeded like 
         expect(all).not.toContain(key);
       }
     }
+  });
+
+  it('[BE-MIG-016] the email allowance migration gives Enterprise the feature with no limit, adds nothing to any other plan (so no limit), is idempotent and keeps a limit the operator set', async () => {
+    const { enterprise, gold } = await productionLikeShops();
+    const folder = '20261220100000_email_allowance';
+    const key = 'messaging.monthly_email_allowance';
+    const rowsOf = (planId: number) =>
+      db.planFeature.findMany({ where: { plan_id: planId, feature_key: key } });
+    const goldBefore = await db.planFeature.count({
+      where: { plan_id: gold.plan.id },
+    });
+    await run(db, folder);
+    const first = await rowsOf(enterprise.plan.id);
+    expect(first).toHaveLength(1);
+    expect(first[0].limit_value).toBeNull();
+    expect(await rowsOf(gold.plan.id)).toEqual([]);
+    expect(
+      await db.planFeature.count({ where: { plan_id: gold.plan.id } }),
+    ).toBe(goldBefore);
+    await run(db, folder);
+    expect(await rowsOf(enterprise.plan.id)).toHaveLength(1);
+    await db.planFeature.update({
+      where: { id: first[0].id },
+      data: { limit_value: 5000 },
+    });
+    await run(db, folder);
+    expect((await rowsOf(enterprise.plan.id))[0].limit_value).toBe(5000);
   });
 });
