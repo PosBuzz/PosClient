@@ -44,6 +44,15 @@ export class MockCloudflareState {
   /** The next call fails this way, once */
   failNext?: CloudflareError;
 
+  /** Forget everything (tests call this between cases) */
+  reset() {
+    this.entries.clear();
+    this.scripted.clear();
+    this.calls.length = 0;
+    this.failNext = undefined;
+    this.counter = 0;
+  }
+
   script(hostname: string, outcome: MockOutcome) {
     this.scripted.set(hostname, outcome);
     for (const entry of this.entries.values()) {

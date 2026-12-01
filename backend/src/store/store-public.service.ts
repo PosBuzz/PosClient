@@ -65,12 +65,10 @@ export class StorePublicService {
       FEATURE_KEYS.onlineStore,
     );
     // A custom address works only while the plan includes custom domains; otherwise visitors are sent to the free address
-    const customAllowed =
-      domain.kind === 'SUBDOMAIN' ||
-      (await this.features.has(
-        store.consumer_id,
-        FEATURE_KEYS.onlineStoreCustomDomains,
-      ));
+    const customAllowed = await this.features.has(
+      store.consumer_id,
+      FEATURE_KEYS.onlineStoreCustomDomains,
+    );
     const primary = await this.primaryHost(store.consumer_id, customAllowed);
     const primaryHost = primary ?? host;
     const status = hasFeature ? store.status : 'SUSPENDED';
