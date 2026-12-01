@@ -114,6 +114,21 @@ describe('worker processors', () => {
     ).resolves.toEqual({ skipped: true });
   });
 
+  it('[BE-WRK-009] the campaign tick starts due runs on a worker that has no automation engine', async () => {
+    const tick = jest.fn().mockResolvedValue(1);
+    const processors = buildProcessors({
+      noop: false,
+      retention,
+      campaigns: { tick, processRun: jest.fn() },
+    });
+    await expect(
+      processors['system.maintenance']?.(
+        job(CAMPAIGN_TICK_JOB, 'system.maintenance'),
+        't',
+      ),
+    ).resolves.toEqual({ campaigns: 1, scan: null, automations: null });
+  });
+
   it('[BE-WRK-006] heartbeat keys sit under the Redis prefix and the pattern matches them', () => {
     const key = heartbeatKey('posbuzz', 'host.1');
     expect(key).toBe('posbuzz:worker:heartbeat:host.1');
