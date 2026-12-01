@@ -37,6 +37,8 @@ import { ConversionModule } from './tracking/conversion.module';
 import { TrackingSettingsService } from './tracking/tracking-settings.service';
 import { StoreTrackingController } from './tracking/tracking.controllers';
 import { StoreService } from './store.service';
+import { OrderMessagesController } from './order-messages/order-messages.controller';
+import { OrderMessagesCoreModule } from './order-messages/order-messages-core.module';
 import { ConfigService } from '../config/config.service';
 import {
   CLOUDFLARE_HOSTNAMES,
@@ -91,6 +93,7 @@ import {
     OutboxWriterModule,
     PaymentsModule,
     ConversionModule,
+    OrderMessagesCoreModule,
   ],
   controllers: [
     StoreController,
@@ -108,6 +111,7 @@ import {
     StoreSeoController,
     StoreDomainsAdminController,
     StoreTrackingController,
+    OrderMessagesController,
   ],
   providers: [
     TrackingSettingsService,

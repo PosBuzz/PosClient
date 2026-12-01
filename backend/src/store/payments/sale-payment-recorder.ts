@@ -1,4 +1,5 @@
 import { Prisma, PaymentMethodEnum } from '@prisma/client';
+import { writeOutboxEvent } from '../../outbox/outbox.service';
 
 type Tx = Prisma.TransactionClient;
 
@@ -22,7 +23,8 @@ export type RecordOutcome =
  * sale (the same discipline as `PaymentsService.makePayment`, D-091). Money counts when received, so reports see it at once
  * (an order not yet confirmed shows it as an advance); the order itself still counts from Confirmed.
  * Refuses, without writing, an order that is cancelled, returned or deleted, one already paid in full and an amount over
- * what is still owed, so a payment never leaves an order with more received than its total.
+ * what is still owed, so a payment never leaves an order with more received than its total. A recorded payment writes the
+ * `payment.paid` outbox event in the same transaction.
  */
 export async function recordOrderPayment(
   tx: Tx,
@@ -85,6 +87,19 @@ export async function recordOrderPayment(
       payment_status: paymentStatus,
       cod_amount: cod / 100,
     },
+  });
+  // The order-message handler tells the customer about the first payment of the order (D-111). Same transaction as the
+  // money: a payment that rolls back sends nothing, and the key makes a repeat harmless.
+  await writeOutboxEvent(tx, {
+    consumerId: input.consumerId,
+    type: 'payment.paid',
+    aggregateId: payment.id,
+    payload: {
+      sale_id: input.saleId,
+      payment_id: payment.id,
+      method: input.method,
+    },
+    idempotencyKey: `payment.paid:${payment.id}`,
   });
   return {
     recorded: true,

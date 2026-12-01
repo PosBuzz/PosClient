@@ -8,6 +8,8 @@ import { EmailModule } from '../email/email.module';
 import { EmailService } from '../email/email.service';
 import { InvoiceCoreModule } from '../invoice/invoice-core.module';
 import { InvoiceDispatchService } from '../invoice/invoice-dispatch.service';
+import { OrderMessageService } from '../store/order-messages/order-message.service';
+import { OrderMessagesCoreModule } from '../store/order-messages/order-messages-core.module';
 import { OnlineOrderStockService } from '../consumer/sales/online-order-stock.service';
 import { StoreDomainSyncService } from '../store/domains/store-domain-sync.service';
 import { cloudflareHostnamesFor } from '../store/store.module';
@@ -46,6 +48,7 @@ import { WorkerRuntimeService } from './worker-runtime.service';
     EmailModule,
     SmsCoreModule,
     InvoiceCoreModule,
+    OrderMessagesCoreModule,
     CampaignsCoreModule,
     FeaturesModule,
     PaymentsModule,
@@ -71,6 +74,7 @@ import { WorkerRuntimeService } from './worker-runtime.service';
         SmsMonitorService,
         SmsLogService,
         InvoiceDispatchService,
+        OrderMessageService,
         OnlineOrderStockService,
         CampaignRunnerService,
         AutomationEngineService,
@@ -89,6 +93,7 @@ import { WorkerRuntimeService } from './worker-runtime.service';
         monitor: SmsMonitorService,
         log: SmsLogService,
         invoices: InvoiceDispatchService,
+        orderMessages: OrderMessageService,
         onlineStock: OnlineOrderStockService,
         campaigns: CampaignRunnerService,
         automations: AutomationEngineService,
@@ -111,6 +116,10 @@ import { WorkerRuntimeService } from './worker-runtime.service';
           freeCredit: sms.isConfigured() ? freeCredit : undefined,
           invoices:
             sms.isConfigured() || email.isConfigured() ? invoices : undefined,
+          orderMessages:
+            sms.isConfigured() || email.isConfigured()
+              ? orderMessages
+              : undefined,
           campaigns: sms.isConfigured() ? campaigns : undefined,
           automations: sms.isConfigured() ? automations : undefined,
           smsOps: {
