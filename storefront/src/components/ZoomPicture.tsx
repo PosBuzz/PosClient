@@ -116,13 +116,16 @@ function Lightbox({
   const dialog = useRef<HTMLDivElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const pointers = useRef(new Map<number, Point>());
-  const gesture = useRef<{ startDistance: number; startScale: number; start: Point; moved: boolean; lastTap: number }>({
+  const gesture = useRef<{ startDistance: number; startScale: number; start: Point; moved: boolean; pinched: boolean; lastTap: number }>({
     startDistance: 0,
     startScale: MIN_SCALE,
     start: { x: 0, y: 0 },
     moved: false,
+    pinched: false,
     lastTap: 0,
   });
+  // The scale as the gesture handlers see it right now: state is only flushed between frames, a quick gesture needs the latest
+  const scaleNow = useRef(MIN_SCALE);
   const index = Math.max(0, images.findIndex((image) => image.id === shown.id));
 
   const [dragging, setDragging] = useState(false);
@@ -131,12 +134,14 @@ function Lightbox({
     return { width: box?.width ?? 0, height: box?.height ?? 0 };
   }, []);
   const reset = useCallback(() => {
+    scaleNow.current = MIN_SCALE;
     setScale(MIN_SCALE);
     setPan({ x: 0, y: 0 });
   }, []);
   const zoomTo = useCallback(
     (next: number) => {
       const value = clampScale(next);
+      scaleNow.current = value;
       setScale(value);
       setPan((current) => (value === MIN_SCALE ? { x: 0, y: 0 } : clampPan(current, value, frame())));
     },
@@ -198,16 +203,22 @@ function Lightbox({
   }, [handleKey]);
 
   const down = (event: React.PointerEvent) => {
-    event.currentTarget.setPointerCapture?.(event.pointerId);
+    try {
+      // Keeps the drag going when the finger leaves the picture; a pointer that is already gone has nothing to capture
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+    } catch {
+      // not an active pointer
+    }
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
     setDragging(true);
     const g = gesture.current;
     g.start = { x: event.clientX, y: event.clientY };
     g.moved = false;
+    if (pointers.current.size === 1) g.pinched = false;
     if (pointers.current.size === 2) {
       const [a, b] = [...pointers.current.values()];
       g.startDistance = distance(a, b);
-      g.startScale = scale;
+      g.startScale = scaleNow.current;
     }
   };
   const move = (event: React.PointerEvent) => {
@@ -219,10 +230,12 @@ function Lightbox({
     if (pointers.current.size >= 2) {
       const [a, b] = [...pointers.current.values()];
       g.moved = true;
+      g.pinched = true;
       zoomTo(pinchScale(g.startScale, g.startDistance, distance(a, b)));
-    } else if (scale > MIN_SCALE) {
+    } else if (scaleNow.current > MIN_SCALE) {
       g.moved = true;
-      setPan((current) => clampPan({ x: current.x + next.x - known.x, y: current.y + next.y - known.y }, scale, frame()));
+      const at = scaleNow.current;
+      setPan((current) => clampPan({ x: current.x + next.x - known.x, y: current.y + next.y - known.y }, at, frame()));
     } else if (Math.abs(next.x - g.start.x) > 8 || Math.abs(next.y - g.start.y) > 8) {
       g.moved = true;
     }
@@ -232,9 +245,14 @@ function Lightbox({
     const had = pointers.current.delete(event.pointerId);
     if (!had || pointers.current.size > 0) return;
     setDragging(false);
+    // The end of a pinch is not a swipe or a tap
+    if (g.pinched) {
+      g.pinched = false;
+      return;
+    }
     const dx = event.clientX - g.start.x;
     const dy = event.clientY - g.start.y;
-    const step = swipeDirection(dx, dy, scale);
+    const step = swipeDirection(dx, dy, scaleNow.current);
     if (step !== 0) {
       go(step);
       return;
@@ -243,7 +261,7 @@ function Lightbox({
     if (!g.moved) {
       const now = Date.now();
       if (now - g.lastTap < 350) {
-        if (scale > MIN_SCALE) reset();
+        if (scaleNow.current > MIN_SCALE) reset();
         else zoomTo(DOUBLE_TAP_SCALE);
         g.lastTap = 0;
       } else {
@@ -259,7 +277,7 @@ function Lightbox({
       role="dialog"
       aria-modal="true"
       aria-label={`Pictures of ${alt}`}
-      className="fixed inset-0 z-50 flex flex-col bg-black/95 text-white"
+      className="fixed inset-0 z-[1000] flex flex-col bg-black text-white"
     >
       <div className="flex items-center justify-between gap-2 p-2">
         <p className="px-2 text-sm" aria-live="polite">

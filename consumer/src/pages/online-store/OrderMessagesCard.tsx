@@ -98,7 +98,7 @@ export default function OrderMessagesCard() {
 
   return (
     <Card title="Order messages">
-      <p>
+      <p className="mb-4">
         Tell customers about their order automatically. Everything is off until
         you turn it on. These messages are about the customer&apos;s own order,
         so they go on the transactional route. The invoice (Messaging, Digital

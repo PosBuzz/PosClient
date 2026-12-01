@@ -133,6 +133,9 @@ describe('product picture zoom', () => {
     expect(image.style.transform).toContain('scale(2)');
     fireEvent.pointerUp(stage, { pointerId: 2, clientX: 300, clientY: 100 });
     fireEvent.pointerUp(stage, { pointerId: 1, clientX: 100, clientY: 100 });
+    // lifting the fingers after a pinch is neither a swipe nor a tap: the picture stays, zoomed
+    expect(screen.getByText('Picture 1 of 3')).toBeTruthy();
+    expect(image.style.transform).toContain('scale(2)');
     // zoomed in, the same drag moves the picture instead of changing it
     drag(200, 100, 3);
     expect(screen.getByText('Picture 1 of 3')).toBeTruthy();
