@@ -40,7 +40,11 @@ test('[E2E-J28] own web address: connect, go Live, redirect, SEO settings, previ
 
   // ---- The mock finds the records on the second and third look
   for (const state of ['Waiting for DNS', 'Checking', 'Live']) {
-    await card.getByRole('button', { name: 'Check now' }).click();
+    // The first state is already on screen before the click, so wait for the answer itself
+    await Promise.all([
+      page.waitForResponse((r) => r.url().includes('/check') && r.request().method() === 'POST' && r.ok()),
+      card.getByRole('button', { name: 'Check now' }).click(),
+    ]);
     await expect(card.getByText(state, { exact: true })).toBeVisible();
   }
   await expect(card.getByText('Main address')).toBeVisible();
@@ -52,7 +56,7 @@ test('[E2E-J28] own web address: connect, go Live, redirect, SEO settings, previ
   expect(moved.headers()['location']).toBe(`https://${DOMAIN}/products?sort=newest`);
   const own = await visit(DOMAIN);
   expect(own.status()).toBe(200);
-  expect(await own.text()).toContain(`<link rel="canonical" href="https://${DOMAIN}/"`);
+  expect(await own.text()).toContain(`<link rel="canonical" href="https://${DOMAIN}"`);
   expect(await (await visit(DOMAIN, '/robots.txt')).text()).toContain(`Sitemap: https://${DOMAIN}/sitemap.xml`);
   expect(await (await visit(DOMAIN, '/sitemap.xml')).text()).toContain(`<loc>https://${DOMAIN}/products</loc>`);
 

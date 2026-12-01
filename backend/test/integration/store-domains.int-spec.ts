@@ -592,7 +592,9 @@ describe('custom domains and SEO settings (real Postgres, mock Cloudflare)', () 
       search_console_token: '<meta name="x" content="y">',
     });
     expect(bad.status).toBe(400);
-    expect(String(bad.body.message)).toMatch(/Paste only the long code/);
+    expect(bad.body.message).toBe(
+      'Paste only the long code from the tag (the part inside content="…"), without quotes or spaces.',
+    );
     const cleared = await editor.patch('/consumer/store/seo', {
       search_console_token: null,
     });

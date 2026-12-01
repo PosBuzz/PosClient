@@ -19,7 +19,7 @@ export class UpdateStoreSeoDto {
   @IsString()
   @Matches(/^[A-Za-z0-9_-]{10,120}$/, {
     message:
-      'Paste only the long code from the tag (the part inside content="…"), without quotes or spaces.',
+      'Paste only the long code from the tag (the part inside content="…"), without quotes or spaces',
   })
   search_console_token?: string | null;
 

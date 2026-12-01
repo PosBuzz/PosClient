@@ -68,6 +68,8 @@ describe('custom hostname rules', () => {
     expect(isApexDomain('myshop.com.bd')).toBe(true);
     expect(isApexDomain('www.myshop.com')).toBe(false);
     expect(isApexDomain('www.myshop.com.bd')).toBe(false);
+    expect(check('myshop.com')).toMatchObject({ apex: true });
+    expect(check('www.myshop.com')).toMatchObject({ apex: false });
   });
 
   it('[BE-DOMR-005] instructions name the CNAME first, then the TXT records, and warn only for a bare domain', () => {
