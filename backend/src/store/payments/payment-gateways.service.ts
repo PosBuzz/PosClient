@@ -281,8 +281,10 @@ export class PaymentGatewaysService {
           last_test_mode: null,
         },
       });
-      await tx.gatewayToken.deleteMany({
+      // The old token goes, the count of token calls stays: bKash allows two an hour per app however often keys are saved
+      await tx.gatewayToken.updateMany({
         where: { consumer_id: consumerId, gateway: adapter.prismaId, mode },
+        data: { token_enc: null, refresh_enc: null, expires_at: null },
       });
       await this.audit(
         tx,

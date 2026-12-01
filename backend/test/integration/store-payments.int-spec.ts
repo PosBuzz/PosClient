@@ -1324,6 +1324,34 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     await expect(source.token(request1)).resolves.toEqual(expect.any(String));
   });
 
+  it("[BE-PAY-187] {PaymentGatewaysService.saveCredentials} (failure) saving the keys again does not reset the hour's token count, so bKash is never asked a third time", async () => {
+    const shop = await payShop();
+    for (let round = 0; round < 2; round++) {
+      await gateways.saveCredentials(
+        shop.id,
+        'bkash',
+        { fields: bkashFields() },
+        shop.actor,
+      );
+      expect(await gateways.test(shop.id, 'bkash', shop.actor)).toMatchObject({
+        ok: true,
+      });
+    }
+    expect(bkash.state.tokenCalls).toBe(2);
+    await gateways.saveCredentials(
+      shop.id,
+      'bkash',
+      { fields: bkashFields() },
+      shop.actor,
+    );
+    expect(await gateways.test(shop.id, 'bkash', shop.actor)).toEqual({
+      ok: false,
+      message:
+        'bKash allows only two token requests an hour for this account. Please try again later.',
+    });
+    expect(bkash.state.tokenCalls).toBe(2);
+  });
+
   it("[BE-PAY-131] {GatewayTokenService.invalidate} (cross-tenant) forgetting one shop's token leaves every other shop's token alone", async () => {
     const a = await payShop();
     const b = await payShop();

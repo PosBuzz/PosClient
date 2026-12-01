@@ -51,7 +51,8 @@ test('[E2E-J27] web payment: the customer pays through a gateway and the shop se
   await card.getByRole('button', { name: 'Test connection' }).click();
   await expect(card.getByText('Connected to SSLCommerz.')).toBeVisible();
   await card.getByRole('switch', { name: 'SSLCommerz on or off' }).click();
-  await expect(card.getByText('On', { exact: true }).first()).toBeVisible();
+  await expect(card.getByRole('switch', { name: 'SSLCommerz on or off' })).toBeChecked();
+  await expect(card.locator('.ant-card-head .ant-tag')).toHaveText('On');
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/pay-settings-desktop.png`, fullPage: true });
   // The keys never reach the browser again, the database keeps them sealed
   const [row] = await db.rows("SELECT credentials_enc, credentials_hint::text AS hint FROM store_payment_gateways WHERE gateway = 'SSLCOMMERZ' AND consumer_id = (SELECT id FROM consumers WHERE subdomain = 'consumer1')");
@@ -68,7 +69,8 @@ test('[E2E-J27] web payment: the customer pays through a gateway and the shop se
   const shopper = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const site = await shopper.newPage();
   const fillCheckout = async (phone: string) => {
-    await site.goto(`${SHOP}/products`);
+    // Found by search: the full listing may still be the cached one an earlier journey loaded
+    await site.goto(`${SHOP}/products?q=${encodeURIComponent(name)}`);
     await site.getByRole('link', { name: new RegExp(name) }).first().click();
     await site.getByRole('button', { name: 'Add to cart' }).click();
     await site.goto(`${SHOP}/checkout`);
@@ -126,7 +128,7 @@ test('[E2E-J27] web payment: the customer pays through a gateway and the shop se
   await expect(dialog.getByText('Online payment', { exact: true })).toBeVisible();
   await expect(dialog.getByText(/SSLCommerz \(Sandbox\): ৳1330.00, paid/)).toBeVisible();
   await expect(dialog.getByText(/failed/)).toBeVisible();
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/pay-pos-order-desktop.png` });
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/pay-pos-order-desktop.png`, animations: 'disabled' });
   await dialog.getByRole('button', { name: 'Close' }).first().click();
   await api.patch(`/consumer/sales/online-orders/${sale.id}/status`, { status: 'CONFIRMED' });
   await api.patch(`/consumer/sales/online-orders/${sale.id}/status`, { status: 'OUT_FOR_DELIVERY' });
@@ -148,7 +150,7 @@ test('[E2E-J27] web payment: the customer pays through a gateway and the shop se
   // ---- bKash: the gateway page, one confirm, paid
   const BK = `0175${tail}2`;
   await fillCheckout(BK);
-  await site.getByRole('radio', { name: /^bKash$/ }).check().catch(async () => site.getByRole('radio', { name: /bKash/ }).nth(1).check());
+  await site.getByRole('radio', { name: /^bKash(?! \()/ }).check();
   await site.getByRole('button', { name: /Place order/ }).click();
   await expect(site.getByRole('heading', { name: 'bKash (mock)' })).toBeVisible();
   await site.getByRole('button', { name: 'Confirm payment' }).click();
@@ -181,7 +183,7 @@ test('[E2E-J27] web payment: the customer pays through a gateway and the shop se
   if (SHOTS) {
     const phoneCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const small = await phoneCtx.newPage();
-    await small.goto(`${SHOP}/products`);
+    await small.goto(`${SHOP}/products?q=${encodeURIComponent(name)}`);
     await small.getByRole('link', { name: new RegExp(name) }).first().click();
     await small.getByRole('button', { name: 'Add to cart' }).click();
     await small.goto(`${SHOP}/checkout`);
@@ -190,6 +192,7 @@ test('[E2E-J27] web payment: the customer pays through a gateway and the shop se
     await small.screenshot({ path: `${SHOTS}/pay-result-phone.png` });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${CONSUMER}/online-store/payments`);
+    await expect(page.getByRole('switch', { name: 'SSLCommerz on or off' })).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/pay-settings-phone.png`, fullPage: true });
     await phoneCtx.close();
   }
