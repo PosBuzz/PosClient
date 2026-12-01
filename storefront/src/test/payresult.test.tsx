@@ -76,6 +76,12 @@ describe('payment result page', () => {
     }
   });
 
+  it('[SF-PAY-052] the result page asks the server for a PayStation return with only its known fields, and says Paid', async () => {
+    serve(() => json(200, result('PAID')));
+    expect(await render('paystation', { status: 'success', invoice_number: 'pa_x', trx_id: 'PS1', password: 'x' })).toContain('Payment received');
+    expect(seen[0].body).toEqual({ gateway: 'paystation', attempt: 'pa_x', params: { status: 'success', invoice_number: 'pa_x', trx_id: 'PS1' } });
+  });
+
   it('[SF-PAY-032] an unknown payment, an unknown gateway and an API outage are plain sentences and never a paid page', async () => {
     serve(() => json(404, { message: 'We could not find that payment.' }));
     expect(await render('sslcommerz')).toContain('We could not find that payment.');

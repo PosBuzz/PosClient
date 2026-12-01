@@ -203,6 +203,64 @@ describe("Online order payment dialog", () => {
     }
   });
 
+  it("[CO-PAY-050] PayStation shows its merchant ID and a write-only password with their help text, the address to give PayStation support, and a test before it can be turned on", async () => {
+    get(
+      endpoints.storePayments,
+      overview({
+        gateways: [
+          card({
+            gateway: "paystation",
+            label: "PayStation",
+            fields: [
+              {
+                name: "merchant_id",
+                label: "Merchant ID",
+                kind: "text",
+                hint: null,
+                help: "The merchant ID PayStation gave you, like 104-1234567890.",
+              },
+              {
+                name: "password",
+                label: "Password",
+                kind: "secret",
+                hint: null,
+                help: "The API password PayStation gave you for this merchant ID, not your merchant panel login.",
+              },
+            ],
+            credentials_saved: { SANDBOX: false, LIVE: false },
+            webhook: {
+              setup: "ask-support",
+              url: "https://api.example/api/v1/public/pay/paystation/tok/ipn",
+            },
+          }),
+        ],
+      }),
+    );
+    renderWithProviders(<Payments />, { permissions: ALL });
+    expect(await screen.findByText("PayStation")).toBeInTheDocument();
+    expect(
+      screen.getByRole("switch", { name: "PayStation on or off" }),
+    ).not.toBeChecked();
+    expect(screen.getByLabelText("Merchant ID")).toHaveAttribute(
+      "type",
+      "text",
+    );
+    expect(screen.getByLabelText("Password")).toHaveAttribute(
+      "type",
+      "password",
+    );
+    expect(screen.getByText(/like 104-1234567890/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/not your merchant panel login/),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/pay\/paystation\/tok\/ipn/)).toBeInTheDocument();
+    for (const button of screen.getAllByRole("button", {
+      name: "Test connection",
+    })) {
+      expect(button).toBeDisabled();
+    }
+  });
+
   it("[CO-PAY-010] shows the customer's transaction ID and verifies a send-money payment after a yes", async () => {
     get(endpoints.storeOrderPayment(5), summary());
     const sent = captureRequests("post", endpoints.storeOrderVerifyManual(5), summary({ payment_status: "paid", due: 0, can_verify_manual: false }));

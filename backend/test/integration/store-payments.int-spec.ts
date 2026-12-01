@@ -782,7 +782,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
       pipeline.start({
         consumerId: shop.id,
         saleId: sale.id,
-        gatewaySlug: 'paystation',
+        gatewaySlug: 'nagad',
         origin: ORIGIN(shop),
       }),
     ).rejects.toThrow('That payment method is not available.');
@@ -2530,7 +2530,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
       }),
     ).toBe(1);
     await expect(
-      gateways.rotateWebhookToken(a.id, 'paystation', a.actor),
+      gateways.rotateWebhookToken(a.id, 'nagad', a.actor),
     ).rejects.toThrow('That payment gateway does not exist.');
   });
 

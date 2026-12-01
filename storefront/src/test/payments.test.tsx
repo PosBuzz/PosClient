@@ -44,7 +44,7 @@ describe('order request payment fields', () => {
   it('[SF-PAY-002] an unknown method, a missing gateway and a bad transaction ID are refused in plain words', () => {
     expect(parseOrderRequest({ ...base, payment_method: 'CHEQUE' })).toEqual({ ok: false, message: 'Choose how you will pay.' });
     expect(parseOrderRequest({ ...base, payment_method: 'ONLINE' })).toEqual({ ok: false, message: 'Choose a payment method.' });
-    expect(parseOrderRequest({ ...base, payment_method: 'ONLINE', payment_gateway: 'paystation' })).toMatchObject({ ok: false });
+    expect(parseOrderRequest({ ...base, payment_method: 'ONLINE', payment_gateway: 'nagad' })).toMatchObject({ ok: false });
     for (const ref of ['', 'abc', 'has space 1234', 'x'.repeat(21)]) {
       expect(parseOrderRequest({ ...base, payment_method: 'MANUAL_BKASH', payment_ref: ref })).toEqual({
         ok: false,
@@ -412,5 +412,45 @@ describe('the three newer gateways', () => {
     const target = new URL(post.headers.get('location')!);
     expect(target.pathname).toBe('/pay/result/aamarpay/pa_abc');
     expect(Object.fromEntries(target.searchParams)).toEqual({ mer_txnid: 'pa_abc', pay_status: 'Successful' });
+  });
+});
+
+describe('PayStation', () => {
+  const paystation: PaymentMethodInfo = { method: 'ONLINE', gateway: 'paystation', label: 'PayStation', instructions: null, test_mode: false };
+  const methodsWith: PaymentMethodInfo[] = [{ method: 'COD', instructions: null }, paystation];
+  const stored = () => window.localStorage.setItem(CART_KEY, JSON.stringify([{ variant_id: 11, qty: 1, slug: 'cotton-panjabi', name: 'Cotton Panjabi', variant: 'M' }]));
+
+  it('[SF-PAY-050] checkout lists PayStation by the label the shop set and sends the gateway name paystation', async () => {
+    stored();
+    const calls = fakeFetch((call: Call) =>
+      call.url === '/api/quote'
+        ? json(200, quote())
+        : json(201, { order_number: 'W-8', status: 'PENDING', placed_at: '2026-01-01T00:00:00.000Z', lines: [], subtotal: '1250.00', discount: '0.00', delivery: '80.00', total: '1330.00', cod_amount: '0.00', replayed: false, payment_method: 'ONLINE', payment: { status: 'REDIRECT', redirect_url: 'http://127.0.0.1:1/pay/X', message: null } }),
+    );
+    Object.defineProperty(window, 'location', { value: { ...window.location, assign: vi.fn() }, writable: true });
+    render(
+      <CartProvider>
+        <CartButton />
+        <CheckoutView delivery={config.delivery} paymentMethods={methodsWith} ordersEnabled contacts={[]} />
+      </CartProvider>,
+    );
+    await userEvent.type(screen.getByLabelText('Name'), 'Rahima');
+    await userEvent.type(screen.getByLabelText('Mobile number'), '01712345678');
+    await userEvent.type(screen.getByLabelText('Address'), 'House 5, Road 2');
+    await userEvent.click(screen.getByLabelText(/I agree/));
+    await userEvent.click(screen.getByRole('radio', { name: 'PayStation' }));
+    const place = screen.getByRole('button', { name: /Place order/ }) as HTMLButtonElement;
+    await waitFor(() => expect(place.disabled).toBe(false), wait);
+    await userEvent.click(place);
+    await waitFor(() => expect(calls.some((c) => c.url === '/api/orders')).toBe(true), wait);
+    expect(calls.find((c) => c.url === '/api/orders')!.body).toMatchObject({ payment_method: 'ONLINE', payment_gateway: 'paystation' });
+  });
+
+  it("[SF-PAY-051] PayStation's return carries status, invoice_number and trx_id: a GET return passes on those and nothing else", async () => {
+    expect(parsePaymentStart({ order: 'W-1', phone: '01712345678', gateway: 'paystation' })).toMatchObject({ ok: true });
+    expect(returnParams({ status: 'canceled', invoice_number: 'pa_x', trx_id: 'PS1', password: 'secret', merchantId: '104-1' })).toEqual({ status: 'canceled', invoice_number: 'pa_x', trx_id: 'PS1' });
+    const request = new Request('http://demo.localhost:3003/pay/return/paystation/pa_abc?status=success&invoice_number=pa_abc&trx_id=PS9&junk=1', { method: 'GET', headers: { host: 'demo.localhost:3003' } });
+    const get = await returnGet(request, { params: Promise.resolve({ gateway: 'paystation', attempt: 'pa_abc' }) });
+    expect(get.headers.get('location')).toBe('http://demo.localhost:3003/pay/result/paystation/pa_abc?status=success&invoice_number=pa_abc&trx_id=PS9');
   });
 });
