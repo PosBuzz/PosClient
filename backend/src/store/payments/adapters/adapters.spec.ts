@@ -451,7 +451,7 @@ describe('bKash adapter against its mock', () => {
     expect(crossed).toMatchObject({ status: 'PAID', matchesOrder: false });
   });
 
-  it('[BE-SPAY-025] bkashAdapter.verify (happy-path) a customer who confirmed but never came back is finished from our side (query shows Authorized, then execute)', async () => {
+  it('[BE-SPAY-025] bkashAdapter.verify (happy-path) a customer who confirmed but never came back is finished from our side (query shows Initiated with verificationStatus Complete, then execute)', async () => {
     const id = attemptId(9);
     const started = await start(id);
     await fetch(`${mock.origin}/__mock/authorize`, {
@@ -498,6 +498,11 @@ describe('bKash adapter against its mock', () => {
         refundKey: 'r2',
       }),
     ).toMatchObject({ ok: false });
+    await fetch(`${mock.origin}/__mock/clock`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ advance_ms: 11 * 60_000 }),
+    });
     expect(
       await bkashAdapter.refund!(ctx(), {
         attempt,
@@ -559,5 +564,324 @@ describe('bKash adapter against its mock', () => {
       'CANCELLED',
     );
     expect(bkashAdapter.handleCallback({ status: 'x' }).hint).toBe('PENDING');
+  });
+
+  /** A gateway stand-in for the cases a mock server cannot show (timeouts) */
+  function scripted(
+    answer: (
+      path: string,
+      json: Record<string, unknown>,
+    ) => Record<string, unknown> | 'timeout',
+  ) {
+    const log: Array<{ path: string; timeoutMs?: number }> = [];
+    const fake: GatewayContext['http'] = {
+      async request(input) {
+        const path = new URL(input.url).pathname.replace(
+          /^.*\/tokenized\/checkout\//,
+          '',
+        );
+        log.push({ path, timeoutMs: input.timeoutMs });
+        if (path.startsWith('token/')) {
+          return {
+            status: 200,
+            body: {
+              statusCode: '0000',
+              id_token: 't',
+              refresh_token: 'r',
+              expires_in: 3600,
+            },
+          };
+        }
+        const out = answer(path, (input.json ?? {}) as Record<string, unknown>);
+        if (out === 'timeout') {
+          throw new GatewayError('The payment gateway did not answer.', true);
+        }
+        return { status: 200, body: out };
+      },
+    };
+    return {
+      log,
+      ctx: { ...ctx(), http: fake, tokens: memoryTokens() } as GatewayContext,
+    };
+  }
+  const queryBody = (id: string, extra: Record<string, unknown> = {}) => ({
+    paymentID: 'TR1',
+    amount: '100.00',
+    merchantInvoice: id,
+    transactionStatus: 'Completed',
+    trxID: 'TRX1',
+    verificationStatus: 'Complete',
+    statusCode: '0000',
+    ...extra,
+  });
+
+  it('[BE-BKASH-001] bkashAdapter.verify (happy-path) Query Payment names the invoice merchantInvoice: a paid payment found by query (reconcile, repeated callback) matches the order', async () => {
+    const id = attemptId(21);
+    const started = await start(id);
+    await customerPays(started.redirectUrl);
+    await bkashAdapter.verify(ctx(), view(id, '1380.00', started.gatewayRef), {
+      status: 'PAID',
+      gatewayRef: started.gatewayRef,
+    });
+    // No hint (the reconcile job): only Query Payment answers, and it says merchantInvoice
+    const again = await bkashAdapter.verify(
+      ctx(),
+      view(id, '1380.00', started.gatewayRef),
+    );
+    expect(again).toMatchObject({
+      status: 'PAID',
+      amount: '1380.00',
+      matchesOrder: true,
+    });
+    const other = await bkashAdapter.verify(
+      ctx(),
+      view(attemptId(22), '1380.00', started.gatewayRef),
+    );
+    expect(other).toMatchObject({ status: 'PAID', matchesOrder: false });
+  });
+
+  it('[BE-BKASH-002] bkashAdapter.verify (happy-path) a confirmed payment is Initiated with verificationStatus Complete (no Authorized state) and is executed from our side', async () => {
+    const id = attemptId(23);
+    const started = await start(id);
+    await customerPays(started.redirectUrl);
+    const { log, ctx: c } = scripted((path) =>
+      path === 'payment/status'
+        ? queryBody(id, {
+            transactionStatus: 'Initiated',
+            trxID: undefined,
+          })
+        : path === 'execute'
+          ? {
+              ...queryBody(id),
+              merchantInvoice: undefined,
+              merchantInvoiceNumber: id,
+            }
+          : {},
+    );
+    const result = await bkashAdapter.verify(c, view(id, '100.00', 'TR1'));
+    expect(result).toMatchObject({ status: 'PAID', matchesOrder: true });
+    expect(
+      log.map((l) => l.path).filter((p) => !p.startsWith('token')),
+    ).toEqual(['payment/status', 'execute']);
+  });
+
+  it('[BE-BKASH-003] bkashAdapter.verify (failure) a cancelled or failed payment stays Initiated/Incomplete: the browser word closes it, with a clear message; without it the payment stays pending', async () => {
+    const cancel = attemptId(24);
+    const fail = attemptId(25);
+    const wait = attemptId(26);
+    const a = await start(cancel);
+    const b = await start(fail);
+    const c = await start(wait);
+    const cancelled = await customerPays(a.redirectUrl, 'cancel');
+    const failed = await customerPays(b.redirectUrl, 'failure');
+    const hintA = bkashAdapter.handleCallback(cancelled);
+    const hintB = bkashAdapter.handleCallback(failed);
+    const one = await bkashAdapter.verify(
+      ctx(),
+      view(cancel, '1380.00', a.gatewayRef),
+      { status: hintA.hint, gatewayRef: hintA.gatewayRef },
+    );
+    expect(one.status).toBe('CANCELLED');
+    expect(one.message).toContain('cancelled');
+    const two = await bkashAdapter.verify(
+      ctx(),
+      view(fail, '1380.00', b.gatewayRef),
+      { status: hintB.hint, gatewayRef: hintB.gatewayRef },
+    );
+    expect(two.status).toBe('FAILED');
+    expect(two.message).toContain('did not take the money');
+    // Reconcile without the browser's word: bKash gives no marker, so it stays pending
+    expect(
+      (await bkashAdapter.verify(ctx(), view(cancel, '1380.00', a.gatewayRef)))
+        .status,
+    ).toBe('PENDING');
+    // A cancel word on a payment the customer did confirm never cancels it
+    await fetch(`${mock.origin}/__mock/authorize`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ paymentID: c.gatewayRef }),
+    });
+    expect(
+      (
+        await bkashAdapter.verify(ctx(), view(wait, '1380.00', c.gatewayRef), {
+          status: 'CANCELLED',
+          gatewayRef: c.gatewayRef,
+        })
+      ).status,
+    ).toBe('PAID');
+  });
+
+  it('[BE-BKASH-004] bkashAdapter.refund (failure) a second refund answered with the first refund record is not ok; refundTrxID is read', async () => {
+    const id = attemptId(27);
+    const started = await start(id);
+    await customerPays(started.redirectUrl);
+    const done = await bkashAdapter.verify(
+      ctx(),
+      view(id, '1380.00', started.gatewayRef),
+      { status: 'PAID', gatewayRef: started.gatewayRef },
+    );
+    const attempt = view(id, '1380.00', started.gatewayRef, done.gatewayTxnId);
+    const first = await bkashAdapter.refund!(ctx(), {
+      attempt,
+      amount: '300.00',
+      reason: 'x',
+      refundKey: 'r1',
+    });
+    expect(first).toMatchObject({ ok: true });
+    expect(first.refundId).toMatch(/^RF/);
+    const second = await bkashAdapter.refund!(ctx(), {
+      attempt,
+      amount: '100.00',
+      reason: 'x',
+      refundKey: 'r2',
+    });
+    expect(second.ok).toBe(false);
+    expect(second.message).toContain('earlier refund');
+  });
+
+  it('[BE-BKASH-005] bkash HTTP calls wait 30 s and FetchGatewayHttp honours a per-call timeout', async () => {
+    const id = attemptId(28);
+    const { log, ctx: c } = scripted((path) =>
+      path === 'payment/status' ? queryBody(id) : {},
+    );
+    await bkashAdapter.verify(c, view(id, '100.00', 'TR1'));
+    expect(log.length).toBeGreaterThan(1);
+    expect(log.every((l) => l.timeoutMs === 30_000)).toBe(true);
+    const { createServer } = await import('node:http');
+    const slow = createServer(() => undefined);
+    await new Promise<void>((r) => slow.listen(0, '127.0.0.1', r));
+    const port = (slow.address() as { port: number }).port;
+    const started = Date.now();
+    await expect(
+      http.request({
+        method: 'GET',
+        url: `http://127.0.0.1:${port}/x`,
+        timeoutMs: 150,
+      }),
+    ).rejects.toMatchObject({ retryable: true });
+    expect(Date.now() - started).toBeLessThan(5000);
+    slow.closeAllConnections();
+    await new Promise((r) => slow.close(r));
+  });
+
+  it('[BE-BKASH-006] bkashAdapter (failure) an Execute that times out goes straight to Query Payment; a Refund that times out is read from Refund Status and never sent twice', async () => {
+    const id = attemptId(29);
+    const { log, ctx: c } = scripted((path) =>
+      path === 'execute'
+        ? 'timeout'
+        : path === 'payment/status'
+          ? queryBody(id)
+          : {},
+    );
+    const result = await bkashAdapter.verify(c, view(id, '100.00', 'TR1'), {
+      status: 'PAID',
+      gatewayRef: 'TR1',
+    });
+    expect(result).toMatchObject({ status: 'PAID', matchesOrder: true });
+    expect(
+      log.map((l) => l.path).filter((p) => !p.startsWith('token')),
+    ).toEqual(['execute', 'payment/status']);
+
+    const stamp = (ms: number) => {
+      const d = new Date(ms + 6 * 3_600_000).toISOString();
+      return `${d.slice(0, 19)}:000 GMT+0600`;
+    };
+    const record = (when: number) => ({
+      originalTrxID: 'TRX1',
+      refundTrxID: 'RFX9',
+      transactionStatus: 'Completed',
+      amount: '40.00',
+      completedTime: stamp(when),
+      statusCode: '0000',
+    });
+    const input = {
+      attempt: view(id, '100.00', 'TR1', 'TRX1'),
+      amount: '40.00',
+      reason: 'x',
+      refundKey: 'r1',
+    };
+    let sends = 0;
+    const found = scripted((path, json) => {
+      if (path !== 'payment/refund') return {};
+      if (json.amount !== undefined) {
+        sends++;
+        return 'timeout';
+      }
+      return record(Date.now());
+    });
+    expect(await bkashAdapter.refund!(found.ctx, input)).toEqual({
+      ok: true,
+      refundId: 'RFX9',
+    });
+    expect(sends).toBe(1);
+    // The status shows only an old refund: unknown, so it is counted as sent (pending) and not repeated
+    const old = scripted((path, json) =>
+      path !== 'payment/refund'
+        ? {}
+        : json.amount !== undefined
+          ? 'timeout'
+          : record(Date.now() - 3_600_000),
+    );
+    const pending = await bkashAdapter.refund!(old.ctx, input);
+    expect(pending).toMatchObject({ ok: true, pending: true });
+    expect(old.log.filter((l) => l.path === 'payment/refund').length).toBe(2);
+  });
+
+  it('[BE-BKASH-007] bkashAdapter (failure) bKash error codes become clear customer messages; maintenance is retryable; an unknown code never shows bKash text', async () => {
+    const id = attemptId(30);
+    const run = async (code: string) => {
+      const { ctx: c } = scripted((path) =>
+        path === 'execute'
+          ? { statusCode: code, statusMessage: 'RAW BKASH TEXT' }
+          : {},
+      );
+      return bkashAdapter.verify(c, view(id, '100.00', 'TR1'), {
+        status: 'PAID',
+        gatewayRef: 'TR1',
+      });
+    };
+    expect((await run('2023')).message).toContain('balance');
+    for (const code of ['2014', '2015', '2016', '2018', '2019']) {
+      const r = await run(code);
+      expect(r.status).toBe('FAILED');
+      expect(r.message).toMatch(/PIN|code|verification/i);
+    }
+    expect((await run('2006')).message).toContain('amount');
+    expect((await run('2029')).message).toContain('already started');
+    expect((await run('2056')).message).toContain('start the payment again');
+    const unknown = await run('2099');
+    expect(unknown).toMatchObject({
+      status: 'FAILED',
+      message: 'bKash did not complete the payment.',
+    });
+    expect(JSON.stringify(unknown.message)).not.toContain('RAW');
+    await expect(run('503')).rejects.toMatchObject({
+      retryable: true,
+      message: expect.stringContaining('maintenance'),
+    });
+    // Tokenized V2 shaped errors use externalCode
+    const v2 = scripted((path) =>
+      path === 'execute' ? { externalCode: '2023', errorMessageEn: 'x' } : {},
+    );
+    expect(
+      (
+        await bkashAdapter.verify(v2.ctx, view(id, '100.00', 'TR1'), {
+          status: 'PAID',
+          gatewayRef: 'TR1',
+        })
+      ).message,
+    ).toContain('balance');
+    // Refund codes
+    const refund = scripted((path) =>
+      path === 'payment/refund' ? { statusCode: '2072' } : {},
+    );
+    const out = await bkashAdapter.refund!(refund.ctx, {
+      attempt: view(id, '100.00', 'TR1', 'TRX1'),
+      amount: '999.00',
+      reason: 'x',
+      refundKey: 'r1',
+    });
+    expect(out.ok).toBe(false);
+    expect(out.message).toContain('refund amount');
   });
 });

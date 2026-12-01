@@ -35,6 +35,8 @@ export interface GatewayHttp {
     /** Sent as JSON */
     json?: unknown;
     query?: Record<string, string>;
+    /** Wait for the answer this long (default 10 s; bKash needs 30 s) */
+    timeoutMs?: number;
   }): Promise<{ status: number; body: Record<string, unknown> }>;
 }
 

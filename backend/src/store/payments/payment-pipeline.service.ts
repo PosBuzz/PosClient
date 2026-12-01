@@ -319,9 +319,10 @@ export class PaymentPipelineService {
           });
           return done(
             updated,
-            status === 'CANCELLED'
-              ? 'You cancelled the payment.'
-              : 'The payment did not go through.',
+            verified.message ??
+              (status === 'CANCELLED'
+                ? 'You cancelled the payment.'
+                : 'The payment did not go through.'),
           );
         }
 

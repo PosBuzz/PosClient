@@ -67,7 +67,7 @@ export default async function PayResult({ params, searchParams }: { params: Prom
       )}
       {result && (result.status === 'FAILED' || result.status === 'CANCELLED') && (
         <>
-          <h1 className="text-2xl font-bold">{result.status === 'CANCELLED' ? 'Payment cancelled' : 'Payment not completed'}</h1>
+          <h1 className="text-2xl font-bold">{result.status === 'CANCELLED' ? 'Payment Cancelled' : 'Payment Failed'}</h1>
           <p className="mt-3">{result.message}</p>
           <p className="mt-1 text-sm">
             Your order <strong>{result.order_number}</strong> is still placed. {result.can_retry ? 'You can try paying again.' : ''}

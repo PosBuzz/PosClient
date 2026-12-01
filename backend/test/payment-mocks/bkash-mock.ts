@@ -5,7 +5,13 @@ import { escapeHtml, html, listen, send } from './http-util';
  * A stand-in for bKash Tokenized Checkout v1.2.0-beta (PLAN 27.2): grant and refresh token with the limit of two calls an
  * hour per app, create, the hosted page, callback with `paymentID` and `status`, execute, query and refund. Business
  * errors are HTTP 200 with a `statusCode` other than "0000", as bKash does. The clock is injectable so the hourly limit can
- * be tested without waiting. Shapes follow bKash's public developer docs; it is a mock, not a recording.
+ * be tested without waiting.
+ *
+ * Shapes follow what the REAL sandbox answered on 2026-12-01 (D-100), not only the docs: Query Payment names the invoice
+ * `merchantInvoice` (Execute and Create say `merchantInvoiceNumber`); there is no `Authorized` state, a customer who
+ * confirmed stays `Initiated` with `verificationStatus` "Complete"; a cancelled or failed payment also stays `Initiated`
+ * with "Incomplete" and Execute on it answers 2056; Refund answers `refundTrxID`, and a second refund of the same payment
+ * returns the FIRST refund's record (V1.2.0-beta).
  */
 export interface BkashMockOptions {
   /** Fixed port (default: any free one) */
@@ -22,15 +28,30 @@ interface Payment {
   amount: string;
   invoice: string;
   callbackURL: string;
-  status: 'Initiated' | 'Authorized' | 'Completed' | 'Failed' | 'Cancelled';
+  /** bKash only ever reports Initiated or Completed here */
+  status: 'Initiated' | 'Completed';
+  /** The customer confirmed with OTP and PIN (reported as verificationStatus "Complete") */
+  verified: boolean;
+  /** The customer cancelled or the payment failed: still Initiated for bKash, never executable */
+  ended?: 'cancel' | 'failure';
   trxID?: string;
-  refunds: Array<{ refundTrxId: string; amount: string }>;
+  refunds: Array<{
+    refundTrxID: string;
+    amount: string;
+    completedTime: string;
+    at: number;
+  }>;
   /** What execute / query report as the invoice (a payment that names another order) */
   report_invoice?: string;
   report_amount?: string;
 }
 
 const HOUR = 3_600_000;
+/** bKash prints times as "2026-12-01T19:14:54:242 GMT+0600" */
+const bkashTime = (ms: number) => {
+  const d = new Date(ms + 6 * HOUR).toISOString();
+  return `${d.slice(0, 19)}:${d.slice(20, 23)} GMT+0600`;
+};
 const str = (v: unknown) =>
   typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '';
 
@@ -150,7 +171,7 @@ export async function startBkashMock(options: BkashMockOptions = {}) {
       // The customer confirmed in bKash but the browser never came back
       const p = payments.get(String(json.paymentID));
       if (!p) return send(res, 404, { error: 'unknown payment' });
-      p.status = 'Authorized';
+      p.verified = true;
       return send(res, 200, { ok: true });
     }
     if (path === '/__mock/tamper' && req.method === 'POST') {
@@ -205,6 +226,7 @@ export async function startBkashMock(options: BkashMockOptions = {}) {
         invoice: str(json.merchantInvoiceNumber),
         callbackURL: str(json.callbackURL),
         status: 'Initiated',
+        verified: false,
         refunds: [],
       });
       return send(res, 200, {
@@ -212,13 +234,16 @@ export async function startBkashMock(options: BkashMockOptions = {}) {
         statusMessage: 'Successful',
         paymentID,
         bkashURL: `${instance.origin}/pay/${paymentID}`,
-        callbackURL: json.callbackURL,
+        callbackURL: str(json.callbackURL),
         amount: amount.toFixed(2),
         intent: 'sale',
         currency: 'BDT',
         paymentCreateTime: new Date(now()).toISOString(),
         transactionStatus: 'Initiated',
         merchantInvoiceNumber: json.merchantInvoiceNumber,
+        successCallbackURL: `${str(json.callbackURL)}?paymentID=${paymentID}&status=success`,
+        failureCallbackURL: `${str(json.callbackURL)}?paymentID=${paymentID}&status=failure`,
+        cancelledCallbackURL: `${str(json.callbackURL)}?paymentID=${paymentID}&status=cancel`,
       });
     }
 
@@ -236,10 +261,11 @@ export async function startBkashMock(options: BkashMockOptions = {}) {
           statusMessage: 'The payment has already been completed',
         });
       }
-      if (p.status !== 'Authorized') {
+      if (!p.verified || p.ended) {
+        // Real sandbox: never confirmed, cancelled and failed payments all answer 2056
         return send(res, 200, {
-          statusCode: '2023',
-          statusMessage: 'Payment not authorized',
+          statusCode: '2056',
+          statusMessage: 'Invalid Payment State',
         });
       }
       p.status = 'Completed';
@@ -253,42 +279,60 @@ export async function startBkashMock(options: BkashMockOptions = {}) {
           statusMessage: 'Invalid payment ID',
         });
       }
-      return send(res, 200, shape(p, p.status === 'Completed'));
+      return send(res, 200, queryShape(p));
     }
     if (path === '/tokenized/checkout/payment/refund') {
-      if (!p || p.status !== 'Completed' || p.trxID !== json.trxID) {
+      if (!p || p.status !== 'Completed') {
         return send(res, 200, {
-          statusCode: '2062',
-          statusMessage: 'Payment cannot be refunded',
+          statusCode: '2127',
+          statusMessage: 'Transaction not yet completed',
+        });
+      }
+      if (p.trxID !== json.trxID) {
+        return send(res, 200, {
+          statusCode: '2077',
+          statusMessage: 'Invalid TrxID',
         });
       }
       const left =
         Number(p.amount) -
         p.refunds.reduce((sum, r) => sum + Number(r.amount), 0);
       const want = Number(json.amount);
-      if (!(want > 0) || want > left + 0.001) {
+      const first = p.refunds[0];
+      if (
+        first &&
+        (json.amount === undefined || now() - first.at < 10 * 60_000)
+      ) {
+        // V1.2.0-beta: Refund Status (no amount), and any refund asked for soon after another (the sandbox was seen doing
+        // it straight away; the 10-minute window is a guess), answer the FIRST refund's record: no new refund is made
+        return send(res, 200, refundShape(p, first));
+      }
+      if (json.amount === undefined) {
+        // Refund Status: the same endpoint with only the payment and the transaction
         return send(res, 200, {
-          statusCode: '2058',
-          statusMessage: 'Refund amount exceeds the payment',
+          statusCode: '2056',
+          statusMessage: 'Invalid Payment State',
         });
       }
-      const refundTrxId = `RF${randomBytes(5).toString('hex').toUpperCase()}`;
-      p.refunds.push({ refundTrxId, amount: want.toFixed(2) });
-      return send(res, 200, {
-        statusCode: '0000',
-        statusMessage: 'Successful',
-        originalTrxId: p.trxID,
-        refundTrxId,
-        transactionStatus: 'Completed',
+      if (!(want > 0) || want > left + 0.001) {
+        return send(res, 200, {
+          statusCode: '2072',
+          statusMessage: 'Refund amount not valid',
+        });
+      }
+      const record = {
+        refundTrxID: `RF${randomBytes(5).toString('hex').toUpperCase()}`,
         amount: want.toFixed(2),
-        currency: 'BDT',
-        charge: '0.00',
-        completedTime: new Date(now()).toISOString(),
-      });
+        completedTime: bkashTime(now()),
+        at: now(),
+      };
+      p.refunds.push(record);
+      return send(res, 200, refundShape(p, record));
     }
     send(res, 404, { error: 'not found' });
   }, options.port);
 
+  /** Execute's answer (merchantInvoiceNumber) */
   function shape(p: Payment, completed: boolean) {
     return {
       statusCode: '0000',
@@ -302,6 +346,46 @@ export async function startBkashMock(options: BkashMockOptions = {}) {
       merchantInvoiceNumber: p.report_invoice ?? p.invoice,
       customerMsisdn: '01619777283',
       paymentExecuteTime: completed ? new Date(now()).toISOString() : undefined,
+      maxRefundableAmount: p.amount,
+    };
+  }
+
+  /** Query Payment's answer: `merchantInvoice`, `verificationStatus`, no trxID before completion */
+  function queryShape(p: Payment) {
+    const completed = p.status === 'Completed';
+    return {
+      paymentID: p.paymentID,
+      trxID: completed ? p.trxID : undefined,
+      mode: '0011',
+      paymentCreateTime: new Date(now()).toISOString(),
+      paymentExecuteTime:
+        completed || p.ended ? new Date(now()).toISOString() : undefined,
+      amount: p.report_amount ?? p.amount,
+      currency: 'BDT',
+      intent: 'sale',
+      merchantInvoice: p.report_invoice ?? p.invoice,
+      transactionStatus: p.status,
+      maxRefundableAmount: p.amount,
+      verificationStatus: p.verified ? 'Complete' : 'Incomplete',
+      payerReference: '01619777283',
+      statusCode: '0000',
+      statusMessage: 'Successful',
+    };
+  }
+
+  function refundShape(
+    p: Payment,
+    r: { refundTrxID: string; amount: string; completedTime: string },
+  ) {
+    return {
+      originalTrxID: p.trxID,
+      refundTrxID: r.refundTrxID,
+      transactionStatus: 'Completed',
+      amount: r.amount,
+      currency: 'BDT',
+      completedTime: r.completedTime,
+      statusCode: '0000',
+      statusMessage: 'Successful',
     };
   }
 
@@ -310,8 +394,8 @@ export async function startBkashMock(options: BkashMockOptions = {}) {
     p: Payment,
     outcome: 'success' | 'failure' | 'cancel',
   ) {
-    if (outcome === 'success') p.status = 'Authorized';
-    else p.status = outcome === 'cancel' ? 'Cancelled' : 'Failed';
+    if (outcome === 'success') p.verified = true;
+    else p.ended = outcome;
     const target = new URL(p.callbackURL);
     target.searchParams.set('paymentID', p.paymentID);
     target.searchParams.set('status', outcome);

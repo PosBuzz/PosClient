@@ -101,7 +101,7 @@ test('[E2E-J27] web payment: the customer pays through a gateway and the shop se
   await expect(site.getByRole('heading', { name: 'SSLCommerz (mock)' })).toBeVisible();
   if (SHOTS) await site.screenshot({ path: `${SHOTS}/pay-gateway-desktop.png` });
   await site.getByRole('button', { name: 'Fail' }).click();
-  await expect(site.getByRole('heading', { name: 'Payment not completed' })).toBeVisible();
+  await expect(site.getByRole('heading', { name: 'Payment Failed' })).toBeVisible();
   const failedOrder = (await site.getByText(/^W-\d+$/).first().textContent())!.trim();
   if (SHOTS) await site.screenshot({ path: `${SHOTS}/pay-failed-desktop.png` });
   let [sale] = await db.rows("SELECT id, payment_status, received_amount FROM sales WHERE sale_number = $1 AND consumer_id = (SELECT id FROM consumers WHERE subdomain = 'consumer1')", [failedOrder]);

@@ -40,10 +40,10 @@ describe('payment result page', () => {
     expect(pending).toContain('/pay/result/bkash/pa_x');
     serve(() => json(200, result('FAILED', { message: 'The payment did not go through.', can_retry: true })));
     const failed = await render('bkash');
-    expect(failed).toContain('Payment not completed');
+    expect(failed).toContain('Payment Failed');
     expect(failed).toContain('Pay now');
     serve(() => json(200, result('CANCELLED', { message: 'You cancelled the payment.', can_retry: true })));
-    expect(await render('sslcommerz')).toContain('Payment cancelled');
+    expect(await render('sslcommerz')).toContain('Payment Cancelled');
   });
 
   it('[SF-PAY-032] an unknown payment, an unknown gateway and an API outage are plain sentences and never a paid page', async () => {

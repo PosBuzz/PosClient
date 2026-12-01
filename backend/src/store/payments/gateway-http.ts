@@ -32,7 +32,7 @@ export class FetchGatewayHttp implements GatewayHttp {
         headers,
         body,
         redirect: 'manual',
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: AbortSignal.timeout(input.timeoutMs ?? TIMEOUT_MS),
       });
       if (response.status >= 500) {
         throw new GatewayError(
