@@ -2999,6 +2999,10 @@ enum StorePaymentMethodKind {
 enum PaymentGatewayId {
   SSLCOMMERZ
   BKASH
+  AAMARPAY
+  SHURJOPAY
+  PORTWALLET
+  EPS
 }
 
 enum PaymentMode {
@@ -3340,6 +3344,7 @@ model PaymentAttempt {
 
   @@index([consumer_id, sale_id])
   @@index([status, created_at])
+  @@index([consumer_id, gateway, gateway_ref])
   @@map("payment_attempts")
 }
 
@@ -3366,7 +3371,7 @@ model PaymentRefund {
   @@map("payment_refunds")
 }
 
-/// bKash (and later ShurjoPay / EPS) access tokens per shop and mode. Refreshed under an advisory lock; `calls_in_hour`
+/// bKash and ShurjoPay (later EPS) access tokens per shop and mode. Refreshed under an advisory lock; `calls_in_hour`
 /// counts grant/refresh calls because bKash allows two an hour per app.
 model GatewayToken {
   id            Int              @id @default(autoincrement())

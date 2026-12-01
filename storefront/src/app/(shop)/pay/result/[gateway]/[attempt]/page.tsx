@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PayNow } from '@/components/PayNow';
 import { PurchaseEvent } from '@/components/Tracking';
-import type { PaymentGateway, PaymentResult } from '@/lib/contract';
+import { PAYMENT_GATEWAYS, type PaymentGateway, type PaymentResult } from '@/lib/contract';
 import { env } from '@/lib/env';
 import { formatMoney } from '@/lib/money';
 import { getShop } from '@/lib/request';
@@ -25,7 +25,7 @@ export default async function PayResult({ params, searchParams }: { params: Prom
   const source = Object.fromEntries(Object.entries(query).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]));
   let result: PaymentResult | null = null;
   let notice = '';
-  if (gateway === 'sslcommerz' || gateway === 'bkash') {
+  if ((PAYMENT_GATEWAYS as readonly string[]).includes(gateway)) {
     try {
       const answer = await storeFetch(shop.host, '/payments/return', { method: 'POST', body: { gateway, attempt, params: returnParams(source) } });
       if (answer.status === 200) result = answer.body as PaymentResult;

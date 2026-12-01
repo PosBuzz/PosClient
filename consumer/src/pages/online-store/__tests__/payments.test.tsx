@@ -148,6 +148,61 @@ const summary = (over = {}) => ({
 describe("Online order payment dialog", () => {
   const open = (saleId = 5) => renderWithProviders(<OrderPaymentModal saleId={saleId} onClose={() => {}} onChanged={() => {}} />, { permissions: ["online_store.orders"] });
 
+  it("[CO-PAY-007] aamarPay, ShurjoPay, PortWallet and EPS each show their own fields, and only the one that needs an address registered shows it", async () => {
+    const fields = (names: Array<[string, string, string]>) =>
+      names.map(([name, label, kind]) => ({ name, label, kind, hint: null }));
+    get(
+      endpoints.storePayments,
+      overview({
+        gateways: [
+          card({
+            gateway: "aamarpay",
+            label: "aamarPay",
+            fields: fields([["store_id", "Store ID", "text"], ["signature_key", "Signature key", "secret"]]),
+            credentials_saved: { SANDBOX: false, LIVE: false },
+            webhook: { setup: "ask-support", url: "https://api.example/api/v1/public/pay/aamarpay/tok/ipn" },
+          }),
+          card({
+            gateway: "shurjopay",
+            label: "ShurjoPay",
+            fields: fields([["username", "Username", "text"], ["password", "Password", "secret"], ["prefix", "Order prefix", "text"]]),
+            credentials_saved: { SANDBOX: false, LIVE: false },
+            webhook: { setup: "none", url: null },
+          }),
+          card({
+            gateway: "eps",
+            label: "EPS",
+            fields: fields([["merchant_id", "Merchant ID", "text"], ["store_id", "Store ID", "text"], ["username", "Username", "text"], ["password", "Password", "secret"], ["hash_key", "Hash key", "secret"]]),
+            credentials_saved: { SANDBOX: false, LIVE: false },
+            webhook: { setup: "none", url: null },
+          }),
+          card({
+            gateway: "portwallet",
+            label: "PortWallet",
+            fields: fields([["app_key", "App key", "text"], ["secret_key", "Secret key", "secret"]]),
+            credentials_saved: { SANDBOX: false, LIVE: false },
+            webhook: { setup: "per-request", url: null },
+          }),
+        ],
+      }),
+    );
+    renderWithProviders(<Payments />, { permissions: ALL });
+    for (const label of ["aamarPay", "ShurjoPay", "PortWallet", "EPS"]) {
+      expect(await screen.findByText(label)).toBeInTheDocument();
+      expect(screen.getByRole("switch", { name: `${label} on or off` })).not.toBeChecked();
+    }
+    expect(screen.getByLabelText("Signature key")).toHaveAttribute("type", "password");
+    expect(screen.getByLabelText("Order prefix")).toHaveAttribute("type", "text");
+    expect(screen.getByLabelText("Secret key")).toHaveAttribute("type", "password");
+    expect(screen.getByLabelText("Hash key")).toHaveAttribute("type", "password");
+    expect(screen.getByText(/pay\/aamarpay\/tok\/ipn/)).toBeInTheDocument();
+    expect(screen.getAllByText(/payments need no notification address/)).toHaveLength(2);
+    // Test connection waits for saved keys
+    for (const button of screen.getAllByRole("button", { name: "Test connection" })) {
+      expect(button).toBeDisabled();
+    }
+  });
+
   it("[CO-PAY-010] shows the customer's transaction ID and verifies a send-money payment after a yes", async () => {
     get(endpoints.storeOrderPayment(5), summary());
     const sent = captureRequests("post", endpoints.storeOrderVerifyManual(5), summary({ payment_status: "paid", due: 0, can_verify_manual: false }));

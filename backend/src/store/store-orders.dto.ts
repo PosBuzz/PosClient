@@ -15,6 +15,7 @@ import {
   MaxLength,
   ValidateNested,
 } from 'class-validator';
+import { GATEWAY_SLUGS, GatewaySlug } from './payments/gateway-adapter';
 import { QUOTE_MAX_LINES, QuoteItemDto } from './store-catalog.dto';
 
 /** Text with no control characters (the database refuses a NUL byte) */
@@ -180,8 +181,8 @@ export class OrderRequestDto {
 
   /** Which gateway, for `ONLINE` */
   @IsOptional()
-  @IsIn(['sslcommerz', 'bkash'], { message: 'Choose a payment method' })
-  payment_gateway?: 'sslcommerz' | 'bkash';
+  @IsIn([...GATEWAY_SLUGS], { message: 'Choose a payment method' })
+  payment_gateway?: GatewaySlug;
 
   /** The transaction ID the customer got when sending money, for `MANUAL_BKASH` and `MANUAL_NAGAD` */
   @IsOptional()

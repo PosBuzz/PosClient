@@ -48,6 +48,19 @@ describe('payment result page', () => {
     expect(await render('sslcommerz')).toContain('Payment Cancelled');
   });
 
+  it('[SF-PAY-033] the result page asks the server for aamarPay, ShurjoPay, PortWallet and EPS returns, with their own known fields', async () => {
+    for (const [gateway, query, params] of [
+      ['aamarpay', { mer_txnid: 'pa_x', pay_status: 'Successful', secret: 'x' }, { mer_txnid: 'pa_x', pay_status: 'Successful' }],
+      ['shurjopay', { order_id: 'NOK1' }, { order_id: 'NOK1' }],
+      ['portwallet', { invoice_id: 'PW1', status: 'ACCEPTED' }, { invoice_id: 'PW1', status: 'ACCEPTED' }],
+      ['eps', { MerchantTransactionId: 'pa_x', EPSTransactionId: 'E1', Status: 'Success', junk: '1' }, { MerchantTransactionId: 'pa_x', EPSTransactionId: 'E1', Status: 'Success' }],
+    ] as const) {
+      serve(() => json(200, result('PAID')));
+      expect(await render(gateway, query)).toContain('Payment received');
+      expect(seen[0].body).toEqual({ gateway, attempt: 'pa_x', params });
+    }
+  });
+
   it('[SF-PAY-032] an unknown payment, an unknown gateway and an API outage are plain sentences and never a paid page', async () => {
     serve(() => json(404, { message: 'We could not find that payment.' }));
     expect(await render('sslcommerz')).toContain('We could not find that payment.');

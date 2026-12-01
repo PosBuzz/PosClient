@@ -131,6 +131,30 @@ describe('worker processors', () => {
     ).rejects.toBeInstanceOf(UnrecoverableError);
   });
 
+  it('[BE-WRK-011] the payments job also asks about refunds a gateway only started, and reports what it found', async () => {
+    const reconcilePending = jest
+      .fn()
+      .mockResolvedValue({ checked: 2, done: 1, failed: 0 });
+    const withRefunds = buildProcessors({
+      noop: false,
+      retention,
+      payments: {
+        reconcile: jest
+          .fn()
+          .mockResolvedValue({ checked: 0, paid: 0, expired: 0, failed: 0 }),
+        purgeOldWebhookLogs: jest.fn().mockResolvedValue({ deleted: 0 }),
+      },
+      refunds: { reconcilePending },
+    });
+    await expect(
+      withRefunds['system.maintenance']?.(
+        job(PAYMENT_RECONCILE_JOB, 'system.maintenance'),
+        't',
+      ),
+    ).resolves.toMatchObject({ refunds: { checked: 2, done: 1, failed: 0 } });
+    expect(reconcilePending).toHaveBeenCalledTimes(1);
+  });
+
   it('[BE-WRK-008] the domain poll job reads the due domains; where the mock lives in the API it is skipped', async () => {
     const result = { checked: 2, live: 1, released: 0, failed: 0 };
     const pollDue = jest.fn().mockResolvedValue(result);

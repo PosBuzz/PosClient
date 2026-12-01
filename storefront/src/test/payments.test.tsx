@@ -246,3 +246,103 @@ describe('checkout payment choice', () => {
     expect(screen.getByText('W-1042')).toBeTruthy();
   });
 });
+
+describe('the three newer gateways', () => {
+  const online = (gateway: 'aamarpay' | 'shurjopay' | 'portwallet' | 'eps', label: string): PaymentMethodInfo => ({ method: 'ONLINE', gateway, label, instructions: null, test_mode: false });
+  const many: PaymentMethodInfo[] = [
+    { method: 'COD', instructions: null },
+    { method: 'ONLINE', gateway: 'sslcommerz', label: 'SSLCommerz', instructions: null, test_mode: false },
+    online('aamarpay', 'aamarPay'),
+    online('shurjopay', 'ShurjoPay'),
+    online('portwallet', 'PortWallet'),
+    online('eps', 'EPS'),
+  ];
+  const stored = () => window.localStorage.setItem(CART_KEY, JSON.stringify([{ variant_id: 11, qty: 1, slug: 'cotton-panjabi', name: 'Cotton Panjabi', variant: 'M' }]));
+  const shop = () =>
+    render(
+      <CartProvider>
+        <CartButton />
+        <CheckoutView delivery={config.delivery} paymentMethods={many} ordersEnabled contacts={[]} />
+      </CartProvider>,
+    );
+  const order = (extra: object) => ({ order_number: 'W-8', status: 'PENDING', placed_at: '2026-01-01T00:00:00.000Z', lines: [], subtotal: '1250.00', discount: '0.00', delivery: '80.00', total: '1330.00', cod_amount: '0.00', replayed: false, payment_method: 'ONLINE', ...extra });
+  async function fillAndPick(label: string) {
+    await userEvent.type(screen.getByLabelText('Name'), 'Rahima');
+    await userEvent.type(screen.getByLabelText('Mobile number'), '01712345678');
+    await userEvent.type(screen.getByLabelText('Address'), 'House 5, Road 2');
+    await userEvent.click(screen.getByLabelText(/I agree/));
+    await userEvent.click(screen.getByRole('radio', { name: label }));
+    const place = screen.getByRole('button', { name: /Place order/ }) as HTMLButtonElement;
+    await waitFor(() => expect(place.disabled).toBe(false), wait);
+    await userEvent.click(place);
+  }
+
+  it('[SF-PAY-040] checkout lists aamarPay, ShurjoPay, PortWallet and EPS by the labels the shop set, and sends the one chosen', async () => {
+    stored();
+    const calls = fakeFetch((call: Call) => (call.url === '/api/quote' ? json(200, quote()) : json(201, order({ payment: { status: 'REDIRECT', redirect_url: 'http://127.0.0.1:1/pay/X', message: null } }))));
+    Object.defineProperty(window, 'location', { value: { ...window.location, assign: vi.fn() }, writable: true });
+    shop();
+    for (const name of ['aamarPay', 'ShurjoPay', 'PortWallet', 'EPS']) expect(screen.getByRole('radio', { name })).toBeTruthy();
+    await fillAndPick('ShurjoPay');
+    await waitFor(() => expect(calls.some((c) => c.url === '/api/orders')).toBe(true), wait);
+    expect(calls.find((c) => c.url === '/api/orders')!.body).toMatchObject({ payment_method: 'ONLINE', payment_gateway: 'shurjopay' });
+  });
+
+  it('[SF-PAY-041] when the gateway could not start, the gateway the customer chose is offered first, each pay button naming its gateway and sending that one', async () => {
+    stored();
+    const calls = fakeFetch((call: Call) => {
+      if (call.url === '/api/quote') return json(200, quote());
+      if (call.url === '/api/pay/start') return json(200, { status: 'REDIRECT', redirect_url: 'http://127.0.0.1:1/pay/RETRY' });
+      return json(201, order({ payment: { status: 'FAILED', redirect_url: null, message: 'PortWallet did not accept the request.' } }));
+    });
+    Object.defineProperty(window, 'location', { value: { ...window.location, assign: vi.fn() }, writable: true });
+    shop();
+    await fillAndPick('PortWallet');
+    expect(await screen.findByText('PortWallet did not accept the request.', {}, wait)).toBeTruthy();
+    const offered = screen.getAllByRole('button', { name: /^Pay with / }).map((button) => button.textContent);
+    expect(offered[0]).toBe('Pay with PortWallet');
+    expect(offered).toHaveLength(5); // SSLCommerz and the four newer ones
+    fireEvent.click(screen.getByRole('button', { name: 'Pay with PortWallet' }));
+    await waitFor(() => expect(calls.some((c) => c.url === '/api/pay/start')).toBe(true), wait);
+    expect(calls.find((c) => c.url === '/api/pay/start')!.body).toEqual({ order: 'W-8', phone: '01712345678', gateway: 'portwallet' });
+  });
+
+  it('[SF-PAY-042] requests accept the new gateway names and a return passes on only the known fields of each gateway', () => {
+    for (const gateway of ['aamarpay', 'shurjopay', 'portwallet', 'eps']) {
+      expect(parsePaymentStart({ order: 'W-1', phone: '01712345678', gateway })).toMatchObject({ ok: true });
+      expect(parseOrderRequest({ ...base, payment_method: 'ONLINE', payment_gateway: gateway })).toMatchObject({ ok: true });
+    }
+    expect(returnParams({ mer_txnid: 'pa_x', pay_status: 'Successful', pg_txnid: 'A1', order_id: 'NOK1', invoice_id: 'PW1', invoice: 'PW2', MerchantTransactionId: 'pa_y', EPSTransactionId: 'E1', Status: 'Success', ErrorCode: '', store_id: 'secret', card_number: '4111' })).toEqual({
+      mer_txnid: 'pa_x',
+      pay_status: 'Successful',
+      pg_txnid: 'A1',
+      order_id: 'NOK1',
+      invoice_id: 'PW1',
+      invoice: 'PW2',
+      MerchantTransactionId: 'pa_y',
+      EPSTransactionId: 'E1',
+      Status: 'Success',
+      ErrorCode: '',
+    });
+  });
+
+  it("[SF-PAY-044] EPS's real return has stray spaces in its names and values and aamarPay's cancel carries only our marker: both are passed on clean", () => {
+    const eps = Object.fromEntries(new URL('http://x/?Status=Success&MerchantTransactionId=pa_y&EPSTransactionId%20=%203265%20&%20ErrorCode=').searchParams);
+    expect(returnParams(eps)).toEqual({ Status: 'Success', MerchantTransactionId: 'pa_y', EPSTransactionId: '3265', ErrorCode: '' });
+    expect(returnParams({ aamarpay_result: 'cancel' })).toEqual({ aamarpay_result: 'cancel' });
+  });
+
+  it("[SF-PAY-043] ShurjoPay's GET return and aamarPay's POST return are sent on to the result page with only the known fields", async () => {
+    const request = (method: string, path: string, form?: FormData) => new Request(`http://demo.localhost:3003${path}`, { method, body: form, headers: { host: 'demo.localhost:3003' } });
+    const get = await returnGet(request('GET', '/pay/return/shurjopay/pa_abc?order_id=NOK1&junk=1'), { params: Promise.resolve({ gateway: 'shurjopay', attempt: 'pa_abc' }) });
+    expect(get.headers.get('location')).toBe('http://demo.localhost:3003/pay/result/shurjopay/pa_abc?order_id=NOK1');
+    const form = new FormData();
+    form.set('mer_txnid', 'pa_abc');
+    form.set('pay_status', 'Successful');
+    form.set('store_id', 'aamarmockstore');
+    const post = await returnPost(request('POST', '/pay/return/aamarpay/pa_abc', form), { params: Promise.resolve({ gateway: 'aamarpay', attempt: 'pa_abc' }) });
+    const target = new URL(post.headers.get('location')!);
+    expect(target.pathname).toBe('/pay/result/aamarpay/pa_abc');
+    expect(Object.fromEntries(target.searchParams)).toEqual({ mer_txnid: 'pa_abc', pay_status: 'Successful' });
+  });
+});

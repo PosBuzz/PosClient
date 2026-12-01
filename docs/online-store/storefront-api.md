@@ -125,7 +125,7 @@ is DRAFT (never while SUSPENDED), `preview: true`, `indexable: false` and `Cache
 routes have no preview: for a store that is not LIVE they stay 404.
 
 ### 4.2 `GET /config` [live]
-`{ shop_name, logo, status, currency, delivery: { inside_dhaka: number, outside_dhaka: number, free_over: number | null, free_over_scope: 'ALL' | 'INSIDE_DHAKA', few_left_threshold: number }, payment_methods: PaymentMethodInfo[], business: { phone: string | null, address: string | null } | null }` where `PaymentMethodInfo` is `{ method: 'COD', instructions }`, `{ method: 'MANUAL_BKASH' | 'MANUAL_NAGAD', instructions, account_number }` (the shop's own number, public) or `{ method: 'ONLINE', gateway: 'sslcommerz' | 'bkash', label, instructions, test_mode }` (only gateways that are On and inside the plan; `test_mode` is true in Sandbox).
+`{ shop_name, logo, status, currency, delivery: { inside_dhaka: number, outside_dhaka: number, free_over: number | null, free_over_scope: 'ALL' | 'INSIDE_DHAKA', few_left_threshold: number }, payment_methods: PaymentMethodInfo[], business: { phone: string | null, address: string | null } | null }` where `PaymentMethodInfo` is `{ method: 'COD', instructions }`, `{ method: 'MANUAL_BKASH' | 'MANUAL_NAGAD', instructions, account_number }` (the shop's own number, public) or `{ method: 'ONLINE', gateway: 'sslcommerz' | 'bkash' | 'aamarpay' | 'shurjopay' | 'portwallet' | 'eps', label, instructions, test_mode }` (only gateways that are On and inside the plan; `test_mode` is true in Sandbox).
 `business` (the company profile's phone and address) is null unless the owner switched on LocalBusiness data (SEO & Google).
 (For historical reasons `delivery` amounts are numbers here and only here; in `quote`/`orders` everything is `Money`.)
 
@@ -204,7 +204,7 @@ interface OrderRequest {
   customer: { name: string; phone: string; email?: string };   // phone: Bangladesh mobile, 01XXXXXXXXX, +8801... or 8801... accepted
   address: { line: string; area: 'INSIDE_DHAKA' | 'OUTSIDE_DHAKA'; district?: string; note?: string };
   payment_method: 'COD' | 'MANUAL_BKASH' | 'MANUAL_NAGAD' | 'ONLINE';   // must be one `config` lists
-  payment_gateway?: 'sslcommerz' | 'bkash';   // required for ONLINE
+  payment_gateway?: 'sslcommerz' | 'bkash' | 'aamarpay' | 'shurjopay' | 'portwallet' | 'eps';   // required for ONLINE
   payment_ref?: string;               // the customer's bKash/Nagad transaction ID, 6 to 20 letters and numbers; required for MANUAL_*, one order per ID per shop (409)
   promo_code?: string;
   consent: { terms: true; marketing?: boolean; tracking?: boolean };   // tracking: the visitor accepted the shop's cookies (Pixel, GA4)
@@ -260,7 +260,7 @@ old signature is 403. Best effort: without it the 15 to 30 second cache lifetime
 The browser may send the header `X-Store-Origin: <scheme>://<host[:port]>` on `POST /orders` and `POST /payments/start`; the API uses it only when its
 hostname equals the signed host, to build the address the gateway sends the customer back to: `<origin>/pay/return/<gateway>/<attemptId>`.
 
-`POST /payments/start` `{ order: 'W-1042', phone, gateway: 'sslcommerz' | 'bkash' }` returns `{ status: 'REDIRECT', redirect_url }` (a new attempt for that order;
+`POST /payments/start` `{ order: 'W-1042', phone, gateway: 'sslcommerz' | 'bkash' | 'aamarpay' | 'shurjopay' | 'portwallet' | 'eps' }` returns `{ status: 'REDIRECT', redirect_url }` (a new attempt for that order;
 used to try again). The order must be of this shop and the phone must match, else 404 "We could not find that order. Check the number and phone."
 A gateway that is not On is 400 "That payment method is not available. Please choose another."; a cancelled order 400; a paid order 409.
 

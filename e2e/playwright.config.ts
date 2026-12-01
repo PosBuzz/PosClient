@@ -17,8 +17,8 @@ export default defineConfig({
   },
   projects: [{name:"chromium"}],
   webServer: [
-    // Step 6: the SSLCommerz and bKash mocks (hosted pages, IPN, refunds) on unusual ports; the API and the worker reach them through .env.e2e
-    {command:"npx tsx test/payment-mocks/run.ts 3911 3912",cwd:"../backend",wait:{stdout:/Payment mocks ready/},reuseExistingServer:false,timeout:60000,gracefulShutdown:{signal:"SIGTERM",timeout:10000}},
+    // Step 6 and 9: the SSLCommerz, bKash, aamarPay, ShurjoPay and PortWallet mocks (hosted pages, IPN, refunds) on unusual ports; the API and the worker reach them through .env.e2e
+    {command:"npx tsx test/payment-mocks/run.ts 3911 3912 3914 3915 3916 3917",cwd:"../backend",wait:{stdout:/Payment mocks ready/},reuseExistingServer:false,timeout:60000,gracefulShutdown:{signal:"SIGTERM",timeout:10000}},
     // Step 10: the Meta Graph API mock (Conversions API); the API and the worker reach it through META_GRAPH_URL in .env.e2e
     {command:"npx tsx test/tracking-mocks/run.ts 3913",cwd:"../backend",wait:{stdout:/Meta mock ready/},reuseExistingServer:false,timeout:60000,gracefulShutdown:{signal:"SIGTERM",timeout:10000}},
     {command:"npm run start:prod --prefix ../backend",url:"http://localhost:8000/api/v1/health",reuseExistingServer:false,timeout:120000,env:stackEnv},

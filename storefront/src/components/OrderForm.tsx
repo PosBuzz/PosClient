@@ -2,7 +2,7 @@
 
 import { useRef, useState, type FormEvent } from 'react';
 import type { CartItem } from '@/lib/cart';
-import type { DeliveryArea, OrderResponse, PaymentMethodInfo, QuoteResponse } from '@/lib/contract';
+import type { DeliveryArea, OrderResponse, PaymentGateway, PaymentMethodInfo, QuoteResponse } from '@/lib/contract';
 import { formatMoney } from '@/lib/money';
 import { newIdempotencyKey } from '@/lib/idempotency';
 import { normalizePhone, parseOrderRequest } from '@/lib/requests';
@@ -44,7 +44,7 @@ export function OrderForm({
   quote: QuoteResponse | null;
   onPhone: (phone: string) => void;
   onStale: () => void;
-  onPlaced: (order: OrderResponse, phone: string) => void;
+  onPlaced: (order: OrderResponse, phone: string, gateway: PaymentGateway | null) => void;
 }) {
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
@@ -92,7 +92,7 @@ export function OrderForm({
       const data = await response.json().catch(() => null);
       if (response.ok && typeof data?.order_number === 'string') {
         const placed = data as OrderResponse;
-        onPlaced(placed, parsed.value.customer.phone);
+        onPlaced(placed, parsed.value.customer.phone, chosen?.method === 'ONLINE' ? chosen.gateway : null);
         // Paying online: straight to the gateway's page
         if (placed.payment?.status === 'REDIRECT') window.location.assign(placed.payment.redirect_url);
         return;

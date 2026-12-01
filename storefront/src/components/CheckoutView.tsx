@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import type { DeliveryArea, OrderResponse, StoreConfig } from '@/lib/contract';
+import type { DeliveryArea, OrderResponse, PaymentGateway, StoreConfig } from '@/lib/contract';
 import { formatMoney, isZero } from '@/lib/money';
 import { consent, subscribeConsent, trackEvent, trackPurchase } from '@/lib/tracking';
 import { useQuote } from '@/lib/use-quote';
@@ -47,6 +47,7 @@ export function CheckoutView({ delivery, paymentMethods, ordersEnabled, contacts
   const [phone, setPhone] = useState('');
   const [placed, setPlaced] = useState<OrderResponse | null>(null);
   const [placedPhone, setPlacedPhone] = useState('');
+  const [placedGateway, setPlacedGateway] = useState<PaymentGateway | null>(null);
   const state = useQuote(items, area, phone);
   const sent = useSyncExternalStore(noChange, sentToGateway, () => null);
   const quote = state.status === 'ready' ? state.quote : state.status === 'loading' ? state.quote : null;
@@ -70,7 +71,7 @@ export function CheckoutView({ delivery, paymentMethods, ordersEnabled, contacts
         <p className="mt-3">
           Order number <strong>{placed.order_number}</strong>
         </p>
-        <PlacedPayment placed={placed} phone={placedPhone} methods={paymentMethods} />
+        <PlacedPayment placed={placed} phone={placedPhone} methods={paymentMethods} gateway={placedGateway} />
         <ul className="mt-6 divide-y divide-neutral-200 border-y border-neutral-200 text-left text-sm" aria-label="Your order">
           {placed.lines.map((line) => (
             <li key={line.variant_id} className="flex justify-between gap-3 py-2">
@@ -158,7 +159,7 @@ export function CheckoutView({ delivery, paymentMethods, ordersEnabled, contacts
             methods={paymentMethods}
             onPhone={setPhone}
             onStale={state.retry}
-            onPlaced={(order, orderPhone) => {
+            onPlaced={(order, orderPhone, orderGateway) => {
               // An order paid at a gateway is a purchase once the money is confirmed (the payment result page)
               if (order.payment_method !== 'ONLINE') {
                 trackPurchase({
@@ -171,6 +172,7 @@ export function CheckoutView({ delivery, paymentMethods, ordersEnabled, contacts
               if (order.payment?.status === 'REDIRECT') rememberSent(order.order_number, orderPhone);
               setPlaced(order);
               setPlacedPhone(orderPhone);
+              setPlacedGateway(orderGateway);
               clear();
               window.scrollTo(0, 0);
             }}
@@ -238,9 +240,10 @@ const Row = ({ label, value }: { label: string; value: string }) => (
 );
 
 /** What the customer is told after placing an order, by how they chose to pay */
-function PlacedPayment({ placed, phone, methods }: { placed: OrderResponse; phone: string; methods: StoreConfig['payment_methods'] }) {
+function PlacedPayment({ placed, phone, methods, gateway }: { placed: OrderResponse; phone: string; methods: StoreConfig['payment_methods']; gateway: PaymentGateway | null }) {
   if (placed.payment_method === 'ONLINE') {
-    const online = methods.flatMap((m) => (m.method === 'ONLINE' ? [m] : []));
+    // The gateway the customer chose comes first; the others are there for when its page does not work
+    const online = methods.flatMap((m) => (m.method === 'ONLINE' ? [m] : [])).sort((a, b) => Number(b.gateway === gateway) - Number(a.gateway === gateway));
     // Seen while the browser leaves for the gateway, and again if the customer comes back from a gateway page that died
     const redirected = placed.payment?.status === 'REDIRECT';
     return (

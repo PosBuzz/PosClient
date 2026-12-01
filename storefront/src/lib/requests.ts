@@ -1,4 +1,4 @@
-import { TRACKING_FIELDS, type DeliveryArea, OrderRequest, PaymentGateway, PaymentMethod, PaymentReturnRequest, PaymentStartRequest, QuoteRequest } from './contract';
+import { PAYMENT_GATEWAYS, TRACKING_FIELDS, type DeliveryArea, OrderRequest, PaymentGateway, PaymentMethod, PaymentReturnRequest, PaymentStartRequest, QuoteRequest } from './contract';
 
 /**
  * What the browser sends to our route handlers, rebuilt field by field: only the documented fields reach the API (it refuses
@@ -13,7 +13,7 @@ const fail = (message: string) => ({ ok: false as const, message });
 
 const AREAS: DeliveryArea[] = ['INSIDE_DHAKA', 'OUTSIDE_DHAKA'];
 const METHODS: PaymentMethod[] = ['COD', 'MANUAL_BKASH', 'MANUAL_NAGAD', 'ONLINE'];
-const GATEWAYS: PaymentGateway[] = ['sslcommerz', 'bkash'];
+const GATEWAYS: readonly PaymentGateway[] = PAYMENT_GATEWAYS;
 const PAYMENT_REF = /^[A-Za-z0-9]{6,20}$/;
 
 function parseItems(value: unknown): QuoteRequest['items'] | null {
@@ -123,11 +123,14 @@ export function parsePaymentStart(body: unknown): Parsed<PaymentStartRequest> {
 }
 
 /** What a gateway's return may carry that we pass on to be checked (the server asks the gateway, so none of it is believed) */
-const RETURN_KEYS = ['status', 'tran_id', 'val_id', 'amount', 'bank_tran_id', 'paymentID'];
+// SSLCommerz: status, tran_id, val_id. bKash: paymentID. aamarPay: mer_txnid, pg_txnid, pay_status (and our own aamarpay_result on the cancel address). ShurjoPay: order_id. PortWallet: invoice_id, invoice, status. EPS: MerchantTransactionId, EPSTransactionId, Status, ErrorCode
+const RETURN_KEYS = ['status', 'tran_id', 'val_id', 'amount', 'bank_tran_id', 'paymentID', 'mer_txnid', 'pg_txnid', 'pay_status', 'aamarpay_result', 'order_id', 'invoice_id', 'invoice', 'MerchantTransactionId', 'EPSTransactionId', 'Status', 'ErrorCode'];
 export function returnParams(source: Record<string, unknown>): PaymentReturnRequest['params'] {
+  // EPS's return has stray spaces in its names and values ("EPSTransactionId%20=%20123%20&%20ErrorCode=")
+  const clean = new Map(Object.entries(source).map(([key, value]) => [key.trim(), typeof value === 'string' ? value.trim() : value]));
   const out: Record<string, string> = {};
   for (const key of RETURN_KEYS) {
-    const value = source[key];
+    const value = clean.get(key);
     if (typeof value === 'string' && value.length <= 300) out[key] = value;
   }
   return out;

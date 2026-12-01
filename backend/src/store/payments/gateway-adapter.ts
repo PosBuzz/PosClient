@@ -81,6 +81,8 @@ export interface InitiateInput {
   returnUrl: string;
   /** Where the gateway may call us (SSLCommerz sends it per request) */
   ipnUrl: string;
+  /** The customer's address when known (ShurjoPay asks for it); an adapter falls back to a fixed value */
+  clientIp?: string;
   customer: {
     name: string;
     phone: string;
@@ -105,6 +107,11 @@ export interface VerifyResult {
   riskNote?: string;
   /** The answer with secrets removed, kept for support */
   raw: Record<string, unknown>;
+  /**
+   * With CANCELLED: only the browser said so, the gateway's own record still reads unpaid and the customer can still pay on
+   * the same page. The customer is told it was cancelled, but the attempt stays open so a later payment is recorded.
+   */
+  provisional?: boolean;
 }
 
 export interface RefundInput {
@@ -117,8 +124,19 @@ export interface RefundInput {
   earlierRefundIds?: string[];
 }
 
+/** The gateway names as written in URLs and requests */
+export const GATEWAY_SLUGS = [
+  'sslcommerz',
+  'bkash',
+  'aamarpay',
+  'shurjopay',
+  'portwallet',
+  'eps',
+] as const;
+export type GatewaySlug = (typeof GATEWAY_SLUGS)[number];
+
 export interface PaymentGatewayAdapter {
-  id: 'sslcommerz' | 'bkash';
+  id: GatewaySlug;
   prismaId: PaymentGatewayId;
   label: string;
   requiredFields: FieldSpec[];

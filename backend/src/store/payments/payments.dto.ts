@@ -12,14 +12,15 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { GATEWAY_SLUGS, GatewaySlug } from './gateway-adapter';
 
 const trimmed = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
 // eslint-disable-next-line no-control-regex
 const PRINTABLE = /^[^\u0000-\u001f\u007f]*$/;
 
-export const GATEWAY_SLUGS = ['sslcommerz', 'bkash'] as const;
-export type GatewaySlug = (typeof GATEWAY_SLUGS)[number];
+export { GATEWAY_SLUGS };
+export type { GatewaySlug };
 
 export class UpdateGatewayDto {
   @IsOptional()

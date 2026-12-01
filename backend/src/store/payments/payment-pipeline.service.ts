@@ -310,6 +310,16 @@ export class PaymentPipelineService {
           });
           return done(updated, PAYMENT_PENDING_TEXT);
         }
+        if (verified.status === 'CANCELLED' && verified.provisional) {
+          const open = await tx.paymentAttempt.update({
+            where: { id: attemptId },
+            data: base,
+          });
+          return done(
+            { ...open, status: 'CANCELLED' },
+            'You cancelled the payment.',
+          );
+        }
         if (verified.status !== 'PAID') {
           const status =
             verified.status === 'CANCELLED' ? 'CANCELLED' : 'FAILED';
@@ -540,6 +550,7 @@ export class PaymentPipelineService {
     });
     if (!row) return false;
     const callback = adapter.handleCallback(params);
+    // The shop's own attempt, by our id, or (PortWallet's IPN names only its invoice) by the reference we stored at start
     const attempt =
       callback.tranId && isAttemptId(callback.tranId)
         ? await this.prisma.paymentAttempt.findFirst({
@@ -549,7 +560,15 @@ export class PaymentPipelineService {
               gateway: adapter.prismaId,
             },
           })
-        : null;
+        : !callback.tranId && callback.gatewayRef
+          ? await this.prisma.paymentAttempt.findFirst({
+              where: {
+                gateway_ref: callback.gatewayRef,
+                consumer_id: row.consumer_id,
+                gateway: adapter.prismaId,
+              },
+            })
+          : null;
     const log = await this.prisma.paymentWebhookLog.create({
       data: {
         consumer_id: row.consumer_id,

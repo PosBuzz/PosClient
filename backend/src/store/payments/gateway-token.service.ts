@@ -7,12 +7,19 @@ import { openSecret, sealSecret } from './secret-box';
 
 /** bKash allows two grant or refresh calls an hour per app; going over blocks the app for an hour (PLAN 13.3) */
 export const TOKEN_CALLS_PER_HOUR = 2;
+/** ShurjoPay documents no limit; a cap keeps a loop from hammering it with token calls */
+export const SHURJOPAY_TOKEN_CALLS_PER_HOUR = 20;
+
+const callsAllowed = (gateway: PaymentGatewayId) =>
+  gateway === 'BKASH' ? TOKEN_CALLS_PER_HOUR : SHURJOPAY_TOKEN_CALLS_PER_HOUR;
 const HOUR_MS = 3_600_000;
 /** A token this close to its end is treated as ended */
 const EXPIRY_MARGIN_MS = 60_000;
 
 export const TOKEN_LIMIT_MESSAGE =
   'bKash allows only two token requests an hour for this account. Please try again later.';
+const GENERIC_TOKEN_LIMIT_MESSAGE =
+  'Too many sign-in requests to the payment gateway. Please try again later.';
 
 const aadOf = (
   consumerId: number,
@@ -94,8 +101,15 @@ export class GatewayTokenService {
             : new Date(now);
         const calls =
           windowStart === row?.window_start ? (row?.calls_in_hour ?? 0) : 0;
-        if (calls >= TOKEN_CALLS_PER_HOUR) {
-          return { error: new GatewayError(TOKEN_LIMIT_MESSAGE, true) };
+        if (calls >= callsAllowed(gateway)) {
+          return {
+            error: new GatewayError(
+              gateway === 'BKASH'
+                ? TOKEN_LIMIT_MESSAGE
+                : GENERIC_TOKEN_LIMIT_MESSAGE,
+              true,
+            ),
+          };
         }
         // Count the call before making it: a call that fails or times out may still have used one of the two
         await tx.gatewayToken.upsert({

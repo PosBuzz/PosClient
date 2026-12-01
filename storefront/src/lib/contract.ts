@@ -126,7 +126,8 @@ export type PaymentMethodInfo =
   | { method: 'MANUAL_BKASH' | 'MANUAL_NAGAD'; instructions: string | null; account_number: string | null }
   | { method: 'ONLINE'; gateway: PaymentGateway; label: string; instructions: string | null; test_mode: boolean };
 
-export type PaymentGateway = 'sslcommerz' | 'bkash';
+export const PAYMENT_GATEWAYS = ['sslcommerz', 'bkash', 'aamarpay', 'shurjopay', 'portwallet', 'eps'] as const;
+export type PaymentGateway = (typeof PAYMENT_GATEWAYS)[number];
 export type PaymentMethod = 'COD' | 'MANUAL_BKASH' | 'MANUAL_NAGAD' | 'ONLINE';
 
 export type DeliveryArea = 'INSIDE_DHAKA' | 'OUTSIDE_DHAKA';

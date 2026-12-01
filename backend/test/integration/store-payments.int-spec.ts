@@ -2421,8 +2421,12 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     expect(rows.map((r) => [r.gateway, r.enabled, r.mode, r.status])).toEqual([
       ['SSLCOMMERZ', false, 'SANDBOX', 'NOT_SET_UP'],
       ['BKASH', false, 'SANDBOX', 'NOT_SET_UP'],
+      ['AAMARPAY', false, 'SANDBOX', 'NOT_SET_UP'],
+      ['SHURJOPAY', false, 'SANDBOX', 'NOT_SET_UP'],
+      ['PORTWALLET', false, 'SANDBOX', 'NOT_SET_UP'],
+      ['EPS', false, 'SANDBOX', 'NOT_SET_UP'],
     ]);
-    expect(new Set(rows.map((r) => r.webhook_token)).size).toBe(2);
+    expect(new Set(rows.map((r) => r.webhook_token)).size).toBe(6);
     expect(rows.every((r) => r.webhook_token.length >= 30)).toBe(true);
     // Two first visits at the same moment still end with one row each
     const other = await payShop();
@@ -2433,7 +2437,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     ]);
     expect(
       await db.storePaymentGateway.count({ where: { consumer_id: other.id } }),
-    ).toBe(2);
+    ).toBe(6);
   });
 
   it("[BE-SPAY-171] {PaymentGatewaysService.ipnUrl} (happy-path) the IPN address is on the API domain with the shop's token, and only the gateways that need it show it", async () => {

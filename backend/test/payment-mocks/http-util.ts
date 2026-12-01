@@ -108,3 +108,7 @@ export async function listen(
       }),
   };
 }
+
+/** A request field as text: strings and numbers only */
+export const asText = (value: unknown): string =>
+  typeof value === 'string' || typeof value === 'number' ? String(value) : '';

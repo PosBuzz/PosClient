@@ -345,6 +345,13 @@ function GatewayCardView({
             Save name
           </Button>
         </Space.Compact>
+        {card.webhook.setup === "none" ? (
+          <Typography.Text type="secondary">
+            {card.label} payments need no notification address: an order is
+            marked paid when the customer returns to your website, or within
+            about ten minutes if they close the page first.
+          </Typography.Text>
+        ) : null}
         {card.webhook.url ? (
           <Descriptions size="small" column={1} bordered>
             <Descriptions.Item label="What to give your gateway">

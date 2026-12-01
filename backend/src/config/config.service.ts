@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService as NestConfigService } from '@nestjs/config';
+import type { GatewaySlug } from '../store/payments/gateway-adapter';
 
 @Injectable()
 export class ConfigService {
@@ -368,10 +369,7 @@ export class ConfigService {
   }
 
   /** Base URL a payment gateway is called on; the sandbox and live addresses can be pointed at a mock for tests and QA */
-  gatewayBaseUrl(
-    gateway: 'sslcommerz' | 'bkash',
-    mode: 'SANDBOX' | 'LIVE',
-  ): string {
+  gatewayBaseUrl(gateway: GatewaySlug, mode: 'SANDBOX' | 'LIVE'): string {
     const defaults = {
       sslcommerz: {
         SANDBOX: 'https://sandbox.sslcommerz.com',
@@ -380,6 +378,22 @@ export class ConfigService {
       bkash: {
         SANDBOX: 'https://tokenized.sandbox.bka.sh/v2',
         LIVE: 'https://tokenized.pay.bka.sh/v2',
+      },
+      aamarpay: {
+        SANDBOX: 'https://sandbox.aamarpay.com',
+        LIVE: 'https://secure.aamarpay.com',
+      },
+      shurjopay: {
+        SANDBOX: 'https://sandbox.shurjopayment.com/api',
+        LIVE: 'https://engine.shurjopayment.com/api',
+      },
+      portwallet: {
+        SANDBOX: 'https://api-sandbox.portpos.com/payment/v2',
+        LIVE: 'https://api.portpos.com/payment/v2',
+      },
+      eps: {
+        SANDBOX: 'https://sandboxpgapi.eps.com.bd',
+        LIVE: 'https://pgapi.eps.com.bd',
       },
     } as const;
     const name = `${gateway.toUpperCase()}_${mode}_URL`;

@@ -188,6 +188,14 @@ export class PaymentRefundService {
         gateway_ref: { not: null },
         updated_at: { lt: new Date(now.getTime() - 5 * 60_000) },
         created_at: { gt: new Date(now.getTime() - 30 * 86_400_000) },
+        // Only gateways that can be asked: PortWallet's pending refunds would otherwise fill every batch
+        attempt: {
+          gateway: {
+            in: Object.values(ADAPTERS)
+              .filter((adapter) => 'refundStatus' in adapter)
+              .map((adapter) => adapter.prismaId),
+          },
+        },
       },
       orderBy: { updated_at: 'asc' },
       take: batch,
@@ -197,7 +205,6 @@ export class PaymentRefundService {
     let failed = 0;
     for (const refund of due) {
       const adapter = ADAPTERS[refund.attempt.gateway];
-      if (!adapter.refundStatus) continue;
       try {
         const { ctx } = await this.gateways.contextFor(
           refund.consumer_id,
@@ -205,7 +212,7 @@ export class PaymentRefundService {
           undefined,
           refund.attempt.mode,
         );
-        const answer = await adapter.refundStatus(ctx, {
+        const answer = await adapter.refundStatus!(ctx, {
           attempt: {
             id: refund.attempt.id,
             amount: twoDecimals(Number(refund.attempt.amount)),
