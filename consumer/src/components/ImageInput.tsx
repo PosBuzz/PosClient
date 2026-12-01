@@ -3,7 +3,8 @@ import { Button, Form, Upload } from "antd";
 import React, { useEffect, useState } from "react";
 import { useMessageStore } from "../stores/messageStore";
 import {
-  IMAGE_MAX_BYTES,
+  IMAGE_PICK_MAX_BYTES,
+  IMAGE_PICK_MAX_MB,
   IMAGE_MIME_TYPES,
   uploadErrorMessage,
   uploadPropsFor,
@@ -106,8 +107,9 @@ const ImageInput: React.FC<ImageInputProps> = ({
       return false;
     }
 
-    if (file.size > IMAGE_MAX_BYTES) {
-      messageApi?.error("Image must be smaller than 3MB.");
+    // A big photo is fine: it is made smaller before it is sent
+    if (file.size > IMAGE_PICK_MAX_BYTES) {
+      messageApi?.error(`Image must be smaller than ${IMAGE_PICK_MAX_MB}MB.`);
       return false;
     }
 

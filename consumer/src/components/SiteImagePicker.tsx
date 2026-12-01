@@ -1,15 +1,17 @@
 import { PictureOutlined } from "@ant-design/icons";
-import { Button, Space, Upload } from "antd";
+import { Button, Space, Typography, Upload } from "antd";
 import { useState } from "react";
 import { storeApi } from "../api/store-api";
 import { useMessageStore } from "../stores/messageStore";
 import { getErrorMessage } from "../utils/api-error";
 import type { UploadedSiteImage } from "../types/store.types";
 import {
-  IMAGE_MAX_BYTES,
   IMAGE_MIME_TYPES,
+  IMAGE_PICK_MAX_BYTES,
+  IMAGE_PICK_MAX_MB,
   UploadError,
 } from "../utils/upload";
+import { RECOMMENDED_PRODUCT_PICTURE } from "../utils/shrink-image";
 
 interface Props {
   label: string;
@@ -38,8 +40,9 @@ export default function SiteImagePicker({
       messageApi?.error("You can only upload JPG, PNG or WEBP images.");
       return;
     }
-    if (file.size > IMAGE_MAX_BYTES) {
-      messageApi?.error("Image must be smaller than 3MB.");
+    // A big photo is fine: it is made smaller before it is sent
+    if (file.size > IMAGE_PICK_MAX_BYTES) {
+      messageApi?.error(`Image must be smaller than ${IMAGE_PICK_MAX_MB}MB.`);
       return;
     }
     setBusy(true);
@@ -88,6 +91,12 @@ export default function SiteImagePicker({
         <Button type="link" onClick={onClear} aria-label={`Remove ${label}`}>
           Remove
         </Button>
+      ) : null}
+      {kind === "PRODUCT" ? (
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          Best size: {RECOMMENDED_PRODUCT_PICTURE}. Big photos are made smaller
+          automatically before they are sent.
+        </Typography.Text>
       ) : null}
     </Space>
   );

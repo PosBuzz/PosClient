@@ -5,7 +5,15 @@ import { endpoints } from "../api/endpoints";
 import { API, fail } from "../test/msw/api";
 import { server } from "../test/msw/server";
 import { renderWithProviders } from "../test/render";
+import { shrinkImage } from "../utils/shrink-image";
 import ImageInput from "./ImageInput";
+
+// The browser shrinking has its own tests (utils/shrink-image.test.ts); here a stand-in that returns the picture as it is
+// unless a test says otherwise
+vi.mock("../utils/shrink-image", async (original) => ({
+  ...(await original<typeof import("../utils/shrink-image")>()),
+  shrinkImage: vi.fn(async (picture: File) => picture),
+}));
 
 const CLOUDINARY = "https://api.cloudinary.com/v1_1/demo-cloud/image/upload";
 const SIGNED = {
@@ -66,20 +74,60 @@ describe("ImageInput uploads", () => {
     ]);
   });
 
-  it("[CO-UPL-009] a picture over 3 MB is refused with a message and never signed or uploaded", async () => {
+  it("[CO-UPL-009] a picture over 30 MB is refused with a message and never signed or uploaded", async () => {
     const calls = track();
     const { user, container } = renderWithProviders(
       <ImageInput name="image" purpose="shop_logo" useForm={false} />,
     );
     await user.upload(
       picker(container),
-      file("big.png", "image/png", 3 * 1024 * 1024 + 1),
+      file("big.png", "image/png", 30 * 1024 * 1024 + 1),
     );
     expect(
-      await screen.findByText("Image must be smaller than 3MB."),
+      await screen.findByText("Image must be smaller than 30MB."),
     ).toBeTruthy();
     expect(calls.signature).toEqual([]);
     expect(calls.cloudinary).toBe(0);
+  });
+
+  it("[CO-UPL-012] a phone photo over 3 MB is accepted: it is made smaller in the browser and the small file is what is uploaded", async () => {
+    const calls = track();
+    const sent: number[] = [];
+    server.use(
+      http.post(CLOUDINARY, async ({ request }) => {
+        const form = await request.formData();
+        sent.push((form.get("file") as File).size);
+        return HttpResponse.json({
+          secure_url:
+            "https://res.cloudinary.com/demo-cloud/image/upload/v1/consumers/7/products/a.jpg",
+          url: "http://res.cloudinary.com/demo-cloud/image/upload/v1/consumers/7/products/a.jpg",
+          public_id: "consumers/7/products/a",
+        });
+      }),
+    );
+    vi.mocked(shrinkImage).mockResolvedValueOnce(
+      file("photo.jpg", "image/jpeg", 900_000),
+    );
+    const onChange = vi.fn();
+    const { user, container } = renderWithProviders(
+      <ImageInput
+        name="image"
+        purpose="product_image"
+        useForm={false}
+        onChange={onChange}
+      />,
+    );
+    await user.upload(
+      picker(container),
+      file("photo.jpg", "image/jpeg", 9 * 1024 * 1024),
+    );
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    expect(sent).toEqual([900_000]);
+    expect(calls.signature).toEqual([{ purpose: "product_image" }]);
+    // asked to fit the server's limit
+    expect(shrinkImage).toHaveBeenCalledWith(expect.any(File), {
+      maxBytes: 3 * 1024 * 1024,
+    });
   });
 
   it("[CO-UPL-010] a PDF or GIF is refused; only JPG, PNG and WEBP pictures are accepted", async () => {
