@@ -584,4 +584,56 @@ describe('worker processors', () => {
       ).rejects.toThrow('db down');
     });
   });
+
+  describe('conversion events', () => {
+    const conversion = (payload: object, attemptsMade = 0, attempts = 8) =>
+      ({
+        id: 'c1',
+        name: 'conversion.purchase',
+        queueName: 'conversion.send',
+        attemptsMade,
+        opts: { attempts },
+        data: { consumer_id: 4, payload },
+      }) as unknown as Job;
+
+    it('[BE-TRK-050] the conversion queue sends the named conversion and tells the sender when it is the last attempt', async () => {
+      const send = jest.fn().mockResolvedValue({ status: 'SENT' });
+      const processors = buildProcessors({
+        noop: false,
+        retention,
+        conversions: { send },
+      });
+      await processors['conversion.send']?.(
+        conversion({ conversion_id: 9 }),
+        't',
+      );
+      expect(send).toHaveBeenLastCalledWith(4, 9, { lastAttempt: false });
+      await processors['conversion.send']?.(
+        conversion({ conversion_id: 9 }, 7),
+        't',
+      );
+      expect(send).toHaveBeenLastCalledWith(4, 9, { lastAttempt: true });
+      // A job added without its own attempt count is a single try
+      const bare = conversion({ conversion_id: 9 });
+      (bare as unknown as { opts: object }).opts = {};
+      await processors['conversion.send']?.(bare, 't');
+      expect(send).toHaveBeenLastCalledWith(4, 9, { lastAttempt: true });
+    });
+
+    it('[BE-TRK-051] a job without a conversion id fails for good, and without the sender the queue has no processor', async () => {
+      const send = jest.fn();
+      const processors = buildProcessors({
+        noop: false,
+        retention,
+        conversions: { send },
+      });
+      await expect(
+        processors['conversion.send']?.(conversion({}), 't'),
+      ).rejects.toThrow('conversion_id');
+      expect(send).not.toHaveBeenCalled();
+      expect(
+        buildProcessors({ noop: false, retention })['conversion.send'],
+      ).toBeUndefined();
+    });
+  });
 });
