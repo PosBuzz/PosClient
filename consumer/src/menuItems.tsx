@@ -318,6 +318,11 @@ export const MENU_ITEMS: MenuItem[] = [
         key: "/online-store/settings",
         permissions: [Permissions.online_store_view],
       },
+      {
+        label: <span title="Payment methods and gateways">Payments</span>,
+        key: "/online-store/payments",
+        permissions: [Permissions.online_store_payments],
+      },
     ],
   },
   {

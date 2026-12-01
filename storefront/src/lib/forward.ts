@@ -29,7 +29,7 @@ function sameOrigin(request: Request, host: string): boolean {
 export async function forwardPost<T>(
   request: Request,
   options: {
-    path: '/quote' | '/orders';
+    path: '/quote' | '/orders' | '/payments/start';
     parse: (body: unknown) => Parsed<T>;
     /** Whether a 2xx body is really what the contract promises */
     accept: (body: unknown) => boolean;
@@ -58,6 +58,7 @@ export async function forwardPost<T>(
       method: 'POST',
       body: parsed.value,
       clientIp: clientIp(request.headers, env().clientIpHeader),
+      origin: requestOrigin(request),
     });
     if (status >= 200 && status < 300 && options.accept(body)) return answer(status, body);
     if (status >= 400 && status < 500) {
@@ -71,8 +72,18 @@ export async function forwardPost<T>(
   }
 }
 
+/** `http://shop.localhost:3003` or `https://shop.example`: the address the browser used, from the host header and the proxy's scheme */
+export function requestOrigin(request: Request): string | null {
+  const host = request.headers.get('host');
+  if (!host) return null;
+  const forwarded = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim();
+  const scheme = forwarded === 'http' || forwarded === 'https' ? forwarded : new URL(request.url).protocol.replace(':', '');
+  return `${scheme}://${host}`;
+}
+
 export const isQuoteResponse = (body: unknown) => Array.isArray((body as { lines?: unknown } | null)?.lines);
 export const isOrderResponse = (body: unknown) => {
   const order = body as { order_number?: unknown; total?: unknown } | null;
   return typeof order?.order_number === 'string' && order.order_number !== '' && typeof order.total === 'string';
 };
+export const isPaymentStart = (body: unknown) => typeof (body as { redirect_url?: unknown } | null)?.redirect_url === 'string';

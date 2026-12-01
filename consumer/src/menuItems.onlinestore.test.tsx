@@ -35,4 +35,19 @@ describe("Online Store menu", () => {
       ]),
     );
   });
+
+  it("[CO-PAY-020] shows Payments only to someone who holds the payments permission", () => {
+    expect(
+      keysOf(visibleMenuItems(MENU_ITEMS, ["online_store.view"], withStore)),
+    ).not.toContain("/online-store/payments");
+    expect(
+      keysOf(
+        visibleMenuItems(
+          MENU_ITEMS,
+          ["online_store.view", "online_store.payments"],
+          withStore,
+        ),
+      ),
+    ).toContain("/online-store/payments");
+  });
 });

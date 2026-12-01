@@ -405,6 +405,7 @@ const NewSale = () => {
             CREDIT: "Credit",
             EXCHANGE: "Exchange",
             DELIVERY_PARTNER: "Courier COD",
+            ONLINE_GATEWAY: "Online",
           };
           return map[method] || method;
         };

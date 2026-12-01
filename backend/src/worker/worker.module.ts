@@ -20,6 +20,9 @@ import { SmsDeliveryService } from '../sms/sms-delivery.service';
 import { SmsLogService } from '../sms/sms-log.service';
 import { SmsMonitorService } from '../sms/sms-monitor.service';
 import { SmsService } from '../sms/sms.service';
+import { PaymentPipelineService } from '../store/payments/payment-pipeline.service';
+import { PaymentsModule } from '../store/payments/payments.module';
+import { FeaturesModule } from '../common/features/features.module';
 import { WORKER_PROCESSORS, buildProcessors } from './processors';
 import { WorkerRuntimeService } from './worker-runtime.service';
 
@@ -38,6 +41,8 @@ import { WorkerRuntimeService } from './worker-runtime.service';
     SmsCoreModule,
     InvoiceCoreModule,
     CampaignsCoreModule,
+    FeaturesModule,
+    PaymentsModule,
   ],
   providers: [
     OnlineOrderStockService,
@@ -56,6 +61,7 @@ import { WorkerRuntimeService } from './worker-runtime.service';
         OnlineOrderStockService,
         CampaignRunnerService,
         AutomationEngineService,
+        PaymentPipelineService,
       ],
       useFactory: (
         config: ConfigService,
@@ -70,11 +76,13 @@ import { WorkerRuntimeService } from './worker-runtime.service';
         onlineStock: OnlineOrderStockService,
         campaigns: CampaignRunnerService,
         automations: AutomationEngineService,
+        payments: PaymentPipelineService,
       ) =>
         buildProcessors({
           noop: config.workerNoopProcessors,
           retention,
           onlineHolds: onlineStock,
+          payments,
           email: email.isConfigured() ? email : undefined,
           sms: sms.isConfigured() ? sms : undefined,
           freeCredit: sms.isConfigured() ? freeCredit : undefined,

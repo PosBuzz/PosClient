@@ -371,6 +371,40 @@ export async function findViolations(db: PrismaClient): Promise<Violation[]> {
        )`,
     ),
   );
+  // INV-30 online payments (D-096): the money recorded on an order through a gateway is exactly what its settled attempts
+  // brought in. Attempts that were paid but could not be put on the order (failure_reason set) are not on the books.
+  add(
+    'INV-30',
+    await q(
+      db,
+      `SELECT s.id AS sale_id, COALESCE(a.paid, 0) AS attempts, COALESCE(p.recorded, 0) AS recorded FROM sales s
+       LEFT JOIN (SELECT sale_id, SUM(amount) AS paid FROM payment_attempts
+                  WHERE status IN ('PAID', 'REFUNDED', 'PARTIAL_REFUNDED') AND failure_reason IS NULL GROUP BY sale_id) a ON a.sale_id = s.id
+       LEFT JOIN (SELECT sale_id, SUM(amount) AS recorded FROM sale_payments
+                  WHERE payment_method = 'ONLINE_GATEWAY' GROUP BY sale_id) p ON p.sale_id = s.id
+       WHERE ABS(COALESCE(a.paid, 0) - COALESCE(p.recorded, 0)) > ${cents}`,
+    ),
+  );
+  // INV-31 a payment attempt, its order and its refunds belong to one shop, no order is paid more than its total through
+  // gateways, and refunds asked of a gateway (pending or done) never exceed the attempt
+  add(
+    'INV-31',
+    await q(
+      db,
+      `SELECT a.id AS attempt_id FROM payment_attempts a JOIN sales s ON s.id = a.sale_id
+       WHERE a.consumer_id <> s.consumer_id
+       UNION ALL
+       SELECT a.id FROM payment_attempts a JOIN payment_refunds r ON r.attempt_id = a.id
+       WHERE r.consumer_id <> a.consumer_id
+       UNION ALL
+       SELECT a.id FROM payment_attempts a
+       JOIN (SELECT attempt_id, SUM(amount) AS asked FROM payment_refunds WHERE status IN ('PENDING', 'DONE') GROUP BY attempt_id) r
+         ON r.attempt_id = a.id WHERE r.asked > a.amount + ${cents}
+       UNION ALL
+       SELECT s.id::text FROM sales s JOIN sale_payments p ON p.sale_id = s.id AND p.payment_method = 'ONLINE_GATEWAY'
+       GROUP BY s.id, s.total_amount HAVING SUM(p.amount) > s.total_amount + ${cents}`,
+    ),
+  );
   // INV-14W (PLAN 4.1 "INV-14"; the number is taken by the delivery-partner ledger above) no published product without a category
   add(
     'INV-14W',

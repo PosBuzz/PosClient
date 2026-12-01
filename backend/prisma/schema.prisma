@@ -28,6 +28,9 @@ enum PaymentMethodEnum {
   // Cash a delivery partner collected from the customer on the shop's behalf.
   // Only the system records it (when an online order is marked delivered).
   DELIVERY_PARTNER
+  // Money an online payment gateway (SSLCommerz, bKash) took for a web order. Only the system records it, after the
+  // gateway itself has confirmed the amount (Online Store payments, D-096).
+  ONLINE_GATEWAY
 }
 
 enum PaymentTypeEnum {
@@ -296,6 +299,12 @@ model Consumer {
   slug_redirects           SlugRedirect[]
   store_delivery_setting   StoreDeliverySetting?
   store_payment_methods    StorePaymentMethod[]
+  store_payment_gateways   StorePaymentGateway[]
+  payment_attempts         PaymentAttempt[]
+  payment_refunds          PaymentRefund[]
+  gateway_tokens           GatewayToken[]
+  payment_webhook_logs     PaymentWebhookLog[]
+  store_support_sessions   StoreSupportSession[]
   online_order_metas       OnlineOrderMeta[]
   store_audit_logs         StoreAuditLog[]
   store_blocked_phones     StoreBlockedPhone[]
@@ -1466,6 +1475,7 @@ model Sale {
   deleted_by                 User?                        @relation("SaleDeletedBy", fields: [deleted_by_id], references: [id], onDelete: SetNull)
   items                      SaleItem[]
   payments                   SalePayment[]
+  payment_attempts           PaymentAttempt[]
   returns_as_original        Return[]                     @relation("OriginalSale")
   returns_as_exchange        Return[]                     @relation("ExchangeSale")
   rewards_point_transactions RewardsPointTransaction[]
@@ -2974,9 +2984,47 @@ enum StoreFreeOverScope {
   INSIDE_DHAKA
 }
 
-/// Offline methods only for now; the online gateways of Step 6 add their own values.
+/// How a web order is paid. ONLINE is a gateway (which one is on the payment attempt); the manual kinds are "send money,
+/// then staff verify" (PLAN 13.1).
 enum StorePaymentMethodKind {
   COD
+  MANUAL_BKASH
+  MANUAL_NAGAD
+  ONLINE
+}
+
+enum PaymentGatewayId {
+  SSLCOMMERZ
+  BKASH
+}
+
+enum PaymentMode {
+  SANDBOX
+  LIVE
+}
+
+enum PaymentGatewayStatus {
+  NOT_SET_UP
+  TESTING
+  ON
+  NEEDS_ATTENTION
+}
+
+enum PaymentAttemptStatus {
+  CREATED
+  REDIRECTED
+  PAID
+  FAILED
+  CANCELLED
+  EXPIRED
+  REFUNDED
+  PARTIAL_REFUNDED
+}
+
+enum PaymentRefundStatus {
+  PENDING
+  DONE
+  FAILED
 }
 
 /// One per shop, created when the shop gets the Online Store feature (`ensureStore`). The Online branch is
@@ -3205,6 +3253,8 @@ model StorePaymentMethod {
   enabled        Boolean                @default(true)
   instructions   String?
   account_masked String?
+  /// The shop's own bKash / Nagad number a customer sends money to (manual methods; public by nature)
+  account_number String?
   position       Int                    @default(0)
   updated_at     DateTime               @updatedAt
 
@@ -3212,6 +3262,140 @@ model StorePaymentMethod {
 
   @@unique([consumer_id, method])
   @@map("store_payment_methods")
+}
+
+/// One online gateway of one shop (PLAN 13.5): the shop's own merchant account. Credentials are AES-256-GCM sealed and are
+/// never returned; `credentials_hint` holds what the screen may show.
+model StorePaymentGateway {
+  id               Int                  @id @default(autoincrement())
+  consumer_id      Int
+  gateway          PaymentGatewayId
+  mode             PaymentMode          @default(SANDBOX)
+  enabled          Boolean              @default(false)
+  display_name     String?
+  instructions     String?
+  credentials_enc  String?
+  credentials_hint Json?
+  /// Random per shop and gateway; part of the IPN URL, rotating it kills the old URL
+  webhook_token    String               @unique
+  last_test_at     DateTime?
+  last_test_ok     Boolean?
+  /// The mode the last test ran in: turning On needs a passing test in the mode now selected
+  last_test_mode   PaymentMode?
+  status           PaymentGatewayStatus @default(NOT_SET_UP)
+  position         Int                  @default(0)
+  created_at       DateTime             @default(now())
+  updated_at       DateTime             @updatedAt
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@unique([consumer_id, gateway])
+  @@map("store_payment_gateways")
+}
+
+/// One try to pay one web order through a gateway. `id` is our reference, sent to the gateway as tran_id / invoice number.
+model PaymentAttempt {
+  id              String               @id
+  consumer_id     Int
+  sale_id         Int
+  gateway         PaymentGatewayId
+  mode            PaymentMode
+  amount          Decimal              @db.Decimal(10, 2)
+  status          PaymentAttemptStatus @default(CREATED)
+  gateway_ref     String?
+  gateway_txn_id  String?
+  /// Why a verified attempt did not pay the order (AMOUNT_MISMATCH, ORDER_CLOSED, ...); null when nothing went wrong
+  failure_reason  String?
+  /// The last gateway answer, with secrets stripped (support debugging)
+  raw_last        Json?
+  verified_at     DateTime?
+  last_checked_at DateTime?
+  created_at      DateTime             @default(now())
+  updated_at      DateTime             @updatedAt
+
+  consumer Consumer        @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  sale     Sale            @relation(fields: [sale_id], references: [id], onDelete: Cascade)
+  refunds  PaymentRefund[]
+
+  @@index([consumer_id, sale_id])
+  @@index([status, created_at])
+  @@map("payment_attempts")
+}
+
+/// A refund asked of the gateway for a paid attempt (Returns screen, or a cancelled paid order)
+model PaymentRefund {
+  id            Int                 @id @default(autoincrement())
+  consumer_id   Int
+  attempt_id    String
+  return_id     Int?
+  amount        Decimal             @db.Decimal(10, 2)
+  status        PaymentRefundStatus @default(PENDING)
+  gateway_ref   String?
+  message       String?
+  created_by_id Int?
+  created_at    DateTime            @default(now())
+  updated_at    DateTime            @updatedAt
+
+  consumer Consumer       @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  attempt  PaymentAttempt @relation(fields: [attempt_id], references: [id], onDelete: Cascade)
+
+  @@index([consumer_id, attempt_id])
+  @@index([attempt_id])
+  @@index([return_id])
+  @@map("payment_refunds")
+}
+
+/// bKash (and later ShurjoPay / EPS) access tokens per shop and mode. Refreshed under an advisory lock; `calls_in_hour`
+/// counts grant/refresh calls because bKash allows two an hour per app.
+model GatewayToken {
+  id            Int              @id @default(autoincrement())
+  consumer_id   Int
+  gateway       PaymentGatewayId
+  mode          PaymentMode
+  token_enc     String?
+  refresh_enc   String?
+  expires_at    DateTime?
+  refreshed_at  DateTime?
+  window_start  DateTime?
+  calls_in_hour Int              @default(0)
+  updated_at    DateTime         @updatedAt
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@unique([consumer_id, gateway, mode])
+  @@map("gateway_tokens")
+}
+
+/// Every IPN / webhook that reached us, for support (kept 30 days)
+model PaymentWebhookLog {
+  id          BigInt           @id @default(autoincrement())
+  consumer_id Int
+  gateway     PaymentGatewayId
+  attempt_id  String?
+  verified    Boolean          @default(false)
+  ip          String?
+  body        Json?
+  received_at DateTime         @default(now())
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@index([consumer_id, received_at])
+  @@map("payment_webhook_logs")
+}
+
+/// The owner lets PosBuzz support set up the shop's gateway for a while (PLAN 13.4); support never reads secrets back
+model StoreSupportSession {
+  id            Int       @id @default(autoincrement())
+  consumer_id   Int
+  granted_by_id Int?
+  expires_at    DateTime
+  revoked_at    DateTime?
+  created_at    DateTime  @default(now())
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@index([consumer_id, expires_at])
+  @@map("store_support_sessions")
 }
 
 /// The web data of an online order, written in the order's own transaction (replaces Flamingo's OrderAttribution).
@@ -3252,15 +3436,17 @@ model OnlineOrderMeta {
 
 /// Who changed what in the web store; read-only in the POS. High volume (PLAN 20.3).
 model StoreAuditLog {
-  id          BigInt   @id @default(autoincrement())
-  consumer_id Int
-  user_id     Int?
-  action      String
-  entity      String
-  entity_id   String?
-  diff        Json?
-  ip          String?
-  created_at  DateTime @default(now())
+  id           BigInt   @id @default(autoincrement())
+  consumer_id  Int
+  user_id      Int?
+  action       String
+  entity       String
+  entity_id    String?
+  diff         Json?
+  ip           String?
+  /// Set when PosBuzz support did it in a support session (PLAN 13.4): the owner sees "by PosBuzz support (name)"
+  support_name String?
+  created_at   DateTime @default(now())
 
   consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
   user     User?    @relation(fields: [user_id], references: [id], onDelete: SetNull)

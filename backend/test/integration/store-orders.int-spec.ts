@@ -586,7 +586,7 @@ describe('online store web orders and tracking (real Postgres)', () => {
       [{ customer: { name: 'A', phone: '+14155550123' } }, /Bangladesh mobile/],
       [{ customer: { name: '', phone: nextPhone() } }, /name/i],
       [{ consent: { terms: false } }, /terms/i],
-      [{ payment_method: 'CARD' }, /Cash on delivery/],
+      [{ payment_method: 'CARD' }, /Choose how you will pay/],
       [{ idempotency_key: 'short' }, /order reference/],
       [{ address: { line: 'x', area: 'INSIDE_DHAKA' } }, /address/i],
       [

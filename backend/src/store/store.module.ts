@@ -27,10 +27,22 @@ import { StoreRateLimitGuard } from './store-rate-limit.guard';
 import { StoreRateLimiter } from './store-rate-limiter';
 import { StoreService } from './store.service';
 import { StoreSignatureGuard } from './store-signature.guard';
+import { PaymentsModule } from './payments/payments.module';
+import {
+  PaymentIpnController,
+  PaymentSettingsController,
+  PaymentsPublicController,
+} from './payments/payments.controllers';
 
 /** The Online Store's backend (docs/online-store/PLAN.md, Step 5). The worker does not need it yet. */
 @Module({
-  imports: [PrismaModule, PromotionsModule, SalesModule, OutboxWriterModule],
+  imports: [
+    PrismaModule,
+    PromotionsModule,
+    SalesModule,
+    OutboxWriterModule,
+    PaymentsModule,
+  ],
   controllers: [
     StoreController,
     StoreProductsController,
@@ -40,6 +52,9 @@ import { StoreSignatureGuard } from './store-signature.guard';
     StoreCatalogController,
     StoreOrdersController,
     StoreBlockedPhonesController,
+    PaymentSettingsController,
+    PaymentsPublicController,
+    PaymentIpnController,
   ],
   providers: [
     StoreService,

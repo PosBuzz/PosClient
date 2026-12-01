@@ -2,12 +2,13 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import type { DeliveryArea, OrderResponse, StoreConfig } from '@/lib/contract';
+import type { DeliveryArea, OrderResponse, PaymentGateway, StoreConfig } from '@/lib/contract';
 import { formatMoney, isZero } from '@/lib/money';
 import { useQuote } from '@/lib/use-quote';
 import { CartLines, CartMessages } from './CartLines';
 import { useCart } from './CartProvider';
-import { OrderForm } from './OrderForm';
+import { OrderForm, methodLabel } from './OrderForm';
+import { PayNow } from './PayNow';
 
 const AREAS: Array<{ value: DeliveryArea; label: string; fee: 'inside_dhaka' | 'outside_dhaka' }> = [
   { value: 'INSIDE_DHAKA', label: 'Inside Dhaka', fee: 'inside_dhaka' },
@@ -16,12 +17,12 @@ const AREAS: Array<{ value: DeliveryArea; label: string; fee: 'inside_dhaka' | '
 
 export interface CheckoutProps {
   delivery: StoreConfig['delivery'];
-  paymentInstructions: string | null;
+  paymentMethods: StoreConfig['payment_methods'];
   ordersEnabled: boolean;
   contacts: Array<{ label: string; href: string }>;
 }
 
-export function CheckoutView({ delivery, paymentInstructions, ordersEnabled, contacts }: CheckoutProps) {
+export function CheckoutView({ delivery, paymentMethods, ordersEnabled, contacts }: CheckoutProps) {
   const { items, clear } = useCart();
   const [area, setArea] = useState<DeliveryArea>('INSIDE_DHAKA');
   const [phone, setPhone] = useState('');
@@ -38,7 +39,7 @@ export function CheckoutView({ delivery, paymentInstructions, ordersEnabled, con
         <p className="mt-3">
           Order number <strong>{placed.order_number}</strong>
         </p>
-        <p className="mt-1">Pay {formatMoney(placed.cod_amount)} in cash when it arrives. Please keep your order number.</p>
+        <PlacedPayment placed={placed} phone={placedPhone} methods={paymentMethods} />
         <ul className="mt-6 divide-y divide-neutral-200 border-y border-neutral-200 text-left text-sm" aria-label="Your order">
           {placed.lines.map((line) => (
             <li key={line.variant_id} className="flex justify-between gap-3 py-2">
@@ -101,17 +102,18 @@ export function CheckoutView({ delivery, paymentInstructions, ordersEnabled, con
           </div>
         </fieldset>
 
-        <section>
-          <h2 className="font-semibold">Payment</h2>
-          <p className="mt-1 text-sm">Cash on delivery</p>
-          {paymentInstructions && <p className="mt-1 whitespace-pre-line text-sm text-neutral-600">{paymentInstructions}</p>}
-        </section>
-
+        {!ordersEnabled && (
+          <section>
+            <h2 className="font-semibold">Payment</h2>
+            <p className="mt-1 text-sm">{paymentMethods.map(methodLabel).join(', ') || 'Cash on delivery'}</p>
+          </section>
+        )}
         {ordersEnabled ? (
           <OrderForm
             items={items}
             area={area}
             quote={state.status === 'ready' ? state.quote : null}
+            methods={paymentMethods}
             onPhone={setPhone}
             onStale={state.retry}
             onPlaced={(order, orderPhone) => {
@@ -182,3 +184,23 @@ const Row = ({ label, value }: { label: string; value: string }) => (
     <dd className="shrink-0">{value}</dd>
   </div>
 );
+
+/** What the customer is told after placing an order, by how they chose to pay */
+function PlacedPayment({ placed, phone, methods }: { placed: OrderResponse; phone: string; methods: StoreConfig['payment_methods'] }) {
+  if (placed.payment_method === 'ONLINE') {
+    const gateway = methods.find((m) => m.method === 'ONLINE')?.method === 'ONLINE' ? (methods.find((m): m is Extract<typeof m, { method: 'ONLINE' }> => m.method === 'ONLINE')!.gateway as PaymentGateway) : 'sslcommerz';
+    return (
+      <div className="mt-1">
+        <p role="alert" className="text-red-700">
+          {placed.payment?.message ?? 'The payment did not start.'}
+        </p>
+        <p className="mt-1">Your order is saved. You can try paying again.</p>
+        <PayNow order={placed.order_number} phone={phone} gateway={gateway} />
+      </div>
+    );
+  }
+  if (placed.payment_method === 'MANUAL_BKASH' || placed.payment_method === 'MANUAL_NAGAD') {
+    return <p className="mt-1">The shop will check your {placed.payment_method === 'MANUAL_BKASH' ? 'bKash' : 'Nagad'} payment of {formatMoney(placed.total)} and then confirm your order. Please keep your order number.</p>;
+  }
+  return <p className="mt-1">Pay {formatMoney(placed.cod_amount)} in cash when it arrives. Please keep your order number.</p>;
+}

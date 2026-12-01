@@ -17,7 +17,7 @@ export default async function Checkout() {
       <h1 className="text-2xl font-bold">Checkout</h1>
       <CheckoutView
         delivery={config.delivery}
-        paymentInstructions={config.payment_methods.find((method) => method.method === 'COD')?.instructions ?? null}
+        paymentMethods={config.payment_methods}
         ordersEnabled={env().ordersEnabled}
         contacts={[
           ...(whatsapp ? [{ label: 'WhatsApp', href: whatsappLink(whatsapp) }] : []),

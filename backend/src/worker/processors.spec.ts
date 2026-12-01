@@ -10,6 +10,7 @@ import {
   DLR_POLL_JOB,
   ONLINE_HOLD_EXPIRY_JOB,
   OUTBOX_RETENTION_JOB,
+  PAYMENT_RECONCILE_JOB,
   SMS_DAILY_STATS_JOB,
   SMS_FREE_CREDIT_JOB,
   SMS_LOG_RETENTION_JOB,
@@ -91,6 +92,39 @@ describe('worker processors', () => {
     await expect(
       without['system.maintenance']?.(
         job(ONLINE_HOLD_EXPIRY_JOB, 'system.maintenance'),
+        't',
+      ),
+    ).rejects.toBeInstanceOf(UnrecoverableError);
+  });
+
+  it('[BE-WRK-007] the payments job re-checks open online payments and clears old webhook logs, and without the payment service it is refused', async () => {
+    const reconcile = jest
+      .fn()
+      .mockResolvedValue({ checked: 3, paid: 1, expired: 1, failed: 0 });
+    const purgeOldWebhookLogs = jest.fn().mockResolvedValue({ deleted: 4 });
+    const withPayments = buildProcessors({
+      noop: false,
+      retention,
+      payments: { reconcile, purgeOldWebhookLogs },
+    });
+    await expect(
+      withPayments['system.maintenance']?.(
+        job(PAYMENT_RECONCILE_JOB, 'system.maintenance'),
+        't',
+      ),
+    ).resolves.toEqual({
+      checked: 3,
+      paid: 1,
+      expired: 1,
+      failed: 0,
+      purged: 4,
+    });
+    expect(reconcile).toHaveBeenCalledTimes(1);
+    expect(purgeOldWebhookLogs).toHaveBeenCalledTimes(1);
+    const without = buildProcessors({ noop: false, retention });
+    await expect(
+      without['system.maintenance']?.(
+        job(PAYMENT_RECONCILE_JOB, 'system.maintenance'),
         't',
       ),
     ).rejects.toBeInstanceOf(UnrecoverableError);

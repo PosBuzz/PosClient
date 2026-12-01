@@ -1853,6 +1853,12 @@ const CreateReturn = () => {
         destroyOnClose
       >
         <PaymentForm
+          allowGateway={Boolean(
+            saleData?.payments?.some(
+              (p: { payment_method: string }) =>
+                p.payment_method === "ONLINE_GATEWAY",
+            ),
+          )}
           onSubmit={addPayment}
           onCancel={() => setPaymentModalVisible(false)}
           defaultAmount={remainingRefundAmount}
@@ -1864,10 +1870,12 @@ const CreateReturn = () => {
 
 // Payment Form Component - Updated with Bank Name and Default Amount
 const PaymentForm = ({
+  allowGateway,
   onSubmit,
   onCancel,
   defaultAmount,
 }: {
+  allowGateway: boolean;
   onSubmit: (payment: CreateReturnPaymentForm) => void;
   onCancel: () => void;
   defaultAmount: number;
@@ -1913,6 +1921,11 @@ const PaymentForm = ({
               {method.replace("_", " ")}
             </Option>
           ))}
+          {allowGateway ? (
+            <Option key="ONLINE_GATEWAY" value="ONLINE_GATEWAY">
+              Refund to the online gateway
+            </Option>
+          ) : null}
         </Select>
       </Form.Item>
 

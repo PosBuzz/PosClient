@@ -372,6 +372,7 @@
       ],
       "payment_method": "COD",
       "cod_amount": "2705.00",
+      "payment": null,
       "invoice_url": null,
       "replayed": false
     }
@@ -410,6 +411,7 @@
       "currency": "BDT",
       "payment_method": "COD",
       "cod_amount": "2705.00",
+      "payment": null,
       "invoice_url": null,
       "replayed": true
     }

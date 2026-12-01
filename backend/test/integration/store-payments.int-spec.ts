@@ -1,0 +1,2733 @@
+import { Logger } from '@nestjs/common';
+import { NestExpressApplication } from '@nestjs/platform-express';
+import * as request from 'supertest';
+import { ConsumerService } from '../../src/admin/consumer/services/consumer.service';
+import { AdminPermission } from '../../src/auth/enums/adminPermissions.enum';
+import { FEATURE_CACHE } from '../../src/common/features/feature-cache';
+import { ConfigService } from '../../src/config/config.service';
+import { ReturnService } from '../../src/consumer/returns/services/return.service';
+import { OnlineOrderStockService } from '../../src/consumer/sales/online-order-stock.service';
+import { SalesService } from '../../src/consumer/sales/services/sales.service';
+import { GatewayTokenService } from '../../src/store/payments/gateway-token.service';
+import { PaymentGatewaysService } from '../../src/store/payments/payment-gateways.service';
+import { PaymentOrdersService } from '../../src/store/payments/payment-orders.service';
+import { PaymentPipelineService } from '../../src/store/payments/payment-pipeline.service';
+import { PaymentRefundService } from '../../src/store/payments/payment-refund.service';
+import { signStoreHost } from '../../src/store/store-host';
+import { StoreService } from '../../src/store/store.service';
+import { startBkashMock } from '../payment-mocks/bkash-mock';
+import { startSslcommerzMock } from '../payment-mocks/sslcommerz-mock';
+import {
+  createAdmin,
+  createBatch,
+  createCategory,
+  createTenant,
+  createVariant,
+  seedPermissionCatalog,
+} from '../factories';
+import { createTestApp } from '../helpers/app';
+import { disconnect, getPrisma, resetDb } from '../helpers/db';
+import { api } from '../helpers/http';
+import { findViolations } from '../helpers/invariants';
+
+const SECRET_PASSWD = 'ssl-pass-SECRET-7788';
+const BKASH_SECRET = 'bkash-app-secret-SECRET-9911';
+
+describe('online store payments (real Postgres, gateway mocks)', () => {
+  const db = getPrisma();
+  let context: Awaited<ReturnType<typeof createTestApp>>;
+  let app: NestExpressApplication;
+  let ssl: Awaited<ReturnType<typeof startSslcommerzMock>>;
+  let bkash: Awaited<ReturnType<typeof startBkashMock>>;
+  let gateways: PaymentGatewaysService;
+  let pipeline: PaymentPipelineService;
+  let refunds: PaymentRefundService;
+  let orders: PaymentOrdersService;
+  let tokens: GatewayTokenService;
+  let consumers: ConsumerService;
+  let sales: SalesService;
+  let returns: ReturnService;
+  let config: ConfigService;
+  let secret: string;
+  let n = 0;
+  let visitor = 0;
+
+  beforeAll(async () => {
+    ssl = await startSslcommerzMock({
+      store_passwd: SECRET_PASSWD,
+      ipn: 'off',
+    });
+    bkash = await startBkashMock({ app_secret: BKASH_SECRET });
+    process.env.SSLCOMMERZ_SANDBOX_URL = ssl.origin;
+    process.env.BKASH_SANDBOX_URL = bkash.origin;
+    context = await createTestApp();
+    app = context.app;
+    const port = (app.getHttpServer().address() as { port: number }).port;
+    process.env.PUBLIC_API_URL = `http://127.0.0.1:${port}`;
+    const get = <T>(token: new (...args: never[]) => T) =>
+      context.moduleRef.get(token, { strict: false });
+    gateways = get(PaymentGatewaysService);
+    pipeline = get(PaymentPipelineService);
+    refunds = get(PaymentRefundService);
+    orders = get(PaymentOrdersService);
+    tokens = get(GatewayTokenService);
+    consumers = get(ConsumerService);
+    sales = get(SalesService);
+    returns = get(ReturnService);
+    config = get(ConfigService);
+    secret = config.storeInternalSecret;
+  });
+  afterAll(async () => {
+    await context.app.close();
+    await ssl.close();
+    await bkash.close();
+    delete process.env.SSLCOMMERZ_SANDBOX_URL;
+    delete process.env.BKASH_SANDBOX_URL;
+    delete process.env.PUBLIC_API_URL;
+    await disconnect();
+  });
+  beforeEach(async () => {
+    await resetDb();
+    await seedPermissionCatalog(db);
+    ssl.state.ipn = 'off';
+    ssl.state.failNext = 0;
+    ssl.state.refundProcessing = false;
+    ssl.sessions.clear();
+    ssl.byTran.clear();
+    bkash.payments.clear();
+    bkash.state.failNext = 0;
+    bkash.state.grants.length = 0;
+    bkash.state.tokens.clear();
+    bkash.state.refreshTokens.clear();
+    bkash.state.tokenCalls = 0;
+    await fetch(`${bkash.origin}/__mock/clock`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ advance_ms: -bkash.clock.offset }),
+    });
+  });
+  afterEach(async () => {
+    jest.restoreAllMocks();
+    expect(await findViolations(db)).toEqual([]);
+  });
+
+  // ---------------------------------------------------------------- fixtures
+
+  const everyPermission = async () => ({
+    create: (await db.permission.findMany({ select: { id: true } })).map(
+      (p) => ({ permission_id: p.id }),
+    ),
+  });
+  const clearCache = () =>
+    context.moduleRef.get(FEATURE_CACHE, { strict: false }).clear();
+
+  async function payShop(
+    opts: { gatewayFeature?: boolean | number; storeFeature?: boolean } = {},
+  ) {
+    const tenant = await createTenant(db, { maxBranches: 2 });
+    const id = tenant.consumer.id;
+    n += 1;
+    const features: Array<{ feature_key: string; limit_value?: number }> = [];
+    if (opts.storeFeature !== false) {
+      features.push({ feature_key: 'online_store' });
+    }
+    if (opts.gatewayFeature !== false) {
+      features.push(
+        typeof opts.gatewayFeature === 'number'
+          ? {
+              feature_key: 'online_store.payment_gateways',
+              limit_value: opts.gatewayFeature,
+            }
+          : { feature_key: 'online_store.payment_gateways' },
+      );
+    }
+    const plan = await db.plan.create({
+      data: {
+        name: `Pay plan ${n}`,
+        price: 10,
+        permissions: await everyPermission(),
+        features: { create: features },
+      },
+    });
+    await consumers.update(id, { plan_id: plan.id });
+    await clearCache();
+    if (opts.storeFeature !== false) {
+      await context.moduleRef.get(StoreService, { strict: false }).publish(id);
+    }
+    const online = await db.branch.findFirst({
+      where: { consumer_id: id, is_online: true },
+    });
+    const category = await createCategory(db, {
+      consumer_id: id,
+      name: `Cat ${n}`,
+    });
+    await db.categoryWeb.create({
+      data: { consumer_id: id, category_id: category.id, slug: `cat-${n}` },
+    });
+    const product = await db.product.create({
+      data: {
+        consumer_id: id,
+        name: 'Classic Tee',
+        code: `PAY${n}`,
+        category_id: category.id,
+        tax: 0,
+        tax_method: 'EXCLUSIVE',
+      },
+    });
+    const variant = await createVariant(db, tenant, {
+      product_id: product.id,
+      name: 'M',
+      regular_price: 500,
+      wholesale_price: 1,
+      is_default: true,
+    });
+    const batch = online
+      ? await createBatch(db, tenant, {
+          variant_id: variant.id,
+          branch_id: online.id,
+          quantity: 20,
+          cost_price: 40,
+        })
+      : null;
+    await db.productWeb.create({
+      data: {
+        consumer_id: id,
+        product_id: product.id,
+        slug: 'tee',
+        is_published: true,
+        published_at: new Date(),
+      },
+    });
+    const host = `${tenant.consumer.subdomain}.localhost`;
+    const actor = { userId: tenant.adminUser.id };
+    return {
+      tenant,
+      id,
+      host,
+      variantId: variant.id,
+      batchId: batch?.id ?? 0,
+      branchId: online?.id ?? 0,
+      actor,
+    };
+  }
+  type Shop = Awaited<ReturnType<typeof payShop>>;
+
+  const sslFields = () => ({
+    store_id: ssl.creds.store_id,
+    store_passwd: SECRET_PASSWD,
+  });
+  const bkashFields = () => ({
+    username: bkash.creds.username,
+    password: bkash.creds.password,
+    app_key: bkash.creds.app_key,
+    app_secret: BKASH_SECRET,
+  });
+
+  /** Credentials saved, tested and turned on */
+  async function turnOn(shop: Shop, slug: 'sslcommerz' | 'bkash') {
+    await gateways.saveCredentials(
+      shop.id,
+      slug,
+      { fields: slug === 'sslcommerz' ? sslFields() : bkashFields() },
+      shop.actor,
+    );
+    expect(await gateways.test(shop.id, slug, shop.actor)).toMatchObject({
+      ok: true,
+    });
+    await gateways.update(shop.id, slug, { enabled: true }, shop.actor);
+  }
+
+  const signed = (host: string) => {
+    const timestamp = Math.floor(Date.now() / 1000);
+    return {
+      'X-Store-Host': host,
+      'X-Store-Timestamp': String(timestamp),
+      'X-Store-Signature': signStoreHost(host, timestamp, secret),
+    };
+  };
+  const nextPhone = () => {
+    n += 1;
+    return `0171${String(2000000 + n).slice(-7)}`;
+  };
+  const nextKey = () => {
+    n += 1;
+    return `paykey-${String(n).padStart(6, '0')}-abcdefghij`;
+  };
+  const address = () => {
+    visitor += 1;
+    return `198.20.${Math.floor(visitor / 250)}.${visitor % 250}`;
+  };
+  const ORIGIN = (shop: Shop) => `http://${shop.host}:3003`;
+
+  const orderBody = (shop: Shop, over: Record<string, unknown> = {}) => ({
+    idempotency_key: nextKey(),
+    items: [{ variant_id: shop.variantId, qty: 2 }],
+    customer: { name: 'Rina Akter', phone: nextPhone() },
+    address: { line: 'House 5, Road 3, Dhanmondi', area: 'INSIDE_DHAKA' },
+    payment_method: 'COD',
+    consent: { terms: true },
+    ...over,
+  });
+  const place = (shop: Shop, body: Record<string, unknown>) =>
+    request(app.getHttpServer())
+      .post('/api/v1/public/store/orders')
+      .set('Host', 'localhost')
+      .set(signed(shop.host))
+      .set('X-Store-Origin', ORIGIN(shop))
+      .set('X-Forwarded-For', address())
+      .send(body);
+  const publicPost = (shop: Shop, path: string, body: object) =>
+    request(app.getHttpServer())
+      .post(`/api/v1/public/store${path}`)
+      .set('Host', 'localhost')
+      .set(signed(shop.host))
+      .set('X-Store-Origin', ORIGIN(shop))
+      .set('X-Forwarded-For', address())
+      .send(body);
+
+  /** An online order paid through a gateway, placed over HTTP like the storefront does */
+  async function placeOnline(shop: Shop, slug: 'sslcommerz' | 'bkash') {
+    const body = orderBody(shop, {
+      payment_method: 'ONLINE',
+      payment_gateway: slug,
+    });
+    const response = await place(shop, body);
+    expect(response.status).toBe(201);
+    const sale = await db.sale.findFirstOrThrow({
+      where: { consumer_id: shop.id, sale_number: response.body.order_number },
+      include: { online_order_meta: true },
+    });
+    const attempt = await db.paymentAttempt.findFirstOrThrow({
+      where: { sale_id: sale.id },
+    });
+    return {
+      response,
+      sale,
+      attempt,
+      phone: (body.customer as { phone: string }).phone,
+    };
+  }
+
+  /** What the customer does on the SSLCommerz page: pays (or fails or cancels) and comes back with the gateway's POST */
+  async function sslCustomer(
+    attemptId: string,
+    outcome: 'success' | 'fail' | 'cancel' = 'success',
+  ) {
+    const session = ssl.byTran.get(attemptId)!;
+    const page = await fetch(`${ssl.origin}/pay/${session.key}/done`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ outcome }).toString(),
+    });
+    const html = await page.text();
+    const fields = Object.fromEntries(
+      [...html.matchAll(/name="([^"]+)" value="([^"]*)"/g)].map((m) => [
+        m[1],
+        m[2],
+      ]),
+    );
+    return fields as Record<string, string>;
+  }
+  async function bkashCustomer(
+    redirectUrl: string,
+    outcome: 'success' | 'failure' | 'cancel' = 'success',
+  ) {
+    const response = await fetch(`${redirectUrl}/done`, {
+      method: 'POST',
+      redirect: 'manual',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ outcome }).toString(),
+    });
+    return Object.fromEntries(
+      new URL(response.headers.get('location')!).searchParams,
+    ) as Record<string, string>;
+  }
+  const returnTo = (
+    shop: Shop,
+    gateway: 'sslcommerz' | 'bkash',
+    attempt: string,
+    params: Record<string, string>,
+  ) => publicPost(shop, '/payments/return', { gateway, attempt, params });
+
+  const saleOf = (id: number) =>
+    db.sale.findUniqueOrThrow({ where: { id }, include: { payments: true } });
+  const waitFor = async (check: () => Promise<boolean>) => {
+    for (let i = 0; i < 50; i++) {
+      if (await check()) return;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    throw new Error('Timed out waiting');
+  };
+  const attemptOf = (id: string) =>
+    db.paymentAttempt.findUniqueOrThrow({ where: { id } });
+
+  // ---------------------------------------------------------------- credentials and settings
+
+  it('[BE-PAY-101] {PaymentGatewaysService.saveCredentials} (happy-path) credentials are sealed in the database, only hints come back, and the audit names fields never values', async () => {
+    const shop = await payShop();
+    const overview = await gateways.saveCredentials(
+      shop.id,
+      'sslcommerz',
+      { fields: sslFields() },
+      shop.actor,
+    );
+    const row = await db.storePaymentGateway.findFirstOrThrow({
+      where: { consumer_id: shop.id, gateway: 'SSLCOMMERZ' },
+    });
+    expect(row.credentials_enc).toMatch(/^v1\./);
+    expect(row.credentials_enc).not.toContain(SECRET_PASSWD);
+    expect(row.credentials_enc).not.toContain(ssl.creds.store_id);
+    const card = overview.gateways.find((g) => g.gateway === 'sslcommerz')!;
+    expect(card.fields.find((f) => f.name === 'store_id')!.hint).toBe(
+      ssl.creds.store_id,
+    );
+    expect(card.fields.find((f) => f.name === 'store_passwd')!.hint).toBe(
+      '••••7788',
+    );
+    expect(card.credentials_saved).toEqual({ SANDBOX: true, LIVE: false });
+    expect(JSON.stringify(overview)).not.toContain(SECRET_PASSWD);
+    expect(JSON.stringify(row.credentials_hint)).not.toContain(SECRET_PASSWD);
+    const audit = await db.storeAuditLog.findMany({
+      where: { consumer_id: shop.id, action: 'payment.credentials_saved' },
+    });
+    expect(audit).toHaveLength(1);
+    expect(JSON.stringify(audit[0].diff)).not.toContain(SECRET_PASSWD);
+    expect(audit[0].diff).toEqual({
+      mode: 'SANDBOX',
+      fields: ['store_id', 'store_passwd'],
+    });
+    // A later save of one field keeps the other (a secret is never sent back to be kept)
+    await gateways.saveCredentials(
+      shop.id,
+      'sslcommerz',
+      { fields: { store_id: 'other-store' } },
+      shop.actor,
+    );
+    const ctx = await gateways.contextFor(
+      shop.id,
+      (await import('../../src/store/payments/adapters')).ADAPTERS.SSLCOMMERZ,
+    );
+    expect(ctx.ctx.credentials).toEqual({
+      store_id: 'other-store',
+      store_passwd: SECRET_PASSWD,
+    });
+  });
+
+  it('[BE-PAY-102] {PaymentGatewaysService.saveCredentials} (failure) an unknown field, a missing first-time field, an unknown gateway and a missing encryption key are plain refusals', async () => {
+    const shop = await payShop();
+    await expect(
+      gateways.saveCredentials(
+        shop.id,
+        'sslcommerz',
+        { fields: { ...sslFields(), extra: 'x' } },
+        shop.actor,
+      ),
+    ).rejects.toThrow('"extra" is not a field of SSLCommerz.');
+    await expect(
+      gateways.saveCredentials(
+        shop.id,
+        'sslcommerz',
+        { fields: { store_id: 'only-id' } },
+        shop.actor,
+      ),
+    ).rejects.toThrow('Enter Store password.');
+    await expect(
+      gateways.saveCredentials(
+        shop.id,
+        'sslcommerz',
+        { fields: { store_id: 'a\u0000b', store_passwd: 'x' } },
+        shop.actor,
+      ),
+    ).rejects.toThrow('Store ID is not valid.');
+    await expect(
+      gateways.saveCredentials(
+        shop.id,
+        'nagad',
+        { fields: sslFields() },
+        shop.actor,
+      ),
+    ).rejects.toThrow('That payment gateway does not exist.');
+    jest.spyOn(config, 'paymentEncryptionKey', 'get').mockReturnValue('');
+    await expect(
+      gateways.saveCredentials(
+        shop.id,
+        'sslcommerz',
+        { fields: sslFields() },
+        shop.actor,
+      ),
+    ).rejects.toThrow(
+      'Payment credentials cannot be saved on this server yet.',
+    );
+  });
+
+  it('[BE-PAY-103] {PaymentGatewaysService.update} (failure) a gateway cannot be turned On before a passing test in the mode now selected, and changing the mode or the keys turns it Off', async () => {
+    const shop = await payShop();
+    await expect(
+      gateways.update(shop.id, 'sslcommerz', { enabled: true }, shop.actor),
+    ).rejects.toThrow('Save the credentials and test them first.');
+    await gateways.saveCredentials(
+      shop.id,
+      'sslcommerz',
+      { fields: { store_id: 'wrong', store_passwd: 'wrong-password' } },
+      shop.actor,
+    );
+    expect(await gateways.test(shop.id, 'sslcommerz', shop.actor)).toEqual({
+      ok: false,
+      message: 'Wrong store ID or password.',
+    });
+    await expect(
+      gateways.update(shop.id, 'sslcommerz', { enabled: true }, shop.actor),
+    ).rejects.toThrow(
+      'Test the connection in Sandbox mode before turning it on.',
+    );
+    await turnOn(shop, 'sslcommerz');
+    expect(
+      (
+        await db.storePaymentGateway.findFirstOrThrow({
+          where: { consumer_id: shop.id },
+        })
+      ).status,
+    ).toBe('ON');
+    await gateways.update(shop.id, 'sslcommerz', { mode: 'LIVE' }, shop.actor);
+    const live = await db.storePaymentGateway.findFirstOrThrow({
+      where: { consumer_id: shop.id },
+    });
+    expect(live).toMatchObject({
+      mode: 'LIVE',
+      enabled: false,
+      last_test_ok: null,
+      status: 'NOT_SET_UP',
+    });
+    // Live has no keys yet; saving them turns it Off again and must be tested again
+    await expect(
+      gateways.test(shop.id, 'sslcommerz', shop.actor),
+    ).resolves.toMatchObject({
+      ok: false,
+      message: 'Save the Live credentials first.',
+    });
+    await gateways.update(
+      shop.id,
+      'sslcommerz',
+      { mode: 'SANDBOX' },
+      shop.actor,
+    );
+    await gateways.test(shop.id, 'sslcommerz', shop.actor);
+    await gateways.update(shop.id, 'sslcommerz', { enabled: true }, shop.actor);
+    await gateways.saveCredentials(
+      shop.id,
+      'sslcommerz',
+      { fields: { store_passwd: SECRET_PASSWD } },
+      shop.actor,
+    );
+    expect(
+      (
+        await db.storePaymentGateway.findFirstOrThrow({
+          where: { consumer_id: shop.id },
+        })
+      ).enabled,
+    ).toBe(false);
+  });
+
+  it('[BE-PAY-104] {PaymentGatewaysService.update} (failure) the plan decides: no gateway feature, or one over the limit, cannot be turned On, and a plan that loses it hides the gateway at checkout', async () => {
+    const without = await payShop({ gatewayFeature: false });
+    await gateways.saveCredentials(
+      without.id,
+      'sslcommerz',
+      { fields: sslFields() },
+      without.actor,
+    );
+    await gateways.test(without.id, 'sslcommerz', without.actor);
+    await expect(
+      gateways.update(
+        without.id,
+        'sslcommerz',
+        { enabled: true },
+        without.actor,
+      ),
+    ).rejects.toThrow("Your plan doesn't include online payment gateways.");
+
+    const capped = await payShop({ gatewayFeature: 1 });
+    await turnOn(capped, 'sslcommerz');
+    await gateways.saveCredentials(
+      capped.id,
+      'bkash',
+      { fields: bkashFields() },
+      capped.actor,
+    );
+    await gateways.test(capped.id, 'bkash', capped.actor);
+    await expect(
+      gateways.update(capped.id, 'bkash', { enabled: true }, capped.actor),
+    ).rejects.toThrow(
+      'Your plan allows 1 online payment gateway. Turn another one off first.',
+    );
+    expect((await gateways.overview(capped.id)).plan).toEqual({
+      gateways_allowed: true,
+      limit: 1,
+      on: 1,
+    });
+
+    expect(
+      (await pipeline.availableGateways(capped.id)).map((g) => g.adapter.id),
+    ).toEqual(['sslcommerz']);
+    await db.planFeature.deleteMany({
+      where: {
+        plan_id: capped.tenant.plan.id,
+        feature_key: 'online_store.payment_gateways',
+      },
+    });
+    const plans = await db.consumer.findUniqueOrThrow({
+      where: { id: capped.id },
+      select: { plan_id: true },
+    });
+    const own = await db.plan.create({
+      data: {
+        name: 'No gateways',
+        price: 1,
+        permissions: await everyPermission(),
+        features: { create: [{ feature_key: 'online_store' }] },
+      },
+    });
+    expect(plans.plan_id).not.toBe(own.id);
+    await db.consumer.update({
+      where: { id: capped.id },
+      data: { plan_id: own.id },
+    });
+    await clearCache();
+    expect(await pipeline.availableGateways(capped.id)).toEqual([]);
+  });
+
+  it("[BE-PAY-105] {PaymentGatewaysService.overview} (cross-tenant) one shop never sees another shop's gateways, hints or webhook URL", async () => {
+    const a = await payShop();
+    const b = await payShop();
+    await gateways.saveCredentials(
+      a.id,
+      'sslcommerz',
+      { fields: sslFields() },
+      a.actor,
+    );
+    const mine = await gateways.overview(b.id);
+    expect(
+      mine.gateways.every((g) => g.credentials_saved.SANDBOX === false),
+    ).toBe(true);
+    expect(JSON.stringify(mine)).not.toContain(ssl.creds.store_id);
+    const tokensA = await db.storePaymentGateway.findMany({
+      where: { consumer_id: a.id },
+      select: { webhook_token: true },
+    });
+    expect(JSON.stringify(mine)).not.toContain(tokensA[0].webhook_token);
+    expect(mine.activity).toEqual([]);
+  });
+
+  it('[BE-PAY-106] permissions over HTTP: viewing, switching and keys need their own permission, and a plan without the Online Store is refused', async () => {
+    const shop = await payShop();
+    const view = await shop.tenant.user(['online_store.view']);
+    const payments = await shop.tenant.user(['online_store.payments']);
+    const keys = await shop.tenant.user([
+      'online_store.payments',
+      'online_store.secrets',
+    ]);
+    const as = (user: { id: number; email: string }) =>
+      api(app).as({ id: user.id, email: user.email, consumer_id: shop.id });
+    expect((await as(view).get('/consumer/store/payments')).status).toBe(403);
+    expect((await as(payments).get('/consumer/store/payments')).status).toBe(
+      200,
+    );
+    const withoutSecrets = await as(payments).put(
+      '/consumer/store/payments/gateways/sslcommerz/credentials',
+      { fields: sslFields() },
+    );
+    expect(withoutSecrets.status).toBe(403);
+    expect(
+      await db.storePaymentGateway.count({
+        where: { consumer_id: shop.id, credentials_enc: { not: null } },
+      }),
+    ).toBe(0);
+    const saved = await as(keys).put(
+      '/consumer/store/payments/gateways/sslcommerz/credentials',
+      { fields: sslFields() },
+    );
+    expect(saved.status).toBe(200);
+    expect(JSON.stringify(saved.body)).not.toContain(SECRET_PASSWD);
+    const test = await as(payments).post(
+      '/consumer/store/payments/gateways/sslcommerz/test',
+    );
+    expect(test.body).toEqual({
+      ok: true,
+      message: 'Connected to SSLCommerz.',
+    });
+    const noFeature = await payShop({ storeFeature: false });
+    const stranger = noFeature.tenant.adminUser;
+    const noPlan = await api(app)
+      .as({ id: stranger.id, email: stranger.email, consumer_id: noFeature.id })
+      .get('/consumer/store/payments');
+    expect(noPlan.status).toBe(403);
+    expect(noPlan.body.message).toBe("Your plan doesn't include Online Store.");
+    // Not signed in at all
+    expect(
+      (await api(app).anonymous().get('/consumer/store/payments')).status,
+    ).toBe(401);
+  });
+
+  // ---------------------------------------------------------------- paying through SSLCommerz
+
+  it('[BE-PAY-110] {PaymentPipelineService.start} (happy-path) an online order is placed unpaid, an attempt is created with our id as the gateway transaction, and the customer is sent to the hosted page', async () => {
+    const shop = await payShop();
+    await turnOn(shop, 'sslcommerz');
+    const { response, sale, attempt } = await placeOnline(shop, 'sslcommerz');
+    expect(response.body).toMatchObject({
+      payment_method: 'ONLINE',
+      cod_amount: '0.00',
+      total: '1080.00',
+    });
+    expect(response.body.payment).toMatchObject({
+      status: 'REDIRECT',
+      message: null,
+    });
+    expect(response.body.payment.redirect_url).toMatch(
+      new RegExp(`^${ssl.origin}/pay/[A-F0-9]+$`),
+    );
+    expect(attempt).toMatchObject({
+      gateway: 'SSLCOMMERZ',
+      mode: 'SANDBOX',
+      status: 'REDIRECTED',
+      consumer_id: shop.id,
+    });
+    expect(Number(attempt.amount)).toBe(1080);
+    expect(attempt.id).toMatch(/^pa_[0-9a-f]{24}$/);
+    expect(ssl.byTran.get(attempt.id)).toBeDefined();
+    const session = ssl.byTran.get(attempt.id)!;
+    expect(session.success_url).toBe(
+      `${ORIGIN(shop)}/pay/return/sslcommerz/${attempt.id}`,
+    );
+    expect(session.ipn_url).toMatch(
+      /\/api\/v1\/public\/pay\/sslcommerz\/[\w-]{20,}\/ipn$/,
+    );
+    expect(sale).toMatchObject({
+      payment_status: 'due',
+      online_order_status: 'PENDING',
+      stock_state: 'HELD',
+    });
+    expect(Number(sale.cod_amount)).toBe(0);
+    expect(sale.online_order_meta?.payment_method).toBe('ONLINE');
+    expect(await db.salePayment.count({ where: { sale_id: sale.id } })).toBe(0);
+  });
+
+  it("[BE-PAY-111] {PaymentPipelineService.start} (failure) a gateway that is off, unknown, down, or an order that is cancelled, paid or someone else's is refused; a down gateway still leaves the order placed", async () => {
+    const shop = await payShop();
+    // Not turned on
+    const refused = await place(
+      shop,
+      orderBody(shop, {
+        payment_method: 'ONLINE',
+        payment_gateway: 'sslcommerz',
+      }),
+    );
+    expect(refused.status).toBe(400);
+    expect(refused.body.message).toBe(
+      'That payment method is not available. Please choose another.',
+    );
+    expect(await db.sale.count({ where: { consumer_id: shop.id } })).toBe(0);
+    await turnOn(shop, 'sslcommerz');
+    // The gateway refuses the keys later (changed on their side): the order is placed, the payment says why it did not start
+    ssl.creds.store_passwd = 'changed-on-their-side';
+    const placed = await place(
+      shop,
+      orderBody(shop, {
+        payment_method: 'ONLINE',
+        payment_gateway: 'sslcommerz',
+      }),
+    );
+    ssl.creds.store_passwd = SECRET_PASSWD;
+    expect(placed.status).toBe(201);
+    expect(placed.body.payment).toEqual({
+      status: 'FAILED',
+      redirect_url: null,
+      message: 'Wrong store ID or password.',
+    });
+    expect(JSON.stringify(placed.body)).not.toContain(SECRET_PASSWD);
+    const sale = await db.sale.findFirstOrThrow({
+      where: { consumer_id: shop.id },
+    });
+    expect(
+      (
+        await db.paymentAttempt.findFirstOrThrow({
+          where: { sale_id: sale.id },
+        })
+      ).failure_reason,
+    ).toBe('START_FAILED');
+    // A retry from the order works once the gateway is right again, but not for a wrong phone or a cancelled order
+    const phone = sale.customer_phone!;
+    const retry = await publicPost(shop, '/payments/start', {
+      order: sale.sale_number,
+      phone,
+      gateway: 'sslcommerz',
+    });
+    expect(retry.status).toBe(200);
+    expect(retry.body.redirect_url).toContain('/pay/');
+    const wrongPhone = await publicPost(shop, '/payments/start', {
+      order: sale.sale_number,
+      phone: nextPhone(),
+      gateway: 'sslcommerz',
+    });
+    expect(wrongPhone.status).toBe(404);
+    await expect(
+      pipeline.start({
+        consumerId: shop.id,
+        saleId: sale.id,
+        gatewaySlug: 'paystation',
+        origin: ORIGIN(shop),
+      }),
+    ).rejects.toThrow('That payment method is not available.');
+    await sales.updateOnlineOrderStatus(
+      sale.id,
+      { status: 'CANCELLED' } as never,
+      shop.id,
+      shop.actor.userId,
+    );
+    await expect(
+      pipeline.start({
+        consumerId: shop.id,
+        saleId: sale.id,
+        gatewaySlug: 'sslcommerz',
+        origin: ORIGIN(shop),
+      }),
+    ).rejects.toThrow('This order was cancelled.');
+  });
+
+  it("[BE-PAY-112] {PaymentPipelineService.start} (cross-tenant) a shop cannot start a payment for another shop's order", async () => {
+    const a = await payShop();
+    const b = await payShop();
+    await turnOn(a, 'sslcommerz');
+    await turnOn(b, 'sslcommerz');
+    const { sale } = await placeOnline(a, 'sslcommerz');
+    await expect(
+      pipeline.start({
+        consumerId: b.id,
+        saleId: sale.id,
+        gatewaySlug: 'sslcommerz',
+        origin: ORIGIN(b),
+      }),
+    ).rejects.toThrow('We could not find that order.');
+    expect(
+      await db.paymentAttempt.count({ where: { consumer_id: b.id } }),
+    ).toBe(0);
+  });
+
+  it('[BE-PAY-113] {PaymentPipelineService.handleReturn} (happy-path) the customer pays on the gateway page and returns: the server verifies, records one gateway payment and marks the order paid; a refresh changes nothing', async () => {
+    const shop = await payShop();
+    await turnOn(shop, 'sslcommerz');
+    const { sale, attempt, phone } = await placeOnline(shop, 'sslcommerz');
+    const params = await sslCustomer(attempt.id);
+    const first = await returnTo(shop, 'sslcommerz', attempt.id, params);
+    expect(first.status).toBe(200);
+    expect(first.body).toEqual({
+      attempt_id: attempt.id,
+      order_number: sale.sale_number,
+      total: '1080.00',
+      currency: 'BDT',
+      status: 'PAID',
+      message: null,
+      can_retry: false,
+    });
+    const again = await returnTo(shop, 'sslcommerz', attempt.id, params);
+    expect(again.body.status).toBe('PAID');
+    const paid = await saleOf(sale.id);
+    expect(paid).toMatchObject({
+      payment_status: 'paid',
+      online_order_status: 'PENDING',
+    });
+    expect(Number(paid.received_amount)).toBe(1080);
+    expect(paid.payments).toHaveLength(1);
+    expect(paid.payments[0]).toMatchObject({
+      payment_method: 'ONLINE_GATEWAY',
+    });
+    expect(paid.payments[0].reference).toMatch(/^SSLCommerz BNK/);
+    const done = await attemptOf(attempt.id);
+    expect(done).toMatchObject({ status: 'PAID', failure_reason: null });
+    expect(done.verified_at).not.toBeNull();
+    expect(done.gateway_txn_id).toMatch(/^BNK/);
+    expect(JSON.stringify(done.raw_last)).not.toContain(SECRET_PASSWD);
+    expect(
+      await db.storeAuditLog.count({
+        where: { consumer_id: shop.id, action: 'payment.paid' },
+      }),
+    ).toBe(1);
+    // The tracking page reads "Paid"
+    const tracked = await request(app.getHttpServer())
+      .get('/api/v1/public/store/orders/track')
+      .query({ order: sale.sale_number, phone })
+      .set('Host', 'localhost')
+      .set(signed(shop.host))
+      .set('X-Forwarded-For', address());
+    expect(tracked.body.payment_label).toBe('Paid');
+  });
+
+  it('[BE-PAY-114] {PaymentPipelineService.handleReturn} (failure) a forged return, a failed payment and a cancelled one never pay the order; the customer may try again', async () => {
+    const shop = await payShop();
+    await turnOn(shop, 'sslcommerz');
+    const forged = await placeOnline(shop, 'sslcommerz');
+    // Nobody paid: the return only claims it
+    const claim = await returnTo(shop, 'sslcommerz', forged.attempt.id, {
+      status: 'VALID',
+      tran_id: forged.attempt.id,
+      val_id: 'made-up-val-id',
+      amount: '1080.00',
+    });
+    expect(claim.body).toMatchObject({ status: 'FAILED', can_retry: true });
+    expect((await saleOf(forged.sale.id)).payment_status).toBe('due');
+    expect((await attemptOf(forged.attempt.id)).status).toBe('FAILED');
+
+    const failed = await placeOnline(shop, 'sslcommerz');
+    const failedBack = await returnTo(
+      shop,
+      'sslcommerz',
+      failed.attempt.id,
+      await sslCustomer(failed.attempt.id, 'fail'),
+    );
+    expect(failedBack.body).toMatchObject({
+      status: 'FAILED',
+      message: 'The payment did not go through.',
+      can_retry: true,
+    });
+    const cancelled = await placeOnline(shop, 'sslcommerz');
+    const cancelledBack = await returnTo(
+      shop,
+      'sslcommerz',
+      cancelled.attempt.id,
+      await sslCustomer(cancelled.attempt.id, 'cancel'),
+    );
+    expect(cancelledBack.body).toMatchObject({
+      status: 'CANCELLED',
+      message: 'You cancelled the payment.',
+      can_retry: true,
+    });
+    for (const o of [failed, cancelled]) {
+      expect((await saleOf(o.sale.id)).payment_status).toBe('due');
+    }
+    // Try again on the failed order: a new attempt, paid this time
+    const retry = await publicPost(shop, '/payments/start', {
+      order: failed.sale.sale_number,
+      phone: failed.phone,
+      gateway: 'sslcommerz',
+    });
+    expect(retry.status).toBe(200);
+    const second = await db.paymentAttempt.findFirstOrThrow({
+      where: { sale_id: failed.sale.id, status: 'REDIRECTED' },
+    });
+    const ok = await returnTo(
+      shop,
+      'sslcommerz',
+      second.id,
+      await sslCustomer(second.id),
+    );
+    expect(ok.body.status).toBe('PAID');
+    expect((await saleOf(failed.sale.id)).payment_status).toBe('paid');
+  });
+
+  it('[BE-PAY-115] {PaymentPipelineService.settle} (failure) an amount the gateway reports that is not the amount asked is rejected and flagged, never recorded', async () => {
+    const shop = await payShop();
+    await turnOn(shop, 'sslcommerz');
+    const { sale, attempt } = await placeOnline(shop, 'sslcommerz');
+    const params = await sslCustomer(attempt.id);
+    ssl.byTran.get(attempt.id)!.report_amount = '10.00';
+    const result = await returnTo(shop, 'sslcommerz', attempt.id, params);
+    expect(result.body).toMatchObject({
+      status: 'FAILED',
+      message: 'The payment could not be confirmed. Please contact the shop.',
+    });
+    expect(await attemptOf(attempt.id)).toMatchObject({
+      status: 'FAILED',
+      failure_reason: 'AMOUNT_MISMATCH',
+    });
+    expect((await saleOf(sale.id)).payments).toEqual([]);
+    expect(
+      await db.storeAuditLog.count({
+        where: { consumer_id: shop.id, action: 'payment.mismatch' },
+      }),
+    ).toBe(1);
+  });
+
+  it('[BE-PAY-116] {PaymentPipelineService.handleIpn} (happy-path) the IPN arriving before the browser pays the order, the return afterwards changes nothing, and both together make one payment', async () => {
+    const shop = await payShop();
+    await turnOn(shop, 'sslcommerz');
+    ssl.state.ipn = 'before-return';
+    const first = await placeOnline(shop, 'sslcommerz');
+    const params = await sslCustomer(first.attempt.id);
+    // The mock posted the IPN to the real endpoint before sending the browser back
+    await waitFor(
+      async () => (await attemptOf(first.attempt.id)).status === 'PAID',
+    );
+    expect(
+      (await returnTo(shop, 'sslcommerz', first.attempt.id, params)).body
+        .status,
+    ).toBe('PAID');
+    expect((await saleOf(first.sale.id)).payments).toHaveLength(1);
+    const logs = await db.paymentWebhookLog.findMany({
+      where: { consumer_id: shop.id },
+    });
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toMatchObject({
+      gateway: 'SSLCOMMERZ',
+      attempt_id: first.attempt.id,
+      verified: true,
+    });
+    expect(JSON.stringify(logs[0].body)).not.toContain('mock-signature');
+
+    // Return and IPN at the same moment: still one payment
+    const second = await placeOnline(shop, 'sslcommerz');
+    ssl.state.ipn = 'off';
+    const params2 = await sslCustomer(second.attempt.id);
+    const row = await db.storePaymentGateway.findFirstOrThrow({
+      where: { consumer_id: shop.id, gateway: 'SSLCOMMERZ' },
+    });
+    const ipn = () =>
+      request(app.getHttpServer())
+        .post(`/api/v1/public/pay/sslcommerz/${row.webhook_token}/ipn`)
+        .type('form')
+        .send({
+          status: 'VALID',
+          tran_id: second.attempt.id,
+          val_id: params2.val_id,
+          amount: '1080.00',
+        });
+    const results = await Promise.all([
+      returnTo(shop, 'sslcommerz', second.attempt.id, params2),
+      ipn(),
+      returnTo(shop, 'sslcommerz', second.attempt.id, params2),
+      ipn(),
+    ]);
+    expect(results.map((r) => r.status)).toEqual([200, 200, 200, 200]);
+    const done = await saleOf(second.sale.id);
+    expect(done.payments).toHaveLength(1);
+    expect(Number(done.received_amount)).toBe(1080);
+    expect(
+      await db.storeAuditLog.count({
+        where: {
+          consumer_id: shop.id,
+          action: 'payment.paid',
+          entity_id: second.attempt.id,
+        },
+      }),
+    ).toBe(1);
+  });
+
+  it('[BE-PAY-117] {PaymentPipelineService.handleIpn} (failure) an unknown, rotated or other-gateway webhook token is a 404, and a forged IPN for an unpaid attempt pays nothing', async () => {
+    const shop = await payShop();
+    await turnOn(shop, 'sslcommerz');
+    const { sale, attempt } = await placeOnline(shop, 'sslcommerz');
+    const row = await db.storePaymentGateway.findFirstOrThrow({
+      where: { consumer_id: shop.id, gateway: 'SSLCOMMERZ' },
+    });
+    const post = (slug: string, token: string, body: object) =>
+      request(app.getHttpServer())
+        .post(`/api/v1/public/pay/${slug}/${token}/ipn`)
+        .type('form')
+        .send(body);
+    expect((await post('sslcommerz', 'x'.repeat(30), {})).status).toBe(404);
+    expect((await post('bkash', row.webhook_token, {})).status).toBe(404);
+    expect((await post('nagad', row.webhook_token, {})).status).toBe(404);
+    expect((await post('sslcommerz', 'short', {})).status).toBe(404);
+    const forged = await post('sslcommerz', row.webhook_token, {
+      status: 'VALID',
+      tran_id: attempt.id,
+      val_id: 'fake',
+      amount: '1080.00',
+    });
+    expect(forged.status).toBe(200);
+    expect((await saleOf(sale.id)).payments).toEqual([]);
+    expect((await attemptOf(attempt.id)).status).toBe('FAILED');
+    // Rotating the token kills the old URL at once
+    await gateways.rotateWebhookToken(shop.id, 'sslcommerz', shop.actor);
+    expect((await post('sslcommerz', row.webhook_token, {})).status).toBe(404);
+    // An IPN naming another shop's attempt is logged against the token's own shop and settles nothing there
+    const other = await payShop();
+    await turnOn(other, 'sslcommerz');
+    const theirs = await placeOnline(other, 'sslcommerz');
+    const fresh = await db.storePaymentGateway.findFirstOrThrow({
+      where: { consumer_id: shop.id, gateway: 'SSLCOMMERZ' },
+    });
+    await post('sslcommerz', fresh.webhook_token, {
+      status: 'VALID',
+      tran_id: theirs.attempt.id,
+    });
+    expect((await attemptOf(theirs.attempt.id)).status).toBe('REDIRECTED');
+  });
+
+  it('[BE-PAY-118] {PaymentPipelineService.reconcile} (happy-path) a closed browser is recovered after 10 minutes, then hourly; an attempt unpaid after 24 hours expires and the order stays pending', async () => {
+    const shop = await payShop();
+    await turnOn(shop, 'sslcommerz');
+    const paid = await placeOnline(shop, 'sslcommerz');
+    const unpaid = await placeOnline(shop, 'sslcommerz');
+    await sslCustomer(paid.attempt.id); // paid on the gateway, browser closed, no IPN
+    const start = paid.attempt.created_at.getTime();
+    // Before 10 minutes nothing is asked
+    expect(
+      await pipeline.reconcile(new Date(start + 9 * 60_000)),
+    ).toMatchObject({ checked: 0 });
+    expect(
+      await pipeline.reconcile(new Date(start + 11 * 60_000)),
+    ).toMatchObject({ checked: 2, paid: 1, expired: 0, failed: 0 });
+    expect((await attemptOf(paid.attempt.id)).status).toBe('PAID');
+    expect(Number((await saleOf(paid.sale.id)).received_amount)).toBe(1080);
+    expect((await attemptOf(unpaid.attempt.id)).status).toBe('REDIRECTED');
+    // Asked again only an hour after the last check
+    expect(
+      (await pipeline.reconcile(new Date(start + 30 * 60_000))).checked,
+    ).toBe(0);
+    expect(
+      (await pipeline.reconcile(new Date(start + 75 * 60_000))).checked,
+    ).toBe(1);
+    // After the window it expires; the order is still there, pending and unpaid
+    expect(
+      await pipeline.reconcile(new Date(start + 25 * 3_600_000)),
+    ).toMatchObject({ checked: 1, expired: 1 });
+    expect((await attemptOf(unpaid.attempt.id)).status).toBe('EXPIRED');
+    expect(await saleOf(unpaid.sale.id)).toMatchObject({
+      online_order_status: 'PENDING',
+      payment_status: 'due',
+    });
+  });
+
+  it('[BE-PAY-119] {PaymentPipelineService.settle} (failure) a gateway that is down leaves the attempt open for the next check, and says so without a gateway message or a secret', async () => {
+    const shop = await payShop();
+    await turnOn(shop, 'sslcommerz');
+    const { attempt, sale } = await placeOnline(shop, 'sslcommerz');
+    const params = await sslCustomer(attempt.id);
+    ssl.state.failNext = 1; // the validation call answers 503
+    const down = await returnTo(shop, 'sslcommerz', attempt.id, params);
+    expect(down.status).toBe(200);
+    expect(down.body).toMatchObject({ status: 'PENDING', can_retry: false });
+    expect(JSON.stringify(down.body)).not.toContain(SECRET_PASSWD);
+    expect((await attemptOf(attempt.id)).status).toBe('REDIRECTED');
+    expect((await saleOf(sale.id)).payments).toEqual([]);
+    // The next ask works
+    expect(
+      (await returnTo(shop, 'sslcommerz', attempt.id, params)).body.status,
+    ).toBe('PAID');
+    await expect(pipeline.settle('pa_' + '0'.repeat(24))).rejects.toThrow(
+      'We could not find that payment.',
+    );
+  });
+
+  it("[BE-PAY-120] {PaymentPipelineService.handleReturn} (cross-tenant) another shop's attempt id, a wrong gateway and a malformed id are all the same 404", async () => {
+    const a = await payShop();
+    const b = await payShop();
+    await turnOn(a, 'sslcommerz');
+    await turnOn(b, 'sslcommerz');
+    const mine = await placeOnline(a, 'sslcommerz');
+    const params = await sslCustomer(mine.attempt.id);
+    const stolen = await returnTo(b, 'sslcommerz', mine.attempt.id, params);
+    expect(stolen.status).toBe(404);
+    expect(stolen.body.message).toBe('We could not find that payment.');
+    expect((await returnTo(a, 'bkash', mine.attempt.id, params)).status).toBe(
+      404,
+    );
+    expect((await returnTo(a, 'sslcommerz', 'pa_nothex', params)).status).toBe(
+      400,
+    );
+    expect((await attemptOf(mine.attempt.id)).status).toBe('REDIRECTED');
+  });
+
+  it('[BE-PAY-121] {PaymentPipelineService.settle} (failure) money that arrives for a cancelled order, a second attempt on a paid order, or an order paid another way is kept off the books and flagged for refund', async () => {
+    const shop = await payShop();
+    await turnOn(shop, 'sslcommerz');
+    // Cancelled while the customer was on the gateway page
+    const closed = await placeOnline(shop, 'sslcommerz');
+    await sales.updateOnlineOrderStatus(
+      closed.sale.id,
+      { status: 'CANCELLED' } as never,
+      shop.id,
+      shop.actor.userId,
+    );
+    const closedBack = await returnTo(
+      shop,
+      'sslcommerz',
+      closed.attempt.id,
+      await sslCustomer(closed.attempt.id),
+    );
+    expect(closedBack.body.status).toBe('PENDING');
+    expect(await attemptOf(closed.attempt.id)).toMatchObject({
+      status: 'PAID',
+      failure_reason: 'ORDER_CLOSED',
+    });
+    expect((await saleOf(closed.sale.id)).payments).toEqual([]);
+    expect(
+      await db.storeAuditLog.count({
+        where: { consumer_id: shop.id, action: 'payment.paid_unrecorded' },
+      }),
+    ).toBe(1);
+    // Two tabs, two attempts, both paid: the second is flagged, the order is paid once
+    const twice = await placeOnline(shop, 'sslcommerz');
+    await publicPost(shop, '/payments/start', {
+      order: twice.sale.sale_number,
+      phone: twice.phone,
+      gateway: 'sslcommerz',
+    });
+    const attempts = await db.paymentAttempt.findMany({
+      where: { sale_id: twice.sale.id },
+      orderBy: { created_at: 'asc' },
+    });
+    expect(attempts).toHaveLength(2);
+    await returnTo(
+      shop,
+      'sslcommerz',
+      attempts[0].id,
+      await sslCustomer(attempts[0].id),
+    );
+    const second = await returnTo(
+      shop,
+      'sslcommerz',
+      attempts[1].id,
+      await sslCustomer(attempts[1].id),
+    );
+    expect(second.body).toMatchObject({
+      status: 'FAILED',
+      message:
+        'This order was already paid. Please contact the shop for a refund.',
+    });
+    expect(await attemptOf(attempts[1].id)).toMatchObject({
+      status: 'FAILED',
+      failure_reason: 'DUPLICATE_PAYMENT',
+    });
+    expect((await saleOf(twice.sale.id)).payments).toHaveLength(1);
+    // Paid in cash by staff while the customer was away
+    const cashed = await placeOnline(shop, 'sslcommerz');
+    await db.salePayment.create({
+      data: { sale_id: cashed.sale.id, payment_method: 'CASH', amount: 1080 },
+    });
+    await db.sale.update({
+      where: { id: cashed.sale.id },
+      data: { received_amount: 1080, payment_status: 'paid' },
+    });
+    await returnTo(
+      shop,
+      'sslcommerz',
+      cashed.attempt.id,
+      await sslCustomer(cashed.attempt.id),
+    );
+    expect(await attemptOf(cashed.attempt.id)).toMatchObject({
+      status: 'PAID',
+      failure_reason: 'ALREADY_PAID',
+    });
+    // Money not on the books can be refunded without a return, and only that
+    const summary = await orders.summary(shop.id, closed.sale.id);
+    expect(summary.refund).toMatchObject({
+      unrecorded: true,
+      can_refund: true,
+      amount_left: 1080,
+    });
+    const user = shop.tenant.adminUser;
+    const as = api(app).as({
+      id: user.id,
+      email: user.email,
+      consumer_id: shop.id,
+    });
+    const refused = await as.post(
+      `/consumer/store/payments/orders/${twice.sale.id}/refund`,
+      { amount: 100 },
+    );
+    expect(refused.status).toBe(400);
+    const refundedHttp = await as.post(
+      `/consumer/store/payments/orders/${closed.sale.id}/refund`,
+      { amount: 1080 },
+    );
+    expect(refundedHttp.status).toBe(200);
+    expect(refundedHttp.body).toMatchObject({
+      status: 'DONE',
+      gateway: 'sslcommerz',
+    });
+    expect((await attemptOf(closed.attempt.id)).status).toBe('REFUNDED');
+  });
+
+  // ---------------------------------------------------------------- paying through bKash
+
+  it('[BE-PAY-130] {GatewayTokenService.sourceFor} (happy-path) bKash tokens are cached in the database under a lock: concurrent requests make one grant, an ended token is refreshed, and the third call in an hour is refused without calling bKash', async () => {
+    const shop = await payShop();
+    await gateways.saveCredentials(
+      shop.id,
+      'bkash',
+      { fields: bkashFields() },
+      shop.actor,
+    );
+    const source = tokens.sourceFor(shop.id, 'BKASH', 'SANDBOX');
+    const request1 = jest.fn(
+      async (kind: 'grant' | 'refresh', refresh: string | null) => {
+        const response = await fetch(
+          `${bkash.origin}/tokenized/checkout/token/${kind}`,
+          {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              username: bkash.creds.username,
+              password: bkash.creds.password,
+            },
+            body: JSON.stringify({
+              app_key: bkash.creds.app_key,
+              app_secret: BKASH_SECRET,
+              ...(refresh ? { refresh_token: refresh } : {}),
+            }),
+          },
+        );
+        const body = (await response.json()) as {
+          id_token: string;
+          refresh_token: string;
+          expires_in: number;
+          statusCode: string;
+        };
+        if (body.statusCode !== '0000') throw new Error('refused');
+        return {
+          token: body.id_token,
+          refresh: body.refresh_token,
+          expiresInSeconds: body.expires_in,
+        };
+      },
+    );
+    const results = await Promise.all(
+      [1, 2, 3, 4, 5].map(() => source.token(request1)),
+    );
+    expect(new Set(results).size).toBe(1);
+    expect(bkash.state.tokenCalls).toBe(1);
+    const stored = await db.gatewayToken.findFirstOrThrow({
+      where: { consumer_id: shop.id },
+    });
+    expect(stored.token_enc).toMatch(/^v1\./);
+    expect(stored.token_enc).not.toContain(results[0]);
+    expect(stored).toMatchObject({ calls_in_hour: 1 });
+    // The token ends: the stored refresh token is used
+    await db.gatewayToken.update({
+      where: { id: stored.id },
+      data: { expires_at: new Date(Date.now() - 1000) },
+    });
+    const refreshed = await source.token(request1);
+    expect(refreshed).not.toBe(results[0]);
+    expect(request1).toHaveBeenLastCalledWith('refresh', expect.any(String));
+    expect(bkash.state.tokenCalls).toBe(2);
+    // A third request inside the hour is refused here, before bKash is called
+    await db.gatewayToken.update({
+      where: { id: stored.id },
+      data: { expires_at: new Date(Date.now() - 1000) },
+    });
+    await expect(source.token(request1)).rejects.toThrow(
+      'bKash allows only two token requests an hour for this account. Please try again later.',
+    );
+    expect(bkash.state.tokenCalls).toBe(2);
+    // An hour later it can ask again (bKash's clock too)
+    await fetch(`${bkash.origin}/__mock/clock`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ advance_ms: 3_700_000 }),
+    });
+    await db.gatewayToken.update({
+      where: { id: stored.id },
+      data: { window_start: new Date(Date.now() - 3_700_000) },
+    });
+    await expect(source.token(request1)).resolves.toEqual(expect.any(String));
+  });
+
+  it("[BE-PAY-131] {GatewayTokenService.invalidate} (cross-tenant) forgetting one shop's token leaves every other shop's token alone", async () => {
+    const a = await payShop();
+    const b = await payShop();
+    for (const shop of [a, b]) {
+      await db.gatewayToken.create({
+        data: {
+          consumer_id: shop.id,
+          gateway: 'BKASH',
+          mode: 'SANDBOX',
+          token_enc: 'v1.x.y.z',
+          expires_at: new Date(Date.now() + 3_000_000),
+          calls_in_hour: 1,
+          window_start: new Date(),
+        },
+      });
+    }
+    await tokens.invalidate(a.id, 'BKASH', 'SANDBOX');
+    expect(
+      (await db.gatewayToken.findFirstOrThrow({ where: { consumer_id: a.id } }))
+        .token_enc,
+    ).toBeNull();
+    expect(
+      (await db.gatewayToken.findFirstOrThrow({ where: { consumer_id: b.id } }))
+        .token_enc,
+    ).toBe('v1.x.y.z');
+    expect(
+      (await db.gatewayToken.findFirstOrThrow({ where: { consumer_id: a.id } }))
+        .calls_in_hour,
+    ).toBe(1);
+  });
+
+  it('[BE-PAY-132] {PaymentPipelineService.handleReturn} (happy-path) paying with bKash: create, redirect, return, execute; one token serves the whole payment and the order is paid', async () => {
+    const shop = await payShop();
+    await turnOn(shop, 'bkash');
+    const { response, sale, attempt } = await placeOnline(shop, 'bkash');
+    expect(response.body.payment.redirect_url).toContain(
+      `${bkash.origin}/pay/TR`,
+    );
+    expect(attempt).toMatchObject({ gateway: 'BKASH', status: 'REDIRECTED' });
+    expect(attempt.gateway_ref).toMatch(/^TR/);
+    const params = await bkashCustomer(response.body.payment.redirect_url);
+    expect(params).toMatchObject({
+      status: 'success',
+      paymentID: attempt.gateway_ref,
+    });
+    const back = await returnTo(shop, 'bkash', attempt.id, params);
+    expect(back.body).toMatchObject({
+      status: 'PAID',
+      order_number: sale.sale_number,
+    });
+    expect(
+      (await returnTo(shop, 'bkash', attempt.id, params)).body.status,
+    ).toBe('PAID');
+    const paid = await saleOf(sale.id);
+    expect(paid.payments).toHaveLength(1);
+    expect(paid.payments[0].reference).toMatch(/^bKash TRX/);
+    expect(paid).toMatchObject({ payment_status: 'paid' });
+    // test + create + execute shared one token
+    expect(bkash.state.tokenCalls).toBe(1);
+    expect(
+      JSON.stringify((await attemptOf(attempt.id)).raw_last),
+    ).not.toContain(BKASH_SECRET);
+  });
+
+  it('[BE-PAY-133] {PaymentPipelineService.handleReturn} (failure) a bKash failure, a cancel, an invoice that is not ours and a payment id swapped by the browser pay nothing', async () => {
+    const shop = await payShop();
+    await turnOn(shop, 'bkash');
+    const failed = await placeOnline(shop, 'bkash');
+    const f = await returnTo(
+      shop,
+      'bkash',
+      failed.attempt.id,
+      await bkashCustomer(failed.response.body.payment.redirect_url, 'failure'),
+    );
+    expect(f.body).toMatchObject({ status: 'FAILED', can_retry: true });
+    const cancelled = await placeOnline(shop, 'bkash');
+    const c = await returnTo(
+      shop,
+      'bkash',
+      cancelled.attempt.id,
+      await bkashCustomer(
+        cancelled.response.body.payment.redirect_url,
+        'cancel',
+      ),
+    );
+    expect(c.body).toMatchObject({ status: 'CANCELLED' });
+    const tampered = await placeOnline(shop, 'bkash');
+    const params = await bkashCustomer(
+      tampered.response.body.payment.redirect_url,
+    );
+    await fetch(`${bkash.origin}/__mock/tamper`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        paymentID: tampered.attempt.gateway_ref,
+        invoice: 'pa_' + 'f'.repeat(24),
+      }),
+    });
+    const t = await returnTo(shop, 'bkash', tampered.attempt.id, params);
+    expect(t.body.status).toBe('FAILED');
+    expect(await attemptOf(tampered.attempt.id)).toMatchObject({
+      status: 'FAILED',
+      failure_reason: 'ORDER_MISMATCH',
+    });
+    const swapped = await placeOnline(shop, 'bkash');
+    const real = await bkashCustomer(
+      swapped.response.body.payment.redirect_url,
+    );
+    const sw = await returnTo(shop, 'bkash', swapped.attempt.id, {
+      ...real,
+      paymentID: 'TRSOMEONEELSES',
+    });
+    expect(sw.body.status).toBe('PENDING');
+    for (const o of [failed, cancelled, tampered, swapped]) {
+      expect((await saleOf(o.sale.id)).payments).toEqual([]);
+    }
+  });
+
+  it('[BE-PAY-134] {PaymentPipelineService.reconcile} (happy-path) a bKash customer who confirmed but never came back is finished by the reconcile job (execute from our side)', async () => {
+    const shop = await payShop();
+    await turnOn(shop, 'bkash');
+    const { attempt, sale } = await placeOnline(shop, 'bkash');
+    await fetch(`${bkash.origin}/__mock/authorize`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ paymentID: attempt.gateway_ref }),
+    });
+    expect(
+      await pipeline.reconcile(
+        new Date(attempt.created_at.getTime() + 11 * 60_000),
+      ),
+    ).toMatchObject({ checked: 1, paid: 1 });
+    expect(await attemptOf(attempt.id)).toMatchObject({ status: 'PAID' });
+    expect((await saleOf(sale.id)).payment_status).toBe('paid');
+  });
+
+  // ---------------------------------------------------------------- refunds and Returns
+
+  async function paidAndOut(shop: Shop, slug: 'sslcommerz' | 'bkash') {
+    const placed = await placeOnline(shop, slug);
+    const params =
+      slug === 'sslcommerz'
+        ? await sslCustomer(placed.attempt.id)
+        : await bkashCustomer(placed.response.body.payment.redirect_url);
+    await returnTo(shop, slug, placed.attempt.id, params);
+    await sales.updateOnlineOrderStatus(
+      placed.sale.id,
+      { status: 'CONFIRMED' } as never,
+      shop.id,
+      shop.actor.userId,
+    );
+    await sales.updateOnlineOrderStatus(
+      placed.sale.id,
+      { status: 'OUT_FOR_DELIVERY' } as never,
+      shop.id,
+      shop.actor.userId,
+    );
+    const item = await db.saleItem.findFirstOrThrow({
+      where: { sale_id: placed.sale.id },
+    });
+    return { ...placed, item };
+  }
+  const makeReturn = (
+    shop: Shop,
+    order: Awaited<ReturnType<typeof paidAndOut>>,
+    amount: number,
+    method = 'ONLINE_GATEWAY',
+    shipping = 0,
+  ) =>
+    returns.create(shop.id, shop.actor.userId, {
+      original_sale_id: order.sale.id,
+      branch_id: shop.branchId,
+      items: [
+        {
+          sale_item_id: order.item.id,
+          variant_id: shop.variantId,
+          batch_id: shop.batchId,
+          quantity: 1,
+        },
+      ],
+      ...(shipping ? { shipping_refund_amount: shipping } : {}),
+      payments: [{ payment_method: method, amount }],
+    } as never);
+
+  it('[BE-PAY-140] {ReturnService.create} (happy-path) a return of a gateway-paid order can be refunded to the gateway: the return keeps its line, the attempt becomes partly then fully refunded', async () => {
+    const shop = await payShop();
+    await turnOn(shop, 'sslcommerz');
+    const order = await paidAndOut(shop, 'sslcommerz');
+    const first = (await makeReturn(shop, order, 500)) as {
+      gateway_refunds: Array<{ status: string }>;
+      payments: Array<{ id: number }>;
+    };
+    expect(first.gateway_refunds).toEqual([
+      expect.objectContaining({ status: 'DONE' }),
+    ]);
+    expect((await attemptOf(order.attempt.id)).status).toBe('PARTIAL_REFUNDED');
+    const line = await db.returnPayment.findFirstOrThrow({
+      where: { id: first.payments[0].id },
+    });
+    expect(line).toMatchObject({
+      payment_method: 'ONLINE_GATEWAY',
+      reference: 'Refunded to the gateway',
+    });
+    expect(
+      ssl.sessions.get(ssl.byTran.get(order.attempt.id)!.key)!.refunds,
+    ).toEqual([
+      expect.objectContaining({ amount: '500.00', status: 'success' }),
+    ]);
+    const second = (await makeReturn(
+      shop,
+      order,
+      580,
+      'ONLINE_GATEWAY',
+      80,
+    )) as { gateway_refunds: Array<{ status: string }> };
+    expect(second.gateway_refunds[0].status).toBe('DONE');
+    expect((await attemptOf(order.attempt.id)).status).toBe('REFUNDED');
+    expect((await orders.summary(shop.id, order.sale.id)).refund).toMatchObject(
+      { amount_left: 0, can_refund: false },
+    );
+  });
+
+  it('[BE-PAY-141] {ReturnService.create} (failure) a gateway refund for an order not paid online, or for more than was paid, is refused before anything is recorded; a gateway that fails leaves a retryable refund and the return stays', async () => {
+    const shop = await payShop();
+    await turnOn(shop, 'sslcommerz');
+    // Paid in cash on delivery: nothing to send back to a gateway
+    const cod = await place(shop, orderBody(shop));
+    const codSale = await db.sale.findFirstOrThrow({
+      where: { sale_number: cod.body.order_number, consumer_id: shop.id },
+    });
+    await sales.updateOnlineOrderStatus(
+      codSale.id,
+      { status: 'CONFIRMED' } as never,
+      shop.id,
+      shop.actor.userId,
+    );
+    await sales.updateOnlineOrderStatus(
+      codSale.id,
+      { status: 'OUT_FOR_DELIVERY' } as never,
+      shop.id,
+      shop.actor.userId,
+    );
+    const codItem = await db.saleItem.findFirstOrThrow({
+      where: { sale_id: codSale.id },
+    });
+    await expect(
+      makeReturn(shop, { sale: codSale, item: codItem } as never, 100),
+    ).rejects.toThrow(
+      'This order was not paid through an online gateway that can refund it.',
+    );
+    expect(await db.return.count({ where: { consumer_id: shop.id } })).toBe(0);
+
+    const order = await paidAndOut(shop, 'sslcommerz');
+    await expect(makeReturn(shop, order, 2000)).rejects.toThrow(
+      'Only ৳1080.00 of the online payment can still be refunded.',
+    );
+    expect(await db.return.count({ where: { consumer_id: shop.id } })).toBe(0);
+    // The gateway is down when the refund is sent: the return is recorded, the refund failed and can be tried again
+    await ssl.close();
+    const failed = (await makeReturn(shop, order, 500)) as {
+      gateway_refunds: Array<{ status: string; message: string }>;
+      payments: Array<{ id: number }>;
+    };
+    ssl = await startSslcommerzMock({
+      store_passwd: SECRET_PASSWD,
+      ipn: 'off',
+      port: Number(new URL(ssl.origin).port),
+    });
+    expect(failed.gateway_refunds[0]).toMatchObject({
+      status: 'FAILED',
+      message:
+        'The payment gateway did not answer. Please try again in a moment.',
+    });
+    expect(await db.return.count({ where: { consumer_id: shop.id } })).toBe(1);
+    expect(
+      (
+        await db.returnPayment.findFirstOrThrow({
+          where: { id: failed.payments[0].id },
+        })
+      ).reference,
+    ).toMatch(/^Gateway refund failed/);
+    const row = await db.paymentRefund.findFirstOrThrow({
+      where: { consumer_id: shop.id },
+    });
+    expect(row.status).toBe('FAILED');
+    expect((await attemptOf(order.attempt.id)).status).toBe('PAID');
+    // The mock was restarted: the session is gone there, so the retry is refused by the gateway, plainly
+    const retried = await refunds.retry(shop.id, row.id, shop.actor);
+    expect(retried.status).toBe('FAILED');
+    expect(retried.message).toBe(
+      'SSLCommerz refused the refund. Refund it in the SSLCommerz panel.',
+    );
+    await expect(refunds.retry(shop.id, 999999, shop.actor)).rejects.toThrow(
+      'Refund not found.',
+    );
+  });
+
+  it("[BE-PAY-142] {PaymentRefundService.refundOrder} (failure) refunds need an online payment, a positive amount within what is left, and cannot reach another shop's order", async () => {
+    const a = await payShop();
+    const b = await payShop();
+    await turnOn(a, 'bkash');
+    await turnOn(b, 'bkash');
+    const order = await paidAndOut(a, 'bkash');
+    await expect(
+      refunds.refundOrder({
+        consumerId: a.id,
+        saleId: order.sale.id,
+        amount: 0,
+        actor: a.actor,
+      }),
+    ).rejects.toThrow('Enter an amount to refund.');
+    await expect(
+      refunds.refundOrder({
+        consumerId: b.id,
+        saleId: order.sale.id,
+        amount: 100,
+        actor: b.actor,
+      }),
+    ).rejects.toThrow('This order was not paid through an online gateway.');
+    await expect(
+      refunds.refundOrder({
+        consumerId: a.id,
+        saleId: order.sale.id,
+        amount: 5000,
+        actor: a.actor,
+      }),
+    ).rejects.toThrow('Only ৳1080.00 of this payment can still be refunded.');
+    expect(await db.paymentRefund.count()).toBe(0);
+    const ok = await refunds.refundOrder({
+      consumerId: a.id,
+      saleId: order.sale.id,
+      amount: 80.5,
+      actor: a.actor,
+    });
+    expect(ok).toMatchObject({ status: 'DONE', gateway: 'bkash' });
+    expect(await refunds.refundableFor(b.id, order.sale.id)).toBeNull();
+    expect(await refunds.refundableFor(a.id, order.sale.id)).toMatchObject({
+      amount_left: 999.5,
+      label: 'bKash',
+    });
+    await expect(refunds.retry(b.id, ok.refund_id, b.actor)).rejects.toThrow(
+      'Refund not found.',
+    );
+    await expect(refunds.retry(a.id, ok.refund_id, a.actor)).rejects.toThrow(
+      'Only a refund that failed can be tried again.',
+    );
+  });
+
+  it('[BE-PAY-143] {PaymentRefundService.refundOrder} (happy-path) two refunds at once never refund more than was paid', async () => {
+    const shop = await payShop();
+    await turnOn(shop, 'sslcommerz');
+    const order = await paidAndOut(shop, 'sslcommerz');
+    const results = await Promise.allSettled(
+      [1, 2, 3].map(() =>
+        refunds.refundOrder({
+          consumerId: shop.id,
+          saleId: order.sale.id,
+          amount: 500,
+          actor: shop.actor,
+        }),
+      ),
+    );
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(2);
+    expect(results.filter((r) => r.status === 'rejected')).toHaveLength(1);
+    const sum = (
+      await db.paymentRefund.findMany({ where: { status: 'DONE' } })
+    ).reduce((s, r) => s + Number(r.amount), 0);
+    expect(sum).toBe(1000);
+  });
+
+  // ---------------------------------------------------------------- manual bKash / Nagad
+
+  it('[BE-PAY-150] {PaymentOrdersService.verifyManual} (happy-path) a customer sends money and gives the transaction ID; staff verify it and the order is paid by MFS, once', async () => {
+    const shop = await payShop();
+    await gateways.updateManual(
+      shop.id,
+      'MANUAL_BKASH',
+      {
+        enabled: true,
+        account_number: '01712345678',
+        instructions: 'Send Money, then enter the ID',
+      },
+      shop.actor,
+    );
+    const cfg = await request(app.getHttpServer())
+      .get('/api/v1/public/store/config')
+      .set('Host', 'localhost')
+      .set(signed(shop.host));
+    expect(cfg.body.payment_methods).toEqual([
+      expect.objectContaining({ method: 'COD' }),
+      {
+        method: 'MANUAL_BKASH',
+        instructions: 'Send Money, then enter the ID',
+        account_number: '01712345678',
+      },
+    ]);
+    const missing = await place(
+      shop,
+      orderBody(shop, { payment_method: 'MANUAL_BKASH' }),
+    );
+    expect(missing.status).toBe(400);
+    expect(missing.body.message).toBe(
+      'Enter the transaction ID from bKash or Nagad (6 to 20 letters and numbers).',
+    );
+    const placed = await place(
+      shop,
+      orderBody(shop, {
+        payment_method: 'MANUAL_BKASH',
+        payment_ref: '9A8B7C6D5E',
+      }),
+    );
+    expect(placed.status).toBe(201);
+    expect(placed.body).toMatchObject({
+      payment_method: 'MANUAL_BKASH',
+      cod_amount: '0.00',
+      payment: null,
+    });
+    const sale = await db.sale.findFirstOrThrow({
+      where: { consumer_id: shop.id, sale_number: placed.body.order_number },
+      include: { online_order_meta: true },
+    });
+    expect(sale.online_order_meta).toMatchObject({
+      payment_method: 'MANUAL_BKASH',
+      payment_ref: '9A8B7C6D5E',
+    });
+    expect(sale.payment_status).toBe('due');
+    const before = await orders.summary(shop.id, sale.id);
+    expect(before).toMatchObject({
+      method: 'MANUAL_BKASH',
+      method_label: 'bKash (send money)',
+      customer_reference: '9A8B7C6D5E',
+      can_verify_manual: true,
+      due: 1080,
+    });
+    const user = shop.tenant.adminUser;
+    const as = api(app).as({
+      id: user.id,
+      email: user.email,
+      consumer_id: shop.id,
+    });
+    const verified = await as.post(
+      `/consumer/store/payments/orders/${sale.id}/verify-manual`,
+      {},
+    );
+    expect(verified.status).toBe(200);
+    expect(verified.body).toMatchObject({
+      payment_status: 'paid',
+      can_verify_manual: false,
+      due: 0,
+    });
+    const paid = await saleOf(sale.id);
+    expect(paid.payments).toEqual([
+      expect.objectContaining({
+        payment_method: 'MFS',
+        reference: 'bKash 9A8B7C6D5E',
+      }),
+    ]);
+    expect(
+      await db.storeAuditLog.count({
+        where: { consumer_id: shop.id, action: 'payment.manual_verified' },
+      }),
+    ).toBe(1);
+    expect(
+      (
+        await as.post(
+          `/consumer/store/payments/orders/${sale.id}/verify-manual`,
+          {},
+        )
+      ).status,
+    ).toBe(409);
+  });
+
+  it('[BE-PAY-151] {PaymentOrdersService.verifyManual} (failure) a transaction ID cannot be used on two orders, a method that is off is refused, and staff cannot verify a cod order, a cancelled order, a foreign order or too much', async () => {
+    const shop = await payShop();
+    const other = await payShop();
+    expect(
+      (
+        await place(
+          shop,
+          orderBody(shop, {
+            payment_method: 'MANUAL_NAGAD',
+            payment_ref: 'NAGAD12345',
+          }),
+        )
+      ).body.message,
+    ).toBe('That payment method is not available. Please choose another.');
+    await gateways.updateManual(
+      shop.id,
+      'MANUAL_NAGAD',
+      { enabled: true, account_number: '01812345678' },
+      shop.actor,
+    );
+    await gateways.updateManual(
+      other.id,
+      'MANUAL_NAGAD',
+      { enabled: true, account_number: '01812345679' },
+      other.actor,
+    );
+    const first = await place(
+      shop,
+      orderBody(shop, {
+        payment_method: 'MANUAL_NAGAD',
+        payment_ref: 'NAGAD12345',
+      }),
+    );
+    expect(first.status).toBe(201);
+    const reused = await place(
+      shop,
+      orderBody(shop, {
+        payment_method: 'MANUAL_NAGAD',
+        payment_ref: 'nagad12345',
+      }),
+    );
+    expect(reused.status).toBe(409);
+    expect(reused.body.message).toBe(
+      'This transaction ID was already used for another order. Please check it and try again.',
+    );
+    // Another shop may have the same ID
+    expect(
+      (
+        await place(
+          other,
+          orderBody(other, {
+            payment_method: 'MANUAL_NAGAD',
+            payment_ref: 'NAGAD12345',
+          }),
+        )
+      ).status,
+    ).toBe(201);
+    const sale = await db.sale.findFirstOrThrow({
+      where: { consumer_id: shop.id },
+    });
+    await expect(
+      orders.verifyManual(other.id, sale.id, undefined, other.actor),
+    ).rejects.toThrow('Order not found');
+    await expect(
+      orders.verifyManual(shop.id, sale.id, 5000, shop.actor),
+    ).rejects.toThrow('That is more than the ৳1080.00 still owed.');
+    await expect(
+      orders.verifyManual(shop.id, sale.id, -1, shop.actor),
+    ).rejects.toThrow('Enter the amount you received.');
+    await expect(orders.summary(other.id, sale.id)).rejects.toThrow(
+      'Order not found',
+    );
+    const cod = await place(shop, orderBody(shop));
+    const codSale = await db.sale.findFirstOrThrow({
+      where: { sale_number: cod.body.order_number, consumer_id: shop.id },
+    });
+    await expect(
+      orders.verifyManual(shop.id, codSale.id, undefined, shop.actor),
+    ).rejects.toThrow('This order was not paid by bKash or Nagad send money.');
+    await sales.updateOnlineOrderStatus(
+      sale.id,
+      { status: 'CANCELLED' } as never,
+      shop.id,
+      shop.actor.userId,
+    );
+    await expect(
+      orders.verifyManual(shop.id, sale.id, undefined, shop.actor),
+    ).rejects.toThrow(
+      'Cannot record a payment on a cancelled or returned order.',
+    );
+    // A part payment leaves the rest owed
+    const part = await place(
+      shop,
+      orderBody(shop, {
+        payment_method: 'MANUAL_NAGAD',
+        payment_ref: 'NAGAD99999',
+      }),
+    );
+    const partSale = await db.sale.findFirstOrThrow({
+      where: { sale_number: part.body.order_number, consumer_id: shop.id },
+    });
+    expect(
+      await orders.verifyManual(shop.id, partSale.id, 500, shop.actor),
+    ).toMatchObject({ payment_status: 'partial', due: 580 });
+  });
+
+  it('[BE-PAY-152] COD can be turned off, the public config lists exactly the methods that are on, and a sandbox gateway says so', async () => {
+    const shop = await payShop();
+    await turnOn(shop, 'sslcommerz');
+    await gateways.updateManual(
+      shop.id,
+      'MANUAL_BKASH',
+      { enabled: true, account_number: '01712345678' },
+      shop.actor,
+    );
+    await gateways.update(
+      shop.id,
+      'sslcommerz',
+      { display_name: 'Card, bKash, Nagad, banks' },
+      shop.actor,
+    );
+    const cfg = async () =>
+      (
+        await request(app.getHttpServer())
+          .get('/api/v1/public/store/config')
+          .set('Host', 'localhost')
+          .set(signed(shop.host))
+      ).body.payment_methods as Array<Record<string, unknown>>;
+    expect((await cfg()).map((m) => m.method)).toEqual([
+      'COD',
+      'MANUAL_BKASH',
+      'ONLINE',
+    ]);
+    expect((await cfg()).find((m) => m.method === 'ONLINE')).toEqual({
+      method: 'ONLINE',
+      gateway: 'sslcommerz',
+      label: 'Card, bKash, Nagad, banks',
+      instructions: null,
+      test_mode: true,
+    });
+    expect(JSON.stringify(await cfg())).not.toContain(SECRET_PASSWD);
+    await db.storePaymentMethod.update({
+      where: { consumer_id_method: { consumer_id: shop.id, method: 'COD' } },
+      data: { enabled: false },
+    });
+    const refused = await place(shop, orderBody(shop));
+    expect(refused.status).toBe(400);
+    expect(refused.body.message).toBe(
+      'Cash on delivery is not available. Please choose another payment method.',
+    );
+    await gateways.update(
+      shop.id,
+      'sslcommerz',
+      { enabled: false },
+      shop.actor,
+    );
+    expect((await cfg()).map((m) => m.method)).toEqual(['MANUAL_BKASH']);
+  });
+
+  // ---------------------------------------------------------------- support session, holds, secrets
+
+  it("[BE-PAY-160] {PaymentGatewaysService.grantSupportAccess} (happy-path) PosBuzz support can set up a gateway only inside the owner's support session, is audited by name, and never reads a secret back", async () => {
+    const shop = await payShop();
+    const admin = await createAdmin(db, {}, [AdminPermission.modify_consumers]);
+    const asAdmin = api(app).asAdmin({ id: admin.id, email: admin.email });
+    const path = `/admin/consumers/${shop.id}/store/payments`;
+    expect(
+      (
+        await asAdmin.put(`${path}/gateways/sslcommerz/credentials`, {
+          fields: sslFields(),
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      await db.storePaymentGateway.count({
+        where: { consumer_id: shop.id, credentials_enc: { not: null } },
+      }),
+    ).toBe(0);
+    await gateways.grantSupportAccess(shop.id, 2, shop.actor);
+    const saved = await asAdmin.put(`${path}/gateways/sslcommerz/credentials`, {
+      fields: sslFields(),
+    });
+    expect(saved.status).toBe(200);
+    expect(JSON.stringify(saved.body)).not.toContain(SECRET_PASSWD);
+    expect(
+      (await asAdmin.post(`${path}/gateways/sslcommerz/test`)).body,
+    ).toMatchObject({ ok: true });
+    expect(
+      (await asAdmin.patch(`${path}/gateways/sslcommerz`, { enabled: true }))
+        .status,
+    ).toBe(200);
+    const overview = await asAdmin.get(path);
+    expect(JSON.stringify(overview.body)).not.toContain(SECRET_PASSWD);
+    const mine = await gateways.overview(shop.id);
+    expect(mine.activity.map((a) => a.by)).toContain(
+      `PosBuzz support (${admin.name})`,
+    );
+    expect(
+      mine.activity.find((a) => a.action === 'payment.credentials_saved')!.by,
+    ).toBe(`PosBuzz support (${admin.name})`);
+    expect(mine.support_session).not.toBeNull();
+    // The owner ends it; support is locked out again. A session that ran out is the same.
+    await gateways.revokeSupportAccess(shop.id, shop.actor);
+    expect(
+      (await asAdmin.patch(`${path}/gateways/sslcommerz`, { enabled: false }))
+        .status,
+    ).toBe(403);
+    await gateways.grantSupportAccess(shop.id, 1, shop.actor);
+    await db.storeSupportSession.updateMany({
+      where: { consumer_id: shop.id },
+      data: { expires_at: new Date(Date.now() - 1000) },
+    });
+    expect((await asAdmin.get(path)).status).toBe(403);
+    // A session for one shop gives nothing on another
+    const other = await payShop();
+    await gateways.grantSupportAccess(shop.id, 1, shop.actor);
+    expect(
+      (await asAdmin.get(`/admin/consumers/${other.id}/store/payments`)).status,
+    ).toBe(403);
+    // Support without the consumer permission is refused whatever the session
+    const reader = await createAdmin(db, {}, [AdminPermission.show_consumers]);
+    expect(
+      (await api(app).asAdmin({ id: reader.id, email: reader.email }).get(path))
+        .status,
+    ).toBe(403);
+  });
+
+  it('[BE-PAY-161] {PaymentGatewaysService.grantSupportAccess} (failure) a support session is at most 24 hours and revoking one that does not exist is harmless', async () => {
+    const shop = await payShop();
+    const user = shop.tenant.adminUser;
+    const as = api(app).as({
+      id: user.id,
+      email: user.email,
+      consumer_id: shop.id,
+    });
+    expect(
+      (await as.post('/consumer/store/payments/support-access', { hours: 25 }))
+        .status,
+    ).toBe(400);
+    expect(
+      (await as.post('/consumer/store/payments/support-access', { hours: 0 }))
+        .status,
+    ).toBe(400);
+    const granted = await as.post('/consumer/store/payments/support-access', {
+      hours: 24,
+    });
+    expect(granted.status).toBe(200);
+    const session = await db.storeSupportSession.findFirstOrThrow({
+      where: { consumer_id: shop.id },
+    });
+    expect(session.expires_at.getTime() - Date.now()).toBeLessThanOrEqual(
+      24 * 3_600_000,
+    );
+    expect(
+      (await as.delete('/consumer/store/payments/support-access')).status,
+    ).toBe(200);
+    expect(
+      (await as.delete('/consumer/store/payments/support-access')).status,
+    ).toBe(200);
+    await expect(gateways.assertSupportSession(shop.id)).rejects.toThrow(
+      'The shop has not allowed PosBuzz support',
+    );
+  });
+
+  it('[BE-PAY-162] a web order that has been paid is not released by the hold-expiry job, an unpaid one is', async () => {
+    const shop = await payShop();
+    await turnOn(shop, 'sslcommerz');
+    const paid = await placeOnline(shop, 'sslcommerz');
+    await returnTo(
+      shop,
+      'sslcommerz',
+      paid.attempt.id,
+      await sslCustomer(paid.attempt.id),
+    );
+    const unpaid = await placeOnline(shop, 'sslcommerz');
+    const stock = context.moduleRef.get(OnlineOrderStockService, {
+      strict: false,
+    });
+    const result = await stock.releaseExpiredHolds(
+      new Date(Date.now() + 72 * 3_600_000),
+    );
+    expect(result).toMatchObject({ released: 1 });
+    expect(
+      (await db.sale.findUniqueOrThrow({ where: { id: paid.sale.id } }))
+        .hold_expired_at,
+    ).toBeNull();
+    expect(
+      (await db.sale.findUniqueOrThrow({ where: { id: unpaid.sale.id } }))
+        .hold_expired_at,
+    ).not.toBeNull();
+  });
+
+  it('[BE-PAY-163] secrets never reach a log line, an error, a response, a stored gateway answer or the webhook log, whatever fails', async () => {
+    const captured: string[] = [];
+    const record = (...args: unknown[]) =>
+      void captured.push(
+        args
+          .map((a) =>
+            a instanceof Error
+              ? `${a.message}\n${a.stack ?? ''}`
+              : typeof a === 'string'
+                ? a
+                : JSON.stringify(a),
+          )
+          .join(' '),
+      );
+    for (const level of ['log', 'warn', 'error', 'debug', 'verbose'] as const) {
+      jest.spyOn(Logger.prototype, level).mockImplementation(record);
+    }
+    jest.spyOn(console, 'error').mockImplementation(record);
+    jest.spyOn(console, 'warn').mockImplementation(record);
+    jest.spyOn(console, 'log').mockImplementation(record);
+    const bodies: string[] = [];
+    const shop = await payShop();
+    await turnOn(shop, 'sslcommerz');
+    await turnOn(shop, 'bkash');
+    // wrong keys, gateway down, forged return, mismatch, token limit
+    const wrong = await gateways.saveCredentials(
+      shop.id,
+      'sslcommerz',
+      { fields: { store_passwd: 'wrong-pass-WRONGPW' } },
+      shop.actor,
+    );
+    bodies.push(
+      JSON.stringify(wrong),
+      JSON.stringify(await gateways.test(shop.id, 'sslcommerz', shop.actor)),
+    );
+    await gateways.saveCredentials(
+      shop.id,
+      'sslcommerz',
+      { fields: sslFields() },
+      shop.actor,
+    );
+    await gateways.test(shop.id, 'sslcommerz', shop.actor);
+    await gateways.update(shop.id, 'sslcommerz', { enabled: true }, shop.actor);
+    const a = await placeOnline(shop, 'sslcommerz');
+    ssl.state.failNext = 4;
+    bodies.push(
+      JSON.stringify(
+        (
+          await returnTo(
+            shop,
+            'sslcommerz',
+            a.attempt.id,
+            await sslCustomer(a.attempt.id),
+          )
+        ).body,
+      ),
+    );
+    ssl.byTran.get(a.attempt.id)!.report_amount = '1.00';
+    bodies.push(
+      JSON.stringify(
+        (await returnTo(shop, 'sslcommerz', a.attempt.id, {})).body,
+      ),
+    );
+    await db.gatewayToken.deleteMany({});
+    bkash.state.grants.push(Date.now(), Date.now());
+    const b = await place(
+      shop,
+      orderBody(shop, { payment_method: 'ONLINE', payment_gateway: 'bkash' }),
+    );
+    bodies.push(JSON.stringify(b.body));
+    bodies.push(JSON.stringify(await gateways.overview(shop.id)));
+    for (const attempt of await db.paymentAttempt.findMany({})) {
+      bodies.push(JSON.stringify(attempt));
+    }
+    for (const log of await db.paymentWebhookLog.findMany({})) {
+      bodies.push(JSON.stringify(log));
+    }
+    for (const audit of await db.storeAuditLog.findMany({})) {
+      bodies.push(JSON.stringify({ ...audit, id: String(audit.id) }));
+    }
+    bodies.push(JSON.stringify(await db.storePaymentGateway.findMany({})));
+    const everything = [...captured, ...bodies].join('\n');
+    for (const value of [
+      SECRET_PASSWD,
+      BKASH_SECRET,
+      bkash.creds.password,
+      'wrong-pass-WRONGPW',
+    ]) {
+      expect(everything).not.toContain(value);
+    }
+  });
+
+  // ---------------------------------------------------------------- the rest of the service surface
+
+  it('[BE-PAY-170] {PaymentGatewaysService.ensureRow} (happy-path) the first visit makes one Off row per gateway with its own webhook token, and a second visit makes none', async () => {
+    const shop = await payShop();
+    await gateways.overview(shop.id);
+    await gateways.overview(shop.id);
+    const rows = await db.storePaymentGateway.findMany({
+      where: { consumer_id: shop.id },
+      orderBy: { position: 'asc' },
+    });
+    expect(rows.map((r) => [r.gateway, r.enabled, r.mode, r.status])).toEqual([
+      ['SSLCOMMERZ', false, 'SANDBOX', 'NOT_SET_UP'],
+      ['BKASH', false, 'SANDBOX', 'NOT_SET_UP'],
+    ]);
+    expect(new Set(rows.map((r) => r.webhook_token)).size).toBe(2);
+    expect(rows.every((r) => r.webhook_token.length >= 30)).toBe(true);
+    // Two first visits at the same moment still end with one row each
+    const other = await payShop();
+    await Promise.all([
+      gateways.overview(other.id),
+      gateways.overview(other.id),
+      gateways.overview(other.id),
+    ]);
+    expect(
+      await db.storePaymentGateway.count({ where: { consumer_id: other.id } }),
+    ).toBe(2);
+  });
+
+  it("[BE-PAY-171] {PaymentGatewaysService.ipnUrl} (happy-path) the IPN address is on the API domain with the shop's token, and only the gateways that need it show it", async () => {
+    const shop = await payShop();
+    const overview = await gateways.overview(shop.id);
+    const token = (
+      await db.storePaymentGateway.findFirstOrThrow({
+        where: { consumer_id: shop.id, gateway: 'BKASH' },
+      })
+    ).webhook_token;
+    expect(
+      overview.gateways.find((g) => g.gateway === 'bkash')!.webhook,
+    ).toEqual({
+      setup: 'ask-support',
+      url: `${process.env.PUBLIC_API_URL}/api/v1/public/pay/bkash/${token}/ipn`,
+    });
+    expect(
+      overview.gateways.find((g) => g.gateway === 'sslcommerz')!.webhook,
+    ).toEqual({ setup: 'per-request', url: null });
+    const adapter = (await import('../../src/store/payments/adapters')).ADAPTERS
+      .BKASH;
+    expect(gateways.ipnUrl(adapter, 'abc')).toBe(
+      `${process.env.PUBLIC_API_URL}/api/v1/public/pay/bkash/abc/ipn`,
+    );
+  });
+
+  it('[BE-PAY-172] {PaymentGatewaysService.rotateWebhookToken} (happy-path) rotating gives a new token and leaves the other gateway and other shops alone', async () => {
+    const a = await payShop();
+    const b = await payShop();
+    await gateways.overview(a.id);
+    await gateways.overview(b.id);
+    const before = await db.storePaymentGateway.findMany({
+      orderBy: { id: 'asc' },
+    });
+    await gateways.rotateWebhookToken(a.id, 'sslcommerz', a.actor);
+    const after = await db.storePaymentGateway.findMany({
+      orderBy: { id: 'asc' },
+    });
+    const changed = after.filter(
+      (row, i) => row.webhook_token !== before[i].webhook_token,
+    );
+    expect(changed.map((r) => [r.consumer_id, r.gateway])).toEqual([
+      [a.id, 'SSLCOMMERZ'],
+    ]);
+    expect(
+      await db.storeAuditLog.count({
+        where: { consumer_id: a.id, action: 'payment.webhook_rotated' },
+      }),
+    ).toBe(1);
+    await expect(
+      gateways.rotateWebhookToken(a.id, 'paystation', a.actor),
+    ).rejects.toThrow('That payment gateway does not exist.');
+  });
+
+  it('[BE-PAY-173] {PaymentGatewaysService.test} (failure) a test that cannot run says so in plain words and never turns a gateway On, and a failing test on a live gateway marks it as needing attention', async () => {
+    const shop = await payShop();
+    expect(await gateways.test(shop.id, 'bkash', shop.actor)).toEqual({
+      ok: false,
+      message: 'Save the Sandbox credentials first.',
+    });
+    await turnOn(shop, 'bkash');
+    // bKash turns the app down later: the next test fails and the card needs attention, still On until the owner decides
+    bkash.state.tokens.clear();
+    await db.gatewayToken.deleteMany({ where: { consumer_id: shop.id } });
+    bkash.creds.app_secret = 'rotated-at-bkash';
+    const failed = await gateways.test(shop.id, 'bkash', shop.actor);
+    bkash.creds.app_secret = BKASH_SECRET;
+    expect(failed).toEqual({
+      ok: false,
+      message: 'Wrong username, password, app key or app secret.',
+    });
+    expect(
+      await db.storePaymentGateway.findFirstOrThrow({
+        where: { consumer_id: shop.id, gateway: 'BKASH' },
+      }),
+    ).toMatchObject({
+      enabled: true,
+      status: 'NEEDS_ATTENTION',
+      last_test_ok: false,
+    });
+    await expect(
+      gateways.test(shop.id, 'sslcommerz', shop.actor),
+    ).resolves.toMatchObject({ ok: false });
+  });
+
+  it("[BE-PAY-174] {PaymentGatewaysService.updateManual} (happy-path) a manual method needs the shop's number to be turned on, keeps what was not sent, and is audited", async () => {
+    const shop = await payShop();
+    await expect(
+      gateways.updateManual(
+        shop.id,
+        'MANUAL_BKASH',
+        { enabled: true },
+        shop.actor,
+      ),
+    ).rejects.toThrow('Enter the number customers should send the money to.');
+    const on = await gateways.updateManual(
+      shop.id,
+      'MANUAL_BKASH',
+      {
+        enabled: true,
+        account_number: '01712345678',
+        instructions: 'Use Send Money',
+      },
+      shop.actor,
+    );
+    expect(on.manual).toEqual([
+      {
+        method: 'MANUAL_BKASH',
+        enabled: true,
+        account_number: '01712345678',
+        instructions: 'Use Send Money',
+      },
+      {
+        method: 'MANUAL_NAGAD',
+        enabled: false,
+        account_number: null,
+        instructions: null,
+      },
+    ]);
+    const off = await gateways.updateManual(
+      shop.id,
+      'MANUAL_BKASH',
+      { enabled: false },
+      shop.actor,
+    );
+    expect(off.manual[0]).toEqual({
+      method: 'MANUAL_BKASH',
+      enabled: false,
+      account_number: '01712345678',
+      instructions: 'Use Send Money',
+    });
+    expect(
+      await db.storeAuditLog.count({
+        where: { consumer_id: shop.id, action: 'payment.manual_updated' },
+      }),
+    ).toBe(2);
+    const other = await payShop();
+    expect(
+      (await gateways.overview(other.id)).manual.every(
+        (m) => !m.enabled && m.account_number === null,
+      ),
+    ).toBe(true);
+  });
+
+  it('[BE-PAY-175] {PaymentGatewaysService.audit} (happy-path) an owner action is attributed to the user and a support action to support by name, with no user', async () => {
+    const shop = await payShop();
+    await db.$transaction(async (tx) => {
+      await gateways.audit(tx, shop.id, shop.actor, 'payment.example', 'x', {
+        a: 1,
+      });
+      await gateways.audit(
+        tx,
+        shop.id,
+        { support: { adminId: 1, name: 'Sadia' }, ip: '10.0.0.1' },
+        'payment.example',
+        'y',
+        {},
+      );
+    });
+    const rows = await db.storeAuditLog.findMany({
+      where: { consumer_id: shop.id, action: 'payment.example' },
+      orderBy: { id: 'asc' },
+    });
+    expect(rows.map((r) => [r.user_id, r.support_name, r.ip])).toEqual([
+      [shop.actor.userId, null, null],
+      [null, 'Sadia', '10.0.0.1'],
+    ]);
+  });
+
+  it('[BE-PAY-176] {PaymentGatewaysService.contextFor} (failure) credentials of another mode, a changed encryption key and a value moved to another shop are refused with a plain message', async () => {
+    const a = await payShop();
+    const b = await payShop();
+    const adapter = (await import('../../src/store/payments/adapters')).ADAPTERS
+      .SSLCOMMERZ;
+    await gateways.saveCredentials(
+      a.id,
+      'sslcommerz',
+      { fields: sslFields() },
+      a.actor,
+    );
+    await expect(
+      gateways.contextFor(a.id, adapter, undefined, 'LIVE'),
+    ).rejects.toThrow('Save the Live credentials first.');
+    const ok = await gateways.contextFor(a.id, adapter);
+    expect(ok.ctx).toMatchObject({
+      consumerId: a.id,
+      mode: 'SANDBOX',
+      baseUrl: ssl.origin,
+    });
+    // A sealed value copied onto another shop's row does not open there
+    const row = await db.storePaymentGateway.findFirstOrThrow({
+      where: { consumer_id: a.id, gateway: 'SSLCOMMERZ' },
+    });
+    await gateways.overview(b.id);
+    await db.storePaymentGateway.updateMany({
+      where: { consumer_id: b.id, gateway: 'SSLCOMMERZ' },
+      data: { credentials_enc: row.credentials_enc },
+    });
+    await expect(gateways.contextFor(b.id, adapter)).rejects.toThrow(
+      'The saved credentials can no longer be read. Please enter them again.',
+    );
+    jest
+      .spyOn(config, 'paymentEncryptionKey', 'get')
+      .mockReturnValue(Buffer.alloc(32, 5).toString('base64'));
+    await expect(gateways.contextFor(a.id, adapter)).rejects.toThrow(
+      'The saved credentials can no longer be read. Please enter them again.',
+    );
+  });
+
+  it('[BE-PAY-177] {PaymentGatewaysService.activeSupportSession} (cross-tenant) {PaymentGatewaysService.assertSupportSession} (failure) a session belongs to one shop and ends when revoked or expired', async () => {
+    const a = await payShop();
+    const b = await payShop();
+    await gateways.grantSupportAccess(a.id, 1, a.actor);
+    expect(await gateways.activeSupportSession(a.id)).not.toBeNull();
+    expect(await gateways.activeSupportSession(b.id)).toBeNull();
+    await expect(gateways.assertSupportSession(b.id)).rejects.toThrow(
+      'The shop has not allowed PosBuzz support',
+    );
+    await gateways.revokeSupportAccess(a.id, a.actor);
+    expect(await gateways.activeSupportSession(a.id)).toBeNull();
+    await expect(gateways.assertSupportSession(a.id)).rejects.toThrow(
+      'The shop has not allowed PosBuzz support',
+    );
+    expect(
+      await db.storeAuditLog.count({
+        where: { consumer_id: a.id, action: 'payment.support_revoked' },
+      }),
+    ).toBe(1);
+  });
+
+  it("[BE-PAY-178] {PaymentGatewaysService.revokeSupportAccess} (happy-path) revoking closes only this shop's open sessions", async () => {
+    const a = await payShop();
+    const b = await payShop();
+    await gateways.grantSupportAccess(a.id, 3, a.actor);
+    await gateways.grantSupportAccess(b.id, 3, b.actor);
+    await gateways.revokeSupportAccess(a.id, a.actor);
+    expect(
+      (
+        await db.storeSupportSession.findFirstOrThrow({
+          where: { consumer_id: a.id },
+        })
+      ).revoked_at,
+    ).not.toBeNull();
+    expect(
+      (
+        await db.storeSupportSession.findFirstOrThrow({
+          where: { consumer_id: b.id },
+        })
+      ).revoked_at,
+    ).toBeNull();
+  });
+
+  it('[BE-PAY-179] {PaymentPipelineService.attemptOf} (failure) {PaymentPipelineService.adapterFor} (happy-path) an attempt is found only for its own shop and gateway, and the adapter is found by its URL word', async () => {
+    const a = await payShop();
+    const b = await payShop();
+    await turnOn(a, 'sslcommerz');
+    const { attempt } = await placeOnline(a, 'sslcommerz');
+    expect(
+      (await pipeline.attemptOf(a.id, 'sslcommerz', attempt.id)).attempt.id,
+    ).toBe(attempt.id);
+    await expect(
+      pipeline.attemptOf(b.id, 'sslcommerz', attempt.id),
+    ).rejects.toThrow('We could not find that payment.');
+    await expect(pipeline.attemptOf(a.id, 'bkash', attempt.id)).rejects.toThrow(
+      'We could not find that payment.',
+    );
+    await expect(
+      pipeline.attemptOf(a.id, 'sslcommerz', 'pa_short'),
+    ).rejects.toThrow('We could not find that payment.');
+    expect(pipeline.adapterFor('bkash')?.label).toBe('bKash');
+    expect(pipeline.adapterFor('nagad')).toBeNull();
+  });
+
+  it("[BE-PAY-180] {PaymentPipelineService.availableGateways} (cross-tenant) {PaymentPipelineService.publicView} (happy-path) only this shop's gateways that are On are offered, and the public view hides everything but the order number, amount and state", async () => {
+    const a = await payShop();
+    const b = await payShop();
+    await turnOn(a, 'sslcommerz');
+    expect(
+      (await pipeline.availableGateways(a.id)).map((g) => g.adapter.id),
+    ).toEqual(['sslcommerz']);
+    expect(await pipeline.availableGateways(b.id)).toEqual([]);
+    const { attempt, sale } = await placeOnline(a, 'sslcommerz');
+    const view = await pipeline.publicView(
+      a.id,
+      { status: 'REDIRECTED', saleId: sale.id, paid: false, message: null },
+      attempt.id,
+    );
+    expect(view).toEqual({
+      attempt_id: attempt.id,
+      order_number: sale.sale_number,
+      total: '1080.00',
+      currency: 'BDT',
+      status: 'PENDING',
+      message: expect.stringContaining('have not received the payment yet'),
+      can_retry: false,
+    });
+    await expect(
+      pipeline.publicView(
+        b.id,
+        { status: 'PAID', saleId: sale.id, paid: true, message: null },
+        attempt.id,
+      ),
+    ).rejects.toThrow();
+  });
+
+  it("[BE-PAY-181] {PaymentPipelineService.purgeOldWebhookLogs} (happy-path) webhook logs older than 30 days are deleted, newer ones and other shops' stay", async () => {
+    const a = await payShop();
+    const b = await payShop();
+    const old = new Date(Date.now() - 31 * 86_400_000);
+    for (const shop of [a, b]) {
+      await db.paymentWebhookLog.create({
+        data: { consumer_id: shop.id, gateway: 'SSLCOMMERZ', received_at: old },
+      });
+      await db.paymentWebhookLog.create({
+        data: { consumer_id: shop.id, gateway: 'SSLCOMMERZ' },
+      });
+    }
+    expect(await pipeline.purgeOldWebhookLogs()).toEqual({ deleted: 2 });
+    expect(await db.paymentWebhookLog.count()).toBe(2);
+  });
+
+  it('[BE-PAY-182] {PaymentRefundService.refundableFor} (cross-tenant) {PaymentRefundService.retry} (happy-path) what can be refunded is per shop, and a failed refund goes through when tried again', async () => {
+    const a = await payShop();
+    const b = await payShop();
+    await turnOn(a, 'sslcommerz');
+    const order = await paidAndOut(a, 'sslcommerz');
+    expect(await refunds.refundableFor(b.id, order.sale.id)).toBeNull();
+    expect(await refunds.refundableFor(a.id, order.sale.id)).toMatchObject({
+      gateway: 'sslcommerz',
+      amount_left: 1080,
+      can_refund: true,
+      unrecorded: false,
+    });
+    ssl.state.refundProcessing = false;
+    const refund = await db.paymentRefund.create({
+      data: {
+        consumer_id: a.id,
+        attempt_id: order.attempt.id,
+        amount: 300,
+        status: 'FAILED',
+        message:
+          'The payment gateway did not answer. Please try again in a moment.',
+      },
+    });
+    const done = await refunds.retry(a.id, refund.id, a.actor);
+    expect(done).toMatchObject({
+      status: 'DONE',
+      gateway: 'sslcommerz',
+      message: null,
+    });
+    expect((await attemptOf(order.attempt.id)).status).toBe('PARTIAL_REFUNDED');
+    await expect(refunds.retry(b.id, refund.id, b.actor)).rejects.toThrow(
+      'Refund not found.',
+    );
+  });
+
+  it('[BE-PAY-183] {PaymentOrdersService.summary} (happy-path) the payment side of an order lists its attempts and refunds without any gateway detail that is not for staff', async () => {
+    const shop = await payShop();
+    await turnOn(shop, 'sslcommerz');
+    const order = await paidAndOut(shop, 'sslcommerz');
+    await refunds.refundOrder({
+      consumerId: shop.id,
+      saleId: order.sale.id,
+      amount: 100,
+      actor: shop.actor,
+    });
+    const summary = await orders.summary(shop.id, order.sale.id);
+    expect(summary).toMatchObject({
+      sale_id: order.sale.id,
+      order_number: order.sale.sale_number,
+      method: 'ONLINE',
+      method_label: 'Online payment',
+      payment_status: 'paid',
+      due: 0,
+      can_verify_manual: false,
+    });
+    expect(summary.attempts).toEqual([
+      expect.objectContaining({
+        gateway: 'SSLCommerz',
+        mode: 'SANDBOX',
+        amount: 1080,
+        status: 'PARTIAL_REFUNDED',
+        refunds: [expect.objectContaining({ amount: 100, status: 'DONE' })],
+      }),
+    ]);
+    expect(JSON.stringify(summary)).not.toContain('raw_last');
+    expect(JSON.stringify(summary)).not.toContain(SECRET_PASSWD);
+    const cod = await place(shop, orderBody(shop));
+    const codSale = await db.sale.findFirstOrThrow({
+      where: { consumer_id: shop.id, sale_number: cod.body.order_number },
+    });
+    expect(await orders.summary(shop.id, codSale.id)).toMatchObject({
+      method: 'COD',
+      method_label: 'Cash on delivery',
+      attempts: [],
+      refund: null,
+    });
+  });
+
+  it('[BE-PAY-184] {StoreOrdersService.startPaymentFor} (failure) paying later needs the order number and the same phone, an order of this shop, and a gateway that is on', async () => {
+    const a = await payShop();
+    const b = await payShop();
+    await turnOn(a, 'sslcommerz');
+    const { sale, phone } = await placeOnline(a, 'sslcommerz');
+    const ok = await publicPost(a, '/payments/start', {
+      order: sale.sale_number.toLowerCase(),
+      phone,
+      gateway: 'sslcommerz',
+    });
+    expect(ok.status).toBe(200);
+    expect(ok.body).toEqual({
+      status: 'REDIRECT',
+      redirect_url: expect.stringContaining('/pay/'),
+    });
+    expect(
+      (
+        await publicPost(a, '/payments/start', {
+          order: sale.sale_number,
+          phone: '01700000000',
+          gateway: 'sslcommerz',
+        })
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await publicPost(b, '/payments/start', {
+          order: sale.sale_number,
+          phone,
+          gateway: 'sslcommerz',
+        })
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await publicPost(a, '/payments/start', {
+          order: 'not-an-order',
+          phone,
+          gateway: 'sslcommerz',
+        })
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await publicPost(a, '/payments/start', {
+          order: sale.sale_number,
+          phone,
+          gateway: 'nagad',
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await publicPost(a, '/payments/start', {
+          order: sale.sale_number,
+          phone,
+          gateway: 'bkash',
+        })
+      ).body.message,
+    ).toBe('That payment method is not available. Please choose another.');
+    // A price or an unknown field is refused like everywhere else on the public API
+    expect(
+      (
+        await publicPost(a, '/payments/start', {
+          order: sale.sale_number,
+          phone,
+          gateway: 'sslcommerz',
+          amount: 1,
+        })
+      ).status,
+    ).toBe(400);
+  });
+
+  it('[BE-PAY-185] {ConfigService.gatewayBaseUrl} (happy-path) each gateway has its sandbox and live address, which an environment value can point at a mock', () => {
+    jest
+      .spyOn(config['configService'], 'get')
+      .mockImplementation((key: string) =>
+        key === 'BKASH_LIVE_URL' ? 'https://pay.example/v9/' : undefined,
+      );
+    expect(config.gatewayBaseUrl('bkash', 'LIVE')).toBe(
+      'https://pay.example/v9',
+    );
+    expect(config.gatewayBaseUrl('bkash', 'SANDBOX')).toBe(
+      'https://tokenized.sandbox.bka.sh/v1.2.0-beta',
+    );
+    expect(config.gatewayBaseUrl('sslcommerz', 'SANDBOX')).toBe(
+      'https://sandbox.sslcommerz.com',
+    );
+    expect(config.gatewayBaseUrl('sslcommerz', 'LIVE')).toBe(
+      'https://securepay.sslcommerz.com',
+    );
+  });
+
+  it('[BE-PAY-186] {GatewayTokenService.sourceFor} (failure) a token that the gateway refuses is not cached, the refusal is counted against the hour, and no token request is left half done', async () => {
+    const shop = await payShop();
+    const source = tokens.sourceFor(shop.id, 'BKASH', 'SANDBOX');
+    const { GatewayError } = await import(
+      '../../src/store/payments/gateway-adapter'
+    );
+    await expect(
+      source.token(async () => {
+        throw new GatewayError(
+          'Wrong username, password, app key or app secret.',
+        );
+      }),
+    ).rejects.toThrow('Wrong username, password, app key or app secret.');
+    const row = await db.gatewayToken.findFirstOrThrow({
+      where: { consumer_id: shop.id },
+    });
+    expect(row).toMatchObject({ token_enc: null, calls_in_hour: 1 });
+    await expect(
+      source.token(async () => {
+        throw new Error('socket hang up');
+      }),
+    ).rejects.toThrow(
+      'The payment gateway did not answer. Please try again in a moment.',
+    );
+    await expect(
+      source.token(async () => ({
+        token: 'x',
+        refresh: null,
+        expiresInSeconds: 3600,
+      })),
+    ).rejects.toThrow('bKash allows only two token requests an hour');
+  });
+});

@@ -299,6 +299,46 @@ export class ConfigService {
     );
   }
 
+  /**
+   * Key that seals the shops' gateway credentials (AES-256-GCM; PLAN 9 and 13.5), 32 bytes as base64 or 64 hex characters.
+   * One key per environment, kept in the server env and never in git. Unset in production = credentials cannot be saved
+   * (the settings answer 503); a fixed development value is used elsewhere so local runs and tests work.
+   */
+  get paymentEncryptionKey(): string {
+    const key = this.configService.get<string>('PAYMENT_ENCRYPTION_KEY');
+    if (key) return key;
+    return this.isProduction
+      ? ''
+      : 'ZGV2LXBheW1lbnQta2V5LW5vdC1mb3ItcHJvZC0xMjM=';
+  }
+
+  /** Base URL a payment gateway is called on; the sandbox and live addresses can be pointed at a mock for tests and QA */
+  gatewayBaseUrl(
+    gateway: 'sslcommerz' | 'bkash',
+    mode: 'SANDBOX' | 'LIVE',
+  ): string {
+    const defaults = {
+      sslcommerz: {
+        SANDBOX: 'https://sandbox.sslcommerz.com',
+        LIVE: 'https://securepay.sslcommerz.com',
+      },
+      bkash: {
+        SANDBOX: 'https://tokenized.sandbox.bka.sh/v1.2.0-beta',
+        LIVE: 'https://tokenized.pay.bka.sh/v1.2.0-beta',
+      },
+    } as const;
+    const name = `${gateway.toUpperCase()}_${mode}_URL`;
+    return (
+      this.configService.get<string>(name) || defaults[gateway][mode]
+    ).replace(/\/+$/, '');
+  }
+
+  /** The address of this API as the gateways and customers reach it (IPN URLs); defaults to the invoice base URL */
+  get publicApiUrl(): string {
+    const value = this.configService.get<string>('PUBLIC_API_URL');
+    return value ? value.replace(/\/+$/, '') : this.invoiceBaseUrl;
+  }
+
   get smsDefaultSenderId(): string {
     return this.configService.get<string>('SMS_DEFAULT_SENDER_ID') || 'PosBuzz';
   }

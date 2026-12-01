@@ -3,6 +3,9 @@ import axiosInstance from "./axiosInstance";
 import { endpoints } from "./endpoints";
 import type {
   BlockedPhone,
+  OrderPaymentSummary,
+  PaymentMode,
+  PaymentsOverview,
   SiteData,
   SiteDraft,
   SiteVersion,
@@ -30,6 +33,51 @@ export const storeApi = {
     post(endpoints.storeUnpublish, {}),
   chooseOnlineBranch: (branchId: number): Promise<StoreSettings> =>
     put(endpoints.storeOnlineBranch, { branch_id: branchId }),
+
+  payments: (): Promise<PaymentsOverview> => get(endpoints.storePayments),
+  updateGateway: (
+    gateway: string,
+    change: {
+      mode?: PaymentMode;
+      enabled?: boolean;
+      display_name?: string | null;
+      instructions?: string | null;
+    },
+  ): Promise<PaymentsOverview> =>
+    patch(endpoints.storePaymentGateway(gateway), change),
+  saveCredentials: (
+    gateway: string,
+    mode: PaymentMode,
+    fields: Record<string, string>,
+  ): Promise<PaymentsOverview> =>
+    put(endpoints.storePaymentCredentials(gateway), { mode, fields }),
+  testGateway: (gateway: string): Promise<{ ok: boolean; message: string }> =>
+    post(endpoints.storePaymentTest(gateway), {}),
+  rotateWebhook: (gateway: string): Promise<PaymentsOverview> =>
+    post(endpoints.storePaymentRotate(gateway), {}),
+  updateManual: (
+    method: "bkash" | "nagad",
+    change: {
+      enabled?: boolean;
+      account_number?: string | null;
+      instructions?: string | null;
+    },
+  ): Promise<PaymentsOverview> =>
+    patch(endpoints.storePaymentManual(method), change),
+  allowSupport: (hours: number): Promise<PaymentsOverview> =>
+    post(endpoints.storePaymentSupport, { hours }),
+  stopSupport: (): Promise<PaymentsOverview> =>
+    deleteApi(endpoints.storePaymentSupport),
+  orderPayment: (saleId: number): Promise<OrderPaymentSummary> =>
+    get(endpoints.storeOrderPayment(saleId)),
+  verifyManual: (
+    saleId: number,
+    amount?: number,
+  ): Promise<OrderPaymentSummary> =>
+    post(endpoints.storeOrderVerifyManual(saleId), { amount }),
+  refundOrderPayment: (saleId: number, amount: number) =>
+    post(endpoints.storeOrderRefund(saleId), { amount }),
+  retryRefund: (id: number) => post(endpoints.storeRefundRetry(id), {}),
 
   blockedPhones: (): Promise<BlockedPhone[]> =>
     get(endpoints.storeBlockedPhones),

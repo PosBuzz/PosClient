@@ -2,10 +2,25 @@
 
 import { useRef, useState, type FormEvent } from 'react';
 import type { CartItem } from '@/lib/cart';
-import type { DeliveryArea, OrderResponse, QuoteResponse } from '@/lib/contract';
+import type { DeliveryArea, OrderResponse, PaymentMethodInfo, QuoteResponse } from '@/lib/contract';
 import { formatMoney } from '@/lib/money';
 import { newIdempotencyKey } from '@/lib/idempotency';
 import { normalizePhone, parseOrderRequest } from '@/lib/requests';
+
+const keyOf = (m: PaymentMethodInfo) => (m.method === 'ONLINE' ? `ONLINE:${m.gateway}` : m.method);
+
+export function methodLabel(m: PaymentMethodInfo): string {
+  switch (m.method) {
+    case 'COD':
+      return 'Cash on delivery';
+    case 'MANUAL_BKASH':
+      return 'bKash (Send Money)';
+    case 'MANUAL_NAGAD':
+      return 'Nagad (Send Money)';
+    default:
+      return m.label;
+  }
+}
 
 const FAILED = 'We could not place your order. Please try again or contact the shop.';
 
@@ -20,7 +35,9 @@ export function OrderForm({
   onPhone,
   onStale,
   onPlaced,
+  methods,
 }: {
+  methods: PaymentMethodInfo[];
   items: CartItem[];
   area: DeliveryArea;
   quote: QuoteResponse | null;
@@ -31,6 +48,8 @@ export function OrderForm({
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
   const attempt = useRef<{ order: string; key: string } | null>(null);
+  const [choice, setChoice] = useState(methods[0] ? keyOf(methods[0]) : 'COD');
+  const chosen = methods.find((m) => keyOf(m) === choice) ?? methods[0];
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -41,6 +60,9 @@ export function OrderForm({
       customer: { name: field('name'), phone: field('phone'), email: field('email') },
       address: { line: field('address'), area, district: field('district'), note: field('note') },
       consent: { terms: form.get('terms') === 'on', marketing: form.get('marketing') === 'on' },
+      payment_method: chosen?.method ?? 'COD',
+      ...(chosen?.method === 'ONLINE' ? { payment_gateway: chosen.gateway } : {}),
+      ...(chosen && (chosen.method === 'MANUAL_BKASH' || chosen.method === 'MANUAL_NAGAD') ? { payment_ref: field('payment_ref') } : {}),
     };
     // The same order keeps its key; a changed one is a new order
     const fingerprint = JSON.stringify(order);
@@ -61,7 +83,10 @@ export function OrderForm({
       });
       const data = await response.json().catch(() => null);
       if (response.ok && typeof data?.order_number === 'string') {
-        onPlaced(data as OrderResponse, parsed.value.customer.phone);
+        const placed = data as OrderResponse;
+        onPlaced(placed, parsed.value.customer.phone);
+        // Paying online: straight to the gateway's page
+        if (placed.payment?.status === 'REDIRECT') window.location.assign(placed.payment.redirect_url);
         return;
       }
       setError(!response.ok && typeof data?.message === 'string' ? data.message : FAILED);
@@ -112,6 +137,30 @@ export function OrderForm({
         Note for the shop (optional)
         <input name="note" maxLength={300} className="field mt-1" />
       </label>
+      <fieldset className="space-y-2">
+        <legend className="font-semibold">Payment</legend>
+        {methods.map((m) => (
+          <label key={keyOf(m)} className={`card flex min-h-12 cursor-pointer items-center gap-3 border px-4 py-2 ${choice === keyOf(m) ? 'border-brand' : 'border-neutral-300'}`}>
+            <input type="radio" name="payment" checked={choice === keyOf(m)} onChange={() => setChoice(keyOf(m))} />
+            <span className="flex-1 text-sm">
+              {methodLabel(m)}
+              {m.method === 'ONLINE' && m.test_mode && <span className="ml-2 rounded bg-amber-100 px-1.5 text-xs">Test mode: no real money</span>}
+            </span>
+          </label>
+        ))}
+        {chosen?.instructions && <p className="whitespace-pre-line text-sm text-neutral-600">{chosen.instructions}</p>}
+        {chosen && (chosen.method === 'MANUAL_BKASH' || chosen.method === 'MANUAL_NAGAD') && (
+          <div className="space-y-2 text-sm">
+            <p>
+              Send the total with <strong>Send Money</strong> to <strong>{chosen.account_number}</strong>, then enter the transaction ID you get.
+            </p>
+            <label className={label}>
+              Transaction ID
+              <input name="payment_ref" required minLength={6} maxLength={20} autoComplete="off" className="field mt-1" />
+            </label>
+          </div>
+        )}
+      </fieldset>
       <label className="flex items-start gap-2 text-sm">
         <input name="terms" type="checkbox" required className="mt-1" />I agree that the shop may use these details to deliver my order.
       </label>

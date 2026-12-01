@@ -13,6 +13,7 @@ const PAYMENT_LABELS: Record<string, string> = {
   CREDIT: "Credit",
   EXCHANGE: "Exchange",
   DELIVERY_PARTNER: "Courier COD",
+  ONLINE_GATEWAY: "Online payment",
 };
 
 const num = (value: unknown) => Number(value) || 0;

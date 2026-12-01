@@ -21,6 +21,8 @@ import { OrderRequestDto } from './store-orders.dto';
 import { money, QuoteResult, takaText, toPoisha } from './store-quote';
 import { quoteResponse, StoreQuoteService } from './store-quote.service';
 import { TurnstileService } from './turnstile.service';
+import { PaymentPipelineService } from './payments/payment-pipeline.service';
+import { StartPaymentDto } from './payments/payments.dto';
 
 /** The one answer to every fake-order control, so a visitor is never told which one fired (storefront-api.md 4.10) */
 export const ORDER_REFUSED =
@@ -32,6 +34,12 @@ export const PHONE_INVALID =
 export const PROMO_INVALID = 'That promo code is not valid.';
 export const ORDER_NOT_FOUND =
   'We could not find that order. Check the number and phone.';
+export const PAYMENT_UNAVAILABLE =
+  'That payment method is not available. Please choose another.';
+export const PAYMENT_REF_USED =
+  'This transaction ID was already used for another order. Please check it and try again.';
+export const PAYMENT_REF_MISSING =
+  'Enter the transaction ID from bKash or Nagad (6 to 20 letters and numbers).';
 
 /** `W-1042`: web orders count up per shop from W-1001, apart from the POS numbers (`SAL-…`) but under the same numbering lock */
 export const WEB_ORDER_FIRST = 1001;
@@ -98,6 +106,7 @@ export class StoreOrdersService {
     private readonly promotions: PromotionsService,
     private readonly turnstile: TurnstileService,
     private readonly config: ConfigService,
+    private readonly payments: PaymentPipelineService,
   ) {}
 
   /** The phone as stored (01XXXXXXXXX), or a plain 400 */
@@ -108,7 +117,7 @@ export class StoreOrdersService {
   }
 
   /** `POST /public/store/orders`: 201 with the new order, or 200 with `replayed` when the key already placed it */
-  async place(host: string, dto: OrderRequestDto, ip: string) {
+  async place(host: string, dto: OrderRequestDto, ip: string, origin: string) {
     const shop = await this.catalog.liveShop(host);
     const phone = this.nationalPhone(dto.customer.phone);
 
@@ -123,6 +132,7 @@ export class StoreOrdersService {
       throw new BadRequestException(ORDER_REFUSED);
     }
     if (dto.promo_code?.trim()) throw new BadRequestException(PROMO_INVALID);
+    await this.assertMethodAvailable(shop.consumerId, dto);
 
     const input = {
       items: dto.items,
@@ -164,6 +174,13 @@ export class StoreOrdersService {
       where: { id: outcome.saleId },
       select: { created_at: true },
     });
+    // The order is placed whatever happens next; a gateway that cannot be reached leaves it waiting for payment
+    const payment = await this.beginPayment(
+      shop.consumerId,
+      outcome.saleId,
+      dto,
+      origin,
+    );
     return {
       created: true,
       body: {
@@ -172,12 +189,115 @@ export class StoreOrdersService {
         placed_at: placed.created_at.toISOString(),
         ...quoteTotals(quote),
         lines: quoteResponse(quote).lines,
-        payment_method: 'COD' as const,
-        cod_amount: money(quote.total),
+        payment_method: dto.payment_method,
+        cod_amount:
+          dto.payment_method === 'COD' ? money(quote.total) : money(0),
+        payment,
         invoice_url: null,
         replayed: false,
       },
     };
+  }
+
+  /** The method must be one the shop offers now; manual ones carry the customer's transaction ID, online ones a gateway */
+  private async assertMethodAvailable(
+    consumerId: number,
+    dto: OrderRequestDto,
+  ) {
+    if (dto.payment_method === 'ONLINE') {
+      const found = (await this.payments.availableGateways(consumerId)).some(
+        (g) => g.adapter.id === dto.payment_gateway,
+      );
+      if (!found) throw new BadRequestException(PAYMENT_UNAVAILABLE);
+      return;
+    }
+    const row = await this.prisma.storePaymentMethod.findUnique({
+      where: {
+        consumer_id_method: {
+          consumer_id: consumerId,
+          method: dto.payment_method,
+        },
+      },
+      select: { enabled: true, account_number: true },
+    });
+    if (!row?.enabled) {
+      throw new BadRequestException(
+        dto.payment_method === 'COD'
+          ? 'Cash on delivery is not available. Please choose another payment method.'
+          : PAYMENT_UNAVAILABLE,
+      );
+    }
+    if (dto.payment_method === 'COD') return;
+    if (!dto.payment_ref) throw new BadRequestException(PAYMENT_REF_MISSING);
+    const used = await this.prisma.onlineOrderMeta.findFirst({
+      where: {
+        consumer_id: consumerId,
+        payment_method: { not: 'COD' },
+        payment_ref: { equals: dto.payment_ref, mode: 'insensitive' },
+      },
+      select: { id: true },
+    });
+    if (used) throw new ConflictException(PAYMENT_REF_USED);
+  }
+
+  /** Starts the gateway payment of a placed order, or says why it did not start; null for orders paid another way */
+  private async beginPayment(
+    consumerId: number,
+    saleId: number,
+    dto: Pick<OrderRequestDto, 'payment_method' | 'payment_gateway'>,
+    origin: string,
+  ) {
+    if (dto.payment_method !== 'ONLINE' || !dto.payment_gateway) return null;
+    try {
+      const started = await this.payments.start({
+        consumerId,
+        saleId,
+        gatewaySlug: dto.payment_gateway,
+        origin,
+      });
+      return {
+        status: 'REDIRECT' as const,
+        redirect_url: started.redirectUrl,
+        message: null,
+      };
+    } catch (error) {
+      const message =
+        error instanceof ConflictException ||
+        error instanceof BadRequestException
+          ? error.message
+          : 'The payment could not be started. You can try again from your order.';
+      return { status: 'FAILED' as const, redirect_url: null, message };
+    }
+  }
+
+  /** `POST /public/store/payments/start`: begins (or retries) the gateway payment of the order the number and phone name */
+  async startPaymentFor(host: string, dto: StartPaymentDto, origin: string) {
+    const shop = await this.catalog.liveShop(host);
+    const number = dto.order.trim().toUpperCase();
+    const international = normalizeBdMobile(dto.phone);
+    if (!WEB_NUMBER.test(number) || !international) {
+      throw new NotFoundException(ORDER_NOT_FOUND);
+    }
+    const found = await this.prisma.sale.findFirst({
+      where: {
+        consumer_id: shop.consumerId,
+        sale_number: number,
+        is_online_order: true,
+        sale_type: 'sale',
+        customer_phone: international.slice(2),
+        deleted_at: null,
+        online_order_meta: { is: { source: 'WEB' } },
+      },
+      select: { id: true },
+    });
+    if (!found) throw new NotFoundException(ORDER_NOT_FOUND);
+    const started = await this.payments.start({
+      consumerId: shop.consumerId,
+      saleId: found.id,
+      gatewaySlug: dto.gateway,
+      origin,
+    });
+    return { status: 'REDIRECT' as const, redirect_url: started.redirectUrl };
   }
 
   private async numberOf(saleId: number): Promise<string> {
@@ -264,7 +384,9 @@ export class StoreOrdersService {
         total_amount: money(quote.total),
         payment_status: 'due',
         received_amount: 0,
-        cod_amount: money(quote.total),
+        // Cash for a courier to collect: only an order paid on delivery has any
+        cod_amount:
+          dto.payment_method === 'COD' ? money(quote.total) : money(0),
       },
       items,
       meta: {
@@ -280,7 +402,10 @@ export class StoreOrdersService {
         event_id: t.event_id ?? null,
         landing_path: t.landing_path ?? null,
         consent,
-        payment_method: 'COD',
+        payment_method: dto.payment_method,
+        payment_ref: dto.payment_method.startsWith('MANUAL')
+          ? (dto.payment_ref ?? null)
+          : null,
         idempotency_key: dto.idempotency_key,
         ship_address: dto.address.line,
         ship_area: dto.address.area,
@@ -394,8 +519,10 @@ export class StoreOrdersService {
       })),
       ...saleTotals(sale),
       currency: 'BDT' as const,
-      payment_method: 'COD' as const,
+      payment_method:
+        sale.online_order_meta?.payment_method ?? ('COD' as const),
       cod_amount: money(dec(sale.cod_amount)),
+      payment: null,
       invoice_url: null,
       replayed: true,
     };
@@ -511,7 +638,6 @@ export class StoreOrdersService {
         : null,
       meta?.ship_district,
     ].filter(Boolean);
-    const paid = sale.payment_status === 'paid';
     return {
       order_number: sale.sale_number,
       placed_at: sale.created_at.toISOString(),
@@ -523,12 +649,32 @@ export class StoreOrdersService {
         return rest;
       }),
       ...saleTotals(sale),
-      payment_label: paid
-        ? 'Paid'
-        : `Cash on delivery: pay ${takaText(dec(sale.total_amount))} when it arrives`,
+      payment_label: paymentLabel(
+        meta?.payment_method ?? 'COD',
+        sale.payment_status,
+        takaText(dec(sale.total_amount)),
+      ),
       address_summary: place.join(', '),
       timeline: timeline(sale, status),
     };
+  }
+}
+
+/** What the tracking page says about money: COD asks for cash, the others say whether the payment has been received */
+export function paymentLabel(
+  method: string,
+  paymentStatus: string,
+  total: string,
+): string {
+  if (paymentStatus === 'paid') return 'Paid';
+  switch (method) {
+    case 'ONLINE':
+      return 'Payment not received yet';
+    case 'MANUAL_BKASH':
+    case 'MANUAL_NAGAD':
+      return 'Waiting for the shop to check your payment';
+    default:
+      return `Cash on delivery: pay ${total} when it arrives`;
   }
 }
 

@@ -1,5 +1,6 @@
 import {
   Injectable,
+  Optional,
   NotFoundException,
   BadRequestException,
   Logger,
@@ -16,6 +17,7 @@ import { takeAvailableStock } from '../../inventory/utils/stock-mutation.util';
 import { isBatchExpired } from '../../inventory/utils/batch-location.util';
 import { isClientError } from '../../../common/errors/client-error';
 import { OutboxService } from '../../../outbox/outbox.service';
+import { PaymentRefundService } from '../../../store/payments/payment-refund.service';
 
 @Injectable()
 export class ReturnService {
@@ -24,7 +26,67 @@ export class ReturnService {
     private prisma: PrismaService,
     private rewardsService: RewardsService,
     private outbox: OutboxService,
+    // Absent in unit tests that build the service by hand; the Returns module always provides it
+    @Optional() private gatewayRefunds?: PaymentRefundService,
   ) {}
+
+  /** Sends each ONLINE_GATEWAY refund of a recorded return to the gateway and notes the result on the return's payment line */
+  private async refundToGateway(
+    consumerId: number,
+    userId: number,
+    saleId: number,
+    result: {
+      id: number;
+      payments: { id: number; payment_method: string; amount: unknown }[];
+    },
+  ) {
+    const lines = result.payments.filter(
+      (p) => p.payment_method === 'ONLINE_GATEWAY',
+    );
+    if (!lines.length || !this.gatewayRefunds) return [];
+    const done: Array<{
+      return_payment_id: number;
+      status: string;
+      message: string | null;
+    }> = [];
+    for (const line of lines) {
+      let status = 'FAILED';
+      let message: string | null = null;
+      try {
+        const refund = await this.gatewayRefunds.refundOrder({
+          consumerId,
+          saleId,
+          amount: Number(line.amount),
+          returnId: result.id,
+          actor: { userId },
+          reason: 'Return',
+        });
+        status = refund.status;
+        message = refund.message;
+      } catch (error) {
+        message =
+          error instanceof HttpException
+            ? error.message
+            : 'The gateway refund could not be sent.';
+        this.logger.warn(
+          `Gateway refund for return ${result.id} did not start: ${(error as Error).name}`,
+        );
+      }
+      await this.prisma.returnPayment.update({
+        where: { id: line.id },
+        data: {
+          reference:
+            status === 'DONE'
+              ? 'Refunded to the gateway'
+              : status === 'PENDING'
+                ? 'Gateway refund pending'
+                : 'Gateway refund failed: refund it in the gateway panel or retry',
+        },
+      });
+      done.push({ return_payment_id: line.id, status, message });
+    }
+    return done;
+  }
 
   /**
    * A web order holds its stock until Out for delivery, and puts it back itself when cancelled or returned from the
@@ -100,6 +162,27 @@ export class ReturnService {
       }
 
       dto.items = dto.items.filter((item) => item.quantity > 0);
+
+      // A refund to the gateway must have an online payment to go back to, and enough of it left (PLAN 13.2)
+      const gatewayAmount = (dto.payments ?? [])
+        .filter((p) => p.payment_method === 'ONLINE_GATEWAY')
+        .reduce((sum, p) => sum + Number(p.amount), 0);
+      if (gatewayAmount > 0) {
+        const refundable = await this.gatewayRefunds?.refundableFor(
+          consumerId,
+          originalSale.id,
+        );
+        if (!refundable?.can_refund) {
+          throw new BadRequestException(
+            'This order was not paid through an online gateway that can refund it. Choose another refund method.',
+          );
+        }
+        if (gatewayAmount > refundable.amount_left + 0.001) {
+          throw new BadRequestException(
+            `Only ৳${refundable.amount_left.toFixed(2)} of the online payment can still be refunded.`,
+          );
+        }
+      }
 
       // Validate return items against original sale items
       const saleItemIds = originalSale.items.map((item) => item.id);
@@ -740,7 +823,17 @@ export class ReturnService {
         returnNumber: result.return_number,
       });
 
-      return result;
+      // The return is recorded; now the gateway is asked to send the money back. A failure leaves the return as it is
+      // and a refund row staff can retry, so a gateway outage never loses a return.
+      const gatewayRefunds = await this.refundToGateway(
+        consumerId,
+        userId,
+        originalSale.id,
+        result,
+      );
+      return gatewayRefunds.length
+        ? { ...result, gateway_refunds: gatewayRefunds }
+        : result;
     } catch (error) {
       if (isClientError(error)) {
         throw error;

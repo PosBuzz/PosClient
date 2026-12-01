@@ -117,7 +117,7 @@ Shop id, primary host, status, currency and, only while LIVE, the published stor
 theme/site content validated by `storefront-schema.ts` (see section 6). `host` must equal `X-Store-Host`, else 400.
 
 ### 4.2 `GET /config` [live]
-`{ shop_name, logo, status, currency, delivery: { inside_dhaka: number, outside_dhaka: number, free_over: number | null, free_over_scope: 'ALL' | 'INSIDE_DHAKA', few_left_threshold: number }, payment_methods: [{ method: 'COD', instructions: string | null }] }`.
+`{ shop_name, logo, status, currency, delivery: { inside_dhaka: number, outside_dhaka: number, free_over: number | null, free_over_scope: 'ALL' | 'INSIDE_DHAKA', few_left_threshold: number }, payment_methods: PaymentMethodInfo[] }` where `PaymentMethodInfo` is `{ method: 'COD', instructions }`, `{ method: 'MANUAL_BKASH' | 'MANUAL_NAGAD', instructions, account_number }` (the shop's own number, public) or `{ method: 'ONLINE', gateway: 'sslcommerz' | 'bkash', label, instructions, test_mode }` (only gateways that are On and inside the plan; `test_mode` is true in Sandbox).
 (For historical reasons `delivery` amounts are numbers here and only here; in `quote`/`orders` everything is `Money`.)
 
 ### 4.3 `GET /categories` [5c]
@@ -194,7 +194,9 @@ interface OrderRequest {
   items: Array<{ variant_id: number; qty: number }>;
   customer: { name: string; phone: string; email?: string };   // phone: Bangladesh mobile, 01XXXXXXXXX, +8801... or 8801... accepted
   address: { line: string; area: 'INSIDE_DHAKA' | 'OUTSIDE_DHAKA'; district?: string; note?: string };
-  payment_method: 'COD';
+  payment_method: 'COD' | 'MANUAL_BKASH' | 'MANUAL_NAGAD' | 'ONLINE';   // must be one `config` lists
+  payment_gateway?: 'sslcommerz' | 'bkash';   // required for ONLINE
+  payment_ref?: string;               // the customer's bKash/Nagad transaction ID, 6 to 20 letters and numbers; required for MANUAL_*, one order per ID per shop (409)
   promo_code?: string;
   consent: { terms: true; marketing?: boolean };
   tracking?: { utm_source?: string; utm_medium?: string; utm_campaign?: string; utm_term?: string; utm_content?: string;
@@ -206,7 +208,8 @@ interface OrderResponse {
   status: 'PENDING';
   placed_at: string;
   lines: QuoteLine[]; subtotal: Money; discount: Money; delivery: Money; total: Money; currency: 'BDT';
-  payment_method: 'COD'; cod_amount: Money;
+  payment_method: 'COD' | 'MANUAL_BKASH' | 'MANUAL_NAGAD' | 'ONLINE'; cod_amount: Money;   // cod_amount is 0 unless COD
+  payment: { status: 'REDIRECT'; redirect_url: string; message: null } | { status: 'FAILED'; redirect_url: null; message: string } | null;   // ONLINE only
   invoice_url: string | null;         // /invoice/<token> path when the digital invoice exists, else null
   replayed: boolean;                  // true when this key had already placed the order
 }
@@ -237,6 +240,22 @@ Never returned: customer id, full address, phone, cost, branch, staff names, int
 ### 4.12 Invoices [live]
 `GET /api/v1/public/invoices/<token>` is outside this contract (Step 4, D-087); it is not signed by host.
 
+### 4.13 Payments [live] (D-096)
+The browser may send the header `X-Store-Origin: <scheme>://<host[:port]>` on `POST /orders` and `POST /payments/start`; the API uses it only when its
+hostname equals the signed host, to build the address the gateway sends the customer back to: `<origin>/pay/return/<gateway>/<attemptId>`.
+
+`POST /payments/start` `{ order: 'W-1042', phone, gateway: 'sslcommerz' | 'bkash' }` returns `{ status: 'REDIRECT', redirect_url }` (a new attempt for that order;
+used to try again). The order must be of this shop and the phone must match, else 404 "We could not find that order. Check the number and phone."
+A gateway that is not On is 400 "That payment method is not available. Please choose another."; a cancelled order 400; a paid order 409.
+
+`POST /payments/return` `{ gateway, attempt: 'pa_<24 hex>', params: { [name]: string } }` is called when the customer's browser comes back. `params` is what the
+gateway carried (`status`, `tran_id`, `val_id`, `paymentID`, ...) and is a hint only: the server asks the gateway itself and checks the amount and our attempt id.
+It returns `{ attempt_id, order_number, total: Money, currency: 'BDT', status: 'PAID' | 'PENDING' | 'FAILED' | 'CANCELLED', message: string | null, can_retry: boolean }`
+and may be called again and again (idempotent). A wrong, foreign or malformed attempt is 404 "We could not find that payment."
+
+The gateway's own notice (IPN) goes to the API's domain, not through the storefront: `POST|GET /api/v1/public/pay/<gateway>/<webhookToken>/ipn`. It is never trusted.
+The storefront serves `GET|POST /pay/return/<gateway>/<attempt>` (303 to `/pay/result/<gateway>/<attempt>?...`) and the result page.
+
 ## 5. Order and quote rules the storefront can rely on
 - Stock: sellable quantity in the shop's Online branch, `quantity - reserved_quantity`, expired batches left out (D-077). A web order holds stock; it is deducted later by staff actions.
 - Prices: the variant's website price when the shop set one (D-093), else `regular_price`; wholesale is never used. Delivery: `inside_dhaka` or `outside_dhaka`, free when the subtotal after discount is at or above
@@ -253,6 +272,7 @@ site data are media ids (`logo_media_id`, `og_media_id`, and `media_id` inside s
 `*_media_id`, or arrays under `media_ids` / `*_media_ids`; only the shop's own pictures, so an id may be missing from the map).
 
 ## 7. Changes log
+- 2026-12-01: payments (Step 6, D-096): `config.payment_methods` lists manual and online methods, `orders` takes `payment_method`, `payment_gateway`, `payment_ref` and answers `payment`; new `payments/start` and `payments/return` (4.13).
 - 2026-12-01: product publishing exists (D-093). A variant may have a website price; `price_from`, `price_to`, `Variant.price`, sort by price and `quote` use it instead of the regular price. No route or field changed.
 - 2026-11-30: first version (Step 5c).
 - 2026-11-30: as built (D-090): `resolve` media map, limits, `Vary: X-Store-Host`, what stock reveals, tax in `line_total`, unknown quote

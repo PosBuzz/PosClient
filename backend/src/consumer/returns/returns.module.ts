@@ -5,12 +5,14 @@ import { RewardsModule } from '../rewards/rewards.module';
 import { OutboxWriterModule } from '../../outbox/outbox-writer.module';
 import { ReturnController } from './controllers/return.controller';
 import { ReturnService } from './services/return.service';
+import { PaymentsModule } from '../../store/payments/payments.module';
 
 @Module({
   imports: [
     PrismaModule,
     OutboxWriterModule,
     RewardsModule,
+    PaymentsModule,
     forwardRef(() => ReceiptModule),
   ],
   controllers: [ReturnController],

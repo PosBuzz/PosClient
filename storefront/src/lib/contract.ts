@@ -103,8 +103,17 @@ export interface StoreConfig {
     free_over_scope: 'ALL' | 'INSIDE_DHAKA';
     few_left_threshold: number;
   } | null;
-  payment_methods: Array<{ method: 'COD'; instructions: string | null }>;
+  payment_methods: PaymentMethodInfo[];
 }
+
+/** How the shop takes payment (storefront-api.md 4.2): cash on delivery, "send money" to the shop's own number, or an online gateway */
+export type PaymentMethodInfo =
+  | { method: 'COD'; instructions: string | null }
+  | { method: 'MANUAL_BKASH' | 'MANUAL_NAGAD'; instructions: string | null; account_number: string | null }
+  | { method: 'ONLINE'; gateway: PaymentGateway; label: string; instructions: string | null; test_mode: boolean };
+
+export type PaymentGateway = 'sslcommerz' | 'bkash';
+export type PaymentMethod = 'COD' | 'MANUAL_BKASH' | 'MANUAL_NAGAD' | 'ONLINE';
 
 export type DeliveryArea = 'INSIDE_DHAKA' | 'OUTSIDE_DHAKA';
 
@@ -153,7 +162,11 @@ export interface OrderRequest {
   items: Array<{ variant_id: number; qty: number }>;
   customer: { name: string; phone: string; email?: string };
   address: { line: string; area: DeliveryArea; district?: string; note?: string };
-  payment_method: 'COD';
+  payment_method: PaymentMethod;
+  /** Which gateway, for ONLINE */
+  payment_gateway?: PaymentGateway;
+  /** The transaction ID the customer got when sending money, for MANUAL_BKASH and MANUAL_NAGAD */
+  payment_ref?: string;
   promo_code?: string;
   consent: { terms: true; marketing?: boolean };
 }
@@ -168,8 +181,10 @@ export interface OrderResponse {
   delivery: Money;
   total: Money;
   currency: 'BDT';
-  payment_method: 'COD';
+  payment_method: PaymentMethod;
   cod_amount: Money;
+  /** For ONLINE: where to send the customer to pay, or why that did not start; null for the other methods */
+  payment: { status: 'REDIRECT'; redirect_url: string; message: null } | { status: 'FAILED'; redirect_url: null; message: string } | null;
   invoice_url: string | null;
   replayed: boolean;
 }
@@ -188,4 +203,28 @@ export interface TrackResponse {
   payment_label: string;
   address_summary: string;
   timeline: Array<{ status: string; label: string; at: string }>;
+}
+
+/** `POST /payments/return` (4.12): where a payment stands after the customer came back from the gateway */
+export interface PaymentResult {
+  attempt_id: string;
+  order_number: string;
+  total: Money;
+  currency: 'BDT';
+  status: 'PAID' | 'PENDING' | 'FAILED' | 'CANCELLED';
+  message: string | null;
+  can_retry: boolean;
+}
+
+/** `POST /payments/start` (4.12) */
+export interface PaymentStartRequest {
+  order: string;
+  phone: string;
+  gateway: PaymentGateway;
+}
+
+export interface PaymentReturnRequest {
+  gateway: PaymentGateway;
+  attempt: string;
+  params: Record<string, string>;
 }

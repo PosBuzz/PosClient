@@ -1,4 +1,4 @@
-import type { DeliveryArea, OrderRequest, QuoteRequest } from './contract';
+import type { DeliveryArea, OrderRequest, PaymentGateway, PaymentMethod, PaymentReturnRequest, PaymentStartRequest, QuoteRequest } from './contract';
 
 /**
  * What the browser sends to our route handlers, rebuilt field by field: only the documented fields reach the API (it refuses
@@ -12,6 +12,9 @@ const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
 const fail = (message: string) => ({ ok: false as const, message });
 
 const AREAS: DeliveryArea[] = ['INSIDE_DHAKA', 'OUTSIDE_DHAKA'];
+const METHODS: PaymentMethod[] = ['COD', 'MANUAL_BKASH', 'MANUAL_NAGAD', 'ONLINE'];
+const GATEWAYS: PaymentGateway[] = ['sslcommerz', 'bkash'];
+const PAYMENT_REF = /^[A-Za-z0-9]{6,20}$/;
 
 function parseItems(value: unknown): QuoteRequest['items'] | null {
   if (!Array.isArray(value) || value.length < 1 || value.length > 30) return null;
@@ -75,6 +78,16 @@ export function parseOrderRequest(body: unknown): Parsed<OrderRequest> {
   const consent = object(input.consent);
   if (consent.terms !== true) return fail('Please agree to the order terms.');
 
+  // Absent means cash on delivery, as before payments existed
+  const method = (input.payment_method === undefined ? 'COD' : input.payment_method) as PaymentMethod;
+  if (!METHODS.includes(method)) return fail('Choose how you will pay.');
+  const gateway = input.payment_gateway as PaymentGateway | undefined;
+  if (method === 'ONLINE' && !GATEWAYS.includes(gateway as PaymentGateway)) return fail('Choose a payment method.');
+  const reference = text(input.payment_ref);
+  if ((method === 'MANUAL_BKASH' || method === 'MANUAL_NAGAD') && !PAYMENT_REF.test(reference)) {
+    return fail('Enter the transaction ID from bKash or Nagad (6 to 20 letters and numbers).');
+  }
+
   return {
     ok: true,
     value: {
@@ -82,8 +95,31 @@ export function parseOrderRequest(body: unknown): Parsed<OrderRequest> {
       items,
       customer: { name, phone, ...(email ? { email } : {}) },
       address: { line, area: address.area as DeliveryArea, ...(district ? { district } : {}), ...(note ? { note } : {}) },
-      payment_method: 'COD',
+      payment_method: method,
+      ...(method === 'ONLINE' ? { payment_gateway: gateway } : {}),
+      ...(method === 'MANUAL_BKASH' || method === 'MANUAL_NAGAD' ? { payment_ref: reference } : {}),
       consent: { terms: true, marketing: consent.marketing === true },
     },
   };
+}
+
+export function parsePaymentStart(body: unknown): Parsed<PaymentStartRequest> {
+  const input = object(body);
+  const order = text(input.order).toUpperCase();
+  if (!/^W-\d{1,9}$/.test(order)) return fail('Enter your order number, like W-1001.');
+  const phone = normalizePhone(text(input.phone));
+  if (!phone) return fail('Enter the mobile number you ordered with, for example 01712345678.');
+  if (!GATEWAYS.includes(input.gateway as PaymentGateway)) return fail('Choose a payment method.');
+  return { ok: true, value: { order, phone, gateway: input.gateway as PaymentGateway } };
+}
+
+/** What a gateway's return may carry that we pass on to be checked (the server asks the gateway, so none of it is believed) */
+const RETURN_KEYS = ['status', 'tran_id', 'val_id', 'amount', 'bank_tran_id', 'paymentID'];
+export function returnParams(source: Record<string, unknown>): PaymentReturnRequest['params'] {
+  const out: Record<string, string> = {};
+  for (const key of RETURN_KEYS) {
+    const value = source[key];
+    if (typeof value === 'string' && value.length <= 300) out[key] = value;
+  }
+  return out;
 }

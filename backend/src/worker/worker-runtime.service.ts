@@ -32,6 +32,7 @@ import {
   noopProcessor,
   ONLINE_HOLD_EXPIRY_JOB,
   OUTBOX_RETENTION_JOB,
+  PAYMENT_RECONCILE_JOB,
   ProcessorMap,
   SMS_DAILY_STATS_JOB,
   SMS_FREE_CREDIT_JOB,
@@ -70,6 +71,12 @@ export const ONLINE_HOLD_EXPIRY_SCHEDULE = {
 export const CAMPAIGN_TICK_SCHEDULE = {
   id: 'campaigns-tick',
   everyMs: 60_000,
+} as const;
+/** Open online payments are re-checked every 5 minutes; each is asked at 10 minutes, then hourly for a day (PLAN 13.2) */
+export const PAYMENT_RECONCILE_SCHEDULE = {
+  id: 'payments-reconcile',
+  pattern: '*/5 * * * *',
+  tz: 'Asia/Dhaka',
 } as const;
 export const DLR_POLL_SCHEDULE = { id: 'dlr-poll', everyMs: 60_000 } as const;
 export const SMS_MAINTENANCE_SCHEDULES = [
@@ -185,6 +192,14 @@ export class WorkerRuntimeService
           { name: CAMPAIGN_TICK_JOB, data: {} },
         );
     }
+    await this.queues.getQueue('system.maintenance').upsertJobScheduler(
+      PAYMENT_RECONCILE_SCHEDULE.id,
+      {
+        pattern: PAYMENT_RECONCILE_SCHEDULE.pattern,
+        tz: PAYMENT_RECONCILE_SCHEDULE.tz,
+      },
+      { name: PAYMENT_RECONCILE_JOB, data: {} },
+    );
     if (this.processors['dlr.poll']) {
       await this.queues
         .getQueue('dlr.poll')

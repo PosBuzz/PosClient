@@ -23,6 +23,7 @@ import {
 } from './store-rate-limit.guard';
 import { StoreRateLimiter } from './store-rate-limiter';
 import { SignedStoreHost, StoreSignatureGuard } from './store-signature.guard';
+import { originOf } from './payments/origin';
 
 /** Per visitor address and per shop, then per phone number (a phone is also limited whoever sends it) */
 export const ORDER_RATE = { name: 'order', perVisitor: 10, perShop: 300 };
@@ -63,7 +64,12 @@ export class StoreOrdersController {
       `order:phone:${host}:${phone}`,
       ORDER_PHONE_PER_MINUTE,
     );
-    const result = await this.orders.place(host, body, visitorAddress(request));
+    const result = await this.orders.place(
+      host,
+      body,
+      visitorAddress(request),
+      originOf(request, host),
+    );
     response.status(result.created ? 201 : 200);
     return result.body;
   }

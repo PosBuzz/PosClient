@@ -73,6 +73,26 @@ export const endpoints = {
   storePublish: "/consumer/store/publish",
   storeUnpublish: "/consumer/store/unpublish",
   storeOnlineBranch: "/consumer/store/online-branch",
+  storePayments: "/consumer/store/payments",
+  storePaymentGateway: (gateway: string) =>
+    `/consumer/store/payments/gateways/${gateway}`,
+  storePaymentCredentials: (gateway: string) =>
+    `/consumer/store/payments/gateways/${gateway}/credentials`,
+  storePaymentTest: (gateway: string) =>
+    `/consumer/store/payments/gateways/${gateway}/test`,
+  storePaymentRotate: (gateway: string) =>
+    `/consumer/store/payments/gateways/${gateway}/rotate-webhook`,
+  storePaymentManual: (method: string) =>
+    `/consumer/store/payments/manual/${method}`,
+  storePaymentSupport: "/consumer/store/payments/support-access",
+  storeOrderPayment: (saleId: number) =>
+    `/consumer/store/payments/orders/${saleId}`,
+  storeOrderVerifyManual: (saleId: number) =>
+    `/consumer/store/payments/orders/${saleId}/verify-manual`,
+  storeOrderRefund: (saleId: number) =>
+    `/consumer/store/payments/orders/${saleId}/refund`,
+  storeRefundRetry: (id: number) =>
+    `/consumer/store/payments/refunds/${id}/retry`,
   storeBlockedPhones: "/consumer/store/blocked-phones",
   storeBlockedPhone: (id: number) => `/consumer/store/blocked-phones/${id}`,
   storeProducts: "/consumer/store/products",

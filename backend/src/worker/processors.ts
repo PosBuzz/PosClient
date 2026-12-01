@@ -20,6 +20,7 @@ import { SmsDeliveryService } from '../sms/sms-delivery.service';
 import { SmsLogService } from '../sms/sms-log.service';
 import { SmsMonitorService } from '../sms/sms-monitor.service';
 import { SmsJobData, SmsSendError } from '../sms/sms.types';
+import { PaymentPipelineService } from '../store/payments/payment-pipeline.service';
 
 /** The queue → processor table of the worker. Later steps add their real processors here, one queue at a time. */
 export type ProcessorMap = Partial<Record<AnyQueueName, Processor>>;
@@ -40,6 +41,8 @@ export const SMS_LOG_RETENTION_JOB = 'sms.log-retention';
 export const ONLINE_HOLD_EXPIRY_JOB = 'online.release-expired-holds';
 /** The scheduled job on `system.maintenance` that starts due campaigns, fires date-based automations and sends the automation messages whose delay has passed (PLAN 23, Step 7) */
 export const CAMPAIGN_TICK_JOB = 'campaigns.tick';
+/** The scheduled job on `system.maintenance` that asks gateways about payments still open and clears old webhook logs (PLAN 13.2 step 7, D-096) */
+export const PAYMENT_RECONCILE_JOB = 'payments.reconcile';
 /** The job on `dlr.poll` that settles delivery reports and sweeps stuck messages */
 export const DLR_POLL_JOB = 'dlr.poll';
 
@@ -82,6 +85,8 @@ export function buildProcessors(options: {
     AutomationEngineService,
     'onEvent' | 'scanDueShops' | 'processDue'
   >;
+  /** Re-checks online payments that are still open (customer closed the browser, gateway without IPN) */
+  payments?: Pick<PaymentPipelineService, 'reconcile' | 'purgeOldWebhookLogs'>;
   /** Delivery reports, the hourly master-balance monitor, the nightly ledger check, the daily roll-up and log retention */
   smsOps?: SmsOperations;
 }): ProcessorMap {
@@ -109,6 +114,11 @@ export function buildProcessors(options: {
       }
       if (options.onlineHolds && job.name === ONLINE_HOLD_EXPIRY_JOB) {
         return options.onlineHolds.releaseExpiredHolds();
+      }
+      if (options.payments && job.name === PAYMENT_RECONCILE_JOB) {
+        const reconciled = await options.payments.reconcile();
+        const purged = await options.payments.purgeOldWebhookLogs();
+        return { ...reconciled, purged: purged.deleted };
       }
       const ops = options.smsOps;
       if (ops && job.name === SMS_MASTER_MONITOR_JOB) {

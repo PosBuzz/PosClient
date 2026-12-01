@@ -26,7 +26,7 @@ const shop = (children: React.ReactNode) =>
 
 const checkout = (props: Partial<CheckoutProps> = {}) =>
   shop(
-    <CheckoutView delivery={config.delivery} paymentInstructions="Keep the exact amount." ordersEnabled={false} contacts={[{ label: 'WhatsApp', href: 'https://wa.me/1' }]} {...props} />,
+    <CheckoutView delivery={config.delivery} paymentMethods={[{ method: 'COD', instructions: 'Keep the exact amount.' }]} ordersEnabled={false} contacts={[{ label: 'WhatsApp', href: 'https://wa.me/1' }]} {...props} />,
   );
 
 const quotes = (answer: QuoteResponse = quote()) => fakeFetch(() => json(200, answer));

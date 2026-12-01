@@ -230,6 +230,58 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/admin/consumers/:id/store/payments",
+    "controller": "ConsumerStorePaymentsController",
+    "handler": "overview",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "modify_consumers"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/admin/consumers/:id/store/payments/gateways/:gateway",
+    "controller": "ConsumerStorePaymentsController",
+    "handler": "update",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "modify_consumers"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/consumers/:id/store/payments/gateways/:gateway/credentials",
+    "controller": "ConsumerStorePaymentsController",
+    "handler": "saveCredentials",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "modify_consumers"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/consumers/:id/store/payments/gateways/:gateway/test",
+    "controller": "ConsumerStorePaymentsController",
+    "handler": "test",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "modify_consumers"
+    ]
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/admin/consumers/check-subdomain",
     "controller": "ConsumerController",
     "handler": "checkSubdomain",
@@ -4771,6 +4823,178 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/consumer/store/payments",
+    "controller": "PaymentSettingsController",
+    "handler": "overview",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.payments"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/consumer/store/payments/gateways/:gateway",
+    "controller": "PaymentSettingsController",
+    "handler": "update",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.payments"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/consumer/store/payments/gateways/:gateway/credentials",
+    "controller": "PaymentSettingsController",
+    "handler": "saveCredentials",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.payments",
+      "online_store.secrets"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/store/payments/gateways/:gateway/rotate-webhook",
+    "controller": "PaymentSettingsController",
+    "handler": "rotate",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.payments",
+      "online_store.secrets"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/store/payments/gateways/:gateway/test",
+    "controller": "PaymentSettingsController",
+    "handler": "test",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.payments"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/consumer/store/payments/manual/:method",
+    "controller": "PaymentSettingsController",
+    "handler": "manual",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.payments"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/store/payments/orders/:saleId",
+    "controller": "PaymentSettingsController",
+    "handler": "order",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.orders"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/store/payments/orders/:saleId/refund",
+    "controller": "PaymentSettingsController",
+    "handler": "refund",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.payments"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/store/payments/orders/:saleId/verify-manual",
+    "controller": "PaymentSettingsController",
+    "handler": "verifyManual",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.orders"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/store/payments/refunds/:id/retry",
+    "controller": "PaymentSettingsController",
+    "handler": "retry",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.payments"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/consumer/store/payments/support-access",
+    "controller": "PaymentSettingsController",
+    "handler": "stopSupport",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.payments",
+      "online_store.secrets"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/store/payments/support-access",
+    "controller": "PaymentSettingsController",
+    "handler": "allowSupport",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.payments",
+      "online_store.secrets"
+    ]
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/consumer/store/products",
     "controller": "StoreProductsController",
     "handler": "list",
@@ -5435,6 +5659,22 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/public/pay/:gateway/:token/ipn",
+    "controller": "PaymentIpnController",
+    "handler": "get",
+    "guards": [],
+    "permissions": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/public/pay/:gateway/:token/ipn",
+    "controller": "PaymentIpnController",
+    "handler": "post",
+    "guards": [],
+    "permissions": []
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/public/portfolio/content",
     "controller": "PublicPortfolioController",
     "handler": "allContent",
@@ -5545,6 +5785,28 @@
     "path": "/api/v1/public/store/orders/track",
     "controller": "StoreOrdersController",
     "handler": "track",
+    "guards": [
+      "StoreSignatureGuard",
+      "StoreRateLimitGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/public/store/payments/return",
+    "controller": "PaymentsPublicController",
+    "handler": "returned",
+    "guards": [
+      "StoreSignatureGuard",
+      "StoreRateLimitGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/public/store/payments/start",
+    "controller": "PaymentsPublicController",
+    "handler": "start",
     "guards": [
       "StoreSignatureGuard",
       "StoreRateLimitGuard"

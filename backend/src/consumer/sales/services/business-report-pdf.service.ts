@@ -810,6 +810,7 @@ export class BusinessReportPdfService {
     if (upper === 'CREDIT') return 'Reward Points / Store Credit';
     if (upper === 'EXCHANGE') return 'Product Exchange';
     if (upper === 'DELIVERY_PARTNER') return 'Collected by Delivery Partner';
+    if (upper === 'ONLINE_GATEWAY') return 'Online payment (gateway)';
     if (upper === 'MFS' || upper === 'MOBILE_MONEY') {
       return 'MFS (bKash / Nagad)';
     }

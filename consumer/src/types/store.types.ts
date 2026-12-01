@@ -205,3 +205,71 @@ export interface BlockedPhone {
   reason: string | null;
   created_at: string;
 }
+
+/** Online Store → Payments (PLAN 13.4): what the screen shows; credentials never come back, only hints */
+export type PaymentMode = "SANDBOX" | "LIVE";
+export interface PaymentField {
+  name: string;
+  label: string;
+  kind: "text" | "secret" | "pem";
+  help?: string;
+  hint: string | null;
+}
+export interface PaymentGatewayCard {
+  gateway: "sslcommerz" | "bkash";
+  label: string;
+  mode: PaymentMode;
+  enabled: boolean;
+  status: "NOT_SET_UP" | "TESTING" | "ON" | "NEEDS_ATTENTION";
+  display_name: string | null;
+  instructions: string | null;
+  fields: PaymentField[];
+  credentials_saved: { SANDBOX: boolean; LIVE: boolean };
+  last_test_at: string | null;
+  last_test_ok: boolean | null;
+  last_test_mode: PaymentMode | null;
+  webhook: { setup: string; url: string | null };
+}
+export interface ManualPaymentMethod {
+  method: "MANUAL_BKASH" | "MANUAL_NAGAD";
+  enabled: boolean;
+  account_number: string | null;
+  instructions: string | null;
+}
+export interface PaymentsOverview {
+  encryption_ready: boolean;
+  plan: { gateways_allowed: boolean; limit: number | null; on: number };
+  gateways: PaymentGatewayCard[];
+  manual: ManualPaymentMethod[];
+  support_session: { expires_at: string } | null;
+  activity: Array<{ action: string; target: string | null; at: string; by: string }>;
+}
+export interface OrderPaymentSummary {
+  sale_id: number;
+  order_number: string;
+  method: string;
+  method_label: string;
+  customer_reference: string | null;
+  payment_status: string;
+  due: number;
+  can_verify_manual: boolean;
+  attempts: Array<{
+    id: string;
+    gateway: string;
+    mode: PaymentMode;
+    amount: number;
+    status: string;
+    failure_reason: string | null;
+    transaction_id: string | null;
+    created_at: string;
+    refunds: Array<{ id: number; amount: number; status: string; message: string | null }>;
+  }>;
+  refund: {
+    attempt_id: string;
+    gateway: string;
+    label: string;
+    amount_left: number;
+    can_refund: boolean;
+    unrecorded: boolean;
+  } | null;
+}

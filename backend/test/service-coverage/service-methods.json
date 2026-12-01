@@ -736,6 +736,14 @@
     "consumerId": false
   },
   {
+    "service": "ConfigService",
+    "method": "gatewayBaseUrl",
+    "file": "src/config/config.service.ts",
+    "line": 316,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
     "service": "ConsumerDataImportService",
     "method": "history",
     "file": "src/admin/consumer/services/consumer-data-import.service.ts",
@@ -1272,6 +1280,22 @@
     "consumerId": false
   },
   {
+    "service": "GatewayTokenService",
+    "method": "invalidate",
+    "file": "src/store/payments/gateway-token.service.ts",
+    "line": 47,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "GatewayTokenService",
+    "method": "sourceFor",
+    "file": "src/store/payments/gateway-token.service.ts",
+    "line": 35,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
     "service": "ImportService",
     "method": "assertKnownEntity",
     "file": "src/consumer/import/services/import.service.ts",
@@ -1774,6 +1798,238 @@
     "line": 19,
     "throws": 0,
     "consumerId": false
+  },
+  {
+    "service": "PaymentGatewaysService",
+    "method": "activeSupportSession",
+    "file": "src/store/payments/payment-gateways.service.ts",
+    "line": 588,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentGatewaysService",
+    "method": "assertSupportSession",
+    "file": "src/store/payments/payment-gateways.service.ts",
+    "line": 600,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentGatewaysService",
+    "method": "audit",
+    "file": "src/store/payments/payment-gateways.service.ts",
+    "line": 660,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentGatewaysService",
+    "method": "contextFor",
+    "file": "src/store/payments/payment-gateways.service.ts",
+    "line": 611,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentGatewaysService",
+    "method": "ensureRow",
+    "file": "src/store/payments/payment-gateways.service.ts",
+    "line": 80,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentGatewaysService",
+    "method": "grantSupportAccess",
+    "file": "src/store/payments/payment-gateways.service.ts",
+    "line": 529,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentGatewaysService",
+    "method": "ipnUrl",
+    "file": "src/store/payments/payment-gateways.service.ts",
+    "line": 121,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "PaymentGatewaysService",
+    "method": "overview",
+    "file": "src/store/payments/payment-gateways.service.ts",
+    "line": 126,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentGatewaysService",
+    "method": "revokeSupportAccess",
+    "file": "src/store/payments/payment-gateways.service.ts",
+    "line": 566,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentGatewaysService",
+    "method": "rotateWebhookToken",
+    "file": "src/store/payments/payment-gateways.service.ts",
+    "line": 451,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentGatewaysService",
+    "method": "saveCredentials",
+    "file": "src/store/payments/payment-gateways.service.ts",
+    "line": 220,
+    "throws": 3,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentGatewaysService",
+    "method": "test",
+    "file": "src/store/payments/payment-gateways.service.ts",
+    "line": 403,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentGatewaysService",
+    "method": "update",
+    "file": "src/store/payments/payment-gateways.service.ts",
+    "line": 303,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentGatewaysService",
+    "method": "updateManual",
+    "file": "src/store/payments/payment-gateways.service.ts",
+    "line": 475,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentOrdersService",
+    "method": "summary",
+    "file": "src/store/payments/payment-orders.service.ts",
+    "line": 53,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentOrdersService",
+    "method": "verifyManual",
+    "file": "src/store/payments/payment-orders.service.ts",
+    "line": 103,
+    "throws": 3,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentPipelineService",
+    "method": "adapterFor",
+    "file": "src/store/payments/payment-pipeline.service.ts",
+    "line": 604,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "PaymentPipelineService",
+    "method": "attemptOf",
+    "file": "src/store/payments/payment-pipeline.service.ts",
+    "line": 199,
+    "throws": 2,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentPipelineService",
+    "method": "availableGateways",
+    "file": "src/store/payments/payment-pipeline.service.ts",
+    "line": 67,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentPipelineService",
+    "method": "handleIpn",
+    "file": "src/store/payments/payment-pipeline.service.ts",
+    "line": 500,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "PaymentPipelineService",
+    "method": "handleReturn",
+    "file": "src/store/payments/payment-pipeline.service.ts",
+    "line": 439,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentPipelineService",
+    "method": "publicView",
+    "file": "src/store/payments/payment-pipeline.service.ts",
+    "line": 464,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentPipelineService",
+    "method": "purgeOldWebhookLogs",
+    "file": "src/store/payments/payment-pipeline.service.ts",
+    "line": 597,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "PaymentPipelineService",
+    "method": "reconcile",
+    "file": "src/store/payments/payment-pipeline.service.ts",
+    "line": 551,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "PaymentPipelineService",
+    "method": "settle",
+    "file": "src/store/payments/payment-pipeline.service.ts",
+    "line": 222,
+    "throws": 1,
+    "consumerId": false
+  },
+  {
+    "service": "PaymentPipelineService",
+    "method": "start",
+    "file": "src/store/payments/payment-pipeline.service.ts",
+    "line": 94,
+    "throws": 5,
+    "consumerId": false
+  },
+  {
+    "service": "PaymentRefundService",
+    "method": "refundableFor",
+    "file": "src/store/payments/payment-refund.service.ts",
+    "line": 46,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentRefundService",
+    "method": "refundOrder",
+    "file": "src/store/payments/payment-refund.service.ts",
+    "line": 72,
+    "throws": 4,
+    "consumerId": false
+  },
+  {
+    "service": "PaymentRefundService",
+    "method": "retry",
+    "file": "src/store/payments/payment-refund.service.ts",
+    "line": 150,
+    "throws": 3,
+    "consumerId": true
   },
   {
     "service": "PaymentsService",
@@ -2715,15 +2971,15 @@
     "service": "ReturnService",
     "method": "create",
     "file": "src/consumer/returns/services/return.service.ts",
-    "line": 47,
-    "throws": 24,
+    "line": 109,
+    "throws": 26,
     "consumerId": true
   },
   {
     "service": "ReturnService",
     "method": "findAll",
     "file": "src/consumer/returns/services/return.service.ts",
-    "line": 836,
+    "line": 929,
     "throws": 1,
     "consumerId": true
   },
@@ -2731,7 +2987,7 @@
     "service": "ReturnService",
     "method": "findOne",
     "file": "src/consumer/returns/services/return.service.ts",
-    "line": 1011,
+    "line": 1104,
     "throws": 2,
     "consumerId": true
   },
@@ -3899,7 +4155,7 @@
     "service": "StoreOrdersService",
     "method": "nationalPhone",
     "file": "src/store/store-orders.service.ts",
-    "line": 104,
+    "line": 113,
     "throws": 1,
     "consumerId": false
   },
@@ -3907,15 +4163,23 @@
     "service": "StoreOrdersService",
     "method": "place",
     "file": "src/store/store-orders.service.ts",
-    "line": 111,
+    "line": 120,
     "throws": 6,
+    "consumerId": false
+  },
+  {
+    "service": "StoreOrdersService",
+    "method": "startPaymentFor",
+    "file": "src/store/store-orders.service.ts",
+    "line": 274,
+    "throws": 2,
     "consumerId": false
   },
   {
     "service": "StoreOrdersService",
     "method": "track",
     "file": "src/store/store-orders.service.ts",
-    "line": 481,
+    "line": 608,
     "throws": 3,
     "consumerId": false
   },
@@ -3963,7 +4227,7 @@
     "service": "StorePublicService",
     "method": "config",
     "file": "src/store/store-public.service.ts",
-    "line": 100,
+    "line": 102,
     "throws": 0,
     "consumerId": false
   },
@@ -3971,7 +4235,7 @@
     "service": "StorePublicService",
     "method": "resolve",
     "file": "src/store/store-public.service.ts",
-    "line": 29,
+    "line": 31,
     "throws": 1,
     "consumerId": false
   },
@@ -3979,7 +4243,7 @@
     "service": "StorePublicService",
     "method": "site",
     "file": "src/store/store-public.service.ts",
-    "line": 82,
+    "line": 84,
     "throws": 0,
     "consumerId": false
   },
@@ -4435,7 +4699,7 @@
     "service": "WorkerRuntimeService",
     "method": "drain",
     "file": "src/worker/worker-runtime.service.ts",
-    "line": 209,
+    "line": 224,
     "throws": 0,
     "consumerId": false
   }

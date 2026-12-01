@@ -40,6 +40,7 @@ export function humanPaymentMethod(m: string): string {
     CREDIT: 'Credit',
     EXCHANGE: 'Exchange',
     DELIVERY_PARTNER: 'Delivery Partner (COD)',
+    ONLINE_GATEWAY: 'Online payment',
   };
   return map[m] ?? m;
 }

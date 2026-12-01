@@ -25,6 +25,7 @@ import { deliveryPartnersApi } from "../../api/delivery-partners-api";
 import { salesApi } from "../../api/sales-api";
 import { storeApi } from "../../api/store-api";
 import BlockedPhonesModal from "./BlockedPhonesModal";
+import OrderPaymentModal from "./OrderPaymentModal";
 import { Money } from "../../components/Currency";
 import PageTitle from "../../components/PageTitle";
 import PdfPreviewModal, {
@@ -106,6 +107,7 @@ const OnlineOrders = () => {
   const [selectedOrder, setSelectedOrder] = useState<Sale | null>(null);
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [blockedOpen, setBlockedOpen] = useState(false);
+  const [paymentSaleId, setPaymentSaleId] = useState<number | null>(null);
   const [form] = Form.useForm();
 
   const userBranches = user?.branches || [];
@@ -381,6 +383,16 @@ const OnlineOrders = () => {
             Online Delivery Slip
           </Button>
           {record.online_order_meta?.source === "WEB" &&
+            record.online_order_meta.payment_method !== "COD" && (
+              <Button
+                type="link"
+                size="small"
+                onClick={() => setPaymentSaleId(record.id ?? null)}
+              >
+                Payment
+              </Button>
+            )}
+          {record.online_order_meta?.source === "WEB" &&
             record.customer_phone && (
               <Popconfirm
                 title="Block this number from ordering on the website?"
@@ -414,6 +426,11 @@ const OnlineOrders = () => {
           <Button onClick={() => setBlockedOpen(true)}>Blocked numbers</Button>
         </div>
       )}
+      <OrderPaymentModal
+        saleId={paymentSaleId}
+        onClose={() => setPaymentSaleId(null)}
+        onChanged={() => void refetch()}
+      />
       <BlockedPhonesModal
         open={blockedOpen}
         onClose={() => setBlockedOpen(false)}

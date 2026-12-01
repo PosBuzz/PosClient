@@ -6,6 +6,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { normalizeHost } from './store-host';
 import { StoreImage, toStoreImage } from './store-image';
 import { siteMediaIds } from './store-site-media';
+import { PaymentPipelineService } from './payments/payment-pipeline.service';
 
 export const STORE_NOT_FOUND = 'Store not found.';
 
@@ -19,6 +20,7 @@ export class StorePublicService {
     private readonly prisma: PrismaService,
     private readonly features: FeatureService,
     private readonly appConfig: ConfigService,
+    private readonly payments: PaymentPipelineService,
   ) {}
 
   /**
@@ -99,7 +101,7 @@ export class StorePublicService {
   /** The shop facts a storefront page and checkout need that are public by nature: name, currency, delivery and payment choices */
   async config(rawHost: string) {
     const resolved = await this.resolve(rawHost);
-    const [consumer, delivery, methods] = await Promise.all([
+    const [consumer, delivery, methods, gateways] = await Promise.all([
       this.prisma.consumer.findUniqueOrThrow({
         where: { id: resolved.shop_id },
         select: { company_name: true, logo: true },
@@ -110,8 +112,9 @@ export class StorePublicService {
       this.prisma.storePaymentMethod.findMany({
         where: { consumer_id: resolved.shop_id, enabled: true },
         orderBy: { position: 'asc' },
-        select: { method: true, instructions: true },
+        select: { method: true, instructions: true, account_number: true },
       }),
+      this.payments.availableGateways(resolved.shop_id),
     ]);
     return {
       shop_name: consumer.company_name,
@@ -126,7 +129,24 @@ export class StorePublicService {
         free_over_scope: delivery.free_over_scope,
         few_left_threshold: delivery.few_left_threshold,
       },
-      payment_methods: methods,
+      payment_methods: [
+        ...methods.map((m) => ({
+          method: m.method,
+          instructions: m.instructions,
+          // The number a customer sends money to is public by nature; only manual methods have one
+          ...(m.method === 'MANUAL_BKASH' || m.method === 'MANUAL_NAGAD'
+            ? { account_number: m.account_number }
+            : {}),
+        })),
+        ...gateways.map(({ row, adapter }) => ({
+          method: 'ONLINE' as const,
+          gateway: adapter.id,
+          label: row.display_name || adapter.label,
+          instructions: row.instructions,
+          // A gateway still in Sandbox takes no real money: the page says so
+          test_mode: row.mode === 'SANDBOX',
+        })),
+      ],
     };
   }
 }

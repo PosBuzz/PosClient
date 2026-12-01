@@ -147,6 +147,8 @@ function Dashboard() {
         return "Product Exchange";
       case "DELIVERY_PARTNER":
         return "Collected by Delivery Partner";
+      case "ONLINE_GATEWAY":
+        return "Online payment (gateway)";
       case "CHEQUE":
         return "Cheque";
       case "BANK_TRANSFER":

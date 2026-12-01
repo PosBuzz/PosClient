@@ -74,6 +74,7 @@ const OnlineStoreStorefront = lazy(
   () => import("./pages/online-store/storefront"),
 );
 const OnlineStoreSettings = lazy(() => import("./pages/online-store/settings"));
+const OnlineStorePayments = lazy(() => import("./pages/online-store/payments"));
 const MessagingCredit = lazy(() => import("./pages/messaging"));
 const MessagingSend = lazy(() => import("./pages/messaging/send"));
 const MessagingLog = lazy(() => import("./pages/messaging/log"));
@@ -210,6 +211,16 @@ export const routes = [
           <RequirePermission permission={Permissions.online_store_view}>
             <RequireFeature feature={PlanFeatures.onlineStore}>
               <OnlineStoreStorefront />
+            </RequireFeature>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "online-store/payments",
+        element: (
+          <RequirePermission permission={Permissions.online_store_payments}>
+            <RequireFeature feature={PlanFeatures.onlineStore}>
+              <OnlineStorePayments />
             </RequireFeature>
           </RequirePermission>
         ),

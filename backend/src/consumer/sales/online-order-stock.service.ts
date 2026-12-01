@@ -232,6 +232,8 @@ export class OnlineOrderStockService {
       SELECT s."id" FROM "sales" s
       LEFT JOIN "store_delivery_settings" d ON d."consumer_id" = s."consumer_id"
       WHERE s."stock_state" = 'HELD' AND s."online_order_status" = 'PENDING' AND s."deleted_at" IS NULL
+        -- A customer who already paid for a web order keeps the hold (D-096); staff-made orders expire as before
+        AND NOT (s."received_amount" > 0 AND EXISTS (SELECT 1 FROM "online_order_meta" m WHERE m."sale_id" = s."id" AND m."source" = 'WEB'))
         AND s."created_at" < (${now}::timestamptz AT TIME ZONE 'UTC') - make_interval(hours => COALESCE(d."hold_expiry_hours", ${DEFAULT_HOLD_EXPIRY_HOURS}::int))
       ORDER BY s."created_at" ASC, s."id" ASC
       LIMIT ${batchSize}`;
@@ -244,6 +246,7 @@ export class OnlineOrderStockService {
             SELECT "id" FROM "sales"
             WHERE "id" = ${id} AND "stock_state" = 'HELD' AND "online_order_status" = 'PENDING'
               AND "deleted_at" IS NULL
+              AND NOT ("received_amount" > 0 AND EXISTS (SELECT 1 FROM "online_order_meta" m WHERE m."sale_id" = "sales"."id" AND m."source" = 'WEB'))
             FOR UPDATE`;
           if (!locked.length) return false; // confirmed, cancelled or deleted since the list was read
           await moveOnlineOrderStockById(

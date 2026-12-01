@@ -119,7 +119,7 @@ describe('checkout page', () => {
       const element = await CheckoutPage();
       return element.props.children[1].props;
     };
-    expect(await view()).toMatchObject({ ordersEnabled: true, paymentInstructions: 'Keep the exact amount.' });
+    expect(await view()).toMatchObject({ ordersEnabled: true, paymentMethods: [expect.objectContaining({ method: 'COD', instructions: 'Keep the exact amount.' })] });
     vi.stubEnv('STOREFRONT_ORDERS_ENABLED', 'false');
     expect(await view()).toMatchObject({ ordersEnabled: false });
   });

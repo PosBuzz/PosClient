@@ -18,12 +18,14 @@ const TIMEOUT_MS = 8000;
 export async function storeFetch(
   host: string,
   path: string,
-  init: { method?: 'GET' | 'POST'; body?: unknown; clientIp?: string | null } = {},
+  init: { method?: 'GET' | 'POST'; body?: unknown; clientIp?: string | null; origin?: string | null } = {},
 ): Promise<{ status: number; body: unknown; retryAfter: string | null }> {
   const { apiUrl, secret } = env();
   const headers: Record<string, string> = { accept: 'application/json', ...signedHeaders(host, secret) };
   if (init.body !== undefined) headers['content-type'] = 'application/json';
   if (init.clientIp) headers['x-forwarded-for'] = init.clientIp;
+  // The address the customer is on, so the gateway sends them back to it; the API accepts it only for the signed host
+  if (init.origin) headers['x-store-origin'] = init.origin;
   const response = await fetch(`${apiUrl}${BASE}${path}`, {
     method: init.method ?? 'GET',
     headers,

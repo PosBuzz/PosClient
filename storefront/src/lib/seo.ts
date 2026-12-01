@@ -97,5 +97,5 @@ export function sitemapXml(origin: string, data: SitemapData, extraPaths: string
 
 export function robotsTxt(origin: string, noindexAll: boolean): string {
   if (noindexAll) return 'User-agent: *\nDisallow: /\n';
-  return `User-agent: *\nDisallow: /checkout\nDisallow: /track\nDisallow: /api/\n\nSitemap: ${origin}/sitemap.xml\n`;
+  return `User-agent: *\nDisallow: /checkout\nDisallow: /track\nDisallow: /pay/\nDisallow: /api/\n\nSitemap: ${origin}/sitemap.xml\n`;
 }

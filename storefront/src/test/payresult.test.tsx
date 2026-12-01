@@ -1,0 +1,63 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import PayResult from '@/app/(shop)/pay/result/[gateway]/[attempt]/page';
+import { responseCache } from '@/lib/api';
+import { apiPath, config, fakeFetch, json, resolved, type Call } from './fixtures';
+
+vi.mock('next/headers', () => ({ headers: async () => new Headers({ host: 'demo.localhost:3003' }) }));
+vi.mock('next/navigation', () => ({ notFound: () => { throw new Error('NOT_FOUND'); } }));
+
+const result = (status: string, extra: object = {}) => ({ attempt_id: 'pa_x', order_number: 'W-1042', total: '1330.00', currency: 'BDT', status, message: null, can_retry: false, ...extra });
+let seen: Call[];
+function serve(answer: () => Response) {
+  seen = [];
+  fakeFetch((call) => {
+    const path = apiPath(call);
+    if (path.startsWith('/resolve')) return json(200, resolved());
+    if (path === '/config') return json(200, config);
+    seen.push(call);
+    return answer();
+  });
+}
+const render = async (gateway: string, query: Record<string, string> = {}) =>
+  renderToStaticMarkup(await PayResult({ params: Promise.resolve({ gateway, attempt: 'pa_x' }), searchParams: Promise.resolve(query) }));
+
+beforeEach(() => responseCache.clear());
+
+describe('payment result page', () => {
+  it('[SF-PAY-030] asks the server about the attempt with only the known return fields, and says Paid', async () => {
+    serve(() => json(200, result('PAID')));
+    const html = await render('sslcommerz', { status: 'VALID', val_id: 'v1', tran_id: 'pa_x', evil: 'x' });
+    expect(html).toContain('Payment received');
+    expect(html).toContain('W-1042');
+    expect(seen[0].body).toEqual({ gateway: 'sslcommerz', attempt: 'pa_x', params: { status: 'VALID', val_id: 'v1', tran_id: 'pa_x' } });
+  });
+
+  it('[SF-PAY-031] pending says it is being checked and offers to check again; failed and cancelled offer to pay again', async () => {
+    serve(() => json(200, result('PENDING', { message: 'We have not received the payment yet.' })));
+    const pending = await render('bkash');
+    expect(pending).toContain('We are checking your payment');
+    expect(pending).toContain('/pay/result/bkash/pa_x');
+    serve(() => json(200, result('FAILED', { message: 'The payment did not go through.', can_retry: true })));
+    const failed = await render('bkash');
+    expect(failed).toContain('Payment not completed');
+    expect(failed).toContain('Pay now');
+    serve(() => json(200, result('CANCELLED', { message: 'You cancelled the payment.', can_retry: true })));
+    expect(await render('sslcommerz')).toContain('Payment cancelled');
+  });
+
+  it('[SF-PAY-032] an unknown payment, an unknown gateway and an API outage are plain sentences and never a paid page', async () => {
+    serve(() => json(404, { message: 'We could not find that payment.' }));
+    expect(await render('sslcommerz')).toContain('We could not find that payment.');
+    expect(await render('nagad')).toContain('We could not find that payment.');
+    fakeFetch((call) => {
+      const path = apiPath(call);
+      if (path.startsWith('/resolve')) return json(200, resolved());
+      if (path === '/config') return json(200, config);
+      throw new Error('down');
+    });
+    const down = await render('bkash');
+    expect(down).toContain('We could not check the payment right now');
+    expect(down).not.toContain('Payment received');
+  });
+});

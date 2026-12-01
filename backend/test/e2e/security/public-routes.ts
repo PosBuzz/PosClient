@@ -43,6 +43,14 @@ export const PUBLIC_ROUTES: Record<string, string> = {
     'the button on the unsubscribe page: the unguessable token is the key, opts the number out of that shop only (20 a minute per IP)',
   'POST /api/v1/public/portfolio/leads':
     'marketing site contact form (ThrottlerGuard)',
+  'POST /api/v1/public/store/payments/start':
+    'storefront server only: signed host; starts or retries the gateway payment of an order named by number and its phone (D-096)',
+  'POST /api/v1/public/store/payments/return':
+    'storefront server only: signed host; the return from a gateway is a hint, the server asks the gateway and checks amount and order (D-096)',
+  'POST /api/v1/public/pay/:gateway/:token/ipn':
+    'gateway IPN: the unguessable per-shop webhook token names the shop; nothing in the body is believed, the gateway is asked (rate limited, D-096)',
+  'GET /api/v1/public/pay/:gateway/:token/ipn':
+    'gateway IPN by GET (same rules as the POST)',
   'GET /api/v1/public/store/config':
     'storefront server only: the HMAC-signed host headers are the credential (StoreSignatureGuard, D-088)',
   'GET /api/v1/public/store/resolve':

@@ -36,6 +36,8 @@ const ITEM = 'Each item needs a valid product';
 const AREA = 'Choose inside or outside Dhaka';
 const TERMS = 'Please accept the terms to place your order';
 const TRACK = 'That value is not valid';
+const PAYMENT_REF =
+  'Enter the transaction ID from bKash or Nagad (6 to 20 letters and numbers)';
 
 export class OrderCustomerDto {
   @Transform(trimmed)
@@ -162,8 +164,22 @@ export class OrderRequestDto {
   @Type(() => OrderAddressDto)
   address!: OrderAddressDto;
 
-  @IsIn(['COD'], { message: 'Cash on delivery is the only payment method' })
-  payment_method!: 'COD';
+  @IsIn(['COD', 'MANUAL_BKASH', 'MANUAL_NAGAD', 'ONLINE'], {
+    message: 'Choose how you will pay',
+  })
+  payment_method!: 'COD' | 'MANUAL_BKASH' | 'MANUAL_NAGAD' | 'ONLINE';
+
+  /** Which gateway, for `ONLINE` */
+  @IsOptional()
+  @IsIn(['sslcommerz', 'bkash'], { message: 'Choose a payment method' })
+  payment_gateway?: 'sslcommerz' | 'bkash';
+
+  /** The transaction ID the customer got when sending money, for `MANUAL_BKASH` and `MANUAL_NAGAD` */
+  @IsOptional()
+  @Transform(trimmed)
+  @IsString({ message: PAYMENT_REF })
+  @Matches(/^[A-Za-z0-9]{6,20}$/, { message: PAYMENT_REF })
+  payment_ref?: string;
 
   @IsOptional()
   @IsString({ message: 'That promo code is not valid' })

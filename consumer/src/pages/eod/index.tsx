@@ -98,6 +98,7 @@ const EODReport = () => {
       CREDIT: "Reward Points / Store Credit",
       EXCHANGE: "Product Exchange",
       DELIVERY_PARTNER: "Collected by Delivery Partner",
+      ONLINE_GATEWAY: "Online payment (gateway)",
     };
     return displays[method] || method;
   };
@@ -113,6 +114,7 @@ const EODReport = () => {
       CREDIT: "gold",
       EXCHANGE: "geekblue",
       DELIVERY_PARTNER: "volcano",
+      ONLINE_GATEWAY: "processing",
     };
     return colors[method] || "default";
   };

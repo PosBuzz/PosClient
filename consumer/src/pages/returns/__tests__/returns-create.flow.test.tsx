@@ -106,6 +106,41 @@ describe("Create return", () => {
     });
   });
 
+  it("[CO-PAY-020] a sale paid through an online gateway can be refunded to it, and the return carries that method", async () => {
+    server.use(
+      http.get(`${API}${endpoints.getSaleBySaleNumber(sale.sale_number)}`, () =>
+        ok({
+          ...sale,
+          payments: [{ id: 99, payment_method: "ONLINE_GATEWAY", amount: 100, reference: "SSLCommerz BNK1" }],
+        }),
+      ),
+    );
+    const created = captureRequests("post", endpoints.createReturn, { id: 22 });
+    const { user } = mount();
+    await loadSale(user);
+    await user.click(screen.getByRole("button", { name: "+" }));
+    await pickOption(user, "reason", "Defective");
+    await user.click(screen.getAllByRole("button", { name: /Add Payment/ })[0]);
+    await pickOption(user, "payment_method", "Refund to the online gateway");
+    const buttons = screen.getAllByRole("button", { name: /Add Payment/ });
+    await user.click(buttons[buttons.length - 1]);
+    await createReturn(user);
+    await screen.findByText("Return created successfully!");
+    expect(created.calls[0].body).toMatchObject({
+      payments: [{ payment_method: "ONLINE_GATEWAY", amount: PRORATED_ONE_UNIT }],
+    });
+  });
+
+  it("[CO-PAY-021] a sale that was not paid through a gateway is never offered a gateway refund", async () => {
+    const { user } = mount();
+    await loadSale(user);
+    await user.click(screen.getByRole("button", { name: "+" }));
+    await user.click(screen.getAllByRole("button", { name: /Add Payment/ })[0]);
+    await user.click(document.getElementById("payment_method")!);
+    await screen.findAllByText("CASH");
+    expect(screen.queryByText("Refund to the online gateway")).toBeNull();
+  });
+
   it("[CO-FLOW-RET-003] a refund that does not match the selected value cannot be submitted", async () => {
     const created = captureRequests("post", endpoints.createReturn, { id: 22 });
     const { user } = mount();
