@@ -48,9 +48,11 @@ test('[E2E-J29] tracking: consented purchases reach Pixel, GA4 and the Conversio
   await page.getByRole('button', { name: 'Save Meta settings' }).click();
   await expect(page.getByText('Saved.')).toBeVisible();
   await expect(page.getByLabel('Conversions API access token')).toHaveValue('');
-  await page.getByRole('switch', { name: 'Meta Pixel on or off' }).click();
+  const meta = page.getByRole('switch', { name: 'Meta Pixel on or off' });
+  if ((await meta.getAttribute('aria-checked')) !== 'true') await meta.click();
   await page.getByLabel('Measurement ID').fill(GA4);
-  await page.getByRole('switch', { name: 'Google Analytics on or off' }).click();
+  const ga = page.getByRole('switch', { name: 'Google Analytics on or off' });
+  if ((await ga.getAttribute('aria-checked')) !== 'true') await ga.click();
   await expect(page.getByRole('switch', { name: 'Google Analytics on or off' })).toBeChecked();
   await expect(page.getByRole('switch', { name: 'Meta Pixel on or off' })).toBeChecked();
   // The token never comes back: only its end
@@ -164,13 +166,16 @@ test('[E2E-J29] tracking: consented purchases reach Pixel, GA4 and the Conversio
   expect(waiting.status).toBe('WAITING');
   await site.getByRole('button', { name: 'Pay now' }).click();
   await expect(site.getByRole('heading', { name: 'Payment received' })).toBeVisible();
+  // The page is server-rendered; the tags run once it has hydrated
+  const paidEvents = () => site.evaluate(() => ((window as any).fbq?.queue as unknown[][] | undefined)?.filter((e) => e[1] === 'Purchase').map((e) => e[3]));
+  await expect.poll(paidEvents).toEqual([{ eventID: waiting.event_id }]);
   await site.reload(); // a second look at the result changes nothing
   await expect.poll(async () => (await db.rows('SELECT status FROM conversion_events WHERE sale_id = $1', [waiting.id]))[0].status, { timeout: 40_000 }).toBe('SENT');
   const again = await (await fetch(`${META}/__mock/events`)).json() as typeof received;
   expect(again.filter((r) => r.events.some((e) => e.event_id === waiting.event_id))).toHaveLength(1);
   expect(await db.rows("SELECT 1 FROM outbox_events WHERE idempotency_key = $1", [`conversion.purchase:${waiting.id}`])).toHaveLength(1);
-  const browserPaid = await site.evaluate(() => ((window as any).fbq?.queue as unknown[][] | undefined)?.filter((e) => e[1] === 'Purchase').map((e) => e[3]));
-  expect(browserPaid).toEqual([{ eventID: waiting.event_id }]);
+  // and the second look at the result page reports nothing more
+  expect(await site.evaluate(() => ((window as any).fbq?.queue as unknown[][] | undefined)?.filter((e) => e[1] === 'Purchase').length ?? 0)).toBe(0);
 
   // ---- A visitor who declines: nothing loads, the order carries labels but no ad ids and no server event
   const decliner = await browser.newContext({ viewport: { width: 390, height: 844 } });

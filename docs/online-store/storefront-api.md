@@ -117,6 +117,7 @@ Shop id, primary host, status, currency and, only while LIVE, the published stor
 theme/site content validated by `storefront-schema.ts` (see section 6). `host` must equal `X-Store-Host`, else 400.
 
 Since Step 8 (D-097) the answer also has `preview: boolean` and `seo: { indexable: boolean, search_console_token: string | null, local_business: boolean }`.
+`tracking` is `{ meta_pixel_id, ga4_measurement_id } | null`: the public ids of the tags the shop switched on, null when none, when the store is not LIVE and in a preview (Step 10, D-098; never a token).
 `indexable` is true only for a LIVE, public (not preview) site whose owner lets search engines in. A custom domain answers only while it is **Live** and not
 switched off by PosBuzz (otherwise 404); a shop whose plan has no custom domains gets `primary_host` = its free address.
 `?preview=<token>` (43 URL-safe characters, made by `POST /consumer/store/preview-link`) answers with the **draft** as `published_version`, also while the store
@@ -206,9 +207,9 @@ interface OrderRequest {
   payment_gateway?: 'sslcommerz' | 'bkash';   // required for ONLINE
   payment_ref?: string;               // the customer's bKash/Nagad transaction ID, 6 to 20 letters and numbers; required for MANUAL_*, one order per ID per shop (409)
   promo_code?: string;
-  consent: { terms: true; marketing?: boolean };
+  consent: { terms: true; marketing?: boolean; tracking?: boolean };   // tracking: the visitor accepted the shop's cookies (Pixel, GA4)
   tracking?: { utm_source?: string; utm_medium?: string; utm_campaign?: string; utm_term?: string; utm_content?: string;
-               fbclid?: string; fbc?: string; fbp?: string; event_id?: string; landing_path?: string };
+               gclid?: string; fbclid?: string; fbc?: string; fbp?: string; event_id?: string; landing_path?: string };
   turnstile_token?: string;           // required only when the shop's deployment has Turnstile switched on
 }
 interface OrderResponse {
@@ -219,6 +220,7 @@ interface OrderResponse {
   payment_method: 'COD' | 'MANUAL_BKASH' | 'MANUAL_NAGAD' | 'ONLINE'; cod_amount: Money;   // cod_amount is 0 unless COD
   payment: { status: 'REDIRECT'; redirect_url: string; message: null } | { status: 'FAILED'; redirect_url: null; message: string } | null;   // ONLINE only
   invoice_url: string | null;         // /invoice/<token> path when the digital invoice exists, else null
+  purchase_event_id: string;          // the id of the Purchase event, for the browser Pixel (Step 10)
   replayed: boolean;                  // true when this key had already placed the order
 }
 ```
@@ -285,6 +287,7 @@ site data are media ids (`logo_media_id`, `og_media_id`, and `media_id` inside s
 `*_media_id`, or arrays under `media_ids` / `*_media_ids`; only the shop's own pictures, so an id may be missing from the map).
 
 ## 7. Changes log
+- 2026-12-02: tracking (Step 10, D-098): `resolve.tracking`, `orders` takes `consent.tracking` and `tracking.gclid` and answers `purchase_event_id`, `payments/return` answers `purchase_event_id`. `fbclid`, `fbc`, `fbp` and `gclid` are kept only when `consent.tracking` is true. The storefront sends the visitor's browser in `X-Visitor-User-Agent` on `orders`.
 - 2026-12-01: payments (Step 6, D-096): `config.payment_methods` lists manual and online methods, `orders` takes `payment_method`, `payment_gateway`, `payment_ref` and answers `payment`; new `payments/start` and `payments/return` (4.14).
 - 2026-12-01: custom domains and SEO (Step 8, D-097): `resolve` gained `preview` and `seo` and takes `?preview=`; `config` gained `business`; the backend calls
   the storefront's `POST /api/revalidate`.
