@@ -233,35 +233,36 @@ function GatewayCardView({
   return (
     <Card
       title={
-        <Space>
-          {card.label}
-          <Tag color={STATUS[card.status].color}>{STATUS[card.status].text}</Tag>
-        </Space>
-      }
-      extra={
-        <Space>
-          <Radio.Group
-            value={card.mode}
-            disabled={!canManage}
-            onChange={(e) =>
-              change.mutate({ mode: e.target.value as PaymentMode })
-            }
-            optionType="button"
-            options={[
-              { label: "Sandbox", value: "SANDBOX" },
-              { label: "Live", value: "LIVE" },
-            ]}
-          />
-          <Switch
-            checked={card.enabled}
-            disabled={!canManage}
-            loading={change.isPending}
-            checkedChildren="On"
-            unCheckedChildren="Off"
-            aria-label={`${card.label} on or off`}
-            onChange={(enabled) => change.mutate({ enabled })}
-          />
-        </Space>
+        // One wrapping row, not title + extra: on a phone the extra controls squeezed the status tag out of sight
+        <div className="flex flex-wrap items-center justify-between gap-2 py-3">
+          <Space>
+            {card.label}
+            <Tag color={STATUS[card.status].color}>{STATUS[card.status].text}</Tag>
+          </Space>
+          <Space>
+            <Radio.Group
+              value={card.mode}
+              disabled={!canManage}
+              onChange={(e) =>
+                change.mutate({ mode: e.target.value as PaymentMode })
+              }
+              optionType="button"
+              options={[
+                { label: "Sandbox", value: "SANDBOX" },
+                { label: "Live", value: "LIVE" },
+              ]}
+            />
+            <Switch
+              checked={card.enabled}
+              disabled={!canManage}
+              loading={change.isPending}
+              checkedChildren="On"
+              unCheckedChildren="Off"
+              aria-label={`${card.label} on or off`}
+              onChange={(enabled) => change.mutate({ enabled })}
+            />
+          </Space>
+        </div>
       }
     >
       <Space direction="vertical" style={{ width: "100%" }}>

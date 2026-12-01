@@ -53,7 +53,11 @@ test('[E2E-J27] web payment: the customer pays through a gateway and the shop se
   await card.getByRole('switch', { name: 'SSLCommerz on or off' }).click();
   await expect(card.getByRole('switch', { name: 'SSLCommerz on or off' })).toBeChecked();
   await expect(card.locator('.ant-card-head .ant-tag')).toHaveText('On');
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/pay-settings-desktop.png`, fullPage: true });
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/pay-settings-desktop.png`, fullPage: true, animations: 'disabled' });
+  // On a phone the status stays visible beside the controls (it was once squeezed out of the card header)
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(card.locator('.ant-card-head .ant-tag')).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 1280, height: 720 });
   // The keys never reach the browser again, the database keeps them sealed
   const [row] = await db.rows("SELECT credentials_enc, credentials_hint::text AS hint FROM store_payment_gateways WHERE gateway = 'SSLCOMMERZ' AND consumer_id = (SELECT id FROM consumers WHERE subdomain = 'consumer1')");
   expect(row.credentials_enc).toMatch(/^v1\./);
@@ -74,6 +78,11 @@ test('[E2E-J27] web payment: the customer pays through a gateway and the shop se
     await site.getByRole('link', { name: new RegExp(name) }).first().click();
     await site.getByRole('button', { name: 'Add to cart' }).click();
     await site.goto(`${SHOP}/checkout`);
+    // The storefront keeps the shop's settings for a few seconds: an earlier journey may have loaded them before the gateways were On
+    await expect(async () => {
+      await site.reload();
+      await expect(site.getByRole('radio', { name: /bKash \(Send Money\)/ })).toBeVisible({ timeout: 2000 });
+    }).toPass({ timeout: 40_000 });
     await site.getByLabel('Name', { exact: true }).fill('Rina Akter');
     await site.getByLabel('Mobile number').fill(phone);
     await site.getByLabel('Address', { exact: true }).fill('House 5, Road 3, Zindabazar');
