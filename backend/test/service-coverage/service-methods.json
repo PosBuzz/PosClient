@@ -537,6 +537,14 @@
   },
   {
     "service": "CampaignReportService",
+    "method": "report",
+    "file": "src/store/tracking/campaign-report.service.ts",
+    "line": 156,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "CampaignReportService",
     "method": "summary",
     "file": "src/campaigns/campaign-report.service.ts",
     "line": 76,
@@ -739,7 +747,7 @@
     "service": "ConfigService",
     "method": "gatewayBaseUrl",
     "file": "src/config/config.service.ts",
-    "line": 361,
+    "line": 371,
     "throws": 0,
     "consumerId": false
   },
@@ -917,6 +925,38 @@
     "file": "src/consumer/users/services/users.service.ts",
     "line": 422,
     "throws": 2,
+    "consumerId": true
+  },
+  {
+    "service": "ConversionQueueService",
+    "method": "enabled",
+    "file": "src/store/tracking/conversion-queue.service.ts",
+    "line": 23,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "ConversionQueueService",
+    "method": "record",
+    "file": "src/store/tracking/conversion-queue.service.ts",
+    "line": 41,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "ConversionQueueService",
+    "method": "releaseAfterPayment",
+    "file": "src/store/tracking/conversion-queue.service.ts",
+    "line": 76,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "ConversionSenderService",
+    "method": "send",
+    "file": "src/store/tracking/conversion-sender.service.ts",
+    "line": 36,
+    "throws": 0,
     "consumerId": true
   },
   {
@@ -1931,7 +1971,7 @@
     "service": "PaymentPipelineService",
     "method": "adapterFor",
     "file": "src/store/payments/payment-pipeline.service.ts",
-    "line": 604,
+    "line": 617,
     "throws": 0,
     "consumerId": false
   },
@@ -1939,7 +1979,7 @@
     "service": "PaymentPipelineService",
     "method": "attemptOf",
     "file": "src/store/payments/payment-pipeline.service.ts",
-    "line": 199,
+    "line": 202,
     "throws": 2,
     "consumerId": true
   },
@@ -1947,7 +1987,7 @@
     "service": "PaymentPipelineService",
     "method": "availableGateways",
     "file": "src/store/payments/payment-pipeline.service.ts",
-    "line": 67,
+    "line": 70,
     "throws": 0,
     "consumerId": true
   },
@@ -1955,7 +1995,7 @@
     "service": "PaymentPipelineService",
     "method": "handleIpn",
     "file": "src/store/payments/payment-pipeline.service.ts",
-    "line": 500,
+    "line": 513,
     "throws": 0,
     "consumerId": false
   },
@@ -1963,7 +2003,7 @@
     "service": "PaymentPipelineService",
     "method": "handleReturn",
     "file": "src/store/payments/payment-pipeline.service.ts",
-    "line": 439,
+    "line": 450,
     "throws": 0,
     "consumerId": true
   },
@@ -1971,7 +2011,7 @@
     "service": "PaymentPipelineService",
     "method": "publicView",
     "file": "src/store/payments/payment-pipeline.service.ts",
-    "line": 464,
+    "line": 475,
     "throws": 0,
     "consumerId": true
   },
@@ -1979,7 +2019,7 @@
     "service": "PaymentPipelineService",
     "method": "purgeOldWebhookLogs",
     "file": "src/store/payments/payment-pipeline.service.ts",
-    "line": 597,
+    "line": 610,
     "throws": 0,
     "consumerId": false
   },
@@ -1987,7 +2027,7 @@
     "service": "PaymentPipelineService",
     "method": "reconcile",
     "file": "src/store/payments/payment-pipeline.service.ts",
-    "line": 551,
+    "line": 564,
     "throws": 0,
     "consumerId": false
   },
@@ -1995,7 +2035,7 @@
     "service": "PaymentPipelineService",
     "method": "settle",
     "file": "src/store/payments/payment-pipeline.service.ts",
-    "line": 222,
+    "line": 225,
     "throws": 1,
     "consumerId": false
   },
@@ -2003,7 +2043,7 @@
     "service": "PaymentPipelineService",
     "method": "start",
     "file": "src/store/payments/payment-pipeline.service.ts",
-    "line": 94,
+    "line": 97,
     "throws": 5,
     "consumerId": false
   },
@@ -4243,7 +4283,7 @@
     "service": "StoreOrdersService",
     "method": "nationalPhone",
     "file": "src/store/store-orders.service.ts",
-    "line": 113,
+    "line": 122,
     "throws": 1,
     "consumerId": false
   },
@@ -4251,7 +4291,7 @@
     "service": "StoreOrdersService",
     "method": "place",
     "file": "src/store/store-orders.service.ts",
-    "line": 120,
+    "line": 129,
     "throws": 6,
     "consumerId": false
   },
@@ -4259,7 +4299,7 @@
     "service": "StoreOrdersService",
     "method": "startPaymentFor",
     "file": "src/store/store-orders.service.ts",
-    "line": 274,
+    "line": 297,
     "throws": 2,
     "consumerId": false
   },
@@ -4267,7 +4307,7 @@
     "service": "StoreOrdersService",
     "method": "track",
     "file": "src/store/store-orders.service.ts",
-    "line": 608,
+    "line": 649,
     "throws": 3,
     "consumerId": false
   },
@@ -4315,7 +4355,7 @@
     "service": "StorePublicService",
     "method": "config",
     "file": "src/store/store-public.service.ts",
-    "line": 164,
+    "line": 175,
     "throws": 0,
     "consumerId": false
   },
@@ -4323,7 +4363,7 @@
     "service": "StorePublicService",
     "method": "resolve",
     "file": "src/store/store-public.service.ts",
-    "line": 34,
+    "line": 35,
     "throws": 1,
     "consumerId": false
   },
@@ -4331,7 +4371,7 @@
     "service": "StorePublicService",
     "method": "site",
     "file": "src/store/store-public.service.ts",
-    "line": 146,
+    "line": 157,
     "throws": 0,
     "consumerId": false
   },
@@ -4605,6 +4645,22 @@
     "file": "src/consumer/tag/services/tag.service.ts",
     "line": 72,
     "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "TrackingSettingsService",
+    "method": "get",
+    "file": "src/store/tracking/tracking-settings.service.ts",
+    "line": 48,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "TrackingSettingsService",
+    "method": "update",
+    "file": "src/store/tracking/tracking-settings.service.ts",
+    "line": 90,
+    "throws": 3,
     "consumerId": true
   },
   {
