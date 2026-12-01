@@ -169,7 +169,7 @@ describe('monthly email allowance: counting, hard stop, partial send, exemptions
     ).toBe(3);
   });
 
-  it('[BE-EALW-102] {CampaignService.send} {CampaignService.resume} (failure) once the allowance is used up a new email campaign is refused with a readable sentence, and so is resuming; the test send still goes', async () => {
+  it('[BE-EALW-102] {CampaignService.send} {CampaignService.resume} {EmailAllowanceService.usedUpMessage} (failure) once the allowance is used up a new email campaign is refused with a readable sentence, and so is resuming; the test send still goes', async () => {
     await setLimit(2);
     await people(2);
     const first = await draft();
@@ -418,7 +418,7 @@ describe('monthly email allowance: counting, hard stop, partial send, exemptions
     expect(new Set(mail.sent.map((m) => m.to)).size).toBe(4);
   });
 
-  it('[BE-EALW-109] {CampaignsController.emailAllowance} (permission) GET /consumer/campaigns/email-allowance shows the usage to anyone who can see campaigns and to nobody else', async () => {
+  it('[BE-EALW-109] {EmailAllowanceService.status} (permission) GET /consumer/campaigns/email-allowance shows the usage to anyone who can see campaigns and to nobody else', async () => {
     await setLimit(5000);
     await log({});
     const viewer = await c.w.tenant.user(['campaigns.view'] as never);

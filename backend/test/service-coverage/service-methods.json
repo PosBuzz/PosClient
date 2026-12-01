@@ -515,7 +515,7 @@
     "service": "CampaignEstimateService",
     "method": "estimate",
     "file": "src/campaigns/campaign-estimate.service.ts",
-    "line": 61,
+    "line": 84,
     "throws": 0,
     "consumerId": true
   },
@@ -579,7 +579,7 @@
     "service": "CampaignRunnerService",
     "method": "enqueueRun",
     "file": "src/campaigns/campaign-runner.service.ts",
-    "line": 121,
+    "line": 126,
     "throws": 0,
     "consumerId": false
   },
@@ -587,7 +587,7 @@
     "service": "CampaignRunnerService",
     "method": "processRun",
     "file": "src/campaigns/campaign-runner.service.ts",
-    "line": 141,
+    "line": 146,
     "throws": 0,
     "consumerId": false
   },
@@ -595,7 +595,7 @@
     "service": "CampaignRunnerService",
     "method": "startRun",
     "file": "src/campaigns/campaign-runner.service.ts",
-    "line": 78,
+    "line": 83,
     "throws": 0,
     "consumerId": false
   },
@@ -603,7 +603,7 @@
     "service": "CampaignRunnerService",
     "method": "tick",
     "file": "src/campaigns/campaign-runner.service.ts",
-    "line": 50,
+    "line": 55,
     "throws": 0,
     "consumerId": false
   },
@@ -611,7 +611,7 @@
     "service": "CampaignService",
     "method": "assertCanSend",
     "file": "src/campaigns/campaign.service.ts",
-    "line": 491,
+    "line": 495,
     "throws": 2,
     "consumerId": true
   },
@@ -619,7 +619,7 @@
     "service": "CampaignService",
     "method": "cancel",
     "file": "src/campaigns/campaign.service.ts",
-    "line": 362,
+    "line": 366,
     "throws": 1,
     "consumerId": true
   },
@@ -627,7 +627,7 @@
     "service": "CampaignService",
     "method": "create",
     "file": "src/campaigns/campaign.service.ts",
-    "line": 92,
+    "line": 94,
     "throws": 2,
     "consumerId": true
   },
@@ -635,7 +635,7 @@
     "service": "CampaignService",
     "method": "get",
     "file": "src/campaigns/campaign.service.ts",
-    "line": 79,
+    "line": 81,
     "throws": 1,
     "consumerId": true
   },
@@ -643,7 +643,7 @@
     "service": "CampaignService",
     "method": "list",
     "file": "src/campaigns/campaign.service.ts",
-    "line": 61,
+    "line": 63,
     "throws": 0,
     "consumerId": true
   },
@@ -651,7 +651,7 @@
     "service": "CampaignService",
     "method": "pause",
     "file": "src/campaigns/campaign.service.ts",
-    "line": 294,
+    "line": 297,
     "throws": 1,
     "consumerId": true
   },
@@ -659,7 +659,7 @@
     "service": "CampaignService",
     "method": "recipients",
     "file": "src/campaigns/campaign.service.ts",
-    "line": 402,
+    "line": 406,
     "throws": 0,
     "consumerId": true
   },
@@ -667,7 +667,7 @@
     "service": "CampaignService",
     "method": "remove",
     "file": "src/campaigns/campaign.service.ts",
-    "line": 155,
+    "line": 157,
     "throws": 1,
     "consumerId": true
   },
@@ -675,7 +675,7 @@
     "service": "CampaignService",
     "method": "resume",
     "file": "src/campaigns/campaign.service.ts",
-    "line": 314,
+    "line": 317,
     "throws": 1,
     "consumerId": true
   },
@@ -683,7 +683,7 @@
     "service": "CampaignService",
     "method": "runs",
     "file": "src/campaigns/campaign.service.ts",
-    "line": 392,
+    "line": 396,
     "throws": 0,
     "consumerId": true
   },
@@ -691,7 +691,7 @@
     "service": "CampaignService",
     "method": "send",
     "file": "src/campaigns/campaign.service.ts",
-    "line": 256,
+    "line": 258,
     "throws": 5,
     "consumerId": true
   },
@@ -699,7 +699,7 @@
     "service": "CampaignService",
     "method": "testSend",
     "file": "src/campaigns/campaign.service.ts",
-    "line": 167,
+    "line": 169,
     "throws": 3,
     "consumerId": true
   },
@@ -707,7 +707,7 @@
     "service": "CampaignService",
     "method": "update",
     "file": "src/campaigns/campaign.service.ts",
-    "line": 121,
+    "line": 123,
     "throws": 2,
     "consumerId": true
   },
@@ -1212,6 +1212,22 @@
     "method": "submitFeedback",
     "file": "src/ai-services/services/description.service.ts",
     "line": 106,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "EmailAllowanceService",
+    "method": "status",
+    "file": "src/campaigns/email-allowance.service.ts",
+    "line": 59,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "EmailAllowanceService",
+    "method": "usedUpMessage",
+    "file": "src/campaigns/email-allowance.service.ts",
+    "line": 111,
     "throws": 0,
     "consumerId": false
   },
@@ -1773,6 +1789,22 @@
     "file": "src/campaigns/message-template.service.ts",
     "line": 52,
     "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "OnlineOrderCancelService",
+    "method": "preview",
+    "file": "src/consumer/sales/online-order-cancel.service.ts",
+    "line": 88,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "OnlineOrderCancelService",
+    "method": "updateStatus",
+    "file": "src/consumer/sales/online-order-cancel.service.ts",
+    "line": 150,
+    "throws": 4,
     "consumerId": true
   },
   {
@@ -3315,7 +3347,7 @@
     "service": "SalesService",
     "method": "cancelPendingDelivery",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 4680,
+    "line": 4687,
     "throws": 2,
     "consumerId": true
   },
@@ -3323,7 +3355,7 @@
     "service": "SalesService",
     "method": "completePendingDelivery",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 4618,
+    "line": 4625,
     "throws": 3,
     "consumerId": true
   },
@@ -3395,7 +3427,7 @@
     "service": "SalesService",
     "method": "getDailyTargetReport",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 4714,
+    "line": 4721,
     "throws": 0,
     "consumerId": true
   },
@@ -3411,7 +3443,7 @@
     "service": "SalesService",
     "method": "getOnlineOrderStats",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 4479,
+    "line": 4486,
     "throws": 1,
     "consumerId": true
   },
@@ -3419,7 +3451,7 @@
     "service": "SalesService",
     "method": "getPendingDeliveries",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 4575,
+    "line": 4582,
     "throws": 0,
     "consumerId": true
   },

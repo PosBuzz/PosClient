@@ -3962,7 +3962,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     expect(moved.status).toBe(200);
   });
 
-  it('[BE-OCAN-101] {OnlineOrderCancelService.updateStatus} (happy-path) cancel and refund to the gateway: the order is cancelled, stock back, one refund of what was paid is sent, it is recorded, and a repeated request refunds nothing more', async () => {
+  it('[BE-OCAN-101] {OnlineOrderCancelService.updateStatus} {OnlineOrderCancelService.preview} (happy-path) cancel and refund to the gateway: the order is cancelled, stock back, one refund of what was paid is sent, it is recorded, and a repeated request refunds nothing more', async () => {
     const shop = await payShop();
     const order = await paidConfirmed(shop);
     const total = Number(
