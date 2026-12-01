@@ -7,6 +7,7 @@ import {
   Put,
   Req,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { Request } from 'express';
 import { ClientAuthGuard } from '../auth/guards/client.auth.guard';
@@ -18,6 +19,7 @@ import { RequireFeature } from '../common/features/require-feature.decorator';
 import { HasPermissions } from '../decorators/hasPermissions.decorator';
 import { ChooseOnlineBranchDto, UpdateStoreSettingsDto } from './store.dto';
 import { StoreActor, StoreService } from './store.service';
+import { StorefrontRevalidateInterceptor } from './storefront-revalidate.interceptor';
 
 const consumerId = (req: Request) => Number(req.user.consumer_id);
 const actor = (req: Request): StoreActor => ({
@@ -31,6 +33,7 @@ const actor = (req: Request): StoreActor => ({
  */
 @UseGuards(ClientAuthGuard, FeatureGuard, PermissionsGuard)
 @RequireFeature(FEATURE_KEYS.onlineStore)
+@UseInterceptors(StorefrontRevalidateInterceptor)
 @Controller('consumer/store')
 export class StoreController {
   constructor(private readonly store: StoreService) {}

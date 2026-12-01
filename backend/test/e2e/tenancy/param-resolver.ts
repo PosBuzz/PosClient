@@ -28,6 +28,7 @@ const RULES: Array<[RegExp, Record<string, Resolve>]> = [
     /^consumer\/store\/payments\/refunds\/:id/,
     { id: (s) => s.ids.paymentRefund },
   ],
+  [/^consumer\/store\/domains\/:id/, { id: (s) => s.ids.domain }],
   [/^consumer\/categories\/:id/, { id: (s) => s.ids.category }],
   [/^consumer\/tags\/:id/, { id: (s) => s.ids.tag }],
   [/^consumer\/units\/:id/, { id: (s) => s.ids.unit }],

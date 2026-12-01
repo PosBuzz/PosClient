@@ -11,6 +11,10 @@ import type {
   SiteVersion,
   StoreCollectionChange,
   StoreCollections,
+  StoreDomains,
+  StorePreviewLink,
+  StoreSeo,
+  StoreSeoChange,
   StoreProductDetail,
   StoreProductList,
   StoreProductSave,
@@ -78,6 +82,24 @@ export const storeApi = {
   refundOrderPayment: (saleId: number, amount: number) =>
     post(endpoints.storeOrderRefund(saleId), { amount }),
   retryRefund: (id: number) => post(endpoints.storeRefundRetry(id), {}),
+
+  domains: (): Promise<StoreDomains> => get(endpoints.storeDomains),
+  addDomain: (hostname: string): Promise<StoreDomains> =>
+    post(endpoints.storeDomains, { hostname }),
+  checkDomain: (id: number): Promise<StoreDomains> =>
+    post(endpoints.storeDomainCheck(id), {}),
+  makeDomainPrimary: (id: number): Promise<StoreDomains> =>
+    put(endpoints.storeDomainPrimary(id), {}),
+  removeDomain: (id: number): Promise<StoreDomains> =>
+    deleteApi(endpoints.storeDomain(id)),
+
+  seo: (): Promise<StoreSeo> => get(endpoints.storeSeo),
+  updateSeo: (change: StoreSeoChange): Promise<StoreSeo> =>
+    patch(endpoints.storeSeo, change),
+  createPreviewLink: (): Promise<StorePreviewLink> =>
+    post(endpoints.storePreviewLink, {}),
+  revokePreviewLink: (): Promise<StoreSeo> =>
+    deleteApi(endpoints.storePreviewLink),
 
   blockedPhones: (): Promise<BlockedPhone[]> =>
     get(endpoints.storeBlockedPhones),

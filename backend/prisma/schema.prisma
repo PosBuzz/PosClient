@@ -3037,6 +3037,15 @@ model Store {
   /// The version the public site shows; null until the first publish and again after unpublish
   published_version_id Int?                  @unique
   currency             String                @default("BDT")
+  /// "Let Google find my website" (PLAN 11): off means noindex on every page and no sitemap
+  allow_search_engines Boolean               @default(true)
+  /// The `content` of Google Search Console's `google-site-verification` meta tag (Step 8)
+  search_console_token String?
+  /// Whether the site tells search engines the shop's address and phone as a LocalBusiness (off until the owner agrees)
+  local_business_markup Boolean              @default(false)
+  /// SHA-256 of the preview link's token; the token itself is shown once when it is made (Step 8)
+  preview_token_hash       String?
+  preview_token_created_at DateTime?
   created_at           DateTime              @default(now())
   updated_at           DateTime              @updatedAt
 
@@ -3059,11 +3068,20 @@ model StoreDomain {
   ssl_status      String?
   verification    Json?
   last_checked_at DateTime?
+  /// Plain-words reason shown while the status is NEEDS_ATTENTION
+  failure_reason  String?
+  /// When the domain first became LIVE; a domain that never did is a claim that expires (store-domains.ts)
+  went_live_at    DateTime?
+  /// Switched off by a super-admin (PLAN 4.3, Step 8): the host stops answering and cannot be primary
+  suspended_at    DateTime?
+  suspended_by    Int?
+  suspended_note  String?
   created_at      DateTime          @default(now())
 
   consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
 
   @@index([consumer_id])
+  @@index([status, last_checked_at])
   @@map("store_domains")
 }
 

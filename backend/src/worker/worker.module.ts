@@ -9,6 +9,9 @@ import { EmailService } from '../email/email.service';
 import { InvoiceCoreModule } from '../invoice/invoice-core.module';
 import { InvoiceDispatchService } from '../invoice/invoice-dispatch.service';
 import { OnlineOrderStockService } from '../consumer/sales/online-order-stock.service';
+import { StoreDomainSyncService } from '../store/domains/store-domain-sync.service';
+import { cloudflareHostnamesFor } from '../store/store.module';
+import { CLOUDFLARE_HOSTNAMES } from '../store/domains/cloudflare-hostnames';
 import { OutboxModule } from '../outbox/outbox.module';
 import { OutboxWriterModule } from '../outbox/outbox-writer.module';
 import { OutboxRetentionService } from '../outbox/outbox-retention.service';
@@ -47,6 +50,12 @@ import { WorkerRuntimeService } from './worker-runtime.service';
   providers: [
     OnlineOrderStockService,
     {
+      provide: CLOUDFLARE_HOSTNAMES,
+      inject: [ConfigService],
+      useFactory: cloudflareHostnamesFor,
+    },
+    StoreDomainSyncService,
+    {
       provide: WORKER_PROCESSORS,
       inject: [
         ConfigService,
@@ -62,6 +71,7 @@ import { WorkerRuntimeService } from './worker-runtime.service';
         CampaignRunnerService,
         AutomationEngineService,
         PaymentPipelineService,
+        StoreDomainSyncService,
       ],
       useFactory: (
         config: ConfigService,
@@ -77,12 +87,15 @@ import { WorkerRuntimeService } from './worker-runtime.service';
         campaigns: CampaignRunnerService,
         automations: AutomationEngineService,
         payments: PaymentPipelineService,
+        domains: StoreDomainSyncService,
       ) =>
         buildProcessors({
           noop: config.workerNoopProcessors,
           retention,
           onlineHolds: onlineStock,
           payments,
+          // The in-memory mock lives in the API process, which polls it itself (StoreDomainPollTimer)
+          domains: domains.pollsInWorker ? domains : undefined,
           email: email.isConfigured() ? email : undefined,
           sms: sms.isConfigured() ? sms : undefined,
           freeCredit: sms.isConfigured() ? freeCredit : undefined,

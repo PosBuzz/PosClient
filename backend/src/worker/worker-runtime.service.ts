@@ -29,6 +29,7 @@ import {
 import {
   CAMPAIGN_TICK_JOB,
   DLR_POLL_JOB,
+  DOMAIN_POLL_JOB,
   noopProcessor,
   ONLINE_HOLD_EXPIRY_JOB,
   OUTBOX_RETENTION_JOB,
@@ -77,6 +78,11 @@ export const PAYMENT_RECONCILE_SCHEDULE = {
   id: 'payments-reconcile',
   pattern: '*/5 * * * *',
   tz: 'Asia/Dhaka',
+} as const;
+/** Custom domains waiting for DNS are looked at every minute; the job itself decides which are due */
+export const DOMAIN_POLL_SCHEDULE = {
+  id: 'store-domains-poll',
+  everyMs: 60_000,
 } as const;
 export const DLR_POLL_SCHEDULE = { id: 'dlr-poll', everyMs: 60_000 } as const;
 export const SMS_MAINTENANCE_SCHEDULES = [
@@ -179,6 +185,13 @@ export class WorkerRuntimeService
       },
       { name: ONLINE_HOLD_EXPIRY_JOB, data: {} },
     );
+    await this.queues
+      .getQueue('system.maintenance')
+      .upsertJobScheduler(
+        DOMAIN_POLL_SCHEDULE.id,
+        { every: DOMAIN_POLL_SCHEDULE.everyMs },
+        { name: DOMAIN_POLL_JOB, data: {} },
+      );
     // The tick only exists where campaigns are really wired (a no-op worker has nothing to start)
     if (
       this.processors['campaign.expand'] &&

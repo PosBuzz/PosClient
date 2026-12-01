@@ -116,8 +116,16 @@ of the lists (the product page still shows its own tags that are visible).
 Shop id, primary host, status, currency and, only while LIVE, the published storefront version `{id, published_at, data, media}`. `data` is the
 theme/site content validated by `storefront-schema.ts` (see section 6). `host` must equal `X-Store-Host`, else 400.
 
+Since Step 8 (D-097) the answer also has `preview: boolean` and `seo: { indexable: boolean, search_console_token: string | null, local_business: boolean }`.
+`indexable` is true only for a LIVE, public (not preview) site whose owner lets search engines in. A custom domain answers only while it is **Live** and not
+switched off by PosBuzz (otherwise 404); a shop whose plan has no custom domains gets `primary_host` = its free address.
+`?preview=<token>` (43 URL-safe characters, made by `POST /consumer/store/preview-link`) answers with the **draft** as `published_version`, also while the store
+is DRAFT (never while SUSPENDED), `preview: true`, `indexable: false` and `Cache-Control: no-store`; a wrong or revoked token is simply ignored. The catalogue
+routes have no preview: for a store that is not LIVE they stay 404.
+
 ### 4.2 `GET /config` [live]
-`{ shop_name, logo, status, currency, delivery: { inside_dhaka: number, outside_dhaka: number, free_over: number | null, free_over_scope: 'ALL' | 'INSIDE_DHAKA', few_left_threshold: number }, payment_methods: PaymentMethodInfo[] }` where `PaymentMethodInfo` is `{ method: 'COD', instructions }`, `{ method: 'MANUAL_BKASH' | 'MANUAL_NAGAD', instructions, account_number }` (the shop's own number, public) or `{ method: 'ONLINE', gateway: 'sslcommerz' | 'bkash', label, instructions, test_mode }` (only gateways that are On and inside the plan; `test_mode` is true in Sandbox).
+`{ shop_name, logo, status, currency, delivery: { inside_dhaka: number, outside_dhaka: number, free_over: number | null, free_over_scope: 'ALL' | 'INSIDE_DHAKA', few_left_threshold: number }, payment_methods: PaymentMethodInfo[], business: { phone: string | null, address: string | null } | null }` where `PaymentMethodInfo` is `{ method: 'COD', instructions }`, `{ method: 'MANUAL_BKASH' | 'MANUAL_NAGAD', instructions, account_number }` (the shop's own number, public) or `{ method: 'ONLINE', gateway: 'sslcommerz' | 'bkash', label, instructions, test_mode }` (only gateways that are On and inside the plan; `test_mode` is true in Sandbox).
+`business` (the company profile's phone and address) is null unless the owner switched on LocalBusiness data (SEO & Google).
 (For historical reasons `delivery` amounts are numbers here and only here; in `quote`/`orders` everything is `Money`.)
 
 ### 4.3 `GET /categories` [5c]
@@ -240,7 +248,12 @@ Never returned: customer id, full address, phone, cost, branch, staff names, int
 ### 4.12 Invoices [live]
 `GET /api/v1/public/invoices/<token>` is outside this contract (Step 4, D-087); it is not signed by host.
 
-### 4.13 Payments [live] (D-096)
+### 4.13 The other direction: `POST /api/revalidate` on the storefront [live]
+The backend calls the storefront (`STOREFRONT_INTERNAL_URL`, unset = never) after a change to a shop's site, products, settings, SEO or domains: one call per
+address of the shop, with the same three signed headers for that host. The storefront forgets what it cached for that host and answers `{ "ok": true }`; a bad or
+old signature is 403. Best effort: without it the 15 to 30 second cache lifetimes apply.
+
+### 4.14 Payments [live] (D-096)
 The browser may send the header `X-Store-Origin: <scheme>://<host[:port]>` on `POST /orders` and `POST /payments/start`; the API uses it only when its
 hostname equals the signed host, to build the address the gateway sends the customer back to: `<origin>/pay/return/<gateway>/<attemptId>`.
 
@@ -272,7 +285,9 @@ site data are media ids (`logo_media_id`, `og_media_id`, and `media_id` inside s
 `*_media_id`, or arrays under `media_ids` / `*_media_ids`; only the shop's own pictures, so an id may be missing from the map).
 
 ## 7. Changes log
-- 2026-12-01: payments (Step 6, D-096): `config.payment_methods` lists manual and online methods, `orders` takes `payment_method`, `payment_gateway`, `payment_ref` and answers `payment`; new `payments/start` and `payments/return` (4.13).
+- 2026-12-01: payments (Step 6, D-096): `config.payment_methods` lists manual and online methods, `orders` takes `payment_method`, `payment_gateway`, `payment_ref` and answers `payment`; new `payments/start` and `payments/return` (4.14).
+- 2026-12-01: custom domains and SEO (Step 8, D-097): `resolve` gained `preview` and `seo` and takes `?preview=`; `config` gained `business`; the backend calls
+  the storefront's `POST /api/revalidate`.
 - 2026-12-01: product publishing exists (D-093). A variant may have a website price; `price_from`, `price_to`, `Variant.price`, sort by price and `quote` use it instead of the regular price. No route or field changed.
 - 2026-11-30: first version (Step 5c).
 - 2026-11-30: as built (D-090): `resolve` media map, limits, `Vary: X-Store-Host`, what stock reveals, tax in `line_total`, unknown quote

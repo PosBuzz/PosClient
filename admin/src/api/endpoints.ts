@@ -7,6 +7,9 @@ export const baseUrlWithPrefix = /\/api\/v1$/.test(apiBaseUrl)
   : `${apiBaseUrl}/api/v1`;
 export const endpoints = {
   csrfToken: "/auth/csrf-token",
+  storeDomains: "/admin/store/domains",
+  storeDomainSuspend: (id: number) => `/admin/store/domains/${id}/suspend`,
+  storeDomainResume: (id: number) => `/admin/store/domains/${id}/resume`,
   login: "/auth/login-superadmin",
   twoFactorVerify: "/auth/2fa/verify",
   twoFactorResend: "/auth/2fa/resend",

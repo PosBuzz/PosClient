@@ -102,7 +102,7 @@ describe('SSLCommerz adapter against its mock', () => {
   });
   afterEach(() => mock.close());
 
-  it('[BE-PAY-010] sslcommerzAdapter.testCredentials (happy-path) right keys connect, wrong keys say so in plain words', async () => {
+  it('[BE-SPAY-010] sslcommerzAdapter.testCredentials (happy-path) right keys connect, wrong keys say so in plain words', async () => {
     expect(await sslcommerzAdapter.testCredentials(ctx())).toEqual({
       ok: true,
       message: 'Connected to SSLCommerz.',
@@ -117,7 +117,7 @@ describe('SSLCommerz adapter against its mock', () => {
     });
   });
 
-  it('[BE-PAY-011] sslcommerzAdapter.initiatePayment (happy-path) a session gives the hosted page and a session key; amounts outside 10 to 500,000 are refused before any call', async () => {
+  it('[BE-SPAY-011] sslcommerzAdapter.initiatePayment (happy-path) a session gives the hosted page and a session key; amounts outside 10 to 500,000 are refused before any call', async () => {
     const started = await start(attemptId(1));
     expect(started.redirectUrl).toMatch(/\/pay\/[A-F0-9]+$/);
     expect(started.gatewayRef).toMatch(/^[A-F0-9]+$/);
@@ -135,7 +135,7 @@ describe('SSLCommerz adapter against its mock', () => {
     );
   });
 
-  it('[BE-PAY-012] sslcommerzAdapter.verify (happy-path) a paid session verifies with the amount, our transaction id and the bank id', async () => {
+  it('[BE-SPAY-012] sslcommerzAdapter.verify (happy-path) a paid session verifies with the amount, our transaction id and the bank id', async () => {
     const id = attemptId(4);
     await start(id);
     await settle(id, 'success');
@@ -161,7 +161,7 @@ describe('SSLCommerz adapter against its mock', () => {
     expect(second).toMatchObject({ status: 'PAID', amount: '1380.00' });
   });
 
-  it('[BE-PAY-013] sslcommerzAdapter.verify (failure) a failed, cancelled or not yet finished session is never reported as paid', async () => {
+  it('[BE-SPAY-013] sslcommerzAdapter.verify (failure) a failed, cancelled or not yet finished session is never reported as paid', async () => {
     const failed = attemptId(5);
     const cancelled = attemptId(6);
     const waiting = attemptId(7);
@@ -182,7 +182,7 @@ describe('SSLCommerz adapter against its mock', () => {
     ).toBe('PENDING');
   });
 
-  it('[BE-PAY-014] sslcommerzAdapter.verify (failure) a payment for another transaction or another amount is reported as such, never accepted silently', async () => {
+  it('[BE-SPAY-014] sslcommerzAdapter.verify (failure) a payment for another transaction or another amount is reported as such, never accepted silently', async () => {
     const id = attemptId(8);
     await start(id);
     await settle(id, 'success', { report_amount: '10.00' });
@@ -204,7 +204,7 @@ describe('SSLCommerz adapter against its mock', () => {
     expect(crossed.matchesOrder).toBe(false);
   });
 
-  it('[BE-PAY-015] sslcommerzAdapter.verify (failure) a gateway that is down is a retryable plain error, not a payment result', async () => {
+  it('[BE-SPAY-015] sslcommerzAdapter.verify (failure) a gateway that is down is a retryable plain error, not a payment result', async () => {
     const id = attemptId(10);
     await start(id);
     mock.state.failNext = 1;
@@ -223,7 +223,7 @@ describe('SSLCommerz adapter against its mock', () => {
     mock = await startSslcommerzMock({ ipn: 'off' });
   });
 
-  it('[BE-PAY-016] sslcommerzAdapter.handleCallback (happy-path) reads the status word, tran_id and val_id of a return or IPN as a hint only', () => {
+  it('[BE-SPAY-016] sslcommerzAdapter.handleCallback (happy-path) reads the status word, tran_id and val_id of a return or IPN as a hint only', () => {
     expect(
       sslcommerzAdapter.handleCallback({
         status: 'VALID',
@@ -243,7 +243,7 @@ describe('SSLCommerz adapter against its mock', () => {
     expect(sslcommerzAdapter.handleCallback({}).hint).toBe('PENDING');
   });
 
-  it('[BE-PAY-017] sslcommerzAdapter.refund (happy-path) a full or partial refund goes to the bank transaction; more than was paid, an unpaid one and a processing one are told apart', async () => {
+  it('[BE-SPAY-017] sslcommerzAdapter.refund (happy-path) a full or partial refund goes to the bank transaction; more than was paid, an unpaid one and a processing one are told apart', async () => {
     const id = attemptId(11);
     await start(id);
     await settle(id, 'success');
@@ -321,7 +321,7 @@ describe('bKash adapter against its mock', () => {
   });
   afterEach(() => mock.close());
 
-  it('[BE-PAY-020] bkashAdapter.testCredentials (happy-path) right credentials get a token, wrong ones say so in plain words', async () => {
+  it('[BE-SPAY-020] bkashAdapter.testCredentials (happy-path) right credentials get a token, wrong ones say so in plain words', async () => {
     expect(await bkashAdapter.testCredentials(ctx())).toEqual({
       ok: true,
       message: 'Connected to bKash.',
@@ -340,7 +340,7 @@ describe('bKash adapter against its mock', () => {
     });
   });
 
-  it('[BE-PAY-021] bkashAdapter.initiatePayment (happy-path) create gives the bKash page and the payment id; one token serves every call', async () => {
+  it('[BE-SPAY-021] bkashAdapter.initiatePayment (happy-path) create gives the bKash page and the payment id; one token serves every call', async () => {
     const started = await start(attemptId(1));
     expect(started.redirectUrl).toContain('/pay/TR');
     expect(started.gatewayRef).toMatch(/^TR/);
@@ -352,7 +352,7 @@ describe('bKash adapter against its mock', () => {
     );
   });
 
-  it('[BE-PAY-022] bkashAdapter.verify (happy-path) the browser returning with success leads to execute; the invoice must be ours and the amount is what bKash says', async () => {
+  it('[BE-SPAY-022] bkashAdapter.verify (happy-path) the browser returning with success leads to execute; the invoice must be ours and the amount is what bKash says', async () => {
     const id = attemptId(3);
     const started = await start(id);
     const params = await customerPays(started.redirectUrl);
@@ -385,7 +385,7 @@ describe('bKash adapter against its mock', () => {
     });
   });
 
-  it('[BE-PAY-023] bkashAdapter.verify (failure) failure, cancel and a payment not yet confirmed are never reported as paid', async () => {
+  it('[BE-SPAY-023] bkashAdapter.verify (failure) failure, cancel and a payment not yet confirmed are never reported as paid', async () => {
     const fail = attemptId(4);
     const cancel = attemptId(5);
     const waiting = attemptId(6);
@@ -425,7 +425,7 @@ describe('bKash adapter against its mock', () => {
     );
   });
 
-  it('[BE-PAY-024] bkashAdapter.verify (failure) a payment id from the browser that is not the stored one is never used; an invoice that names another order does not match', async () => {
+  it('[BE-SPAY-024] bkashAdapter.verify (failure) a payment id from the browser that is not the stored one is never used; an invoice that names another order does not match', async () => {
     const id = attemptId(8);
     const started = await start(id);
     await customerPays(started.redirectUrl);
@@ -451,7 +451,7 @@ describe('bKash adapter against its mock', () => {
     expect(crossed).toMatchObject({ status: 'PAID', matchesOrder: false });
   });
 
-  it('[BE-PAY-025] bkashAdapter.verify (happy-path) a customer who confirmed but never came back is finished from our side (query shows Authorized, then execute)', async () => {
+  it('[BE-SPAY-025] bkashAdapter.verify (happy-path) a customer who confirmed but never came back is finished from our side (query shows Authorized, then execute)', async () => {
     const id = attemptId(9);
     const started = await start(id);
     await fetch(`${mock.origin}/__mock/authorize`, {
@@ -470,7 +470,7 @@ describe('bKash adapter against its mock', () => {
     });
   });
 
-  it('[BE-PAY-026] bkashAdapter.refund (happy-path) a partial then the rest is refunded; more than was paid and an unpaid payment are refused', async () => {
+  it('[BE-SPAY-026] bkashAdapter.refund (happy-path) a partial then the rest is refunded; more than was paid and an unpaid payment are refused', async () => {
     const id = attemptId(10);
     const started = await start(id);
     const hint = bkashAdapter.handleCallback(
@@ -516,7 +516,7 @@ describe('bKash adapter against its mock', () => {
     ).toMatchObject({ ok: false });
   });
 
-  it('[BE-PAY-027] bkashAdapter.initiatePayment (failure) the 2-an-hour token limit is reported in plain words and no secret is in the message', async () => {
+  it('[BE-SPAY-027] bkashAdapter.initiatePayment (failure) the 2-an-hour token limit is reported in plain words and no secret is in the message', async () => {
     // Two token calls used by someone else's earlier requests, then a third inside the same hour
     const first = memoryTokens();
     await bkashAdapter.testCredentials(
@@ -548,7 +548,7 @@ describe('bKash adapter against its mock', () => {
     ).toBe(true);
   });
 
-  it('[BE-PAY-028] bkashAdapter.handleCallback (happy-path) maps success, failure and cancel from the browser to a hint and keeps the payment id', () => {
+  it('[BE-SPAY-028] bkashAdapter.handleCallback (happy-path) maps success, failure and cancel from the browser to a hint and keeps the payment id', () => {
     expect(
       bkashAdapter.handleCallback({ status: 'success', paymentID: 'TR1' }),
     ).toEqual({ gatewayRef: 'TR1', hint: 'PAID' });

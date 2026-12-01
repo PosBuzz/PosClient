@@ -78,7 +78,7 @@ test('[E2E-J27] web payment: the customer pays through a gateway and the shop se
     await site.getByRole('link', { name: new RegExp(name) }).first().click();
     await site.getByRole('button', { name: 'Add to cart' }).click();
     await site.goto(`${SHOP}/checkout`);
-    // The storefront keeps the shop's settings for a few seconds: an earlier journey may have loaded them before the gateways were On
+    // The storefront caches the shop's settings; saving on Payments clears that in the background (at the latest it expires in 15s)
     await expect(async () => {
       await site.reload();
       await expect(site.getByRole('radio', { name: /bKash \(Send Money\)/ })).toBeVisible({ timeout: 2000 });

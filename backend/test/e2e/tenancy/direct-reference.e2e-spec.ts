@@ -26,13 +26,13 @@ const NOT_A_RESOURCE: Record<string, string> = {
   'POST /api/v1/consumer/import/:entity': 'an import kind, not an id',
   'POST /api/v1/consumer/import/:entity/preview': 'an import kind, not an id',
   'PATCH /api/v1/consumer/store/payments/gateways/:gateway':
-    'a gateway name, not an id: each shop acts on its own row (BE-PAY-105)',
+    'a gateway name, not an id: each shop acts on its own row (BE-SPAY-105)',
   'PUT /api/v1/consumer/store/payments/gateways/:gateway/credentials':
-    'a gateway name, not an id: each shop acts on its own row (BE-PAY-105)',
+    'a gateway name, not an id: each shop acts on its own row (BE-SPAY-105)',
   'POST /api/v1/consumer/store/payments/gateways/:gateway/rotate-webhook':
-    'a gateway name, not an id: each shop acts on its own row (BE-PAY-105)',
+    'a gateway name, not an id: each shop acts on its own row (BE-SPAY-105)',
   'POST /api/v1/consumer/store/payments/gateways/:gateway/test':
-    'a gateway name, not an id: each shop acts on its own row (BE-PAY-105)',
+    'a gateway name, not an id: each shop acts on its own row (BE-SPAY-105)',
   'PATCH /api/v1/consumer/store/payments/manual/:method':
     'a payment method name, not an id: each shop acts on its own row',
 };

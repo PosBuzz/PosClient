@@ -36,7 +36,38 @@ export class TtlCache {
     this.entries.clear();
   }
 
+  /** Forgets every entry whose key matches */
+  deleteWhere(matches: (key: string) => boolean) {
+    for (const key of [...this.entries.keys()]) {
+      if (matches(key)) this.entries.delete(key);
+    }
+  }
+
   get size() {
     return this.entries.size;
   }
+}
+
+/**
+ * One cache per name for the whole server process. Next builds the proxy and the route handlers separately, so a plain
+ * module constant could give `/api/revalidate` its own copy that clears nothing the pages read.
+ */
+export function sharedCache(name: string, maxEntries: number): TtlCache {
+  const store = globalThis as unknown as { __storeCaches?: Map<string, TtlCache> };
+  store.__storeCaches ??= new Map();
+  let cache = store.__storeCaches.get(name);
+  if (!cache) {
+    cache = new TtlCache(maxEntries);
+    store.__storeCaches.set(name, cache);
+  }
+  return cache;
+}
+
+export const gateCache = () => sharedCache('gate', 2000);
+export const apiCache = () => sharedCache('api', 500);
+
+/** Forgets everything cached for one host: where it leads, and every answer read for it */
+export function forgetHost(host: string) {
+  gateCache().deleteWhere((key) => key === host);
+  apiCache().deleteWhere((key) => key.startsWith(`${host} `));
 }

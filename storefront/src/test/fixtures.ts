@@ -23,6 +23,7 @@ export const stock = (status: StockInfo['status'], max: number, label?: string):
 export const config: StoreConfig = {
   shop_name: 'Demo Shop',
   logo: null,
+  business: null,
   status: 'LIVE',
   currency: 'BDT',
   delivery: { inside_dhaka: 80, outside_dhaka: 130, free_over: 3000, free_over_scope: 'ALL', few_left_threshold: 5 },
@@ -36,6 +37,8 @@ export const resolved = (over: Partial<Resolved> = {}): Resolved => ({
   is_primary_host: true,
   status: 'LIVE',
   currency: 'BDT',
+  preview: false,
+  seo: { indexable: true, search_console_token: null, local_business: false },
   published_version: null,
   ...over,
 });
@@ -121,3 +124,6 @@ export function fakeFetch(answer: (call: Call) => Response | Promise<Response>):
 
 /** The store API's path of a call, without origin and prefix */
 export const apiPath = (call: Call) => call.url.replace(/^.*\/api\/v1\/public\/store/, '');
+
+/** The parts of a `Shop` that come from the resolve answer, as a live public shop has them */
+export const publicShop = { preview: false, catalogOpen: true, noindex: false, googleVerification: null, localBusiness: false };

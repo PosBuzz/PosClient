@@ -1096,6 +1096,12 @@ describe('online store foundation (real Postgres)', () => {
       is_primary_host: true,
       status: 'DRAFT',
       currency: 'BDT',
+      preview: false,
+      seo: {
+        indexable: false,
+        search_console_token: null,
+        local_business: false,
+      },
       published_version: null,
     });
     await store.publish(tenant.consumer.id);
@@ -1224,6 +1230,7 @@ describe('online store foundation (real Postgres)', () => {
     expect(response.body).toEqual({
       shop_name: tenant.consumer.company_name,
       logo: null,
+      business: null,
       status: 'DRAFT',
       currency: 'BDT',
       delivery: {

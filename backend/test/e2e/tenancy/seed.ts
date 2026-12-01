@@ -352,6 +352,15 @@ export async function seedTenant(db: PrismaClient, boot: Boot, marker: string) {
       message: `Refund ${marker}`,
     },
   });
+  // A shop's own website address (the domain routes must never reach another shop's)
+  const domain = await db.storeDomain.create({
+    data: {
+      consumer_id: cid,
+      hostname: `www.shop-${cid}.com`,
+      kind: 'CUSTOM',
+      status: 'WAITING_DNS',
+    },
+  });
   return {
     tenant,
     marker,
@@ -394,6 +403,7 @@ export async function seedTenant(db: PrismaClient, boot: Boot, marker: string) {
       version: version.id,
       blockedPhone: blockedPhone.id,
       paymentRefund: paymentRefund.id,
+      domain: domain.id,
     },
     variantRow,
   };

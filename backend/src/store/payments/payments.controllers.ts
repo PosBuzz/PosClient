@@ -15,6 +15,7 @@ import {
   Req,
   Res,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { ClientAuthGuard } from '../../auth/guards/client.auth.guard';
@@ -33,6 +34,7 @@ import {
   visitorAddress,
 } from '../store-rate-limit.guard';
 import { StoreRateLimiter } from '../store-rate-limiter';
+import { StorefrontRevalidateInterceptor } from '../storefront-revalidate.interceptor';
 import { SignedStoreHost, StoreSignatureGuard } from '../store-signature.guard';
 import {
   PaymentGatewaysService,
@@ -67,6 +69,7 @@ const MANUAL = { bkash: 'MANUAL_BKASH', nagad: 'MANUAL_NAGAD' } as const;
 /** Payments settings and the payment side of web orders, for the shop's staff (PLAN 13.4). Plan-gated and permission-checked on every call. */
 @UseGuards(ClientAuthGuard, FeatureGuard, PermissionsGuard)
 @RequireFeature(FEATURE_KEYS.onlineStore)
+@UseInterceptors(StorefrontRevalidateInterceptor)
 @Controller('consumer/store/payments')
 export class PaymentSettingsController {
   constructor(

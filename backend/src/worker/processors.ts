@@ -5,6 +5,7 @@ import { AutomationEngineService } from '../campaigns/automation-engine.service'
 import { CampaignRunnerService } from '../campaigns/campaign-runner.service';
 import { InvoiceDispatchService } from '../invoice/invoice-dispatch.service';
 import { OnlineOrderStockService } from '../consumer/sales/online-order-stock.service';
+import { StoreDomainSyncService } from '../store/domains/store-domain-sync.service';
 import { OutboxRetentionService } from '../outbox/outbox-retention.service';
 import {
   AnyQueueName,
@@ -43,6 +44,8 @@ export const ONLINE_HOLD_EXPIRY_JOB = 'online.release-expired-holds';
 export const CAMPAIGN_TICK_JOB = 'campaigns.tick';
 /** The scheduled job on `system.maintenance` that asks gateways about payments still open and clears old webhook logs (PLAN 13.2 step 7, D-096) */
 export const PAYMENT_RECONCILE_JOB = 'payments.reconcile';
+/** The scheduled job on `system.maintenance` that reads each custom domain's state at Cloudflare (PLAN 4.3 step 3, Step 8) */
+export const DOMAIN_POLL_JOB = 'store.domains-poll';
 /** The job on `dlr.poll` that settles delivery reports and sweeps stuck messages */
 export const DLR_POLL_JOB = 'dlr.poll';
 
@@ -78,6 +81,8 @@ export function buildProcessors(options: {
   invoices?: Pick<InvoiceDispatchService, 'onSaleCreated' | 'onSaleReturned'>;
   /** Releases the holds of PENDING online orders older than the shop's hold_expiry_hours */
   onlineHolds?: Pick<OnlineOrderStockService, 'releaseExpiredHolds'>;
+  /** Reads custom domains at Cloudflare */
+  domains?: Pick<StoreDomainSyncService, 'pollDue'>;
   /** Present with the SMS provider: `campaign.expand` sends a campaign run, and the tick job starts due runs */
   campaigns?: Pick<CampaignRunnerService, 'processRun' | 'tick'>;
   /** Present with the SMS provider: automation events, the daily scan and the delayed messages */
@@ -111,6 +116,9 @@ export function buildProcessors(options: {
             ? await options.automations.processDue(now)
             : null,
         };
+      }
+      if (job.name === DOMAIN_POLL_JOB) {
+        return options.domains ? options.domains.pollDue() : { skipped: true };
       }
       if (options.onlineHolds && job.name === ONLINE_HOLD_EXPIRY_JOB) {
         return options.onlineHolds.releaseExpiredHolds();

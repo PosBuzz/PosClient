@@ -363,7 +363,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
 
   // ---------------------------------------------------------------- credentials and settings
 
-  it('[BE-PAY-101] {PaymentGatewaysService.saveCredentials} (happy-path) credentials are sealed in the database, only hints come back, and the audit names fields never values', async () => {
+  it('[BE-SPAY-101] {PaymentGatewaysService.saveCredentials} (happy-path) credentials are sealed in the database, only hints come back, and the audit names fields never values', async () => {
     const shop = await payShop();
     const overview = await gateways.saveCredentials(
       shop.id,
@@ -413,7 +413,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     });
   });
 
-  it('[BE-PAY-102] {PaymentGatewaysService.saveCredentials} (failure) an unknown field, a missing first-time field, an unknown gateway and a missing encryption key are plain refusals', async () => {
+  it('[BE-SPAY-102] {PaymentGatewaysService.saveCredentials} (failure) an unknown field, a missing first-time field, an unknown gateway and a missing encryption key are plain refusals', async () => {
     const shop = await payShop();
     await expect(
       gateways.saveCredentials(
@@ -460,7 +460,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     );
   });
 
-  it('[BE-PAY-103] {PaymentGatewaysService.update} (failure) a gateway cannot be turned On before a passing test in the mode now selected, and changing the mode or the keys turns it Off', async () => {
+  it('[BE-SPAY-103] {PaymentGatewaysService.update} (failure) a gateway cannot be turned On before a passing test in the mode now selected, and changing the mode or the keys turns it Off', async () => {
     const shop = await payShop();
     await expect(
       gateways.update(shop.id, 'sslcommerz', { enabled: true }, shop.actor),
@@ -528,7 +528,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     ).toBe(false);
   });
 
-  it('[BE-PAY-104] {PaymentGatewaysService.update} (failure) the plan decides: no gateway feature, or one over the limit, cannot be turned On, and a plan that loses it hides the gateway at checkout', async () => {
+  it('[BE-SPAY-104] {PaymentGatewaysService.update} (failure) the plan decides: no gateway feature, or one over the limit, cannot be turned On, and a plan that loses it hides the gateway at checkout', async () => {
     const without = await payShop({ gatewayFeature: false });
     await gateways.saveCredentials(
       without.id,
@@ -596,7 +596,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     expect(await pipeline.availableGateways(capped.id)).toEqual([]);
   });
 
-  it("[BE-PAY-105] {PaymentGatewaysService.overview} (cross-tenant) one shop never sees another shop's gateways, hints or webhook URL", async () => {
+  it("[BE-SPAY-105] {PaymentGatewaysService.overview} (cross-tenant) one shop never sees another shop's gateways, hints or webhook URL", async () => {
     const a = await payShop();
     const b = await payShop();
     await gateways.saveCredentials(
@@ -618,7 +618,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     expect(mine.activity).toEqual([]);
   });
 
-  it('[BE-PAY-106] permissions over HTTP: viewing, switching and keys need their own permission, and a plan without the Online Store is refused', async () => {
+  it('[BE-SPAY-106] permissions over HTTP: viewing, switching and keys need their own permission, and a plan without the Online Store is refused', async () => {
     const shop = await payShop();
     const view = await shop.tenant.user(['online_store.view']);
     const payments = await shop.tenant.user(['online_store.payments']);
@@ -670,7 +670,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
 
   // ---------------------------------------------------------------- paying through SSLCommerz
 
-  it('[BE-PAY-110] {PaymentPipelineService.start} (happy-path) an online order is placed unpaid, an attempt is created with our id as the gateway transaction, and the customer is sent to the hosted page', async () => {
+  it('[BE-SPAY-110] {PaymentPipelineService.start} (happy-path) an online order is placed unpaid, an attempt is created with our id as the gateway transaction, and the customer is sent to the hosted page', async () => {
     const shop = await payShop();
     await turnOn(shop, 'sslcommerz');
     const { response, sale, attempt } = await placeOnline(shop, 'sslcommerz');
@@ -712,7 +712,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     expect(await db.salePayment.count({ where: { sale_id: sale.id } })).toBe(0);
   });
 
-  it("[BE-PAY-111] {PaymentPipelineService.start} (failure) a gateway that is off, unknown, down, or an order that is cancelled, paid or someone else's is refused; a down gateway still leaves the order placed", async () => {
+  it("[BE-SPAY-111] {PaymentPipelineService.start} (failure) a gateway that is off, unknown, down, or an order that is cancelled, paid or someone else's is refused; a down gateway still leaves the order placed", async () => {
     const shop = await payShop();
     // Not turned on
     const refused = await place(
@@ -794,7 +794,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     ).rejects.toThrow('This order was cancelled.');
   });
 
-  it("[BE-PAY-112] {PaymentPipelineService.start} (cross-tenant) a shop cannot start a payment for another shop's order", async () => {
+  it("[BE-SPAY-112] {PaymentPipelineService.start} (cross-tenant) a shop cannot start a payment for another shop's order", async () => {
     const a = await payShop();
     const b = await payShop();
     await turnOn(a, 'sslcommerz');
@@ -813,7 +813,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     ).toBe(0);
   });
 
-  it('[BE-PAY-113] {PaymentPipelineService.handleReturn} (happy-path) the customer pays on the gateway page and returns: the server verifies, records one gateway payment and marks the order paid; a refresh changes nothing', async () => {
+  it('[BE-SPAY-113] {PaymentPipelineService.handleReturn} (happy-path) the customer pays on the gateway page and returns: the server verifies, records one gateway payment and marks the order paid; a refresh changes nothing', async () => {
     const shop = await payShop();
     await turnOn(shop, 'sslcommerz');
     const { sale, attempt, phone } = await placeOnline(shop, 'sslcommerz');
@@ -862,7 +862,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     expect(tracked.body.payment_label).toBe('Paid');
   });
 
-  it('[BE-PAY-114] {PaymentPipelineService.handleReturn} (failure) a forged return, a failed payment and a cancelled one never pay the order; the customer may try again', async () => {
+  it('[BE-SPAY-114] {PaymentPipelineService.handleReturn} (failure) a forged return, a failed payment and a cancelled one never pay the order; the customer may try again', async () => {
     const shop = await payShop();
     await turnOn(shop, 'sslcommerz');
     const forged = await placeOnline(shop, 'sslcommerz');
@@ -924,7 +924,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     expect((await saleOf(failed.sale.id)).payment_status).toBe('paid');
   });
 
-  it('[BE-PAY-115] {PaymentPipelineService.settle} (failure) an amount the gateway reports that is not the amount asked is rejected and flagged, never recorded', async () => {
+  it('[BE-SPAY-115] {PaymentPipelineService.settle} (failure) an amount the gateway reports that is not the amount asked is rejected and flagged, never recorded', async () => {
     const shop = await payShop();
     await turnOn(shop, 'sslcommerz');
     const { sale, attempt } = await placeOnline(shop, 'sslcommerz');
@@ -947,7 +947,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     ).toBe(1);
   });
 
-  it('[BE-PAY-116] {PaymentPipelineService.handleIpn} (happy-path) the IPN arriving before the browser pays the order, the return afterwards changes nothing, and both together make one payment', async () => {
+  it('[BE-SPAY-116] {PaymentPipelineService.handleIpn} (happy-path) the IPN arriving before the browser pays the order, the return afterwards changes nothing, and both together make one payment', async () => {
     const shop = await payShop();
     await turnOn(shop, 'sslcommerz');
     ssl.state.ipn = 'before-return';
@@ -1011,7 +1011,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     ).toBe(1);
   });
 
-  it('[BE-PAY-117] {PaymentPipelineService.handleIpn} (failure) an unknown, rotated or other-gateway webhook token is a 404, and a forged IPN for an unpaid attempt pays nothing', async () => {
+  it('[BE-SPAY-117] {PaymentPipelineService.handleIpn} (failure) an unknown, rotated or other-gateway webhook token is a 404, and a forged IPN for an unpaid attempt pays nothing', async () => {
     const shop = await payShop();
     await turnOn(shop, 'sslcommerz');
     const { sale, attempt } = await placeOnline(shop, 'sslcommerz');
@@ -1053,7 +1053,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     expect((await attemptOf(theirs.attempt.id)).status).toBe('REDIRECTED');
   });
 
-  it('[BE-PAY-118] {PaymentPipelineService.reconcile} (happy-path) a closed browser is recovered after 10 minutes, then hourly; an attempt unpaid after 24 hours expires and the order stays pending', async () => {
+  it('[BE-SPAY-118] {PaymentPipelineService.reconcile} (happy-path) a closed browser is recovered after 10 minutes, then hourly; an attempt unpaid after 24 hours expires and the order stays pending', async () => {
     const shop = await payShop();
     await turnOn(shop, 'sslcommerz');
     const paid = await placeOnline(shop, 'sslcommerz');
@@ -1088,7 +1088,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     });
   });
 
-  it('[BE-PAY-119] {PaymentPipelineService.settle} (failure) a gateway that is down leaves the attempt open for the next check, and says so without a gateway message or a secret', async () => {
+  it('[BE-SPAY-119] {PaymentPipelineService.settle} (failure) a gateway that is down leaves the attempt open for the next check, and says so without a gateway message or a secret', async () => {
     const shop = await payShop();
     await turnOn(shop, 'sslcommerz');
     const { attempt, sale } = await placeOnline(shop, 'sslcommerz');
@@ -1109,7 +1109,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     );
   });
 
-  it("[BE-PAY-120] {PaymentPipelineService.handleReturn} (cross-tenant) another shop's attempt id, a wrong gateway and a malformed id are all the same 404", async () => {
+  it("[BE-SPAY-120] {PaymentPipelineService.handleReturn} (cross-tenant) another shop's attempt id, a wrong gateway and a malformed id are all the same 404", async () => {
     const a = await payShop();
     const b = await payShop();
     await turnOn(a, 'sslcommerz');
@@ -1128,7 +1128,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     expect((await attemptOf(mine.attempt.id)).status).toBe('REDIRECTED');
   });
 
-  it('[BE-PAY-121] {PaymentPipelineService.settle} (failure) money that arrives for a cancelled order, a second attempt on a paid order, or an order paid another way is kept off the books and flagged for refund', async () => {
+  it('[BE-SPAY-121] {PaymentPipelineService.settle} (failure) money that arrives for a cancelled order, a second attempt on a paid order, or an order paid another way is kept off the books and flagged for refund', async () => {
     const shop = await payShop();
     await turnOn(shop, 'sslcommerz');
     // Cancelled while the customer was on the gateway page
@@ -1241,7 +1241,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
 
   // ---------------------------------------------------------------- paying through bKash
 
-  it('[BE-PAY-130] {GatewayTokenService.sourceFor} (happy-path) bKash tokens are cached in the database under a lock: concurrent requests make one grant, an ended token is refreshed, and the third call in an hour is refused without calling bKash', async () => {
+  it('[BE-SPAY-130] {GatewayTokenService.sourceFor} (happy-path) bKash tokens are cached in the database under a lock: concurrent requests make one grant, an ended token is refreshed, and the third call in an hour is refused without calling bKash', async () => {
     const shop = await payShop();
     await gateways.saveCredentials(
       shop.id,
@@ -1324,7 +1324,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     await expect(source.token(request1)).resolves.toEqual(expect.any(String));
   });
 
-  it("[BE-PAY-187] {PaymentGatewaysService.saveCredentials} (failure) saving the keys again does not reset the hour's token count, so bKash is never asked a third time", async () => {
+  it("[BE-SPAY-187] {PaymentGatewaysService.saveCredentials} (failure) saving the keys again does not reset the hour's token count, so bKash is never asked a third time", async () => {
     const shop = await payShop();
     for (let round = 0; round < 2; round++) {
       await gateways.saveCredentials(
@@ -1352,7 +1352,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     expect(bkash.state.tokenCalls).toBe(2);
   });
 
-  it("[BE-PAY-131] {GatewayTokenService.invalidate} (cross-tenant) forgetting one shop's token leaves every other shop's token alone", async () => {
+  it("[BE-SPAY-131] {GatewayTokenService.invalidate} (cross-tenant) forgetting one shop's token leaves every other shop's token alone", async () => {
     const a = await payShop();
     const b = await payShop();
     for (const shop of [a, b]) {
@@ -1383,7 +1383,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     ).toBe(1);
   });
 
-  it('[BE-PAY-132] {PaymentPipelineService.handleReturn} (happy-path) paying with bKash: create, redirect, return, execute; one token serves the whole payment and the order is paid', async () => {
+  it('[BE-SPAY-132] {PaymentPipelineService.handleReturn} (happy-path) paying with bKash: create, redirect, return, execute; one token serves the whole payment and the order is paid', async () => {
     const shop = await payShop();
     await turnOn(shop, 'bkash');
     const { response, sale, attempt } = await placeOnline(shop, 'bkash');
@@ -1416,7 +1416,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     ).not.toContain(BKASH_SECRET);
   });
 
-  it('[BE-PAY-133] {PaymentPipelineService.handleReturn} (failure) a bKash failure, a cancel, an invoice that is not ours and a payment id swapped by the browser pay nothing', async () => {
+  it('[BE-SPAY-133] {PaymentPipelineService.handleReturn} (failure) a bKash failure, a cancel, an invoice that is not ours and a payment id swapped by the browser pay nothing', async () => {
     const shop = await payShop();
     await turnOn(shop, 'bkash');
     const failed = await placeOnline(shop, 'bkash');
@@ -1470,7 +1470,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     }
   });
 
-  it('[BE-PAY-134] {PaymentPipelineService.reconcile} (happy-path) a bKash customer who confirmed but never came back is finished by the reconcile job (execute from our side)', async () => {
+  it('[BE-SPAY-134] {PaymentPipelineService.reconcile} (happy-path) a bKash customer who confirmed but never came back is finished by the reconcile job (execute from our side)', async () => {
     const shop = await payShop();
     await turnOn(shop, 'bkash');
     const { attempt, sale } = await placeOnline(shop, 'bkash');
@@ -1536,7 +1536,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
       payments: [{ payment_method: method, amount }],
     } as never);
 
-  it('[BE-PAY-140] {ReturnService.create} (happy-path) a return of a gateway-paid order can be refunded to the gateway: the return keeps its line, the attempt becomes partly then fully refunded', async () => {
+  it('[BE-SPAY-140] {ReturnService.create} (happy-path) a return of a gateway-paid order can be refunded to the gateway: the return keeps its line, the attempt becomes partly then fully refunded', async () => {
     const shop = await payShop();
     await turnOn(shop, 'sslcommerz');
     const order = await paidAndOut(shop, 'sslcommerz');
@@ -1574,7 +1574,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     );
   });
 
-  it('[BE-PAY-141] {ReturnService.create} (failure) a gateway refund for an order not paid online, or for more than was paid, is refused before anything is recorded; a gateway that fails leaves a retryable refund and the return stays', async () => {
+  it('[BE-SPAY-141] {ReturnService.create} (failure) a gateway refund for an order not paid online, or for more than was paid, is refused before anything is recorded; a gateway that fails leaves a retryable refund and the return stays', async () => {
     const shop = await payShop();
     await turnOn(shop, 'sslcommerz');
     // Paid in cash on delivery: nothing to send back to a gateway
@@ -1649,7 +1649,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     );
   });
 
-  it("[BE-PAY-142] {PaymentRefundService.refundOrder} (failure) refunds need an online payment, a positive amount within what is left, and cannot reach another shop's order", async () => {
+  it("[BE-SPAY-142] {PaymentRefundService.refundOrder} (failure) refunds need an online payment, a positive amount within what is left, and cannot reach another shop's order", async () => {
     const a = await payShop();
     const b = await payShop();
     await turnOn(a, 'bkash');
@@ -1700,7 +1700,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     );
   });
 
-  it('[BE-PAY-143] {PaymentRefundService.refundOrder} (happy-path) two refunds at once never refund more than was paid', async () => {
+  it('[BE-SPAY-143] {PaymentRefundService.refundOrder} (happy-path) two refunds at once never refund more than was paid', async () => {
     const shop = await payShop();
     await turnOn(shop, 'sslcommerz');
     const order = await paidAndOut(shop, 'sslcommerz');
@@ -1724,7 +1724,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
 
   // ---------------------------------------------------------------- manual bKash / Nagad
 
-  it('[BE-PAY-150] {PaymentOrdersService.verifyManual} (happy-path) a customer sends money and gives the transaction ID; staff verify it and the order is paid by MFS, once', async () => {
+  it('[BE-SPAY-150] {PaymentOrdersService.verifyManual} (happy-path) a customer sends money and gives the transaction ID; staff verify it and the order is paid by MFS, once', async () => {
     const shop = await payShop();
     await gateways.updateManual(
       shop.id,
@@ -1824,7 +1824,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     ).toBe(409);
   });
 
-  it('[BE-PAY-151] {PaymentOrdersService.verifyManual} (failure) a transaction ID cannot be used on two orders, a method that is off is refused, and staff cannot verify a cod order, a cancelled order, a foreign order or too much', async () => {
+  it('[BE-SPAY-151] {PaymentOrdersService.verifyManual} (failure) a transaction ID cannot be used on two orders, a method that is off is refused, and staff cannot verify a cod order, a cancelled order, a foreign order or too much', async () => {
     const shop = await payShop();
     const other = await payShop();
     expect(
@@ -1930,7 +1930,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     ).toMatchObject({ payment_status: 'partial', due: 580 });
   });
 
-  it('[BE-PAY-152] COD can be turned off, the public config lists exactly the methods that are on, and a sandbox gateway says so', async () => {
+  it('[BE-SPAY-152] COD can be turned off, the public config lists exactly the methods that are on, and a sandbox gateway says so', async () => {
     const shop = await payShop();
     await turnOn(shop, 'sslcommerz');
     await gateways.updateManual(
@@ -1985,7 +1985,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
 
   // ---------------------------------------------------------------- support session, holds, secrets
 
-  it("[BE-PAY-160] {PaymentGatewaysService.grantSupportAccess} (happy-path) PosBuzz support can set up a gateway only inside the owner's support session, is audited by name, and never reads a secret back", async () => {
+  it("[BE-SPAY-160] {PaymentGatewaysService.grantSupportAccess} (happy-path) PosBuzz support can set up a gateway only inside the owner's support session, is audited by name, and never reads a secret back", async () => {
     const shop = await payShop();
     const admin = await createAdmin(db, {}, [AdminPermission.modify_consumers]);
     const asAdmin = api(app).asAdmin({ id: admin.id, email: admin.email });
@@ -2051,7 +2051,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     ).toBe(403);
   });
 
-  it('[BE-PAY-161] {PaymentGatewaysService.grantSupportAccess} (failure) a support session is at most 24 hours and revoking one that does not exist is harmless', async () => {
+  it('[BE-SPAY-161] {PaymentGatewaysService.grantSupportAccess} (failure) a support session is at most 24 hours and revoking one that does not exist is harmless', async () => {
     const shop = await payShop();
     const user = shop.tenant.adminUser;
     const as = api(app).as({
@@ -2088,7 +2088,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     );
   });
 
-  it('[BE-PAY-162] a web order that has been paid is not released by the hold-expiry job, an unpaid one is', async () => {
+  it('[BE-SPAY-162] a web order that has been paid is not released by the hold-expiry job, an unpaid one is', async () => {
     const shop = await payShop();
     await turnOn(shop, 'sslcommerz');
     const paid = await placeOnline(shop, 'sslcommerz');
@@ -2116,7 +2116,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     ).not.toBeNull();
   });
 
-  it('[BE-PAY-163] secrets never reach a log line, an error, a response, a stored gateway answer or the webhook log, whatever fails', async () => {
+  it('[BE-SPAY-163] secrets never reach a log line, an error, a response, a stored gateway answer or the webhook log, whatever fails', async () => {
     const captured: string[] = [];
     const record = (...args: unknown[]) =>
       void captured.push(
@@ -2210,7 +2210,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
 
   // ---------------------------------------------------------------- the rest of the service surface
 
-  it('[BE-PAY-170] {PaymentGatewaysService.ensureRow} (happy-path) the first visit makes one Off row per gateway with its own webhook token, and a second visit makes none', async () => {
+  it('[BE-SPAY-170] {PaymentGatewaysService.ensureRow} (happy-path) the first visit makes one Off row per gateway with its own webhook token, and a second visit makes none', async () => {
     const shop = await payShop();
     await gateways.overview(shop.id);
     await gateways.overview(shop.id);
@@ -2236,7 +2236,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     ).toBe(2);
   });
 
-  it("[BE-PAY-171] {PaymentGatewaysService.ipnUrl} (happy-path) the IPN address is on the API domain with the shop's token, and only the gateways that need it show it", async () => {
+  it("[BE-SPAY-171] {PaymentGatewaysService.ipnUrl} (happy-path) the IPN address is on the API domain with the shop's token, and only the gateways that need it show it", async () => {
     const shop = await payShop();
     const overview = await gateways.overview(shop.id);
     const token = (
@@ -2260,7 +2260,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     );
   });
 
-  it('[BE-PAY-172] {PaymentGatewaysService.rotateWebhookToken} (happy-path) rotating gives a new token and leaves the other gateway and other shops alone', async () => {
+  it('[BE-SPAY-172] {PaymentGatewaysService.rotateWebhookToken} (happy-path) rotating gives a new token and leaves the other gateway and other shops alone', async () => {
     const a = await payShop();
     const b = await payShop();
     await gateways.overview(a.id);
@@ -2288,7 +2288,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     ).rejects.toThrow('That payment gateway does not exist.');
   });
 
-  it('[BE-PAY-173] {PaymentGatewaysService.test} (failure) a test that cannot run says so in plain words and never turns a gateway On, and a failing test on a live gateway marks it as needing attention', async () => {
+  it('[BE-SPAY-173] {PaymentGatewaysService.test} (failure) a test that cannot run says so in plain words and never turns a gateway On, and a failing test on a live gateway marks it as needing attention', async () => {
     const shop = await payShop();
     expect(await gateways.test(shop.id, 'bkash', shop.actor)).toEqual({
       ok: false,
@@ -2319,7 +2319,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     ).resolves.toMatchObject({ ok: false });
   });
 
-  it("[BE-PAY-174] {PaymentGatewaysService.updateManual} (happy-path) a manual method needs the shop's number to be turned on, keeps what was not sent, and is audited", async () => {
+  it("[BE-SPAY-174] {PaymentGatewaysService.updateManual} (happy-path) a manual method needs the shop's number to be turned on, keeps what was not sent, and is audited", async () => {
     const shop = await payShop();
     await expect(
       gateways.updateManual(
@@ -2378,7 +2378,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     ).toBe(true);
   });
 
-  it('[BE-PAY-175] {PaymentGatewaysService.audit} (happy-path) an owner action is attributed to the user and a support action to support by name, with no user', async () => {
+  it('[BE-SPAY-175] {PaymentGatewaysService.audit} (happy-path) an owner action is attributed to the user and a support action to support by name, with no user', async () => {
     const shop = await payShop();
     await db.$transaction(async (tx) => {
       await gateways.audit(tx, shop.id, shop.actor, 'payment.example', 'x', {
@@ -2403,7 +2403,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     ]);
   });
 
-  it('[BE-PAY-176] {PaymentGatewaysService.contextFor} (failure) credentials of another mode, a changed encryption key and a value moved to another shop are refused with a plain message', async () => {
+  it('[BE-SPAY-176] {PaymentGatewaysService.contextFor} (failure) credentials of another mode, a changed encryption key and a value moved to another shop are refused with a plain message', async () => {
     const a = await payShop();
     const b = await payShop();
     const adapter = (await import('../../src/store/payments/adapters')).ADAPTERS
@@ -2443,7 +2443,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     );
   });
 
-  it('[BE-PAY-177] {PaymentGatewaysService.activeSupportSession} (cross-tenant) {PaymentGatewaysService.assertSupportSession} (failure) a session belongs to one shop and ends when revoked or expired', async () => {
+  it('[BE-SPAY-177] {PaymentGatewaysService.activeSupportSession} (cross-tenant) {PaymentGatewaysService.assertSupportSession} (failure) a session belongs to one shop and ends when revoked or expired', async () => {
     const a = await payShop();
     const b = await payShop();
     await gateways.grantSupportAccess(a.id, 1, a.actor);
@@ -2464,7 +2464,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     ).toBe(1);
   });
 
-  it("[BE-PAY-178] {PaymentGatewaysService.revokeSupportAccess} (happy-path) revoking closes only this shop's open sessions", async () => {
+  it("[BE-SPAY-178] {PaymentGatewaysService.revokeSupportAccess} (happy-path) revoking closes only this shop's open sessions", async () => {
     const a = await payShop();
     const b = await payShop();
     await gateways.grantSupportAccess(a.id, 3, a.actor);
@@ -2486,7 +2486,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     ).toBeNull();
   });
 
-  it('[BE-PAY-179] {PaymentPipelineService.attemptOf} (failure) {PaymentPipelineService.adapterFor} (happy-path) an attempt is found only for its own shop and gateway, and the adapter is found by its URL word', async () => {
+  it('[BE-SPAY-179] {PaymentPipelineService.attemptOf} (failure) {PaymentPipelineService.adapterFor} (happy-path) an attempt is found only for its own shop and gateway, and the adapter is found by its URL word', async () => {
     const a = await payShop();
     const b = await payShop();
     await turnOn(a, 'sslcommerz');
@@ -2507,7 +2507,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     expect(pipeline.adapterFor('nagad')).toBeNull();
   });
 
-  it("[BE-PAY-180] {PaymentPipelineService.availableGateways} (cross-tenant) {PaymentPipelineService.publicView} (happy-path) only this shop's gateways that are On are offered, and the public view hides everything but the order number, amount and state", async () => {
+  it("[BE-SPAY-180] {PaymentPipelineService.availableGateways} (cross-tenant) {PaymentPipelineService.publicView} (happy-path) only this shop's gateways that are On are offered, and the public view hides everything but the order number, amount and state", async () => {
     const a = await payShop();
     const b = await payShop();
     await turnOn(a, 'sslcommerz');
@@ -2539,7 +2539,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     ).rejects.toThrow();
   });
 
-  it("[BE-PAY-181] {PaymentPipelineService.purgeOldWebhookLogs} (happy-path) webhook logs older than 30 days are deleted, newer ones and other shops' stay", async () => {
+  it("[BE-SPAY-181] {PaymentPipelineService.purgeOldWebhookLogs} (happy-path) webhook logs older than 30 days are deleted, newer ones and other shops' stay", async () => {
     const a = await payShop();
     const b = await payShop();
     const old = new Date(Date.now() - 31 * 86_400_000);
@@ -2555,7 +2555,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     expect(await db.paymentWebhookLog.count()).toBe(2);
   });
 
-  it('[BE-PAY-182] {PaymentRefundService.refundableFor} (cross-tenant) {PaymentRefundService.retry} (happy-path) what can be refunded is per shop, and a failed refund goes through when tried again', async () => {
+  it('[BE-SPAY-182] {PaymentRefundService.refundableFor} (cross-tenant) {PaymentRefundService.retry} (happy-path) what can be refunded is per shop, and a failed refund goes through when tried again', async () => {
     const a = await payShop();
     const b = await payShop();
     await turnOn(a, 'sslcommerz');
@@ -2590,7 +2590,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     );
   });
 
-  it('[BE-PAY-183] {PaymentOrdersService.summary} (happy-path) the payment side of an order lists its attempts and refunds without any gateway detail that is not for staff', async () => {
+  it('[BE-SPAY-183] {PaymentOrdersService.summary} (happy-path) the payment side of an order lists its attempts and refunds without any gateway detail that is not for staff', async () => {
     const shop = await payShop();
     await turnOn(shop, 'sslcommerz');
     const order = await paidAndOut(shop, 'sslcommerz');
@@ -2633,7 +2633,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     });
   });
 
-  it('[BE-PAY-184] {StoreOrdersService.startPaymentFor} (failure) paying later needs the order number and the same phone, an order of this shop, and a gateway that is on', async () => {
+  it('[BE-SPAY-184] {StoreOrdersService.startPaymentFor} (failure) paying later needs the order number and the same phone, an order of this shop, and a gateway that is on', async () => {
     const a = await payShop();
     const b = await payShop();
     await turnOn(a, 'sslcommerz');
@@ -2706,7 +2706,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     ).toBe(400);
   });
 
-  it('[BE-PAY-185] {ConfigService.gatewayBaseUrl} (happy-path) each gateway has its sandbox and live address, which an environment value can point at a mock', () => {
+  it('[BE-SPAY-185] {ConfigService.gatewayBaseUrl} (happy-path) each gateway has its sandbox and live address, which an environment value can point at a mock', () => {
     jest
       .spyOn(config['configService'], 'get')
       .mockImplementation((key: string) =>
@@ -2726,7 +2726,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     );
   });
 
-  it('[BE-PAY-186] {GatewayTokenService.sourceFor} (failure) a token that the gateway refuses is not cached, the refusal is counted against the hour, and no token request is left half done', async () => {
+  it('[BE-SPAY-186] {GatewayTokenService.sourceFor} (failure) a token that the gateway refuses is not cached, the refusal is counted against the hour, and no token request is left half done', async () => {
     const shop = await payShop();
     const source = tokens.sourceFor(shop.id, 'BKASH', 'SANDBOX');
     const { GatewayError } = await import(

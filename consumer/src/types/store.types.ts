@@ -273,3 +273,62 @@ export interface OrderPaymentSummary {
     unrecorded: boolean;
   } | null;
 }
+
+export type DomainStatus =
+  "WAITING_DNS" | "CHECKING" | "LIVE" | "NEEDS_ATTENTION";
+
+export interface DnsRecord {
+  purpose: string;
+  type: "CNAME" | "TXT";
+  name: string;
+  value: string;
+}
+
+export interface StoreDomain {
+  id: number;
+  hostname: string;
+  kind: "SUBDOMAIN" | "CUSTOM";
+  is_primary: boolean;
+  status: DomainStatus;
+  status_text: string;
+  suspended: boolean;
+  reason: string | null;
+  last_checked_at: string | null;
+  went_live_at: string | null;
+  instructions: {
+    records: DnsRecord[];
+    steps: string[];
+    note: string | null;
+  } | null;
+}
+
+export interface StoreDomains {
+  cname_target: string;
+  available: boolean;
+  plan_allows: boolean;
+  limit: number;
+  can_add: boolean;
+  domains: StoreDomain[];
+}
+
+export interface StoreSeo {
+  allow_search_engines: boolean;
+  search_console_token: string | null;
+  local_business_markup: boolean;
+  store_status: "DRAFT" | "LIVE" | "SUSPENDED";
+  site_host: string | null;
+  has_preview_link: boolean;
+  preview_link_created_at: string | null;
+}
+
+export interface StoreSeoChange {
+  allow_search_engines?: boolean;
+  search_console_token?: string | null;
+  local_business_markup?: boolean;
+}
+
+export interface StorePreviewLink {
+  token: string;
+  host: string | null;
+  created_at: string;
+}

@@ -11,9 +11,11 @@ import {
   Select,
   Space,
   Switch,
+  Tabs,
   Tag,
 } from "antd";
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { storeApi } from "../../api/store-api";
 import PageTitle from "../../components/PageTitle";
 import { Permissions } from "../../constants/permissions";
@@ -23,6 +25,7 @@ import { useMessageStore } from "../../stores/messageStore";
 import type { StoreSettings } from "../../types/store.types";
 import { getErrorMessage } from "../../utils/api-error";
 import { setPageTitle } from "../../utils/setPageTitle";
+import DomainTab from "./domain-tab";
 
 const STATUS: Record<string, { color: string; text: string }> = {
   LIVE: { color: "green", text: "Live" },
@@ -54,9 +57,14 @@ const toForm = (s: StoreSettings): SettingsForm => ({
   branchName: s.online_branch?.name ?? "",
 });
 
-/** Online Store → Settings: the site's status, delivery fees, cash on delivery, hold time and the Online branch. */
+/**
+ * Online Store → Settings: the site's status, delivery fees, cash on delivery, hold time and the Online branch, and on
+ * the Domain tab the website's addresses. The chosen tab is in the URL.
+ */
 export default function OnlineStoreSettings() {
   const queryClient = useQueryClient();
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") === "domain" ? "domain" : "store";
   const { messageApi } = useMessageStore();
   const permissions = useAuthStore((s) => s.user?.permissions ?? []);
   const canSettings = permissions.includes(Permissions.online_store_settings);
@@ -131,6 +139,15 @@ export default function OnlineStoreSettings() {
           { title: "Settings" },
         ]}
       />
+      <Tabs
+        activeKey={tab}
+        onChange={(key) => setParams({ tab: key }, { replace: true })}
+        items={[
+          { key: "store", label: "Store" },
+          { key: "domain", label: "Domain" },
+        ]}
+      />
+      {tab === "domain" ? <DomainTab canEdit={canSettings} /> : null}
       {query.isError ? (
         <Alert
           type="error"
@@ -141,7 +158,7 @@ export default function OnlineStoreSettings() {
           )}
         />
       ) : null}
-      {data ? (
+      {data && tab === "store" ? (
         <Space direction="vertical" size="middle" style={{ width: "100%" }}>
           <Card title="Website status">
             <Space wrap>

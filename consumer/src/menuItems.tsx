@@ -314,6 +314,11 @@ export const MENU_ITEMS: MenuItem[] = [
         permissions: [Permissions.online_store_view],
       },
       {
+        label: <span title="Search engines and Google">SEO & Google</span>,
+        key: "/online-store/seo",
+        permissions: [Permissions.online_store_seo],
+      },
+      {
         label: <span title="Store settings">Settings</span>,
         key: "/online-store/settings",
         permissions: [Permissions.online_store_view],

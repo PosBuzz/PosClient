@@ -739,7 +739,7 @@
     "service": "ConfigService",
     "method": "gatewayBaseUrl",
     "file": "src/config/config.service.ts",
-    "line": 316,
+    "line": 361,
     "throws": 0,
     "consumerId": false
   },
@@ -1803,7 +1803,7 @@
     "service": "PaymentGatewaysService",
     "method": "activeSupportSession",
     "file": "src/store/payments/payment-gateways.service.ts",
-    "line": 588,
+    "line": 590,
     "throws": 0,
     "consumerId": true
   },
@@ -1811,7 +1811,7 @@
     "service": "PaymentGatewaysService",
     "method": "assertSupportSession",
     "file": "src/store/payments/payment-gateways.service.ts",
-    "line": 600,
+    "line": 602,
     "throws": 1,
     "consumerId": true
   },
@@ -1819,7 +1819,7 @@
     "service": "PaymentGatewaysService",
     "method": "audit",
     "file": "src/store/payments/payment-gateways.service.ts",
-    "line": 660,
+    "line": 662,
     "throws": 0,
     "consumerId": true
   },
@@ -1827,7 +1827,7 @@
     "service": "PaymentGatewaysService",
     "method": "contextFor",
     "file": "src/store/payments/payment-gateways.service.ts",
-    "line": 611,
+    "line": 613,
     "throws": 1,
     "consumerId": true
   },
@@ -1843,7 +1843,7 @@
     "service": "PaymentGatewaysService",
     "method": "grantSupportAccess",
     "file": "src/store/payments/payment-gateways.service.ts",
-    "line": 529,
+    "line": 531,
     "throws": 0,
     "consumerId": true
   },
@@ -1867,7 +1867,7 @@
     "service": "PaymentGatewaysService",
     "method": "revokeSupportAccess",
     "file": "src/store/payments/payment-gateways.service.ts",
-    "line": 566,
+    "line": 568,
     "throws": 0,
     "consumerId": true
   },
@@ -1875,7 +1875,7 @@
     "service": "PaymentGatewaysService",
     "method": "rotateWebhookToken",
     "file": "src/store/payments/payment-gateways.service.ts",
-    "line": 451,
+    "line": 453,
     "throws": 0,
     "consumerId": true
   },
@@ -1891,7 +1891,7 @@
     "service": "PaymentGatewaysService",
     "method": "test",
     "file": "src/store/payments/payment-gateways.service.ts",
-    "line": 403,
+    "line": 405,
     "throws": 0,
     "consumerId": true
   },
@@ -1899,7 +1899,7 @@
     "service": "PaymentGatewaysService",
     "method": "update",
     "file": "src/store/payments/payment-gateways.service.ts",
-    "line": 303,
+    "line": 305,
     "throws": 0,
     "consumerId": true
   },
@@ -1907,7 +1907,7 @@
     "service": "PaymentGatewaysService",
     "method": "updateManual",
     "file": "src/store/payments/payment-gateways.service.ts",
-    "line": 475,
+    "line": 477,
     "throws": 1,
     "consumerId": true
   },
@@ -4144,6 +4144,94 @@
     "consumerId": true
   },
   {
+    "service": "StoreDomainsService",
+    "method": "add",
+    "file": "src/store/domains/store-domains.service.ts",
+    "line": 133,
+    "throws": 6,
+    "consumerId": true
+  },
+  {
+    "service": "StoreDomainsService",
+    "method": "adminList",
+    "file": "src/store/domains/store-domains.service.ts",
+    "line": 343,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "StoreDomainsService",
+    "method": "adminResume",
+    "file": "src/store/domains/store-domains.service.ts",
+    "line": 447,
+    "throws": 1,
+    "consumerId": false
+  },
+  {
+    "service": "StoreDomainsService",
+    "method": "adminSuspend",
+    "file": "src/store/domains/store-domains.service.ts",
+    "line": 416,
+    "throws": 2,
+    "consumerId": false
+  },
+  {
+    "service": "StoreDomainsService",
+    "method": "list",
+    "file": "src/store/domains/store-domains.service.ts",
+    "line": 76,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "StoreDomainsService",
+    "method": "makePrimary",
+    "file": "src/store/domains/store-domains.service.ts",
+    "line": 277,
+    "throws": 3,
+    "consumerId": true
+  },
+  {
+    "service": "StoreDomainsService",
+    "method": "recheck",
+    "file": "src/store/domains/store-domains.service.ts",
+    "line": 268,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "StoreDomainsService",
+    "method": "remove",
+    "file": "src/store/domains/store-domains.service.ts",
+    "line": 312,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "StoreDomainSyncService",
+    "method": "check",
+    "file": "src/store/domains/store-domain-sync.service.ts",
+    "line": 94,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "StoreDomainSyncService",
+    "method": "pollDue",
+    "file": "src/store/domains/store-domain-sync.service.ts",
+    "line": 194,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "StorefrontRevalidateService",
+    "method": "trigger",
+    "file": "src/store/storefront-revalidate.service.ts",
+    "line": 24,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
     "service": "StoreMediaService",
     "method": "register",
     "file": "src/store/store-media.service.ts",
@@ -4227,7 +4315,7 @@
     "service": "StorePublicService",
     "method": "config",
     "file": "src/store/store-public.service.ts",
-    "line": 102,
+    "line": 164,
     "throws": 0,
     "consumerId": false
   },
@@ -4235,7 +4323,7 @@
     "service": "StorePublicService",
     "method": "resolve",
     "file": "src/store/store-public.service.ts",
-    "line": 31,
+    "line": 34,
     "throws": 1,
     "consumerId": false
   },
@@ -4243,7 +4331,7 @@
     "service": "StorePublicService",
     "method": "site",
     "file": "src/store/store-public.service.ts",
-    "line": 84,
+    "line": 146,
     "throws": 0,
     "consumerId": false
   },
@@ -4262,6 +4350,38 @@
     "line": 57,
     "throws": 0,
     "consumerId": false
+  },
+  {
+    "service": "StoreSeoService",
+    "method": "createPreview",
+    "file": "src/store/store-seo.service.ts",
+    "line": 57,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "StoreSeoService",
+    "method": "get",
+    "file": "src/store/store-seo.service.ts",
+    "line": 16,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "StoreSeoService",
+    "method": "revokePreview",
+    "file": "src/store/store-seo.service.ts",
+    "line": 84,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "StoreSeoService",
+    "method": "update",
+    "file": "src/store/store-seo.service.ts",
+    "line": 33,
+    "throws": 0,
+    "consumerId": true
   },
   {
     "service": "StoreService",
@@ -4699,7 +4819,7 @@
     "service": "WorkerRuntimeService",
     "method": "drain",
     "file": "src/worker/worker-runtime.service.ts",
-    "line": 224,
+    "line": 237,
     "throws": 0,
     "consumerId": false
   }

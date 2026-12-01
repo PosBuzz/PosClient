@@ -1,6 +1,6 @@
 /** Server-side reads of the public store API, cached by host + path + query. */
 import { cache as perRequest } from 'react';
-import { TtlCache } from './cache';
+import { apiCache } from './cache';
 import type {
   Collection,
   ProductDetail,
@@ -16,7 +16,7 @@ import { encodeSlug, isUsableSlug } from './slug';
 export const CATALOG_TTL_MS = 30_000;
 export const SITE_TTL_MS = 15_000;
 
-export const responseCache = new TtlCache();
+export const responseCache = apiCache();
 
 type Found<T> = { found: true; data: T } | { found: false };
 
@@ -38,9 +38,15 @@ async function must<T>(result: Promise<Found<T>>): Promise<T> {
   return answer.data;
 }
 
-export const getResolved = perRequest(async (host: string) =>
-  orNull(await read<Resolved>(host, `/resolve?host=${encodeURIComponent(host)}`, SITE_TTL_MS)),
-);
+/** With a preview token the answer carries the draft site, so it is read fresh and never cached */
+export const getResolved = perRequest(async (host: string, preview?: string) => {
+  const path = `/resolve?host=${encodeURIComponent(host)}`;
+  if (!preview) return orNull(await read<Resolved>(host, path, SITE_TTL_MS));
+  const { status, body } = await storeFetch(host, `${path}&preview=${encodeURIComponent(preview)}`);
+  if (status === 200 && body !== null) return body as Resolved;
+  if (status === 404) return null;
+  throw new StoreApiError(status, body);
+});
 
 export const getConfig = perRequest(async (host: string) => orNull(await read<StoreConfig>(host, '/config', SITE_TTL_MS)));
 
