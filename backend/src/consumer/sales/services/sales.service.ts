@@ -80,6 +80,7 @@ import { normalizeBdMobile } from '../../../sms/sms-phone';
 import { applyOnlineOrderUpdate } from '../../delivery-partners/ledger/order-update';
 import { syncPartnerOrder } from '../../delivery-partners/ledger/partner-ledger';
 import { unsettledOrderWhere } from '../../delivery-partners/services/delivery-partners.service';
+import { UNCONFIRMED_ATTEMPT } from '../../../store/payments/unconfirmed';
 
 /**
  * The batches a sale line took its units from. Lines saved before allocations
@@ -4326,6 +4327,12 @@ export class SalesService {
             user: { select: { id: true, name: true } },
             served_by: { select: { id: true, name: true } },
             online_order_meta: { select: ONLINE_META_SELECT },
+            // Only whether a claimed online payment was never confirmed (D-102)
+            payment_attempts: {
+              where: UNCONFIRMED_ATTEMPT,
+              select: { id: true },
+              take: 1,
+            },
             payments: true,
             items: {
               include: {
@@ -4369,7 +4376,12 @@ export class SalesService {
       );
 
       return {
-        data: orders,
+        data: orders.map(({ payment_attempts, ...order }) => ({
+          ...order,
+          payment_unconfirmed:
+            order.payment_status !== 'paid' &&
+            (payment_attempts?.length ?? 0) > 0,
+        })),
         meta: {
           total,
           page: pageNumber,

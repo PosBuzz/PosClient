@@ -26,6 +26,7 @@ const order: TrackResponse = {
   payment_label: 'Cash on delivery: pay ৳2,705 when it arrives',
   address_summary: 'Inside Dhaka, Dhaka',
   can_pay_online: false,
+  payment_checking: false,
   timeline: [
     { status: 'PLACED', label: 'We received your order', at: '2026-01-01T06:00:00.000Z' },
     { status: 'OUT_FOR_DELIVERY', label: 'Out for delivery', at: '2026-01-02T06:00:00.000Z' },
@@ -124,5 +125,19 @@ describe('order tracking', () => {
     const other = await page();
     expect(other).not.toContain('Pay for this order');
     expect(other).not.toContain('Pay now');
+  });
+
+  it('[SF-TRACK-006] while a payment is being checked the order page says so, asks the customer not to pay again and offers no pay button', async () => {
+    const online = { ...config, payment_methods: [...config.payment_methods, { method: 'ONLINE', gateway: 'bkash', label: 'bKash', instructions: null, test_mode: true }] };
+    fakeFetch((call) => {
+      const path = apiPath(call);
+      if (path.startsWith('/resolve')) return json(200, resolved());
+      if (path === '/config') return json(200, online);
+      return json(200, { ...order, payment_label: 'We are checking your payment', can_pay_online: false, payment_checking: true });
+    });
+    const html = renderToStaticMarkup(await Track({ searchParams: search({ order: 'W-1042', phone: '01712345678' }) }));
+    expect(html).toContain('We are checking your payment. Please do not pay again yet.');
+    expect(html).not.toContain('Pay now');
+    expect(html).not.toContain('Pay for this order');
   });
 });

@@ -570,6 +570,7 @@ describe('online store payments II: aamarPay, ShurjoPay, PortWallet, EPS (real P
           status: 'PAID',
           message: null,
           can_retry: false,
+          pay_again_blocked: false,
         });
         expect(
           (await returnTo(shop, slug, attempt.id, params)).body.status,
@@ -689,11 +690,15 @@ describe('online store payments II: aamarPay, ShurjoPay, PortWallet, EPS (real P
           ]);
           expect(results[0].body.status).toBe('PAID');
           expect((await saleOf(order.sale.id)).payments).toHaveLength(1);
-          // The IPN address of a gateway with none is not offered, and an IPN to it settles nothing
+          // ShurjoPay's IPN address is the shop's to hand over; EPS has none
           const card = (await gateways.overview(shop.id)).gateways.find(
             (g) => g.gateway === slug,
           )!;
-          expect(card.webhook).toEqual({ setup: 'none', url: null });
+          expect(card.webhook).toEqual(
+            slug === 'shurjopay'
+              ? { setup: 'ask-support', url: (await webhookOf(shop, slug)).url }
+              : { setup: 'none', url: null },
+          );
           return;
         }
         if (slug === 'aamarpay') {
@@ -761,31 +766,31 @@ describe('online store payments II: aamarPay, ShurjoPay, PortWallet, EPS (real P
         ).toBe(1);
       });
 
-      it(`${t(5)} {PaymentPipelineService.reconcile} (happy-path) a closed browser is recovered by the reconcile job after 10 minutes, then hourly; an attempt unpaid after 24 hours expires`, async () => {
+      it(`${t(5)} {PaymentPipelineService.reconcile} (happy-path) a closed browser is recovered by the recheck job at about 2 minutes; an unpaid attempt follows the schedule up to 24 hours, then expires`, async () => {
         const shop = await payShop();
         await turnOn(shop, slug);
         const paid = await placeOnline(shop, slug);
         const unpaid = await placeOnline(shop, slug);
         await gatewaySide(slug, paid.attempt.id); // paid, browser closed, nothing posted to us
         const start = paid.attempt.created_at.getTime();
-        expect(
-          await pipeline.reconcile(new Date(start + 9 * 60_000)),
-        ).toMatchObject({ checked: 0 });
-        expect(
-          await pipeline.reconcile(new Date(start + 11 * 60_000)),
-        ).toMatchObject({ checked: 2, paid: 1, expired: 0, failed: 0 });
+        const at = (minutes: number) =>
+          pipeline.reconcile(new Date(start + minutes * 60_000));
+        expect(await at(1.5)).toMatchObject({ checked: 0 });
+        expect(await at(2.5)).toMatchObject({
+          checked: 2,
+          paid: 1,
+          expired: 0,
+          failed: 0,
+        });
         expect((await attemptOf(paid.attempt.id)).status).toBe('PAID');
         expect(Number((await saleOf(paid.sale.id)).received_amount)).toBe(1080);
         expect((await attemptOf(unpaid.attempt.id)).status).toBe('REDIRECTED');
-        expect(
-          (await pipeline.reconcile(new Date(start + 30 * 60_000))).checked,
-        ).toBe(0);
-        expect(
-          (await pipeline.reconcile(new Date(start + 75 * 60_000))).checked,
-        ).toBe(1);
-        expect(
-          await pipeline.reconcile(new Date(start + 25 * 3_600_000)),
-        ).toMatchObject({ checked: 1, expired: 1 });
+        expect((await at(4.5)).checked).toBe(0);
+        expect((await at(5.5)).checked).toBe(1);
+        expect((await at(6.5)).checked).toBe(0);
+        expect((await at(75)).checked).toBe(1);
+        expect((await at(76)).checked).toBe(0);
+        expect(await at(25 * 60)).toMatchObject({ checked: 1, expired: 1 });
         expect((await attemptOf(unpaid.attempt.id)).status).toBe('EXPIRED');
         expect(await saleOf(unpaid.sale.id)).toMatchObject({
           online_order_status: 'PENDING',
@@ -1193,7 +1198,11 @@ describe('online store payments II: aamarPay, ShurjoPay, PortWallet, EPS (real P
       setup: 'ask-support',
       url: `${process.env.PUBLIC_API_URL}/api/v1/public/pay/aamarpay/${aamarToken}/ipn`,
     });
-    expect(byName.shurjopay).toEqual({ setup: 'none', url: null });
+    expect(byName.shurjopay).toEqual({
+      setup: 'ask-support',
+      url: (await webhookOf(shop, 'shurjopay')).url,
+    });
+    expect(byName.eps).toEqual({ setup: 'none', url: null });
     expect(byName.portwallet).toEqual({ setup: 'per-request', url: null });
     expect(
       await db.storePaymentGateway.count({
@@ -1365,5 +1374,79 @@ describe('online store payments II: aamarPay, ShurjoPay, PortWallet, EPS (real P
       new Date(attempt.created_at.getTime() + 11 * 60_000),
     );
     expect((await saleOf(sale.id)).payments).toHaveLength(1);
+  });
+
+  it('[BE-SPAY-395] {PaymentPipelineService.settle} (failure) aamarPay, PortWallet and EPS: a "paid" return the gateway answers with failed or cancelled stays open, reads checking and holds pay again; ShurjoPay\'s return claims nothing', async () => {
+    const shop = await payShop();
+    for (const slug of ['aamarpay', 'portwallet', 'eps'] as const) {
+      await turnOn(shop, slug);
+      const { sale, attempt, phone } = await placeOnline(shop, slug);
+      await gatewaySide(slug, attempt.id, 'fail');
+      const claims: Record<string, Record<string, string>> = {
+        aamarpay: { pay_status: 'Successful', mer_txnid: attempt.id },
+        portwallet: {
+          status: 'ACCEPTED',
+          invoice_id: attempt.gateway_ref!,
+          reference: attempt.id,
+        },
+        eps: { Status: 'Success', MerchantTransactionId: attempt.id },
+      };
+      const back = await returnTo(shop, slug, attempt.id, claims[slug]);
+      expect(back.body).toMatchObject({
+        status: 'PENDING',
+        can_retry: false,
+        pay_again_blocked: true,
+      });
+      expect(await attemptOf(attempt.id)).toMatchObject({
+        status: 'REDIRECTED',
+        return_claimed_paid_at: expect.any(Date),
+      });
+      const again = await publicPost(shop, '/payments/start', {
+        order: sale.sale_number,
+        phone,
+        gateway: slug,
+      });
+      expect(again.status).toBe(409);
+    }
+    await turnOn(shop, 'shurjopay');
+    const order = await placeOnline(shop, 'shurjopay');
+    const back = await returnTo(
+      shop,
+      'shurjopay',
+      order.attempt.id,
+      await customer('shurjopay', order.attempt.id, 'fail'),
+    );
+    expect(back.body).toMatchObject({ status: 'FAILED', can_retry: true });
+    expect(
+      (await attemptOf(order.attempt.id)).return_claimed_paid_at,
+    ).toBeNull();
+  });
+
+  it("[BE-SPAY-415] {PaymentPipelineService.handleIpn} (happy-path) ShurjoPay's notice, a POST with its order id in the address or the body, makes the server verify and record the payment", async () => {
+    const shop = await payShop();
+    await turnOn(shop, 'shurjopay');
+    const { token } = await webhookOf(shop, 'shurjopay');
+    const url = `/api/v1/public/pay/shurjopay/${token}/ipn`;
+    for (const where of ['query', 'body'] as const) {
+      const { sale, attempt } = await placeOnline(shop, 'shurjopay');
+      // Not paid yet: the notice alone pays nothing
+      await post('shurjopay', token, { order_id: attempt.gateway_ref });
+      expect((await saleOf(sale.id)).payments).toEqual([]);
+      await gatewaySide('shurjopay', attempt.id);
+      const answer =
+        where === 'query'
+          ? await request(app.getHttpServer())
+              .post(url)
+              .query({ order_id: attempt.gateway_ref })
+          : await request(app.getHttpServer())
+              .post(url)
+              .send({ order_id: attempt.gateway_ref });
+      expect(answer.status).toBe(200);
+      expect(await attemptOf(attempt.id)).toMatchObject({
+        status: 'PAID',
+        failure_reason: null,
+      });
+      expect((await saleOf(sale.id)).payments).toHaveLength(1);
+    }
   });
 });

@@ -226,6 +226,8 @@ export interface TrackResponse {
   timeline: Array<{ status: string; label: string; at: string }>;
   /** An online-payment order that is not paid: the page offers to pay again */
   can_pay_online: boolean;
+  /** Paying again is on hold while a payment the gateway's page reported is being confirmed */
+  payment_checking: boolean;
 }
 
 /** `POST /payments/return` (4.12): where a payment stands after the customer came back from the gateway */
@@ -238,6 +240,8 @@ export interface PaymentResult {
   status: 'PAID' | 'PENDING' | 'FAILED' | 'CANCELLED';
   message: string | null;
   can_retry: boolean;
+  /** Do not offer to pay again: a payment of this order is still being confirmed */
+  pay_again_blocked: boolean;
 }
 
 /** `POST /payments/start` (4.12) */

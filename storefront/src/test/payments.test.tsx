@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST as payStart } from '@/app/api/pay/start/route';
+import { POST as payState } from '@/app/api/pay/state/route';
 import { GET as returnGet, POST as returnPost } from '@/app/(shop)/pay/return/[gateway]/[attempt]/route';
 import { CartButton } from '@/components/CartButton';
 import { CartProvider } from '@/components/CartProvider';
@@ -244,6 +245,73 @@ describe('checkout payment choice', () => {
     shop();
     expect(screen.getByRole('link', { name: 'open it to pay' }).getAttribute('href')).toBe('/track?order=W-1042&phone=01712345678');
     expect(screen.getByText('W-1042')).toBeTruthy();
+  });
+});
+
+describe('paying again while a payment is being checked', () => {
+  const stored = () => window.localStorage.setItem(CART_KEY, JSON.stringify([{ variant_id: 11, qty: 1, slug: 'cotton-panjabi', name: 'Cotton Panjabi', variant: 'M' }]));
+  const shop = () =>
+    render(
+      <CartProvider>
+        <CartButton />
+        <CheckoutView delivery={config.delivery} paymentMethods={methods} ordersEnabled contacts={[]} />
+      </CartProvider>,
+    );
+  const order = { order_number: 'W-1042', status: 'PENDING', placed_at: '2026-01-01T00:00:00.000Z', lines: [], subtotal: '1250.00', discount: '0.00', delivery: '80.00', total: '1330.00', cod_amount: '0.00', replayed: false, payment_method: 'ONLINE', payment: { status: 'REDIRECT', redirect_url: 'http://127.0.0.1:1/pay/ABC', message: null } };
+  async function placeIt() {
+    await userEvent.type(screen.getByLabelText('Name'), 'Rahima');
+    await userEvent.type(screen.getByLabelText('Mobile number'), '01712345678');
+    await userEvent.type(screen.getByLabelText('Address'), 'House 5, Road 2');
+    await userEvent.click(screen.getByLabelText(/I agree/));
+    await userEvent.click(screen.getByRole('radio', { name: /Card, bKash, Nagad, banks/ }));
+    const place = screen.getByRole('button', { name: /Place order/ }) as HTMLButtonElement;
+    await waitFor(() => expect(place.disabled).toBe(false), wait);
+    await userEvent.click(place);
+  }
+
+  it('[SF-PAY-046] the order-placed page hides its pay buttons when the browser brings it back and the payment is being checked, and so does the empty checkout', async () => {
+    stored();
+    let checking = false;
+    const calls = fakeFetch((call: Call) => {
+      if (call.url === '/api/quote') return json(200, quote());
+      if (call.url === '/api/pay/state') return json(200, { checking });
+      return json(201, order);
+    });
+    Object.defineProperty(window, 'location', { value: { ...window.location, assign: vi.fn() }, writable: true });
+    const first = shop();
+    await placeIt();
+    expect(await screen.findByRole('button', { name: 'Pay now' }, wait)).toBeTruthy();
+    // Back from the gateway: the browser restores the page as it was
+    checking = true;
+    const restored = new Event('pageshow');
+    Object.defineProperty(restored, 'persisted', { value: true });
+    fireEvent(window, restored);
+    expect(await screen.findByText(/We are checking your payment\. Please do not pay again yet/, {}, wait)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Pay now' })).toBeNull();
+    expect(calls.filter((c) => c.url === '/api/pay/state').at(-1)!.body).toEqual({ order: 'W-1042', phone: '01712345678' });
+    first.unmount();
+    shop();
+    expect(await screen.findByText(/please do not pay again yet/, {}, wait)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'open it to pay' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'See your order' }).getAttribute('href')).toBe('/track?order=W-1042&phone=01712345678');
+  });
+
+  it('[SF-PAY-047] /api/pay/state answers from order tracking for this host only, and refuses a bad body', async () => {
+    const asked: string[] = [];
+    fakeFetch((call) => {
+      asked.push(apiPath(call));
+      return json(200, { order_number: 'W-1042', payment_checking: true });
+    });
+    const post = (body: string, type = 'application/json') => payState(new Request('http://internal/api/pay/state', { method: 'POST', headers: { host: 'demo.localhost:3003', 'content-type': type }, body }));
+    const answer = await post(JSON.stringify({ order: 'w-1042', phone: '+8801712345678' }));
+    expect(await answer.json()).toEqual({ checking: true });
+    expect(answer.headers.get('cache-control')).toBe('no-store');
+    expect(asked).toEqual(['/orders/track?order=W-1042&phone=01712345678']);
+    expect((await post('nonsense')).status).toBe(400);
+    expect((await post(JSON.stringify({ order: 'W-1' }))).status).toBe(400);
+    expect((await post('x', 'text/plain')).status).toBe(415);
+    expect((await post(JSON.stringify({ order: 'nope', phone: '01712345678' }))).status).toBe(404);
+    expect(asked).toHaveLength(1);
   });
 });
 

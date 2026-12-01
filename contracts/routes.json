@@ -5032,6 +5032,20 @@
   },
   {
     "method": "POST",
+    "path": "/api/v1/consumer/store/payments/orders/:saleId/attempts/:attemptId/check",
+    "controller": "PaymentSettingsController",
+    "handler": "checkAgain",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.orders"
+    ]
+  },
+  {
+    "method": "POST",
     "path": "/api/v1/consumer/store/payments/orders/:saleId/refund",
     "controller": "PaymentSettingsController",
     "handler": "refund",

@@ -341,15 +341,25 @@ const OnlineOrders = () => {
       title: "Payment",
       dataIndex: "payment_status",
       key: "payment_status",
-      width: 100,
-      render: (status: string) => {
+      width: 150,
+      render: (status: string, record: Sale) => {
         const colors: Record<string, string> = {
           paid: "green",
           partial: "orange",
           due: "red",
         };
         return (
-          <Tag color={colors[status] || "default"}>{status.toUpperCase()}</Tag>
+          <>
+            <Tag color={colors[status] || "default"}>{status.toUpperCase()}</Tag>
+            {record.payment_unconfirmed && (
+              <Tag
+                color="volcano"
+                style={{ marginTop: 4, whiteSpace: "normal", maxWidth: 170 }}
+              >
+                Payment unconfirmed, check the gateway panel
+              </Tag>
+            )}
+          </>
         );
       },
     },

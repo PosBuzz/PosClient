@@ -50,6 +50,11 @@ export default async function Track({ searchParams }: { searchParams: Search }) 
         </p>
       )}
       {result?.kind === 'found' && <TrackView order={result.order} />}
+      {result?.kind === 'found' && result.order.payment_checking && (
+        <p className="mt-6 rounded border border-amber-300 bg-amber-50 p-3 text-sm" role="status">
+          We are checking your payment. Please do not pay again yet. If money left your account and this does not change, contact the shop.
+        </p>
+      )}
       {result?.kind === 'found' && gateways.length > 0 && (
         <section className="mt-6" aria-label="Pay for this order">
           <h2 className="font-semibold">Pay for this order</h2>

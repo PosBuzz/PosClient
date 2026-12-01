@@ -10,9 +10,13 @@ import {
   PaymentGatewaysService,
   PaymentActor,
 } from './payment-gateways.service';
+import { PaymentPipelineService } from './payment-pipeline.service';
 import { PaymentRefundService } from './payment-refund.service';
 import { recordOrderPayment } from './sale-payment-recorder';
+import { PAYMENT_UNCONFIRMED_FLAG } from './unconfirmed';
 
+/** The newest checks of an attempt the dialog shows; older ones stay in the database for 90 days */
+const CHECKS_SHOWN = 30;
 const cents = (value: unknown) => Math.round(Number(value ?? 0) * 100);
 const MANUAL_LABEL = { MANUAL_BKASH: 'bKash', MANUAL_NAGAD: 'Nagad' } as const;
 
@@ -23,6 +27,7 @@ export class PaymentOrdersService {
     private readonly prisma: PrismaService,
     private readonly gateways: PaymentGatewaysService,
     private readonly refunds: PaymentRefundService,
+    private readonly pipeline: PaymentPipelineService,
   ) {}
 
   private async webOrder(consumerId: number, saleId: number) {
@@ -56,11 +61,26 @@ export class PaymentOrdersService {
     const attempts = await this.prisma.paymentAttempt.findMany({
       where: { consumer_id: consumerId, sale_id: saleId },
       orderBy: { created_at: 'desc' },
-      include: { refunds: { orderBy: { id: 'desc' } } },
+      include: {
+        refunds: { orderBy: { id: 'desc' } },
+        checks: {
+          orderBy: [{ checked_at: 'desc' }, { id: 'desc' }],
+          take: CHECKS_SHOWN,
+        },
+      },
     });
     const refundable = await this.refunds.refundableFor(consumerId, saleId);
     const due = cents(sale.total_amount) - cents(sale.received_amount);
+    // The same rule as `UNCONFIRMED_ATTEMPT`, which the Online Orders list queries with
+    const unconfirmed = (a: (typeof attempts)[number]) =>
+      sale.payment_status !== 'paid' &&
+      a.status === 'EXPIRED' &&
+      !a.failure_reason &&
+      a.return_claimed_paid_at !== null;
     return {
+      unconfirmed_message: attempts.some(unconfirmed)
+        ? PAYMENT_UNCONFIRMED_FLAG
+        : null,
       sale_id: sale.id,
       order_number: sale.sale_number,
       method: meta?.payment_method ?? 'COD',
@@ -91,6 +111,17 @@ export class PaymentOrdersService {
           (a.raw_last as { risk_level?: unknown } | null)?.risk_level === '1',
         transaction_id: a.gateway_txn_id,
         created_at: a.created_at,
+        unconfirmed: unconfirmed(a),
+        checks: a.checks.map((c) => ({
+          id: String(c.id),
+          at: c.checked_at,
+          source: c.source,
+          hint: c.hint,
+          gateway_status: c.gateway_status,
+          result_status: c.result_status,
+          note: c.note,
+          answer: c.answer,
+        })),
         refunds: a.refunds.map((r) => ({
           id: r.id,
           amount: Number(r.amount),
@@ -100,6 +131,56 @@ export class PaymentOrdersService {
         })),
       })),
       refund: refundable,
+    };
+  }
+
+  /**
+   * "Check again" in the Payment dialog (D-102): ask the gateway about one attempt of this shop's order and record the money
+   * if it has it. The same safeguards as the return and the IPN apply; nothing staff do here can invent a payment.
+   */
+  async checkAgain(
+    consumerId: number,
+    saleId: number,
+    attemptId: string,
+    actor: PaymentActor,
+  ) {
+    await this.webOrder(consumerId, saleId);
+    const attempt = await this.prisma.paymentAttempt.findFirst({
+      where: { id: attemptId, consumer_id: consumerId, sale_id: saleId },
+      select: { id: true },
+    });
+    if (!attempt) {
+      throw new NotFoundException('We could not find that payment.');
+    }
+    const result = await this.pipeline.settle(attempt.id, undefined, {
+      source: 'STAFF',
+    });
+    await this.gateways.audit(
+      this.prisma,
+      consumerId,
+      actor,
+      'payment.staff_check',
+      attempt.id,
+      { sale_id: saleId, gateway_status: result.gatewayStatus ?? null },
+    );
+    let message: string;
+    if (result.gatewayStatus === undefined) {
+      message =
+        'This payment is already decided, so the gateway was not asked.';
+    } else if (result.paid) {
+      message =
+        'The gateway says this payment is paid. It is recorded on the order.';
+    } else if (result.gatewayStatus === 'ERROR') {
+      message = `The gateway could not be asked: ${result.error}`;
+    } else if (result.gatewayStatus === 'PAID') {
+      message =
+        'The gateway reports a payment, but it could not be put on the order. See the details below.';
+    } else {
+      message = 'The gateway still does not show a payment.';
+    }
+    return {
+      ...(await this.summary(consumerId, saleId)),
+      check: { paid: result.paid, message },
     };
   }
 

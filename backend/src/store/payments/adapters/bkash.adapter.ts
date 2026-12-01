@@ -271,7 +271,7 @@ export const bkashAdapter: PaymentGatewayAdapter = {
     { name: 'app_key', label: 'App key', kind: 'text' },
     { name: 'app_secret', label: 'App secret', kind: 'secret' },
   ],
-  // bKash can send payment notices to a URL that bKash support sets up; nothing here depends on it
+  // bKash can send payment notices (Amazon SNS) to a URL that bKash support sets up; nothing here depends on it
   webhookSetup: 'ask-support',
 
   async testCredentials(ctx) {
@@ -320,6 +320,8 @@ export const bkashAdapter: PaymentGatewayAdapter = {
   handleCallback(params) {
     const word = str(params.status).toLowerCase();
     return {
+      // Only the instant payment notification names our invoice; the browser return carries the payment id
+      tranId: str(params.merchantInvoiceNumber) || undefined,
       gatewayRef: str(params.paymentID) || undefined,
       hint:
         word === 'success'

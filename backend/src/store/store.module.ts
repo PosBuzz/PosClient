@@ -1,4 +1,10 @@
-import { Module } from '@nestjs/common';
+import {
+  MiddlewareConsumer,
+  Module,
+  NestModule,
+  RequestMethod,
+} from '@nestjs/common';
+import { text } from 'express';
 import { SalesModule } from '../consumer/sales/sales.module';
 import { OutboxWriterModule } from '../outbox/outbox-writer.module';
 import { PromotionsModule } from '../consumer/promotions/promotions.module';
@@ -24,6 +30,7 @@ import { StoreOrdersService } from './store-orders.service';
 import { TurnstileService } from './turnstile.service';
 import { StoreQuoteService } from './store-quote.service';
 import { StoreRateLimitGuard } from './store-rate-limit.guard';
+import { BkashSnsService, SnsHttp } from './payments/bkash-sns.service';
 import { StoreRateLimiter } from './store-rate-limiter';
 import { CampaignReportService } from './tracking/campaign-report.service';
 import { ConversionModule } from './tracking/conversion.module';
@@ -127,10 +134,20 @@ import {
       inject: [ConfigService],
       useFactory: cloudflareHostnamesFor,
     },
+    SnsHttp,
+    BkashSnsService,
     StoreSignatureGuard,
     StoreRateLimitGuard,
     { provide: StoreRateLimiter, useFactory: () => new StoreRateLimiter() },
   ],
   exports: [StoreService, StorePublicService, StoreDomainsService],
 })
-export class StoreModule {}
+export class StoreModule implements NestModule {
+  /** bKash's notices (Amazon SNS) arrive as `text/plain`, which no parser reads by default; only that address reads text */
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(text({ type: 'text/*', limit: '32kb' })).forRoutes({
+      path: 'public/pay/bkash/:token/ipn',
+      method: RequestMethod.POST,
+    });
+  }
+}

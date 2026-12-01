@@ -93,7 +93,10 @@ export function buildProcessors(options: {
     'onEvent' | 'scanDueShops' | 'processDue'
   >;
   /** Re-checks online payments that are still open (customer closed the browser, gateway without IPN) */
-  payments?: Pick<PaymentPipelineService, 'reconcile' | 'purgeOldWebhookLogs'>;
+  payments?: Pick<
+    PaymentPipelineService,
+    'reconcile' | 'purgeOldWebhookLogs' | 'purgeOldChecks'
+  >;
   /** Refunds a gateway only started (SSLCommerz) are asked about until they are done */
   refunds?: Pick<PaymentRefundService, 'reconcilePending'>;
   /** Sends the server-side Purchase of web orders to Meta (`conversion.send`) */
@@ -132,10 +135,16 @@ export function buildProcessors(options: {
       if (options.payments && job.name === PAYMENT_RECONCILE_JOB) {
         const reconciled = await options.payments.reconcile();
         const purged = await options.payments.purgeOldWebhookLogs();
+        const history = await options.payments.purgeOldChecks();
         const refunds = options.refunds
           ? await options.refunds.reconcilePending()
           : undefined;
-        return { ...reconciled, purged: purged.deleted, refunds };
+        return {
+          ...reconciled,
+          purged: purged.deleted,
+          purged_checks: history.deleted,
+          refunds,
+        };
       }
       const ops = options.smsOps;
       if (ops && job.name === SMS_MASTER_MONITOR_JOB) {

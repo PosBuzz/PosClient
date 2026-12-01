@@ -87,6 +87,8 @@ export const endpoints = {
   storePaymentSupport: "/consumer/store/payments/support-access",
   storeOrderPayment: (saleId: number) =>
     `/consumer/store/payments/orders/${saleId}`,
+  storeOrderCheck: (saleId: number, attemptId: string) =>
+    `/consumer/store/payments/orders/${saleId}/attempts/${attemptId}/check`,
   storeOrderVerifyManual: (saleId: number) =>
     `/consumer/store/payments/orders/${saleId}/verify-manual`,
   storeOrderRefund: (saleId: number) =>

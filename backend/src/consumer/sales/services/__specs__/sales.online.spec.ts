@@ -54,8 +54,22 @@ describe('SalesService online orders (unit)', () => {
       skip: 0,
       take: 20,
       orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
-      include: orderInclude,
+      // Only the list asks whether a claimed online payment was never confirmed (D-102)
+      include: {
+        ...orderInclude,
+        payment_attempts: {
+          where: {
+            status: 'EXPIRED',
+            failure_reason: null,
+            return_claimed_paid_at: { not: null },
+          },
+          select: { id: true },
+          take: 1,
+        },
+      },
     });
+    // An order with no such attempt is not flagged
+    expect(result.data).toEqual([{ id: 1, payment_unconfirmed: false }]);
     expect(prisma.sale.count).toHaveBeenCalledWith({ where });
     expect(result.meta).toEqual({
       total: 1,

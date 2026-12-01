@@ -73,10 +73,13 @@ export const CAMPAIGN_TICK_SCHEDULE = {
   id: 'campaigns-tick',
   everyMs: 60_000,
 } as const;
-/** Open online payments are re-checked every 5 minutes; each is asked at 10 minutes, then hourly for a day (PLAN 13.2) */
+/**
+ * Open online payments are looked at every minute; which are due follows the schedule of `RECHECK_AFTER_MS` (from about
+ * 2 minutes to 24 hours, PLAN 13.2)
+ */
 export const PAYMENT_RECONCILE_SCHEDULE = {
   id: 'payments-reconcile',
-  pattern: '*/5 * * * *',
+  pattern: '* * * * *',
   tz: 'Asia/Dhaka',
 } as const;
 /** Custom domains waiting for DNS are looked at every minute; the job itself decides which are due */

@@ -113,8 +113,8 @@ function statusOf(record: Record<string, unknown>): PayStatus {
 }
 
 /**
- * ShurjoPay (PLAN 13.3): token, then secret-pay, then redirect. It has no documented IPN, so the reconcile job is what
- * finishes a payment whose customer never came back; the browser return only names ShurjoPay's own order id. The id we
+ * ShurjoPay (PLAN 13.3): token, then secret-pay, then redirect. Its IPN (https://shurjopay.com.bd/frontend-developers/ipn-setup)
+ * is a POST that names only ShurjoPay's order id, to an address the shop gives them; the browser return names the same id. The id we
  * stored at start (`sp_order_id`) is what the verification API is asked about, and its answer must name our attempt as
  * `customer_order_id`. No refund call: ShurjoPay's refund API is not in its public documentation.
  */
@@ -132,8 +132,8 @@ export const shurjopayAdapter: PaymentGatewayAdapter = {
       help: 'The 2 to 5 letter prefix ShurjoPay gave your merchant account.',
     },
   ],
-  // ShurjoPay documents no IPN: payments are confirmed on the customer's return and by the reconcile job
-  webhookSetup: 'none',
+  // The shop asks ShurjoPay to post notices to its address; payments are also confirmed on the return and by the recheck job
+  webhookSetup: 'ask-support',
 
   async testCredentials(ctx) {
     try {

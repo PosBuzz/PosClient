@@ -301,6 +301,7 @@ model Consumer {
   store_payment_methods    StorePaymentMethod[]
   store_payment_gateways   StorePaymentGateway[]
   payment_attempts         PaymentAttempt[]
+  payment_checks           PaymentCheck[]
   payment_refunds          PaymentRefund[]
   gateway_tokens           GatewayToken[]
   payment_webhook_logs     PaymentWebhookLog[]
@@ -3320,32 +3321,70 @@ model StorePaymentGateway {
 
 /// One try to pay one web order through a gateway. `id` is our reference, sent to the gateway as tran_id / invoice number.
 model PaymentAttempt {
-  id              String               @id
-  consumer_id     Int
-  sale_id         Int
-  gateway         PaymentGatewayId
-  mode            PaymentMode
-  amount          Decimal              @db.Decimal(10, 2)
-  status          PaymentAttemptStatus @default(CREATED)
-  gateway_ref     String?
-  gateway_txn_id  String?
+  id                      String               @id
+  consumer_id             Int
+  sale_id                 Int
+  gateway                 PaymentGatewayId
+  mode                    PaymentMode
+  amount                  Decimal              @db.Decimal(10, 2)
+  status                  PaymentAttemptStatus @default(CREATED)
+  gateway_ref             String?
+  gateway_txn_id          String?
   /// Why a verified attempt did not pay the order (AMOUNT_MISMATCH, ORDER_CLOSED, ...); null when nothing went wrong
-  failure_reason  String?
+  failure_reason          String?
   /// The last gateway answer, with secrets stripped (support debugging)
-  raw_last        Json?
-  verified_at     DateTime?
-  last_checked_at DateTime?
-  created_at      DateTime             @default(now())
-  updated_at      DateTime             @updatedAt
+  raw_last                Json?
+  verified_at             DateTime?
+  last_checked_at         DateTime?
+  /// When the customer's return first claimed success without the gateway confirming it (D-102): the attempt is then never
+  /// closed by an unpaid answer, paying again waits 10 minutes, and staff are told if it is still unpaid after 24 hours
+  return_claimed_paid_at  DateTime?
+  /// The last check of the recheck schedule. Return, IPN and staff checks do not move it, so they never delay a scheduled one
+  last_scheduled_check_at DateTime?
+  created_at              DateTime             @default(now())
+  updated_at              DateTime             @updatedAt
 
   consumer Consumer        @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
   sale     Sale            @relation(fields: [sale_id], references: [id], onDelete: Cascade)
   refunds  PaymentRefund[]
+  checks   PaymentCheck[]
 
   @@index([consumer_id, sale_id])
   @@index([status, created_at])
   @@index([consumer_id, gateway, gateway_ref])
   @@map("payment_attempts")
+}
+
+enum PaymentCheckSource {
+  RETURN
+  IPN
+  RECHECK
+  STAFF
+}
+
+/// One question to the gateway about an attempt (D-102): who caused it, what the browser or IPN had said, what the gateway
+/// answered (secrets and buyer details removed) and where it left the attempt. Kept 90 days.
+model PaymentCheck {
+  id             BigInt               @id @default(autoincrement())
+  consumer_id    Int
+  attempt_id     String
+  source         PaymentCheckSource
+  /// PAID / PENDING / FAILED / CANCELLED as the browser or IPN said; null when nothing was said
+  hint           String?
+  /// What the gateway answered: PAID / PENDING / FAILED / CANCELLED, or ERROR when it could not be asked
+  gateway_status String
+  result_status  PaymentAttemptStatus
+  note           String?
+  answer         Json?
+  checked_at     DateTime             @default(now())
+
+  consumer Consumer       @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  attempt  PaymentAttempt @relation(fields: [attempt_id], references: [id], onDelete: Cascade)
+
+  @@index([attempt_id, checked_at])
+  @@index([consumer_id])
+  @@index([checked_at])
+  @@map("payment_checks")
 }
 
 /// A refund asked of the gateway for a paid attempt (Returns screen, or a cancelled paid order)

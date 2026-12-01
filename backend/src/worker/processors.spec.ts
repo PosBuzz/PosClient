@@ -1,3 +1,4 @@
+import { PAYMENT_RECONCILE_SCHEDULE } from './worker-runtime.service';
 import { DelayedError, UnrecoverableError } from 'bullmq';
 import type { Job } from 'bullmq';
 import { EmailSendError } from '../email/email.types';
@@ -103,10 +104,11 @@ describe('worker processors', () => {
       .fn()
       .mockResolvedValue({ checked: 3, paid: 1, expired: 1, failed: 0 });
     const purgeOldWebhookLogs = jest.fn().mockResolvedValue({ deleted: 4 });
+    const purgeOldChecks = jest.fn().mockResolvedValue({ deleted: 6 });
     const withPayments = buildProcessors({
       noop: false,
       retention,
-      payments: { reconcile, purgeOldWebhookLogs },
+      payments: { reconcile, purgeOldWebhookLogs, purgeOldChecks },
     });
     await expect(
       withPayments['system.maintenance']?.(
@@ -119,9 +121,11 @@ describe('worker processors', () => {
       expired: 1,
       failed: 0,
       purged: 4,
+      purged_checks: 6,
     });
     expect(reconcile).toHaveBeenCalledTimes(1);
     expect(purgeOldWebhookLogs).toHaveBeenCalledTimes(1);
+    expect(purgeOldChecks).toHaveBeenCalledTimes(1);
     const without = buildProcessors({ noop: false, retention });
     await expect(
       without['system.maintenance']?.(
@@ -143,6 +147,7 @@ describe('worker processors', () => {
           .fn()
           .mockResolvedValue({ checked: 0, paid: 0, expired: 0, failed: 0 }),
         purgeOldWebhookLogs: jest.fn().mockResolvedValue({ deleted: 0 }),
+        purgeOldChecks: jest.fn().mockResolvedValue({ deleted: 0 }),
       },
       refunds: { reconcilePending },
     });
@@ -153,6 +158,10 @@ describe('worker processors', () => {
       ),
     ).resolves.toMatchObject({ refunds: { checked: 2, done: 1, failed: 0 } });
     expect(reconcilePending).toHaveBeenCalledTimes(1);
+  });
+
+  it('[BE-WRK-106] open payments are looked at every minute, so a check due at 2 minutes is not 5 minutes late', () => {
+    expect(PAYMENT_RECONCILE_SCHEDULE.pattern).toBe('* * * * *');
   });
 
   it('[BE-WRK-008] the domain poll job reads the due domains; where the mock lives in the API it is skipped', async () => {

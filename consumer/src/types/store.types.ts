@@ -244,7 +244,22 @@ export interface PaymentsOverview {
   support_session: { expires_at: string } | null;
   activity: Array<{ action: string; target: string | null; at: string; by: string }>;
 }
+/** One question to the gateway about a payment, as staff see it */
+export interface PaymentCheckEntry {
+  id: string;
+  at: string;
+  source: "RETURN" | "IPN" | "RECHECK" | "STAFF";
+  hint: string | null;
+  gateway_status: string;
+  result_status: string;
+  note: string | null;
+  /** The gateway's answer with keys and buyer details removed */
+  answer: Record<string, unknown> | null;
+}
+
 export interface OrderPaymentSummary {
+  /** Set when a claimed payment was never confirmed and the order is still unpaid */
+  unconfirmed_message?: string | null;
   sale_id: number;
   order_number: string;
   method: string;
@@ -265,6 +280,8 @@ export interface OrderPaymentSummary {
     transaction_id: string | null;
     created_at: string;
     refunds: Array<{ id: number; amount: number; status: string; message: string | null }>;
+    unconfirmed?: boolean;
+    checks?: PaymentCheckEntry[];
   }>;
   refund: {
     attempt_id: string;

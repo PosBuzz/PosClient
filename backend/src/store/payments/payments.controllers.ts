@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   HttpCode,
   NotFoundException,
@@ -14,6 +15,7 @@ import {
   Query,
   Req,
   Res,
+  ServiceUnavailableException,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
@@ -36,6 +38,7 @@ import {
 import { StoreRateLimiter } from '../store-rate-limiter';
 import { StorefrontRevalidateInterceptor } from '../storefront-revalidate.interceptor';
 import { SignedStoreHost, StoreSignatureGuard } from '../store-signature.guard';
+import { BkashSnsService, parseSns, transactionOf } from './bkash-sns.service';
 import {
   PaymentGatewaysService,
   PaymentActor,
@@ -65,6 +68,9 @@ const actor = (req: Request): PaymentActor => ({
 });
 
 const MANUAL = { bkash: 'MANUAL_BKASH', nagad: 'MANUAL_NAGAD' } as const;
+/** Staff "Check again" a minute: per attempt and per shop */
+export const STAFF_CHECK_PER_ATTEMPT = 5;
+export const STAFF_CHECK_PER_SHOP = 30;
 
 /** Payments settings and the payment side of web orders, for the shop's staff (PLAN 13.4). Plan-gated and permission-checked on every call. */
 @UseGuards(ClientAuthGuard, FeatureGuard, PermissionsGuard)
@@ -76,6 +82,7 @@ export class PaymentSettingsController {
     private readonly gateways: PaymentGatewaysService,
     private readonly orders: PaymentOrdersService,
     private readonly refunds: PaymentRefundService,
+    private readonly limiter: StoreRateLimiter,
   ) {}
 
   @HasPermissions([GroupPermission.onlineStorePayments])
@@ -193,6 +200,27 @@ export class PaymentSettingsController {
     );
   }
 
+  /** Ask the gateway again about one payment of an order (D-102); limited, so a button cannot hammer a gateway */
+  @HasPermissions([GroupPermission.onlineStoreOrders])
+  @Post('orders/:saleId/attempts/:attemptId/check')
+  @HttpCode(200)
+  checkAgain(
+    @Param('saleId', ParseIntPipe) saleId: number,
+    @Param('attemptId') attemptId: string,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const shop = consumerId(req);
+    hitLimit(this.limiter, res, `pay-check:shop:${shop}`, STAFF_CHECK_PER_SHOP);
+    hitLimit(
+      this.limiter,
+      res,
+      `pay-check:attempt:${shop}:${attemptId.slice(0, 40)}`,
+      STAFF_CHECK_PER_ATTEMPT,
+    );
+    return this.orders.checkAgain(shop, saleId, attemptId, actor(req));
+  }
+
   /** Money taken online that is not on the books (a cancelled order, a duplicate): refund it without a return */
   @HasPermissions([GroupPermission.onlineStorePayments])
   @Post('orders/:saleId/refund')
@@ -305,6 +333,7 @@ export class PaymentIpnController {
   constructor(
     private readonly pipeline: PaymentPipelineService,
     private readonly limiter: StoreRateLimiter,
+    private readonly sns: BkashSnsService,
   ) {}
 
   @Post()
@@ -312,11 +341,17 @@ export class PaymentIpnController {
   post(
     @Param('gateway') gateway: string,
     @Param('token') token: string,
-    @Body() body: Record<string, unknown>,
+    @Body() body: unknown,
+    @Query() query: Record<string, unknown>,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    return this.receive(gateway, token, body, req, res);
+    // ShurjoPay's example posts the order id in the address (`?order_id=`); a posted field wins over the same one there
+    const fields =
+      gateway === 'bkash'
+        ? body
+        : { ...query, ...(body as Record<string, unknown>) };
+    return this.receive(gateway, token, fields, req, res);
   }
 
   @Get()
@@ -334,7 +369,7 @@ export class PaymentIpnController {
   private async receive(
     gateway: string,
     token: string,
-    params: Record<string, unknown>,
+    params: unknown,
     req: Request,
     res: Response,
   ) {
@@ -345,8 +380,11 @@ export class PaymentIpnController {
       IPN_PER_TOKEN,
     );
     hitLimit(this.limiter, res, `ipn:ip:${visitorAddress(req)}`, IPN_PER_IP);
+    if (gateway === 'bkash') return this.bkashNotice(token, params, req);
     const flat: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(params ?? {}).slice(0, 80)) {
+    for (const [key, value] of Object.entries(
+      (params ?? {}) as Record<string, unknown>,
+    ).slice(0, 80)) {
       if (typeof value === 'string' || typeof value === 'number') {
         flat[key.slice(0, 60)] = String(value).slice(0, 500);
       }
@@ -358,6 +396,49 @@ export class PaymentIpnController {
       req.ip ?? null,
     );
     if (!known) throw new NotFoundException('Unknown payment endpoint.');
+    return 'OK';
+  }
+
+  /**
+   * bKash's notices are Amazon SNS messages. The address token is checked first, then Amazon's signature; only then is the
+   * subscription confirmed or the named payment looked up and asked about (never believed).
+   */
+  private async bkashNotice(token: string, body: unknown, req: Request) {
+    const shop = await this.pipeline.noticeShop('bkash', token);
+    if (!shop) throw new NotFoundException('Unknown payment endpoint.');
+    const envelope = parseSns(body);
+    if (!envelope) {
+      throw new BadRequestException(
+        'This address only takes bKash payment notifications.',
+      );
+    }
+    if (!(await this.sns.verify(envelope))) {
+      throw new ForbiddenException('The notification signature is not valid.');
+    }
+    const ip = req.ip ?? null;
+    if (envelope.Type === 'Notification') {
+      await this.pipeline.handleIpn(
+        'bkash',
+        token,
+        transactionOf(envelope) ?? {},
+        ip,
+      );
+      return 'OK';
+    }
+    const confirmed =
+      envelope.Type === 'SubscriptionConfirmation' &&
+      (await this.sns.confirm(envelope));
+    await this.pipeline.logNotice(shop.row.consumer_id, shop.adapter, ip, {
+      type: envelope.Type,
+      topic: envelope.TopicArn.slice(0, 200),
+      confirmed,
+    });
+    // Amazon sends a confirmation again after an error answer
+    if (envelope.Type === 'SubscriptionConfirmation' && !confirmed) {
+      throw new ServiceUnavailableException(
+        'The subscription could not be confirmed.',
+      );
+    }
     return 'OK';
   }
 }

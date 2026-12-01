@@ -673,6 +673,12 @@ export class StoreOrdersService {
     const status = trackStatusOf(sale.online_order_status);
     const lines = await this.lines(shop.consumerId, sale.items);
     const meta = sale.online_order_meta;
+    const unpaidOnline =
+      meta?.payment_method === 'ONLINE' &&
+      sale.payment_status !== 'paid' &&
+      status !== 'CANCELLED';
+    const checking =
+      unpaidOnline && (await this.payments.payHeld(shop.consumerId, sale.id));
     const place = [
       meta?.ship_area
         ? AREA_TEXT[meta.ship_area as keyof typeof AREA_TEXT]
@@ -694,15 +700,29 @@ export class StoreOrdersService {
         meta?.payment_method ?? 'COD',
         sale.payment_status,
         takaText(dec(sale.total_amount)),
+        checking || (await this.claimedAndOpen(shop.consumerId, sale.id)),
       ),
       address_summary: place.join(', '),
       timeline: timeline(sale, status),
-      // A gateway page can die (bKash's does on a refresh): the tracking page offers to pay again (D-100)
-      can_pay_online:
-        meta?.payment_method === 'ONLINE' &&
-        sale.payment_status !== 'paid' &&
-        status !== 'CANCELLED',
+      // A gateway page can die (bKash's does on a refresh): the tracking page offers to pay again (D-100), but not while
+      // a payment the customer's return claimed is being confirmed (D-102)
+      can_pay_online: unpaidOnline && !checking,
+      /** Paying again is on hold: a return claimed success a few minutes ago and the gateway has not confirmed it */
+      payment_checking: checking,
     };
+  }
+
+  /** A return claimed success and the schedule is still asking the gateway */
+  private async claimedAndOpen(consumerId: number, saleId: number) {
+    const count = await this.prisma.paymentAttempt.count({
+      where: {
+        consumer_id: consumerId,
+        sale_id: saleId,
+        status: { in: ['CREATED', 'REDIRECTED'] },
+        return_claimed_paid_at: { not: null },
+      },
+    });
+    return count > 0;
   }
 }
 
@@ -711,11 +731,14 @@ export function paymentLabel(
   method: string,
   paymentStatus: string,
   total: string,
+  checking = false,
 ): string {
   if (paymentStatus === 'paid') return 'Paid';
   switch (method) {
     case 'ONLINE':
-      return 'Payment not received yet';
+      return checking
+        ? 'We are checking your payment'
+        : 'Payment not received yet';
     case 'MANUAL_BKASH':
     case 'MANUAL_NAGAD':
       return 'Waiting for the shop to check your payment';

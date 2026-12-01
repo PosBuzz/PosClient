@@ -63,13 +63,15 @@ export default async function PayResult({ params, searchParams }: { params: Prom
           <Link href={`/pay/result/${gateway}/${attempt}`} className="btn btn-primary mt-6">
             Check again
           </Link>
-          <p className="mt-4 text-sm">
-            Did the payment page close or show an error before you paid?{' '}
-            {/* A whole page load: no analytics tag carries over to the tracking page */}
-            <a href={`/track?order=${encodeURIComponent(result.order_number)}`} className="link">
-              Open your order to pay again
-            </a>
-          </p>
+          {!result.pay_again_blocked && (
+            <p className="mt-4 text-sm">
+              Did the payment page close or show an error before you paid?{' '}
+              {/* A whole page load: no analytics tag carries over to the tracking page */}
+              <a href={`/track?order=${encodeURIComponent(result.order_number)}`} className="link">
+                Open your order to pay again
+              </a>
+            </p>
+          )}
         </>
       )}
       {result && (result.status === 'FAILED' || result.status === 'CANCELLED') && (
@@ -79,6 +81,7 @@ export default async function PayResult({ params, searchParams }: { params: Prom
           <p className="mt-1 text-sm">
             Your order <strong>{result.order_number}</strong> is still placed. {result.can_retry ? 'You can try paying again.' : ''}
           </p>
+          {result.pay_again_blocked && <p className="mt-3 text-sm">We are checking an earlier payment of this order. Please do not pay again yet.</p>}
           {result.can_retry && <PayNow order={result.order_number} phone="" gateway={gateway as PaymentGateway} />}
         </>
       )}

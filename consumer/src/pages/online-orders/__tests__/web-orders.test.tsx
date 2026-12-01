@@ -164,3 +164,11 @@ it("[CO-ONL-013] the blocked numbers list adds, shows the server's refusal in wo
   await userEvent.click(await screen.findByRole("button", { name: /^OK$/ }));
   await waitFor(() => expect(removed).toBe("5"));
 });
+
+it("[CO-ONL-014] an order whose claimed payment was never confirmed says so in the list; others do not", async () => {
+  serve([{ ...web, payment_status: "due", payment_unconfirmed: true }, counter]);
+  renderWithProviders(<OnlineOrders />);
+  const webRow = await rowOf("W-1001");
+  expect(webRow.getByText("Payment unconfirmed, check the gateway panel")).toBeInTheDocument();
+  expect((await rowOf("S-202")).queryByText(/Payment unconfirmed/)).toBeNull();
+});

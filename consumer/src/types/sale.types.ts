@@ -182,6 +182,8 @@ export interface Sale {
   } | null;
   /** Set when a Pending order's stock hold ran out ("Hold expired"); confirming it holds the stock again */
   hold_expired_at?: string | null;
+  /** Online Orders list: a claimed online payment the gateway never confirmed, on an order still unpaid */
+  payment_unconfirmed?: boolean;
   is_delivery_later?: boolean;
   delivery_status?: "PENDING" | "DELIVERED" | "CANCELLED" | null;
   delivered_at?: string | null;

@@ -5,6 +5,7 @@ import { storeApi } from "../../api/store-api";
 import { queryKeys } from "../../constants/queryKeys";
 import { useMessageStore } from "../../stores/messageStore";
 import { getErrorMessage } from "../../utils/api-error";
+import PaymentChecks from "./PaymentChecks";
 
 /** How a web order is being paid: the customer's choice, gateway attempts, and the staff actions (verify send money, refund). */
 export default function OrderPaymentModal({
@@ -25,6 +26,20 @@ export default function OrderPaymentModal({
     queryFn: () => storeApi.orderPayment(saleId as number),
     enabled: saleId !== null,
   });
+  const checkAgain = async (attemptId: string) => {
+    setBusy(true);
+    try {
+      const { check } = await storeApi.checkPayment(saleId as number, attemptId);
+      await queryClient.invalidateQueries({ queryKey: key });
+      onChanged();
+      if (check.paid) messageApi?.success(check.message);
+      else messageApi?.info(check.message);
+    } catch (e) {
+      messageApi?.error(getErrorMessage(e, "That could not be done."));
+    } finally {
+      setBusy(false);
+    }
+  };
   const run = async (work: () => Promise<unknown>, done: string) => {
     setBusy(true);
     try {
@@ -52,6 +67,15 @@ export default function OrderPaymentModal({
       ) : null}
       {data ? (
         <>
+          {data.unconfirmed_message ? (
+            <Alert
+              style={{ marginBottom: 12 }}
+              type="warning"
+              showIcon
+              message={data.unconfirmed_message}
+              description="The customer's payment page reported a payment, but the gateway never confirmed it. Look for it in the gateway panel before you ship or ask for another payment."
+            />
+          ) : null}
           <Descriptions size="small" column={1} bordered>
             <Descriptions.Item label="Customer chose">{data.method_label}</Descriptions.Item>
             {data.customer_reference ? (
@@ -83,7 +107,7 @@ export default function OrderPaymentModal({
               dataSource={data.attempts}
               renderItem={(a) => (
                 <List.Item>
-                  <div>
+                  <div style={{ width: "100%", minWidth: 0 }}>
                     {a.gateway} ({a.mode === "LIVE" ? "Live" : "Sandbox"}): ৳{a.amount.toFixed(2)}, {a.status.replace("_", " ").toLowerCase()}
                     {a.transaction_id ? `, ${a.transaction_id}` : ""}
                     {a.failure_reason ? (
@@ -107,6 +131,14 @@ export default function OrderPaymentModal({
                         ) : null}
                       </div>
                     ))}
+                    {a.unconfirmed ? (
+                      <div style={{ marginTop: 6 }}>
+                        <Button size="small" loading={busy} onClick={() => checkAgain(a.id)}>
+                          Check again
+                        </Button>
+                      </div>
+                    ) : null}
+                    {a.checks?.length ? <PaymentChecks checks={a.checks} /> : null}
                   </div>
                 </List.Item>
               )}

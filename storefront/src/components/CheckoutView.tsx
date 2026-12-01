@@ -10,6 +10,7 @@ import { CartLines, CartMessages } from './CartLines';
 import { useCart } from './CartProvider';
 import { OrderForm, methodLabel } from './OrderForm';
 import { PayNow } from './PayNow';
+import { usePayHold } from './usePayHold';
 
 const AREAS: Array<{ value: DeliveryArea; label: string; fee: 'inside_dhaka' | 'outside_dhaka' }> = [
   { value: 'INSIDE_DHAKA', label: 'Inside Dhaka', fee: 'inside_dhaka' },
@@ -107,16 +108,7 @@ export function CheckoutView({ delivery, paymentMethods, ordersEnabled, contacts
   if (!items.length) {
     return (
       <div className="py-10 text-center">
-        {sent && (
-          <p className="mb-6">
-            Your order <strong>{new URLSearchParams(sent).get('order')}</strong> is placed. If you did not finish paying,{' '}
-            {/* A whole page load: this address carries the phone number, which no analytics tag may see */}
-            <a href={`/track?${sent}`} className="link">
-              open it to pay
-            </a>
-            .
-          </p>
-        )}
+        {sent && <SentToGateway sent={sent} />}
         <p className="text-neutral-600">Your cart is empty.</p>
         <Link href="/products" className="btn btn-primary mt-4">
           Browse products
@@ -232,6 +224,23 @@ export function CheckoutView({ delivery, paymentMethods, ordersEnabled, contacts
   );
 }
 
+/** The empty cart after Back from a gateway: the way back to the order, with paying offered only when it is not on hold */
+function SentToGateway({ sent }: { sent: string }) {
+  const query = new URLSearchParams(sent);
+  const order = query.get('order') ?? '';
+  const held = usePayHold(order, query.get('phone') ?? '');
+  return (
+    <p className="mb-6">
+      Your order <strong>{order}</strong> is placed. {held ? 'We are checking your payment, so please do not pay again yet. ' : 'If you did not finish paying, '}
+      {/* A whole page load: this address carries the phone number, which no analytics tag may see */}
+      <a href={`/track?${sent}`} className="link">
+        {held ? 'See your order' : 'open it to pay'}
+      </a>
+      .
+    </p>
+  );
+}
+
 const Row = ({ label, value }: { label: string; value: string }) => (
   <div className="flex justify-between gap-3">
     <dt>{label}</dt>
@@ -241,7 +250,16 @@ const Row = ({ label, value }: { label: string; value: string }) => (
 
 /** What the customer is told after placing an order, by how they chose to pay */
 function PlacedPayment({ placed, phone, methods, gateway }: { placed: OrderResponse; phone: string; methods: StoreConfig['payment_methods']; gateway: PaymentGateway | null }) {
+  // Back from a gateway that reported a payment: no second payment is offered while it is being confirmed
+  const held = usePayHold(placed.payment_method === 'ONLINE' ? placed.order_number : '', phone);
   if (placed.payment_method === 'ONLINE') {
+    if (held) {
+      return (
+        <p className="mt-1" role="status">
+          We are checking your payment. Please do not pay again yet. If money left your account and your order does not show as paid, contact the shop.
+        </p>
+      );
+    }
     // The gateway the customer chose comes first; the others are there for when its page does not work
     const online = methods.flatMap((m) => (m.method === 'ONLINE' ? [m] : [])).sort((a, b) => Number(b.gateway === gateway) - Number(a.gateway === gateway));
     // Seen while the browser leaves for the gateway, and again if the customer comes back from a gateway page that died

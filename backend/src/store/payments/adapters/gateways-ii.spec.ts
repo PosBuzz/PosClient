@@ -375,12 +375,12 @@ describe('ShurjoPay adapter against its mock', () => {
     expect((error as GatewayError).retryable).toBe(true);
   });
 
-  it('[BE-SPAY-236] shurjopayAdapter.handleCallback (happy-path) the return names only the gateway order id and decides nothing; ShurjoPay has no IPN and no refund call', () => {
+  it('[BE-SPAY-236] shurjopayAdapter.handleCallback (happy-path) the return names only the gateway order id and decides nothing; its IPN address is given to ShurjoPay support and there is no refund call', () => {
     expect(shurjopayAdapter.handleCallback({ order_id: 'NOK1' })).toEqual({
       gatewayRef: 'NOK1',
       hint: 'PENDING',
     });
-    expect(shurjopayAdapter.webhookSetup).toBe('none');
+    expect(shurjopayAdapter.webhookSetup).toBe('ask-support');
     expect(shurjopayAdapter).not.toHaveProperty('refund');
   });
 });

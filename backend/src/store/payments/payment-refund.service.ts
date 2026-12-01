@@ -289,6 +289,11 @@ export class PaymentRefundService {
         this.logger.warn(
           `Refund ${refund.id} status check failed: ${(error as Error).name}`,
         );
+        // Touch the row: the job runs every minute and a failing one must still be asked only every 5 minutes
+        await this.prisma.paymentRefund.updateMany({
+          where: { id: refund.id, status: 'PENDING' },
+          data: { message: refund.message },
+        });
       }
     }
     return { checked: due.length, done, failed };

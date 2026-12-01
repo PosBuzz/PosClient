@@ -7,7 +7,7 @@ import { apiPath, config, fakeFetch, json, resolved, type Call } from './fixture
 vi.mock('next/headers', () => ({ headers: async () => new Headers({ host: 'demo.localhost:3003' }) }));
 vi.mock('next/navigation', () => ({ notFound: () => { throw new Error('NOT_FOUND'); } }));
 
-const result = (status: string, extra: object = {}) => ({ attempt_id: 'pa_x', order_number: 'W-1042', total: '1330.00', currency: 'BDT', status, message: null, can_retry: false, ...extra });
+const result = (status: string, extra: object = {}) => ({ attempt_id: 'pa_x', order_number: 'W-1042', total: '1330.00', currency: 'BDT', status, message: null, can_retry: false, pay_again_blocked: false, ...extra });
 let seen: Call[];
 function serve(answer: () => Response) {
   seen = [];
@@ -46,6 +46,21 @@ describe('payment result page', () => {
     expect(failed).toContain('Pay now');
     serve(() => json(200, result('CANCELLED', { message: 'You cancelled the payment.', can_retry: true })));
     expect(await render('sslcommerz')).toContain('Payment Cancelled');
+  });
+
+  it('[SF-PAY-045] while paying again is on hold neither a pending nor a failed result offers a way to pay again', async () => {
+    serve(() => json(200, result('PENDING', { message: 'We are checking your payment with the gateway. Please do not pay again yet.', pay_again_blocked: true })));
+    const pending = await render('bkash');
+    expect(pending).toContain('We are checking your payment');
+    expect(pending).toContain('Check again');
+    expect(pending).not.toContain('pay again</a>');
+    expect(pending).not.toContain('/track?order=');
+    expect(pending).not.toContain('Pay now');
+    serve(() => json(200, result('FAILED', { message: 'The payment did not go through.', pay_again_blocked: true })));
+    const failed = await render('bkash');
+    expect(failed).toContain('We are checking an earlier payment of this order. Please do not pay again yet.');
+    expect(failed).not.toContain('Pay now');
+    expect(failed).not.toContain('You can try paying again');
   });
 
   it('[SF-PAY-033] the result page asks the server for aamarPay, ShurjoPay, PortWallet and EPS returns, with their own known fields', async () => {

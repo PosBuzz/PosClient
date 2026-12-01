@@ -34,7 +34,7 @@ export function maskSecret(value: string): string {
 
 /** Customer details a gateway's answer may carry: kept out of what is stored for support as well as the keys */
 const PERSONAL_KEY =
-  /card|phone|mobile|email|address|add\d|name$|^name$|city|post_?code|zip|ip$/i;
+  /card|phone|mobile|msisdn|payer|account|email|address|add\d|name$|^name$|city|post_?code|zip|ip$/i;
 
 /** The shop's account id under another name: aamarPay's check answer repeats the store id as `merchant_id` */
 const ACCOUNT_KEY = /^merchant_?id$/i;

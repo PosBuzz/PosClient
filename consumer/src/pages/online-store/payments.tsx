@@ -348,8 +348,8 @@ function GatewayCardView({
         {card.webhook.setup === "none" ? (
           <Typography.Text type="secondary">
             {card.label} payments need no notification address: an order is
-            marked paid when the customer returns to your website, or within
-            about ten minutes if they close the page first.
+            marked paid when the customer returns to your website, or within a
+            few minutes if they close the page first.
           </Typography.Text>
         ) : null}
         {card.webhook.url ? (

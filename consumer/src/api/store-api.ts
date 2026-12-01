@@ -92,6 +92,11 @@ export const storeApi = {
     amount?: number,
   ): Promise<OrderPaymentSummary> =>
     post(endpoints.storeOrderVerifyManual(saleId), { amount }),
+  checkPayment: (
+    saleId: number,
+    attemptId: string,
+  ): Promise<OrderPaymentSummary & { check: { paid: boolean; message: string } }> =>
+    post(endpoints.storeOrderCheck(saleId, attemptId), {}),
   refundOrderPayment: (saleId: number, amount: number) =>
     post(endpoints.storeOrderRefund(saleId), { amount }),
   retryRefund: (id: number) => post(endpoints.storeRefundRetry(id), {}),
