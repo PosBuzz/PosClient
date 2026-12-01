@@ -1116,7 +1116,8 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
       (
         await pipeline.settle(order.attempt.id, undefined, {
           source: 'RETURN',
-          at: new Date(start + 1.9 * 60_000),
+          // Just after the first point of the schedule, before the job has come round to it
+          at: new Date(start + 2.1 * 60_000),
         })
       ).paid,
     ).toBe(false);
@@ -1124,6 +1125,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     expect(
       await pipeline.reconcile(new Date(start + 1.95 * 60_000)),
     ).toMatchObject({ checked: 0 });
+    // The return's own check, made after the 2 minute point, did not stand in for it
     expect(
       await pipeline.reconcile(new Date(start + 2.5 * 60_000)),
     ).toMatchObject({ checked: 1, paid: 1 });
@@ -3222,14 +3224,14 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     expect((await pipeline.reconcile(at(4 * 60))).checked).toBe(1);
     expect((await pipeline.reconcile(at(4 * 60 + 1))).checked).toBe(0);
     expect((await pipeline.reconcile(at(4 * 60 + 2))).checked).toBe(0);
-    // Checks from elsewhere just before the 6 hour point do not count as it
+    // Checks from elsewhere just after the 6 hour point, before the job comes round, do not count as it
+    await orders.checkAgain(shop.id, sale.id, attempt.id, shop.actor);
     for (const source of ['RETURN', 'IPN', 'STAFF'] as const) {
       await pipeline.settle(attempt.id, undefined, {
         source,
-        at: at(6 * 60 - 1),
+        at: at(6 * 60 + 0.1),
       });
     }
-    await orders.checkAgain(shop.id, sale.id, attempt.id, shop.actor);
     expect((await pipeline.reconcile(at(6 * 60 + 0.5))).checked).toBe(1);
     expect(
       (await checksOf(attempt.id)).filter((c) => c.source === 'RECHECK'),
