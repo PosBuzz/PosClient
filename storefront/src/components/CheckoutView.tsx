@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import type { DeliveryArea, OrderResponse, PaymentGateway, StoreConfig } from '@/lib/contract';
+import type { DeliveryArea, OrderResponse, StoreConfig } from '@/lib/contract';
 import { formatMoney, isZero } from '@/lib/money';
 import { consent, subscribeConsent, trackEvent, trackPurchase } from '@/lib/tracking';
 import { useQuote } from '@/lib/use-quote';
@@ -210,14 +210,24 @@ const Row = ({ label, value }: { label: string; value: string }) => (
 /** What the customer is told after placing an order, by how they chose to pay */
 function PlacedPayment({ placed, phone, methods }: { placed: OrderResponse; phone: string; methods: StoreConfig['payment_methods'] }) {
   if (placed.payment_method === 'ONLINE') {
-    const gateway = methods.find((m) => m.method === 'ONLINE')?.method === 'ONLINE' ? (methods.find((m): m is Extract<typeof m, { method: 'ONLINE' }> => m.method === 'ONLINE')!.gateway as PaymentGateway) : 'sslcommerz';
+    const online = methods.flatMap((m) => (m.method === 'ONLINE' ? [m] : []));
+    // Seen while the browser leaves for the gateway, and again if the customer comes back from a gateway page that died
+    const redirected = placed.payment?.status === 'REDIRECT';
     return (
       <div className="mt-1">
-        <p role="alert" className="text-red-700">
-          {placed.payment?.message ?? 'The payment did not start.'}
-        </p>
-        <p className="mt-1">Your order is saved. You can try paying again.</p>
-        <PayNow order={placed.order_number} phone={phone} gateway={gateway} />
+        {redirected ? (
+          <p>Taking you to the payment page. If it did not open or showed an error, you can pay again.</p>
+        ) : (
+          <>
+            <p role="alert" className="text-red-700">
+              {placed.payment?.message ?? 'The payment did not start.'}
+            </p>
+            <p className="mt-1">Your order is saved. You can try paying again.</p>
+          </>
+        )}
+        {online.map((m) => (
+          <PayNow key={m.gateway} order={placed.order_number} phone={phone} gateway={m.gateway} label={online.length > 1 ? `Pay with ${m.label}` : undefined} />
+        ))}
       </div>
     );
   }

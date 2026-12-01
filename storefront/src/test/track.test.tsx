@@ -25,6 +25,7 @@ const order: TrackResponse = {
   total: '2705.00',
   payment_label: 'Cash on delivery: pay ৳2,705 when it arrives',
   address_summary: 'Inside Dhaka, Dhaka',
+  can_pay_online: false,
   timeline: [
     { status: 'PLACED', label: 'We received your order', at: '2026-01-01T06:00:00.000Z' },
     { status: 'OUT_FOR_DELIVERY', label: 'Out for delivery', at: '2026-01-02T06:00:00.000Z' },
@@ -102,5 +103,26 @@ describe('order tracking', () => {
     const meta = await trackMeta();
     expect(meta.robots).toEqual({ index: false, follow: true });
     expect(meta.referrer).toBe('no-referrer');
+  });
+
+  it('[SF-TRACK-005] an online order that is not paid offers to pay again with the shop\'s gateways; any other order does not', async () => {
+    const online = { ...config, payment_methods: [...config.payment_methods, { method: 'ONLINE', gateway: 'bkash', label: 'bKash', instructions: null, test_mode: true }] };
+    const withGateway = (body: TrackResponse) =>
+      fakeFetch((call) => {
+        const path = apiPath(call);
+        if (path.startsWith('/resolve')) return json(200, resolved());
+        if (path === '/config') return json(200, online);
+        return json(200, body);
+      });
+    const page = async () => renderToStaticMarkup(await Track({ searchParams: search({ order: 'W-1042', phone: '01712345678' }) }));
+    withGateway({ ...order, payment_label: 'Payment not received yet', can_pay_online: true });
+    const unpaid = await page();
+    expect(unpaid).toContain('Pay for this order');
+    expect(unpaid).toContain('Pay now');
+    responseCache.clear();
+    withGateway(order);
+    const other = await page();
+    expect(other).not.toContain('Pay for this order');
+    expect(other).not.toContain('Pay now');
   });
 });

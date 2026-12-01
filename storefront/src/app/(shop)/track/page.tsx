@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
+import { PayNow } from '@/components/PayNow';
 import { TrackView } from '@/components/TrackView';
 import { clientIp } from '@/lib/client-ip';
 import { env } from '@/lib/env';
 import { getShop } from '@/lib/request';
+import { normalizePhone } from '@/lib/requests';
 import { pageMetadata } from '@/lib/seo';
 import { trackOrder } from '@/lib/track';
 
@@ -24,6 +26,7 @@ export default async function Track({ searchParams }: { searchParams: Search }) 
   const phone = one(query.phone).slice(0, 20);
   const result = order || phone ? await trackOrder(shop.host, order, phone, clientIp(await headers(), env().clientIpHeader)) : null;
   const label = 'block text-sm font-medium';
+  const gateways = result?.kind === 'found' && result.order.can_pay_online ? shop.config.payment_methods.flatMap((m) => (m.method === 'ONLINE' ? [m] : [])) : [];
   return (
     <div className="wrap max-w-xl py-6">
       <h1 className="text-2xl font-bold">Track your order</h1>
@@ -47,6 +50,15 @@ export default async function Track({ searchParams }: { searchParams: Search }) 
         </p>
       )}
       {result?.kind === 'found' && <TrackView order={result.order} />}
+      {result?.kind === 'found' && gateways.length > 0 && (
+        <section className="mt-6" aria-label="Pay for this order">
+          <h2 className="font-semibold">Pay for this order</h2>
+          <p className="mt-1 text-sm">Did the payment page close or show an error? You can pay again here. If money already left your account, do not pay again: contact the shop.</p>
+          {gateways.map((m) => (
+            <PayNow key={m.gateway} order={result.order.order_number} phone={normalizePhone(phone) ?? ''} gateway={m.gateway} label={gateways.length > 1 ? `Pay with ${m.label}` : undefined} />
+          ))}
+        </section>
+      )}
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { PaymentGateway } from '@/lib/contract';
 
 /** Starts (or tries again) the gateway payment of an order, then sends the browser to the gateway */
-export function PayNow({ order, phone, gateway }: { order: string; phone: string; gateway: PaymentGateway }) {
+export function PayNow({ order, phone, gateway, label = 'Pay now' }: { order: string; phone: string; gateway: PaymentGateway; label?: string }) {
   const [ask] = useState(phone === '');
   const [number, setNumber] = useState(phone);
   const [error, setError] = useState('');
@@ -45,7 +45,7 @@ export function PayNow({ order, phone, gateway }: { order: string; phone: string
         </p>
       )}
       <button type="button" className="btn btn-primary" disabled={busy || !number} onClick={go}>
-        {busy ? 'Starting the payment…' : 'Pay now'}
+        {busy ? 'Starting the payment…' : label}
       </button>
     </div>
   );

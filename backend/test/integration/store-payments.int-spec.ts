@@ -861,6 +861,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
       .set(signed(shop.host))
       .set('X-Forwarded-For', address());
     expect(tracked.body.payment_label).toBe('Paid');
+    expect(tracked.body.can_pay_online).toBe(false);
   });
 
   it('[BE-SPAY-114] {PaymentPipelineService.handleReturn} (failure) a forged return, a failed payment and a cancelled one never pay the order; the customer may try again', async () => {
@@ -1548,6 +1549,25 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
       can_retry: true,
       message: expect.stringContaining('did not take the money'),
     });
+  });
+
+  it('[BE-BKASH-014] {StoreOrdersService.track} (happy-path) an unpaid online order says it can still be paid, so a customer whose payment page died can pay again; a cancelled one does not', async () => {
+    const shop = await payShop();
+    await turnOn(shop, 'bkash');
+    const { sale, phone } = await placeOnline(shop, 'bkash');
+    const track = () =>
+      request(app.getHttpServer())
+        .get('/api/v1/public/store/orders/track')
+        .query({ order: sale.sale_number, phone })
+        .set('Host', 'localhost')
+        .set(signed(shop.host))
+        .set('X-Forwarded-For', address());
+    expect((await track()).body.can_pay_online).toBe(true);
+    await db.sale.update({
+      where: { id: sale.id },
+      data: { online_order_status: 'CANCELLED' },
+    });
+    expect((await track()).body.can_pay_online).toBe(false);
   });
 
   it('[BE-SSL-008] {PaymentPipelineService.handleReturn} (failure) a forged return with a made-up val_id does not close the open attempt: the real payment that follows still pays the order', async () => {
@@ -2894,7 +2914,7 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
       'https://pay.example/v9',
     );
     expect(config.gatewayBaseUrl('bkash', 'SANDBOX')).toBe(
-      'https://tokenized.sandbox.bka.sh/v1.2.0-beta',
+      'https://tokenized.sandbox.bka.sh/v2',
     );
     expect(config.gatewayBaseUrl('sslcommerz', 'SANDBOX')).toBe(
       'https://sandbox.sslcommerz.com',

@@ -223,6 +223,8 @@ export interface TrackResponse {
   payment_label: string;
   address_summary: string;
   timeline: Array<{ status: string; label: string; at: string }>;
+  /** An online-payment order that is not paid: the page offers to pay again */
+  can_pay_online: boolean;
 }
 
 /** `POST /payments/return` (4.12): where a payment stands after the customer came back from the gateway */

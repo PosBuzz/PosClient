@@ -201,4 +201,31 @@ describe('checkout payment choice', () => {
     const start = calls.find((c) => c.url === '/api/pay/start')!;
     expect(start.body).toEqual({ order: 'W-1042', phone: '01712345678', gateway: 'sslcommerz' });
   });
+
+  it('[SF-PAY-023] coming back from a payment page that died, the order page offers to pay again with each of the shop\'s gateways, without saying the payment failed to start', async () => {
+    stored();
+    const calls = fakeFetch((call: Call) => {
+      if (call.url === '/api/quote') return json(200, quote());
+      if (call.url === '/api/pay/start') return json(200, { status: 'REDIRECT', redirect_url: 'http://127.0.0.1:1/pay/AGAIN' });
+      return json(201, placed({ payment_method: 'ONLINE', payment: { status: 'REDIRECT', redirect_url: 'http://127.0.0.1:1/pay/ABC', message: null } }));
+    });
+    const assign = vi.fn();
+    Object.defineProperty(window, 'location', { value: { ...window.location, assign }, writable: true });
+    render(
+      <CartProvider>
+        <CartButton />
+        <CheckoutView delivery={config.delivery} paymentMethods={[...methods, { method: 'ONLINE', gateway: 'bkash', label: 'bKash', instructions: null, test_mode: true }]} ordersEnabled contacts={[]} />
+      </CartProvider>,
+    );
+    await fillForm();
+    await userEvent.click(screen.getByRole('radio', { name: /^bKash(?! \(Send)/ }));
+    await waitFor(() => expect(place().disabled).toBe(false), wait);
+    await userEvent.click(place());
+    expect(await screen.findByText(/Taking you to the payment page/, {}, wait)).toBeTruthy();
+    expect(screen.queryByText('The payment did not start.')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Pay with Card, bKash, Nagad, banks' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Pay with bKash' }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('http://127.0.0.1:1/pay/AGAIN'), wait);
+    expect(calls.filter((c) => c.url === '/api/pay/start').map((c) => c.body)).toEqual([{ order: 'W-1042', phone: '01712345678', gateway: 'bkash' }]);
+  });
 });

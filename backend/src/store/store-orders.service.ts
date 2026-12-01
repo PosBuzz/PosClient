@@ -697,6 +697,11 @@ export class StoreOrdersService {
       ),
       address_summary: place.join(', '),
       timeline: timeline(sale, status),
+      // A gateway page can die (bKash's does on a refresh): the tracking page offers to pay again (D-100)
+      can_pay_online:
+        meta?.payment_method === 'ONLINE' &&
+        sale.payment_status !== 'paid' &&
+        status !== 'CANCELLED',
     };
   }
 }

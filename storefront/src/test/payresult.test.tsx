@@ -38,6 +38,8 @@ describe('payment result page', () => {
     const pending = await render('bkash');
     expect(pending).toContain('We are checking your payment');
     expect(pending).toContain('/pay/result/bkash/pa_x');
+    // A payment page that died (bKash on a refresh) leaves the way to the order, where it can be paid again
+    expect(pending).toContain('href="/track?order=W-1042"');
     serve(() => json(200, result('FAILED', { message: 'The payment did not go through.', can_retry: true })));
     const failed = await render('bkash');
     expect(failed).toContain('Payment Failed');

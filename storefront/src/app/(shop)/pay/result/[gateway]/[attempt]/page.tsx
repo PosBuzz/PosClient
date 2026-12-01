@@ -63,6 +63,13 @@ export default async function PayResult({ params, searchParams }: { params: Prom
           <Link href={`/pay/result/${gateway}/${attempt}`} className="btn btn-primary mt-6">
             Check again
           </Link>
+          <p className="mt-4 text-sm">
+            Did the payment page close or show an error before you paid?{' '}
+            {/* A whole page load: no analytics tag carries over to the tracking page */}
+            <a href={`/track?order=${encodeURIComponent(result.order_number)}`} className="link">
+              Open your order to pay again
+            </a>
+          </p>
         </>
       )}
       {result && (result.status === 'FAILED' || result.status === 'CANCELLED') && (

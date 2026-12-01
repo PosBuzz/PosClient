@@ -475,9 +475,15 @@ describe('bKash adapter against its mock', () => {
     expect(started.gatewayRef).toMatch(/^TR/);
     await start(attemptId(2));
     expect(mock.state.tokenCalls).toBe(1);
-    // A repeated invoice number is refused by bKash and reported without its words
-    await expect(start(attemptId(1))).rejects.toThrow(
-      'bKash did not accept the request.',
+    // A repeated invoice number is refused by bKash (code 2029) and reported in our words, not bKash's
+    const repeat = await start(attemptId(1)).catch((e: unknown) => e);
+    expect(repeat).toBeInstanceOf(GatewayError);
+    expect((repeat as GatewayError).message).toBe(
+      'bKash refused this as a repeat of a recent payment. Please wait a few minutes and try again.',
+    );
+    // A code with no sentence of ours stays the generic one
+    await expect(start(attemptId(40), '0.00')).rejects.toThrow(
+      'bKash cannot take this amount.',
     );
   });
 
@@ -976,7 +982,7 @@ describe('bKash adapter against its mock', () => {
       expect(r.message).toMatch(/PIN|code|verification/i);
     }
     expect((await run('2006')).message).toContain('amount');
-    expect((await run('2029')).message).toContain('already started');
+    expect((await run('2029')).message).toContain('repeat of a recent payment');
     expect((await run('2056')).message).toContain('start the payment again');
     const unknown = await run('2099');
     expect(unknown).toMatchObject({
@@ -1012,5 +1018,221 @@ describe('bKash adapter against its mock', () => {
     });
     expect(out.ok).toBe(false);
     expect(out.message).toContain('refund amount');
+  });
+
+  const paidAttempt = async (n: number) => {
+    const id = attemptId(n);
+    const started = await start(id);
+    await customerPays(started.redirectUrl);
+    const done = await bkashAdapter.verify(
+      ctx(),
+      view(id, '1380.00', started.gatewayRef),
+      { status: 'PAID', gatewayRef: started.gatewayRef },
+    );
+    return view(id, '1380.00', started.gatewayRef, done.gatewayTxnId);
+  };
+
+  it('[BE-BKASH-010] bkashAdapter (happy-path) a base URL ending in /v2 speaks Tokenized V2: its paths, its id spellings, no mode, errors as externalCode, every refund of a payment listed by Refund Status', async () => {
+    const id = attemptId(31);
+    const log: Array<{ path: string; json: Record<string, unknown> }> = [];
+    let refundMode: 'ok' | 'refused' | 'timeout' = 'ok';
+    const stamp = new Date(Date.now() + 6 * 3_600_000)
+      .toISOString()
+      .slice(0, 19);
+    // Shapes as the real V2 sandbox answers them: success carries no statusCode, errors are HTTP 400
+    const answers: Record<string, () => Record<string, unknown>> = {
+      'auth/grant-token': () => ({
+        statusCode: '0000',
+        id_token: 't',
+        refresh_token: 'r',
+        expires_in: 3600,
+      }),
+      'payment/create': () => ({
+        paymentId: 'TR2',
+        bkashURL: 'https://pay.test/TR2',
+      }),
+      'payment/execute': () => ({
+        paymentId: 'TR2',
+        trxId: 'TRX2',
+        transactionStatus: 'Completed',
+        amount: '100.00',
+        merchantInvoiceNumber: id,
+      }),
+      'query/payment': () => ({
+        paymentId: 'TR2',
+        trxId: 'TRX2',
+        transactionStatus: 'Completed',
+        verificationStatus: 'Complete',
+        amount: '100.00',
+        merchantInvoice: id,
+      }),
+      'refund/payment/transaction': () => ({
+        originalTrxId: 'TRX2',
+        refundTrxId: 'RF2',
+        refundTransactionStatus: 'Completed',
+        refundAmount: '40.00',
+        completedTime: `${stamp}:000 GMT+0600`,
+      }),
+      'refund/payment/status': () => ({
+        originalTrxId: 'TRX2',
+        refundTransactions: [
+          {
+            refundTrxId: 'RFOLD',
+            refundTransactionStatus: 'Completed',
+            refundAmount: '40.00',
+            completedTime: `${stamp}:000`,
+          },
+          {
+            refundTrxId: 'RFNEW',
+            refundTransactionStatus: 'Completed',
+            refundAmount: '40.00',
+            completedTime: `${stamp}:000`,
+          },
+        ],
+      }),
+    };
+    const fake: GatewayContext['http'] = {
+      async request(input) {
+        const path = new URL(input.url).pathname;
+        expect(path.startsWith('/v2/tokenized-checkout/')).toBe(true);
+        const op = path.replace('/v2/tokenized-checkout/', '');
+        log.push({
+          path: op,
+          json: (input.json ?? {}) as Record<string, unknown>,
+        });
+        if (op === 'refund/payment/transaction' && refundMode !== 'ok') {
+          if (refundMode === 'timeout') {
+            throw new GatewayError('The payment gateway did not answer.', true);
+          }
+          return {
+            status: 400,
+            body: { externalCode: '2072', errorMessageEn: 'Not valid' },
+          };
+        }
+        return { status: 200, body: answers[op]() };
+      },
+    };
+    const v2: GatewayContext = {
+      ...ctx(),
+      baseUrl: 'https://tokenized.test/v2',
+      http: fake,
+      tokens: memoryTokens(),
+    };
+    const last = () => log[log.length - 1];
+
+    const started = await bkashAdapter.initiatePayment(v2, {
+      attemptId: id,
+      amount: '100.00',
+      returnUrl: 'http://shop.test/return',
+      ipnUrl: 'http://shop.test/ipn',
+      customer,
+      orderNumber: 'W-1',
+    });
+    expect(started).toEqual({
+      gatewayRef: 'TR2',
+      redirectUrl: 'https://pay.test/TR2',
+    });
+    expect(log.map((l) => l.path)).toEqual([
+      'auth/grant-token',
+      'payment/create',
+    ]);
+    expect(last().json).not.toHaveProperty('mode');
+
+    const paid = await bkashAdapter.verify(v2, view(id, '100.00', 'TR2'), {
+      status: 'PAID',
+      gatewayRef: 'TR2',
+    });
+    expect(paid).toMatchObject({
+      status: 'PAID',
+      gatewayTxnId: 'TRX2',
+      matchesOrder: true,
+    });
+    expect(last()).toEqual({
+      path: 'payment/execute',
+      json: { paymentId: 'TR2' },
+    });
+    expect(
+      await bkashAdapter.verify(v2, view(id, '100.00', 'TR2')),
+    ).toMatchObject({ status: 'PAID', matchesOrder: true });
+    expect(last().path).toBe('query/payment');
+
+    const input = {
+      attempt: view(id, '100.00', 'TR2', 'TRX2'),
+      amount: '40.00',
+      reason: 'x',
+      refundKey: 'r1',
+    };
+    expect(await bkashAdapter.refund!(v2, input)).toEqual({
+      ok: true,
+      refundId: 'RF2',
+    });
+    expect(last().json).toMatchObject({
+      paymentId: 'TR2',
+      trxId: 'TRX2',
+      refundAmount: '40.00',
+    });
+    refundMode = 'refused';
+    expect((await bkashAdapter.refund!(v2, input)).message).toContain(
+      'refund amount is not valid',
+    );
+    refundMode = 'timeout';
+    // The refund we already hold is skipped; the other one in the list is the one just made
+    expect(
+      await bkashAdapter.refund!(v2, {
+        ...input,
+        earlierRefundIds: ['RFOLD'],
+      }),
+    ).toEqual({ ok: true, refundId: 'RFNEW' });
+    expect(last().path).toBe('refund/payment/status');
+  });
+
+  it('[BE-BKASH-011] bkashAdapter.refund (failure) a second refund of the SAME amount, answered with the first record, is refused because that refund id is already ours', async () => {
+    const attempt = await paidAttempt(32);
+    const input = { attempt, amount: '300.00', reason: 'x', refundKey: 'r1' };
+    const first = await bkashAdapter.refund!(ctx(), input);
+    expect(first.ok).toBe(true);
+    const second = await bkashAdapter.refund!(ctx(), {
+      ...input,
+      refundKey: 'r2',
+      earlierRefundIds: [first.refundId!],
+    });
+    expect(second.ok).toBe(false);
+    expect(second.refundId).toBeUndefined();
+    expect(second.message).toContain('earlier refund');
+  });
+
+  it('[BE-BKASH-012] bkashAdapter.verify (failure) an Execute that bKash cannot decide (system error) is settled by Query Payment, not reported as a failed payment', async () => {
+    const id = attemptId(33);
+    for (const code of ['9999', '2003']) {
+      const { log, ctx: c } = scripted((path) =>
+        path === 'execute'
+          ? { statusCode: code, statusMessage: 'System Error.' }
+          : queryBody(id),
+      );
+      const result = await bkashAdapter.verify(c, view(id, '100.00', 'TR1'), {
+        status: 'PAID',
+        gatewayRef: 'TR1',
+      });
+      expect(result).toMatchObject({ status: 'PAID', matchesOrder: true });
+      expect(log.map((l) => l.path)).toContain('payment/status');
+    }
+  });
+
+  it("[BE-BKASH-013] bkashAdapter.refund (failure) a refused refund tells staff why in our words with bKash's code; their balance message is not the customer's", async () => {
+    const { ctx: c } = scripted(() => ({
+      statusCode: '2023',
+      statusMessage: 'Insufficient Balance.',
+    }));
+    const out = await bkashAdapter.refund!(c, {
+      attempt: view(attemptId(34), '100.00', 'TR1', 'TRX1'),
+      amount: '10.00',
+      reason: 'x',
+      refundKey: 'r1',
+    });
+    expect(out).toEqual({
+      ok: false,
+      message:
+        'The shop bKash balance is not enough for this refund (bKash code 2023: Insufficient Balance). Refund it in the bKash merchant panel if needed.',
+    });
   });
 });
