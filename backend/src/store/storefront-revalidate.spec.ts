@@ -38,7 +38,7 @@ describe('telling the storefront to forget a shop', () => {
     global.fetch = original;
   });
 
-  it('[BE-SREV-001] sends one signed call for each of the shop’s addresses, including one it just removed', async () => {
+  it('[BE-SREV-001] {StorefrontRevalidateService.trigger} (happy-path) sends one signed call for each of the shop’s addresses, including one it just removed', async () => {
     const { service: revalidate } = service('http://storefront:3000');
     await revalidate.trigger(7, ['www.gone.com']);
     expect(calls.map((c) => c.url)).toEqual([
@@ -64,7 +64,7 @@ describe('telling the storefront to forget a shop', () => {
     }
   });
 
-  it('[BE-SREV-002] does nothing without the storefront’s address, and a storefront that is down never fails the change', async () => {
+  it('[BE-SREV-002] {StorefrontRevalidateService.trigger} (failure) does nothing without the storefront’s address, and a storefront that is down never fails the change', async () => {
     const off = service('');
     await off.service.trigger(7);
     expect(off.findMany).not.toHaveBeenCalled();

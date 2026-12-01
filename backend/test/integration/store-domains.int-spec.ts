@@ -9,9 +9,10 @@ import {
   CLAIM_EXPIRES_MS,
   StoreDomainSyncService,
   WAITING_GIVE_UP_MS,
-} from '../../src/store/domains/store-domain-sync';
+} from '../../src/store/domains/store-domain-sync.service';
 import { signStoreHost } from '../../src/store/store-host';
 import { StoreService } from '../../src/store/store.service';
+import { StorefrontRevalidateService } from '../../src/store/storefront-revalidate.service';
 import {
   createAdmin,
   createTenant,
@@ -402,7 +403,7 @@ describe('custom domains and SEO settings (real Postgres, mock Cloudflare)', () 
     expect(cf.state.has('www.mine.com')).toBe(true);
   });
 
-  it('[BE-DOM-109] {StoreDomainsService.adminSuspend} (happy-path) a super-admin switches an address off: it stops answering, the free address is main, the shop sees why; resuming brings it back; permissions are checked', async () => {
+  it('[BE-DOM-109] {StoreDomainsService.adminSuspend} {StoreDomainsService.adminList} {StoreDomainsService.adminResume} (happy-path) a super-admin switches an address off: it stops answering, the free address is main, the shop sees why; resuming brings it back; permissions are checked', async () => {
     const tenant = await shop();
     const s = await staff(tenant);
     await s.post('/consumer/store/domains', { hostname: 'www.rupkotha.com' });
@@ -480,6 +481,87 @@ describe('custom domains and SEO settings (real Postgres, mock Cloudflare)', () 
       {},
     );
     expect(make.status).toBe(403);
+  });
+
+  it('[BE-DOM-111] {StoreDomainsService.list} {StoreDomainsService.add} {StoreDomainsService.makePrimary} {StoreDomainsService.remove} (cross-tenant) a shop sees and changes only its own addresses', async () => {
+    const mine = await shop();
+    const other = await shop();
+    const a = await staff(mine);
+    const b = await staff(other);
+    const added = await a.post('/consumer/store/domains', {
+      hostname: 'www.mine.com',
+    });
+    const id = added.body.added_id;
+    const theirs = await b.get('/consumer/store/domains');
+    expect(
+      theirs.body.domains.map((d: { hostname: string }) => d.hostname),
+    ).toEqual([host(other)]);
+    const grab = await b.post('/consumer/store/domains', {
+      hostname: 'www.mine.com',
+    });
+    expect(grab.status).toBe(409);
+    expect(
+      (await b.put(`/consumer/store/domains/${id}/primary`, {})).status,
+    ).toBe(404);
+    expect((await b.delete(`/consumer/store/domains/${id}`)).status).toBe(404);
+    expect((await rowOf('www.mine.com')).consumer_id).toBe(mine.consumer.id);
+  });
+
+  it('[BE-DOM-123] {StoreSeoService.get} {StoreSeoService.update} {StoreSeoService.createPreview} {StoreSeoService.revokePreview} (cross-tenant) (happy-path) one shop’s settings and preview link never touch another’s', async () => {
+    const mine = await shop();
+    const other = await shop();
+    const perms = [
+      'online_store.view',
+      'online_store.seo',
+      'online_store.storefront.edit',
+    ];
+    const a = await staff(mine, perms);
+    const b = await staff(other, perms);
+    await a.patch('/consumer/store/seo', {
+      allow_search_engines: false,
+      search_console_token: 'abcDEF123_-xyzABC456',
+    });
+    const made = await a.post('/consumer/store/preview-link', {});
+    expect((await b.get('/consumer/store/seo')).body).toMatchObject({
+      allow_search_engines: true,
+      search_console_token: null,
+      has_preview_link: false,
+      site_host: host(other),
+    });
+    // the token of one shop opens nothing on another's address
+    await store.publish(other.consumer.id);
+    expect(
+      (await resolve(host(other), `&preview=${made.body.token}`)).body.preview,
+    ).toBe(false);
+    // revoking the other shop's link leaves mine working
+    expect((await b.delete('/consumer/store/preview-link')).status).toBe(200);
+    expect((await a.get('/consumer/store/seo')).body.has_preview_link).toBe(
+      true,
+    );
+  });
+
+  it('[BE-DOM-124] {StorefrontRevalidateService.trigger} (cross-tenant) after a change the storefront is told about that shop’s addresses only', async () => {
+    const mine = await shop();
+    await shop();
+    const told: string[] = [];
+    const revalidate = new StorefrontRevalidateService(
+      db as never,
+      {
+        storefrontInternalUrl: 'http://storefront.internal',
+        storeInternalSecret: secret,
+      } as never,
+    );
+    const realFetch = global.fetch;
+    global.fetch = (_: unknown, init?: RequestInit) => {
+      told.push((init?.headers as Record<string, string>)['x-store-host']);
+      return Promise.resolve(new Response('{}'));
+    };
+    try {
+      await revalidate.trigger(mine.consumer.id);
+    } finally {
+      global.fetch = realFetch;
+    }
+    expect(told).toEqual([host(mine)]);
   });
 
   it('[BE-DOM-120] {StoreSeoService.update} (happy-path) (failure) the SEO & Google settings are saved, validated and need the SEO permission', async () => {

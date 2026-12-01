@@ -3,7 +3,7 @@ import {
   dnsInstructions,
   isApexDomain,
 } from './store-domain-rules';
-import { recheckAfterMs } from './store-domain-sync';
+import { recheckAfterMs } from './store-domain-sync.service';
 
 const OPTIONS = {
   baseDomain: 'posbuzz.store',

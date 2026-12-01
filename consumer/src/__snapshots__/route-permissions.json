@@ -6,6 +6,7 @@
   "/online-store/products/:id": "online_store.view",
   "/online-store/collections": "online_store.view",
   "/online-store/storefront": "online_store.view",
+  "/online-store/seo": "online_store.seo",
   "/online-store/settings": "online_store.view",
   "/messaging": "messaging.view",
   "/messaging/send": "messaging.send",

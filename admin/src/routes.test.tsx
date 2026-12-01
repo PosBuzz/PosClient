@@ -25,6 +25,7 @@ it("[AD-ROUTE-001] the app root requires auth and business pages retain permissi
     ["plans", "plans"],
     ["billings", "billing"],
     ["portfolio", "portfolio"],
+    ["domains", "show_consumers"],
     ["messaging", "messaging"],
     ["support", "support"],
     ["roles", "users"],

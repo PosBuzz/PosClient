@@ -8,6 +8,12 @@
       "is_primary_host": true,
       "status": "LIVE",
       "currency": "BDT",
+      "preview": false,
+      "seo": {
+        "indexable": true,
+        "search_console_token": null,
+        "local_business": false
+      },
       "published_version": {
         "id": 2,
         "published_at": "2026-01-01T00:00:00.000Z",
@@ -59,6 +65,7 @@
     "body": {
       "shop_name": "Contract Shop",
       "logo": null,
+      "business": null,
       "status": "LIVE",
       "currency": "BDT",
       "delivery": {

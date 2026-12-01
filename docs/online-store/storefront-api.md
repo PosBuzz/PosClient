@@ -116,8 +116,16 @@ of the lists (the product page still shows its own tags that are visible).
 Shop id, primary host, status, currency and, only while LIVE, the published storefront version `{id, published_at, data, media}`. `data` is the
 theme/site content validated by `storefront-schema.ts` (see section 6). `host` must equal `X-Store-Host`, else 400.
 
+Since Step 8 (D-097) the answer also has `preview: boolean` and `seo: { indexable: boolean, search_console_token: string | null, local_business: boolean }`.
+`indexable` is true only for a LIVE, public (not preview) site whose owner lets search engines in. A custom domain answers only while it is **Live** and not
+switched off by PosBuzz (otherwise 404); a shop whose plan has no custom domains gets `primary_host` = its free address.
+`?preview=<token>` (43 URL-safe characters, made by `POST /consumer/store/preview-link`) answers with the **draft** as `published_version`, also while the store
+is DRAFT (never while SUSPENDED), `preview: true`, `indexable: false` and `Cache-Control: no-store`; a wrong or revoked token is simply ignored. The catalogue
+routes have no preview: for a store that is not LIVE they stay 404.
+
 ### 4.2 `GET /config` [live]
-`{ shop_name, logo, status, currency, delivery: { inside_dhaka: number, outside_dhaka: number, free_over: number | null, free_over_scope: 'ALL' | 'INSIDE_DHAKA', few_left_threshold: number }, payment_methods: [{ method: 'COD', instructions: string | null }] }`.
+`{ shop_name, logo, status, currency, delivery: { inside_dhaka: number, outside_dhaka: number, free_over: number | null, free_over_scope: 'ALL' | 'INSIDE_DHAKA', few_left_threshold: number }, payment_methods: [{ method: 'COD', instructions: string | null }], business: { phone: string | null, address: string | null } | null }`.
+`business` (the company profile's phone and address) is null unless the owner switched on LocalBusiness data (SEO & Google).
 (For historical reasons `delivery` amounts are numbers here and only here; in `quote`/`orders` everything is `Money`.)
 
 ### 4.3 `GET /categories` [5c]
@@ -237,6 +245,11 @@ Never returned: customer id, full address, phone, cost, branch, staff names, int
 ### 4.12 Invoices [live]
 `GET /api/v1/public/invoices/<token>` is outside this contract (Step 4, D-087); it is not signed by host.
 
+### 4.13 The other direction: `POST /api/revalidate` on the storefront [live]
+The backend calls the storefront (`STOREFRONT_INTERNAL_URL`, unset = never) after a change to a shop's site, products, settings, SEO or domains: one call per
+address of the shop, with the same three signed headers for that host. The storefront forgets what it cached for that host and answers `{ "ok": true }`; a bad or
+old signature is 403. Best effort: without it the 15 to 30 second cache lifetimes apply.
+
 ## 5. Order and quote rules the storefront can rely on
 - Stock: sellable quantity in the shop's Online branch, `quantity - reserved_quantity`, expired batches left out (D-077). A web order holds stock; it is deducted later by staff actions.
 - Prices: the variant's website price when the shop set one (D-093), else `regular_price`; wholesale is never used. Delivery: `inside_dhaka` or `outside_dhaka`, free when the subtotal after discount is at or above
@@ -253,6 +266,8 @@ site data are media ids (`logo_media_id`, `og_media_id`, and `media_id` inside s
 `*_media_id`, or arrays under `media_ids` / `*_media_ids`; only the shop's own pictures, so an id may be missing from the map).
 
 ## 7. Changes log
+- 2026-12-01: custom domains and SEO (Step 8, D-097): `resolve` gained `preview` and `seo` and takes `?preview=`; `config` gained `business`; the backend calls
+  the storefront's `POST /api/revalidate`.
 - 2026-12-01: product publishing exists (D-093). A variant may have a website price; `price_from`, `price_to`, `Variant.price`, sort by price and `quote` use it instead of the regular price. No route or field changed.
 - 2026-11-30: first version (Step 5c).
 - 2026-11-30: as built (D-090): `resolve` media map, limits, `Vary: X-Store-Host`, what stock reveals, tax in `line_total`, unknown quote

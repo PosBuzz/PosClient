@@ -5,7 +5,7 @@ import {
   OnModuleDestroy,
 } from '@nestjs/common';
 import { ConfigService } from '../../config/config.service';
-import { StoreDomainSyncService } from './store-domain-sync';
+import { StoreDomainSyncService } from './store-domain-sync.service';
 
 /**
  * Polls custom domains from inside the API process where no worker does it: always for the in-memory mock (it lives in this

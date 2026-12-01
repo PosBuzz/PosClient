@@ -31,7 +31,7 @@ import {
   setPrimary,
   StoreDomainSyncService,
   toStored,
-} from './store-domain-sync';
+} from './store-domain-sync.service';
 
 /** Shops may connect at most this many addresses, whatever the plan says (abuse protection, PLAN 9) */
 export const MAX_CUSTOM_DOMAINS = 5;

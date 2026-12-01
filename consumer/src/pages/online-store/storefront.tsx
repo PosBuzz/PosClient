@@ -16,6 +16,7 @@ import { useSearchParams } from "react-router-dom";
 import { storeApi } from "../../api/store-api";
 import PageTitle from "../../components/PageTitle";
 import SiteImagePicker from "../../components/SiteImagePicker";
+import PreviewButton from "./preview-button";
 import { Permissions } from "../../constants/permissions";
 import { queryKeys, queryStaleTimeMap } from "../../constants/queryKeys";
 import { useAuthStore } from "../../stores/authStore";
@@ -673,6 +674,16 @@ export default function OnlineStoreStorefront() {
         ]}
         rightSection={
           <Space wrap>
+            {canEdit ? (
+              <PreviewButton
+                beforeCreate={
+                  dirty
+                    ? () => save.mutateAsync().then(() => undefined)
+                    : undefined
+                }
+                disabled={!data}
+              />
+            ) : null}
             {canEdit || canSeo ? (
               <Button
                 disabled={!dirty}

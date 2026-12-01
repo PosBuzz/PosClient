@@ -3,6 +3,7 @@ import {
   CustomerServiceOutlined,
   DashboardOutlined,
   GlobalOutlined,
+  LinkOutlined,
   MessageOutlined,
   UserOutlined,
 } from "@ant-design/icons";
@@ -83,6 +84,12 @@ const SideBar: React.FC = () => {
       icon: <GlobalOutlined />,
       label: <span title="Portfolio Site & Leads">Portfolio Site</span>,
       permissions: [AdminPermission.portfolio],
+    },
+    {
+      key: "/domains",
+      icon: <LinkOutlined />,
+      label: <span title="Shop website domains">Shop domains</span>,
+      permissions: [AdminPermission.show_consumers],
     },
     {
       key: "/messaging",

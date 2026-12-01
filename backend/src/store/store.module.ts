@@ -39,7 +39,7 @@ import {
   StoreSeoController,
 } from './domains/store-domains.controllers';
 import { StoreDomainPollTimer } from './domains/store-domain-poll.timer';
-import { StoreDomainSyncService } from './domains/store-domain-sync';
+import { StoreDomainSyncService } from './domains/store-domain-sync.service';
 import { StoreDomainsService } from './domains/store-domains.service';
 import { StoreSeoService } from './store-seo.service';
 import { StorefrontRevalidateInterceptor } from './storefront-revalidate.interceptor';

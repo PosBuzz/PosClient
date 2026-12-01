@@ -5,7 +5,7 @@ import { AutomationEngineService } from '../campaigns/automation-engine.service'
 import { CampaignRunnerService } from '../campaigns/campaign-runner.service';
 import { InvoiceDispatchService } from '../invoice/invoice-dispatch.service';
 import { OnlineOrderStockService } from '../consumer/sales/online-order-stock.service';
-import { StoreDomainSyncService } from '../store/domains/store-domain-sync';
+import { StoreDomainSyncService } from '../store/domains/store-domain-sync.service';
 import { OutboxRetentionService } from '../outbox/outbox-retention.service';
 import {
   AnyQueueName,

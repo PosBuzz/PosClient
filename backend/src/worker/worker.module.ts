@@ -9,7 +9,7 @@ import { EmailService } from '../email/email.service';
 import { InvoiceCoreModule } from '../invoice/invoice-core.module';
 import { InvoiceDispatchService } from '../invoice/invoice-dispatch.service';
 import { OnlineOrderStockService } from '../consumer/sales/online-order-stock.service';
-import { StoreDomainSyncService } from '../store/domains/store-domain-sync';
+import { StoreDomainSyncService } from '../store/domains/store-domain-sync.service';
 import { cloudflareHostnamesFor } from '../store/store.module';
 import { CLOUDFLARE_HOSTNAMES } from '../store/domains/cloudflare-hostnames';
 import { OutboxModule } from '../outbox/outbox.module';

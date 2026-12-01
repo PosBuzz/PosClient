@@ -1450,6 +1450,45 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/admin/store/domains",
+    "controller": "StoreDomainsAdminController",
+    "handler": "list",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "show_consumers"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/store/domains/:id/resume",
+    "controller": "StoreDomainsAdminController",
+    "handler": "resume",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "modify_consumers"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/store/domains/:id/suspend",
+    "controller": "StoreDomainsAdminController",
+    "handler": "suspend",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "modify_consumers"
+    ]
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/admin/support/tickets",
     "controller": "AdminSupportController",
     "handler": "findAll",
@@ -4742,6 +4781,76 @@
     ]
   },
   {
+    "method": "GET",
+    "path": "/api/v1/consumer/store/domains",
+    "controller": "StoreDomainsController",
+    "handler": "list",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.view"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/store/domains",
+    "controller": "StoreDomainsController",
+    "handler": "add",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.settings"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/consumer/store/domains/:id",
+    "controller": "StoreDomainsController",
+    "handler": "remove",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.settings"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/store/domains/:id/check",
+    "controller": "StoreDomainsController",
+    "handler": "check",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.settings"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/consumer/store/domains/:id/primary",
+    "controller": "StoreDomainsController",
+    "handler": "primary",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.settings"
+    ]
+  },
+  {
     "method": "POST",
     "path": "/api/v1/consumer/store/media",
     "controller": "StoreSiteController",
@@ -4767,6 +4876,34 @@
     ],
     "permissions": [
       "online_store.settings"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/consumer/store/preview-link",
+    "controller": "StoreSeoController",
+    "handler": "revokePreview",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.storefront.edit"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/store/preview-link",
+    "controller": "StoreSeoController",
+    "handler": "createPreview",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.storefront.edit"
     ]
   },
   {
@@ -4851,6 +4988,34 @@
     ],
     "permissions": [
       "online_store.publish"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/store/seo",
+    "controller": "StoreSeoController",
+    "handler": "get",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.view"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/consumer/store/seo",
+    "controller": "StoreSeoController",
+    "handler": "update",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.seo"
     ]
   },
   {

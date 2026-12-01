@@ -35,4 +35,19 @@ describe("Online Store menu", () => {
       ]),
     );
   });
+
+  it("[CO-OS-062] offers SEO & Google only to someone with its permission", () => {
+    expect(
+      keysOf(visibleMenuItems(MENU_ITEMS, ["online_store.view"], withStore)),
+    ).not.toContain("/online-store/seo");
+    expect(
+      keysOf(
+        visibleMenuItems(
+          MENU_ITEMS,
+          ["online_store.view", "online_store.seo"],
+          withStore,
+        ),
+      ),
+    ).toContain("/online-store/seo");
+  });
 });

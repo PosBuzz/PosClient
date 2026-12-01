@@ -8,6 +8,7 @@ import { heartbeatKey, heartbeatPattern } from './heartbeat';
 import {
   CAMPAIGN_TICK_JOB,
   DLR_POLL_JOB,
+  DOMAIN_POLL_JOB,
   ONLINE_HOLD_EXPIRY_JOB,
   OUTBOX_RETENTION_JOB,
   SMS_DAILY_STATS_JOB,
@@ -94,6 +95,23 @@ describe('worker processors', () => {
         't',
       ),
     ).rejects.toBeInstanceOf(UnrecoverableError);
+  });
+
+  it('[BE-WRK-008] the domain poll job reads the due domains; where the mock lives in the API it is skipped', async () => {
+    const result = { checked: 2, live: 1, released: 0, failed: 0 };
+    const pollDue = jest.fn().mockResolvedValue(result);
+    const run = (processors: ReturnType<typeof buildProcessors>) =>
+      processors['system.maintenance']?.(
+        job(DOMAIN_POLL_JOB, 'system.maintenance'),
+        't',
+      );
+    await expect(
+      run(buildProcessors({ noop: false, retention, domains: { pollDue } })),
+    ).resolves.toEqual(result);
+    expect(pollDue).toHaveBeenCalledTimes(1);
+    await expect(
+      run(buildProcessors({ noop: false, retention })),
+    ).resolves.toEqual({ skipped: true });
   });
 
   it('[BE-WRK-006] heartbeat keys sit under the Redis prefix and the pattern matches them', () => {
