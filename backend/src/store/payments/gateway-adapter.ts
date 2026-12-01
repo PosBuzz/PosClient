@@ -132,6 +132,7 @@ export const GATEWAY_SLUGS = [
   'shurjopay',
   'portwallet',
   'eps',
+  'paystation',
 ] as const;
 export type GatewaySlug = (typeof GATEWAY_SLUGS)[number];
 

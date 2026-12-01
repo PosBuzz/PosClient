@@ -3,6 +3,7 @@ import { PaymentGatewayAdapter } from '../gateway-adapter';
 import { aamarpayAdapter } from './aamarpay.adapter';
 import { bkashAdapter } from './bkash.adapter';
 import { epsAdapter } from './eps.adapter';
+import { paystationAdapter } from './paystation.adapter';
 import { portwalletAdapter } from './portwallet.adapter';
 import { shurjopayAdapter } from './shurjopay.adapter';
 import { sslcommerzAdapter } from './sslcommerz.adapter';
@@ -14,6 +15,7 @@ export const ADAPTERS: Record<PaymentGatewayId, PaymentGatewayAdapter> = {
   SHURJOPAY: shurjopayAdapter,
   PORTWALLET: portwalletAdapter,
   EPS: epsAdapter,
+  PAYSTATION: paystationAdapter,
 };
 
 /** `sslcommerz` / `bkash` / ... as written in URLs, or null */
