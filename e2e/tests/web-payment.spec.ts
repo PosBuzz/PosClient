@@ -166,7 +166,17 @@ test('[E2E-J27] web payment: the customer pays through a gateway and the shop se
   await expect(site.getByRole('heading', { name: 'bKash (mock)' })).toBeVisible();
   const [unpaid] = await db.rows("SELECT sale_number FROM sales WHERE customer_phone = $1 AND consumer_id = (SELECT id FROM consumers WHERE subdomain = 'consumer1')", [BK]);
   const bkOrder = unpaid.sale_number as string;
-  await site.goto(`${SHOP}/track?order=${bkOrder}&phone=${BK}`);
+  // Back from the dead page: the cart is gone, but the checkout still names the order and leads to it
+  await site.goBack();
+  const toOrder = site.getByRole('link', { name: 'open it to pay' });
+  await expect(toOrder).toBeVisible();
+  if (SHOTS) {
+    await site.screenshot({ path: `${SHOTS}/pay-back-desktop.png` });
+    await site.setViewportSize({ width: 390, height: 844 });
+    await site.screenshot({ path: `${SHOTS}/pay-back-phone.png` });
+    await site.setViewportSize({ width: 1280, height: 900 });
+  }
+  await toOrder.click();
   await expect(site.getByRole('heading', { name: 'Pay for this order' })).toBeVisible();
   if (SHOTS) {
     await site.screenshot({ path: `${SHOTS}/pay-track-desktop.png`, fullPage: true });
