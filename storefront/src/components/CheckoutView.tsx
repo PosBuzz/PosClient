@@ -26,22 +26,46 @@ export function CheckoutView({ delivery, paymentInstructions, ordersEnabled, con
   const [area, setArea] = useState<DeliveryArea>('INSIDE_DHAKA');
   const [phone, setPhone] = useState('');
   const [placed, setPlaced] = useState<OrderResponse | null>(null);
+  const [placedPhone, setPlacedPhone] = useState('');
   const state = useQuote(items, area, phone);
   const quote = state.status === 'ready' ? state.quote : state.status === 'loading' ? state.quote : null;
 
   if (placed) {
+    const track = `/track?order=${encodeURIComponent(placed.order_number)}&phone=${encodeURIComponent(placedPhone)}`;
     return (
-      <div className="py-10 text-center" role="status">
+      <div className="mx-auto max-w-lg py-10 text-center" role="status">
         <h2 className="text-2xl font-bold">Thank you, your order is placed</h2>
         <p className="mt-3">
           Order number <strong>{placed.order_number}</strong>
         </p>
-        <p className="mt-1">
-          Pay {formatMoney(placed.cod_amount)} in cash when it arrives. Please keep your order number.
-        </p>
-        <Link href="/products" className="btn btn-primary mt-6">
-          Continue shopping
-        </Link>
+        <p className="mt-1">Pay {formatMoney(placed.cod_amount)} in cash when it arrives. Please keep your order number.</p>
+        <ul className="mt-6 divide-y divide-neutral-200 border-y border-neutral-200 text-left text-sm" aria-label="Your order">
+          {placed.lines.map((line) => (
+            <li key={line.variant_id} className="flex justify-between gap-3 py-2">
+              <span className="min-w-0">
+                {line.qty} × {line.product_name}
+                {line.variant_name && line.variant_name !== line.product_name ? ` (${line.variant_name})` : ''}
+              </span>
+              <span className="shrink-0">{formatMoney(line.line_total)}</span>
+            </li>
+          ))}
+          <li className="flex justify-between py-2">
+            <span>Delivery</span>
+            <span>{isZero(placed.delivery) ? 'Free' : formatMoney(placed.delivery)}</span>
+          </li>
+          <li className="flex justify-between py-2 font-bold">
+            <span>Total</span>
+            <span>{formatMoney(placed.total)}</span>
+          </li>
+        </ul>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <Link href={track} className="btn btn-primary">
+            Track this order
+          </Link>
+          <Link href="/products" className="btn btn-outline">
+            Continue shopping
+          </Link>
+        </div>
       </div>
     );
   }
@@ -90,8 +114,9 @@ export function CheckoutView({ delivery, paymentInstructions, ordersEnabled, con
             quote={state.status === 'ready' ? state.quote : null}
             onPhone={setPhone}
             onStale={state.retry}
-            onPlaced={(order) => {
+            onPlaced={(order, orderPhone) => {
               setPlaced(order);
+              setPlacedPhone(orderPhone);
               clear();
               window.scrollTo(0, 0);
             }}

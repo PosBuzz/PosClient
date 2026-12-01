@@ -18,7 +18,7 @@ run("docker", ["compose", "-f", "docker-compose.e2e.yml", "up", "-d", "--wait"],
 // The database is reset below, so ids start again at 1; queue jobs are named by id (`sale.created:1`) and BullMQ keeps finished ones for a day,
 // which would swallow the new events as duplicates. Start every run with an empty queue Redis.
 run("docker", ["compose", "-f", "docker-compose.e2e.yml", "exec", "-T", "redis", "redis-cli", "flushall"], root);
-for (const app of ["backend", "consumer", "admin"]) {
+for (const app of ["backend", "consumer", "admin", "storefront"]) {
   const cwd = resolve(root, app);
   if (process.argv.includes("--install")) run("npm", ["ci"], cwd);
   if (app === "backend") {
@@ -26,6 +26,7 @@ for (const app of ["backend", "consumer", "admin"]) {
     run("npx", ["prisma", "migrate", "reset", "--force", "--skip-seed"], cwd);
     run("npx", ["tsx", "prisma/seed.ts"], cwd);
   }
+  // The storefront reads STORE_API_URL and the secret at request time; its build needs no API
   run("npm", ["run", "build"], cwd, {VITE_API_BASE_URL:"http://localhost:8000/api/v1"});
 }
 

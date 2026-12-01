@@ -15,6 +15,17 @@ const orderInclude = {
   user: idName,
   served_by: idName,
   payments: true,
+  // Web orders show where they go (D-095)
+  online_order_meta: {
+    select: {
+      source: true,
+      payment_method: true,
+      ship_address: true,
+      ship_area: true,
+      ship_district: true,
+      ship_note: true,
+    },
+  },
   items: {
     include: { variant: { include: { product: true, sale_unit: true } } },
   },

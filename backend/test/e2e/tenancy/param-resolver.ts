@@ -19,6 +19,7 @@ const RULES: Array<[RegExp, Record<string, Resolve>]> = [
     /^consumer\/store\/versions\/:versionId/,
     { versionId: (s) => s.ids.version },
   ],
+  [/^consumer\/store\/blocked-phones\/:id/, { id: (s) => s.ids.blockedPhone }],
   [/^consumer\/categories\/:id/, { id: (s) => s.ids.category }],
   [/^consumer\/tags\/:id/, { id: (s) => s.ids.tag }],
   [/^consumer\/units\/:id/, { id: (s) => s.ids.unit }],

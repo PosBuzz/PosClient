@@ -1,7 +1,8 @@
-import { get, patch, post } from "./crud-api";
+import { deleteApi, get, patch, post } from "./crud-api";
 import axiosInstance from "./axiosInstance";
 import { endpoints } from "./endpoints";
 import type {
+  BlockedPhone,
   SiteData,
   SiteDraft,
   SiteVersion,
@@ -29,6 +30,13 @@ export const storeApi = {
     post(endpoints.storeUnpublish, {}),
   chooseOnlineBranch: (branchId: number): Promise<StoreSettings> =>
     put(endpoints.storeOnlineBranch, { branch_id: branchId }),
+
+  blockedPhones: (): Promise<BlockedPhone[]> =>
+    get(endpoints.storeBlockedPhones),
+  blockPhone: (phone: string, reason?: string): Promise<BlockedPhone> =>
+    post(endpoints.storeBlockedPhones, { phone, reason }),
+  unblockPhone: (id: number): Promise<{ success: boolean }> =>
+    deleteApi(endpoints.storeBlockedPhone(id)),
 
   products: (params: {
     search?: string;

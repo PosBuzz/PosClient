@@ -78,3 +78,14 @@ export class ChooseOnlineBranchDto {
   @IsPositive()
   branch_id!: number;
 }
+
+export class BlockPhoneDto {
+  @IsString({ message: 'Enter a Bangladesh mobile number' })
+  @MaxLength(20, { message: 'Enter a Bangladesh mobile number' })
+  phone!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200, { message: 'The reason can be up to 200 characters' })
+  reason?: string;
+}

@@ -4,7 +4,7 @@ The single source of truth for what the storefront app (`storefront/`, Step 5e) 
 `/api/v1/public/store`. The backend implements exactly this; if the backend changes, this file changes in the same commit.
 Background: `docs/online-store/PLAN.md` sections 4, 6, 10 and D-088/D-090 in `docs/SYSTEM.md`.
 
-Status of each route is marked: **[live]** exists today, **[5c]** built in Step 5c.
+Status of each route is marked: **[live]** exists today (Step 5c and 5c-2 are built).
 
 ## 1. Who may call, and how
 
@@ -21,12 +21,12 @@ The shop is always found from the signed host; nothing in a path, query or body 
 shop without a store, a store that is not LIVE (DRAFT, SUSPENDED) answers every catalogue and order route with
 `404 "Store not found."` (the storefront shows its own "coming soon" or "closed" page, using `resolve`, which keeps working).
 
-The storefront route handler that calls `quote` (and later `orders`, `orders/track`) sends the visitor's IP in `X-Forwarded-For`, so
+The storefront route handler that calls `quote`, `orders` and `orders/track` send the visitor's IP in `X-Forwarded-For`, so
 the per-visitor limit sees the visitor, not the storefront. Send **one address, the one your own proxy saw** (never a header the
 browser sent): the backend reads the first entry and, because the call is signed, believes it. Without it every visitor of every
 shop shares the storefront's own bucket.
 
-Limits per minute (429 beyond them, with `Retry-After`): `quote` 30 per visitor and 600 per host; catalogue reads (categories, tags,
+Limits per minute (429 beyond them, with `Retry-After`): `quote` 30 per visitor and 600 per host; `orders` 10 per visitor, 5 per phone and 300 per host; `orders/track` 20 per visitor, 10 per phone and 600 per host; catalogue reads (categories, tags,
 products, sitemap, redirects) 3000 per host, counted together; `resolve` and `config` 3000 per host, counted together.
 
 ## 2. Conventions
@@ -187,7 +187,7 @@ Messages are plain language, for example "Only 2 left of Classic Tee (M).", "Spe
 `max_qty` set and an `error` message; the request itself is still 200 so the cart can show it. Unknown, unpublished or foreign variants are 400
 "One of the items is no longer available." 429 when over the limit. Not cached.
 
-### 4.10 `POST /orders` [5c-2]
+### 4.10 `POST /orders` [live]
 ```ts
 interface OrderRequest {
   idempotency_key: string;            // 16 to 64 chars [A-Za-z0-9_-]; one per checkout attempt, reuse it on retry
@@ -218,7 +218,7 @@ the server, customer found or created by phone, sale created (web order, PENDING
 nothing is created. Fake-order controls: per-IP and per-phone rate limit (429), shop-managed blocked phones and a failed human check answer one
 neutral 400 "We could not place this order. Please call the shop." (the visitor is not told which control fired). Not cached.
 
-### 4.11 `GET /orders/track?order=W-1042&phone=01712345678` [5c-2]
+### 4.11 `GET /orders/track?order=W-1042&phone=01712345678` [live]
 Both required. Rate limited per IP and per phone (429). An order that does not exist or whose phone does not match is one 404 "We could not find that order. Check the number and phone."
 ```ts
 interface TrackResponse {
@@ -259,3 +259,10 @@ site data are media ids (`logo_media_id`, `og_media_id`, and `media_id` inside s
   fields refused. `orders` and `orders/track` (5c-2) are not built.
 - 2026-12-01: the storefront app (Step 5e, D-092) is built on this contract. `contracts/storefront/responses.json` records the
   real answers and both sides test against it (`UPDATE_CONTRACTS=1` rewrites it). No route changed.
+- 2026-12-01: web orders and tracking are built (Step 5c-2, D-095). As built: the order number is `W-<n>` per shop from `W-1001`; a repeated `idempotency_key`
+  of another phone is the neutral 400 (a key is the visitor's own); a replay's `lines` carry the pictures and no `messages`; `promo_code` is a 400 "That promo code is
+  not valid." (promo codes are not built); `invoice_url` is `null` (the invoice is made when staff confirm the order and goes by SMS or email); the timeline holds the
+  steps the data proves (received, first confirmed, delivered; out for delivery and cancelled carry the time of the last change); Processing and Ready read
+  "Confirmed", Returned reads "Cancelled"; `tracking` is accepted and stored (UTM, Meta ids, landing path) but nothing reads it yet; `turnstile_token` is checked
+  only when the backend has `TURNSTILE_SECRET_KEY` (the storefront shows no widget yet, so leave it unset). `contracts/storefront/responses.json` records
+  `order`, `orderReplay`, `orderRefused`, `orderStock`, `track` and `trackMissing`.

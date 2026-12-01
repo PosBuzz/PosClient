@@ -155,6 +155,13 @@ export const configValidationSchema = Joi.object({
       ),
     }),
 
+  // Cloudflare Turnstile human check on web checkout (PLAN 9). Unset = the check is off and orders need no token. Set it only
+  // once the storefront shows the widget (D-095). TURNSTILE_VERIFY_URL exists so tests can point at a mock.
+  TURNSTILE_SECRET_KEY: Joi.string().min(8).optional(),
+  TURNSTILE_VERIFY_URL: Joi.string()
+    .uri({ scheme: ['http', 'https'] })
+    .default('https://challenges.cloudflare.com/turnstile/v0/siteverify'),
+
   // PostgreSQL binaries paths (optional)
   PG_DUMP_PATH: Joi.string(),
   PSQL_PATH: Joi.string(),

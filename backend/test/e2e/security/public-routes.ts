@@ -61,6 +61,10 @@ export const PUBLIC_ROUTES: Record<string, string> = {
     'web catalogue: signed host, published products only, rate limited per shop (D-090)',
   'POST /api/v1/public/store/quote':
     'web cart pricing: signed host, server prices only, rate limited per visitor and per shop (D-090)',
+  'POST /api/v1/public/store/orders':
+    'web checkout: signed host, server prices only, idempotency key, rate limited per visitor, phone and shop, blocked phones and optional Turnstile (D-095)',
+  'GET /api/v1/public/store/orders/track':
+    'order tracking: signed host, order number plus its own phone, one 404 for every miss, rate limited per visitor, phone and shop (D-095)',
 };
 
 // Client/admin-guarded routes that intentionally need no specific permission.

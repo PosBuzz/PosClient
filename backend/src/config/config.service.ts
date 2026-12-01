@@ -287,6 +287,18 @@ export class ConfigService {
     return this.configService.get<string>('STORE_INTERNAL_SECRET') ?? '';
   }
 
+  /** Secret of the Turnstile widget; empty means the human check is off */
+  get turnstileSecret(): string {
+    return this.configService.get<string>('TURNSTILE_SECRET_KEY') ?? '';
+  }
+
+  get turnstileVerifyUrl(): string {
+    return (
+      this.configService.get<string>('TURNSTILE_VERIFY_URL') ||
+      'https://challenges.cloudflare.com/turnstile/v0/siteverify'
+    );
+  }
+
   get smsDefaultSenderId(): string {
     return this.configService.get<string>('SMS_DEFAULT_SENDER_ID') || 'PosBuzz';
   }

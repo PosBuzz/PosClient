@@ -26,7 +26,7 @@ export function OrderForm({
   quote: QuoteResponse | null;
   onPhone: (phone: string) => void;
   onStale: () => void;
-  onPlaced: (order: OrderResponse) => void;
+  onPlaced: (order: OrderResponse, phone: string) => void;
 }) {
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
@@ -61,7 +61,7 @@ export function OrderForm({
       });
       const data = await response.json().catch(() => null);
       if (response.ok && typeof data?.order_number === 'string') {
-        onPlaced(data as OrderResponse);
+        onPlaced(data as OrderResponse, parsed.value.customer.phone);
         return;
       }
       setError(!response.ok && typeof data?.message === 'string' ? data.message : FAILED);
@@ -106,11 +106,11 @@ export function OrderForm({
       </label>
       <label className={label}>
         District (optional)
-        <input name="district" maxLength={80} className="field mt-1" />
+        <input name="district" maxLength={60} className="field mt-1" />
       </label>
       <label className={label}>
         Note for the shop (optional)
-        <input name="note" maxLength={500} className="field mt-1" />
+        <input name="note" maxLength={300} className="field mt-1" />
       </label>
       <label className="flex items-start gap-2 text-sm">
         <input name="terms" type="checkbox" required className="mt-1" />I agree that the shop may use these details to deliver my order.

@@ -17,11 +17,14 @@ import {
   InputNumber,
   Alert,
   Typography,
+  Popconfirm,
 } from "antd";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { deliveryPartnersApi } from "../../api/delivery-partners-api";
 import { salesApi } from "../../api/sales-api";
+import { storeApi } from "../../api/store-api";
+import BlockedPhonesModal from "./BlockedPhonesModal";
 import { Money } from "../../components/Currency";
 import PageTitle from "../../components/PageTitle";
 import PdfPreviewModal, {
@@ -102,6 +105,7 @@ const OnlineOrders = () => {
   const [statusModalVisible, setStatusModalVisible] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<Sale | null>(null);
   const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [blockedOpen, setBlockedOpen] = useState(false);
   const [form] = Form.useForm();
 
   const userBranches = user?.branches || [];
@@ -143,6 +147,19 @@ const OnlineOrders = () => {
     queryKey: ["online-order-stats", selectedBranch],
     queryFn: () => salesApi.getOnlineOrderStats(selectedBranch),
   });
+
+  const blockPhone = async (phone: string) => {
+    try {
+      await storeApi.blockPhone(phone, "Blocked from Online Orders");
+      messageApi?.success("Number blocked from the website");
+    } catch (error) {
+      messageApi?.error(getErrorMessage(error, "Could not block that number"));
+    }
+  };
+
+  const hasWebOrders = (ordersData?.data ?? []).some(
+    (order: Sale) => order.online_order_meta?.source === "WEB",
+  );
 
   const handleStatusUpdate = (order: Sale) => {
     setSelectedOrder(order);
@@ -213,7 +230,18 @@ const OnlineOrders = () => {
       dataIndex: "sale_number",
       key: "sale_number",
       width: 150,
-      render: (text: string) => <strong>{text}</strong>,
+      render: (text: string, record: Sale) => (
+        <>
+          <strong>{text}</strong>
+          {record.online_order_meta?.source === "WEB" && (
+            <div>
+              <Tag color="purple" style={{ marginTop: 4 }}>
+                Website
+              </Tag>
+            </div>
+          )}
+        </>
+      ),
     },
     {
       title: "Date",
@@ -232,6 +260,20 @@ const OnlineOrders = () => {
           {record.customer_phone && (
             <div style={{ fontSize: 12, color: "#666" }}>
               {record.customer_phone}
+            </div>
+          )}
+          {record.online_order_meta?.ship_address && (
+            <div style={{ fontSize: 12, color: "#666", marginTop: 4 }}>
+              {record.online_order_meta.ship_address}
+              {record.online_order_meta.ship_district
+                ? `, ${record.online_order_meta.ship_district}`
+                : ""}
+              {record.online_order_meta.ship_area
+                ? ` (${record.online_order_meta.ship_area === "INSIDE_DHAKA" ? "Inside Dhaka" : "Outside Dhaka"})`
+                : ""}
+              {record.online_order_meta.ship_note && (
+                <div>Note: {record.online_order_meta.ship_note}</div>
+              )}
             </div>
           )}
         </div>
@@ -338,6 +380,18 @@ const OnlineOrders = () => {
           >
             Online Delivery Slip
           </Button>
+          {record.online_order_meta?.source === "WEB" &&
+            record.customer_phone && (
+              <Popconfirm
+                title="Block this number from ordering on the website?"
+                okText="Block"
+                onConfirm={() => blockPhone(record.customer_phone!)}
+              >
+                <Button type="link" size="small" danger>
+                  Block number
+                </Button>
+              </Popconfirm>
+            )}
         </Space>
       ),
     },
@@ -353,6 +407,16 @@ const OnlineOrders = () => {
           { title: "Sales", href: "/sales" },
           { title: "Online Orders" },
         ]}
+      />
+
+      {hasWebOrders && (
+        <div style={{ marginBottom: 16, textAlign: "right" }}>
+          <Button onClick={() => setBlockedOpen(true)}>Blocked numbers</Button>
+        </div>
+      )}
+      <BlockedPhonesModal
+        open={blockedOpen}
+        onClose={() => setBlockedOpen(false)}
       />
 
       {/* Statistics Cards */}
