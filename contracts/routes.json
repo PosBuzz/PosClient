@@ -5299,6 +5299,49 @@
     ]
   },
   {
+    "method": "GET",
+    "path": "/api/v1/consumer/store/tracking",
+    "controller": "StoreTrackingController",
+    "handler": "get",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.marketing"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/consumer/store/tracking",
+    "controller": "StoreTrackingController",
+    "handler": "update",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.marketing",
+      "online_store.secrets"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/store/tracking/campaigns",
+    "controller": "StoreTrackingController",
+    "handler": "campaigns",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.marketing"
+    ]
+  },
+  {
     "method": "POST",
     "path": "/api/v1/consumer/store/unpublish",
     "controller": "StoreController",
