@@ -1179,7 +1179,7 @@ describe('online store payments II: aamarPay, ShurjoPay, PortWallet, EPS (real P
     });
   });
 
-  it("[BE-SPAY-385] {PaymentGatewaysService.ensureRow} (happy-path) {PaymentGatewaysService.overview} the first visit makes one Off row per gateway (six), the IPN address is shown only where one is set up on the gateway's side", async () => {
+  it("[BE-SPAY-385] {PaymentGatewaysService.ensureRow} (happy-path) {PaymentGatewaysService.overview} the first visit makes one Off row per gateway (seven), the IPN address is shown only where one is set up on the gateway's side", async () => {
     const shop = await payShop();
     const overview = await gateways.overview(shop.id);
     expect(overview.gateways.map((g) => g.gateway)).toEqual([
@@ -1189,6 +1189,7 @@ describe('online store payments II: aamarPay, ShurjoPay, PortWallet, EPS (real P
       'shurjopay',
       'portwallet',
       'eps',
+      'paystation',
     ]);
     const aamarToken = (await webhookOf(shop, 'aamarpay')).token;
     const byName = Object.fromEntries(
@@ -1203,6 +1204,15 @@ describe('online store payments II: aamarPay, ShurjoPay, PortWallet, EPS (real P
       url: (await webhookOf(shop, 'shurjopay')).url,
     });
     expect(byName.eps).toEqual({ setup: 'none', url: null });
+    const psToken = (
+      await db.storePaymentGateway.findFirstOrThrow({
+        where: { consumer_id: shop.id, gateway: 'PAYSTATION' },
+      })
+    ).webhook_token;
+    expect(byName.paystation).toEqual({
+      setup: 'ask-support',
+      url: `${process.env.PUBLIC_API_URL}/api/v1/public/pay/paystation/${psToken}/ipn`,
+    });
     expect(byName.portwallet).toEqual({ setup: 'per-request', url: null });
     expect(
       await db.storePaymentGateway.count({
