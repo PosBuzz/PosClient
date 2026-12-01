@@ -523,12 +523,12 @@ describe('queues, outbox and worker (real Postgres + Redis)', () => {
     try {
       const schedulers = await maintenance.getJobSchedulers();
       expect(schedulers).toHaveLength(10);
-      // Step 6: open online payments are re-checked every 5 minutes (D-096)
+      // Open online payments are looked at every minute; the recheck schedule starts at 2 minutes (D-102)
       expect(
         schedulers.find((x) => x.key === 'payments-reconcile'),
       ).toMatchObject({
         name: 'payments.reconcile',
-        pattern: '*/5 * * * *',
+        pattern: '* * * * *',
         tz: 'Asia/Dhaka',
       });
       // Custom domains are looked at every minute (D-097)
