@@ -1563,10 +1563,12 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
         .set(signed(shop.host))
         .set('X-Forwarded-For', address());
     expect((await track()).body.can_pay_online).toBe(true);
-    await db.sale.update({
-      where: { id: sale.id },
-      data: { online_order_status: 'CANCELLED' },
-    });
+    await sales.updateOnlineOrderStatus(
+      sale.id,
+      { status: 'CANCELLED' } as never,
+      shop.id,
+      shop.actor.userId,
+    );
     expect((await track()).body.can_pay_online).toBe(false);
   });
 
