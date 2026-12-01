@@ -165,10 +165,11 @@ export default function CampaignEdit() {
           }
         })
         .catch((e) => {
-          if (live)
-            {setEstimateError(
+          if (live) {
+            setEstimateError(
               getErrorMessage(e, "Could not work out the cost."),
-            );}
+            );
+          }
         });
     }, 400);
     return () => {
@@ -268,6 +269,9 @@ export default function CampaignEdit() {
             ) : null}
           </Space>
         </Card>
+      ) : null}
+      {campaignId && campaign && campaign.status !== "DRAFT" ? (
+        <Results id={campaignId} runs={campaign.runs ?? []} />
       ) : null}
       <Card className="mb-4">
         <Form layout="vertical" onFinish={() => save.mutate()}>
@@ -676,10 +680,6 @@ export default function CampaignEdit() {
             </Space>
           )}
         </Card>
-      ) : null}
-
-      {campaignId && campaign && campaign.status !== "DRAFT" ? (
-        <Results id={campaignId} runs={campaign.runs ?? []} />
       ) : null}
     </>
   );

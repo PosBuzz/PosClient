@@ -396,4 +396,29 @@ describe('campaigns over HTTP: permissions, plan feature, validation, one full f
     const summary = await m.get('/consumer/campaign-settings/summary');
     expect(summary.body).toMatchObject({ messages: 2, cost_poisha: 62 });
   });
+
+  it('[BE-CAMP-409] the unsubscribe button works when posted from the short link’s own host, and no other route accepts that origin', async () => {
+    const links = context.moduleRef.get(
+      (await import('../../src/campaigns/short-link.service')).ShortLinkService,
+      { strict: false },
+    );
+    const url = await links.createUnsubscribe(db, {
+      consumerId: c.shop,
+      phone: '8801711000009',
+    });
+    const token = url.split('/c/')[1];
+    const foreign = { Origin: 'https://short.example' };
+    const done = await http
+      .anonymous({ headers: foreign })
+      .post(`/public/c/${token}/unsubscribe`);
+    expect(done.status).toBe(201);
+    expect(await db.smsOptOut.count({ where: { consumer_id: c.shop } })).toBe(
+      1,
+    );
+    const refused = await http
+      .anonymous({ headers: foreign })
+      .get('/consumer/campaigns');
+    expect(refused.status).toBe(403);
+    expect(refused.body).toMatchObject({ message: 'Origin not allowed.' });
+  });
 });

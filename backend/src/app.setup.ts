@@ -86,7 +86,15 @@ export function configureApp(
   // error shape (before this, the cors library turned it into an unexplained 500).
   app.use((req: Request, res: Response, next: NextFunction) => {
     const origin = req.headers.origin;
-    if (origin && !isOriginAllowed(origin, configService.corsOrigins)) {
+    // The unsubscribe button of a campaign message is a form posted from the short-link page itself, so its Origin is the short
+    // link's own host, which is on no allow-list. It carries no cookie and the token in the path is the only credential.
+    const shortLinkForm =
+      /^\/api\/v1\/public\/c\/[0-9A-Za-z]+\/unsubscribe$/.test(req.path);
+    if (
+      origin &&
+      !shortLinkForm &&
+      !isOriginAllowed(origin, configService.corsOrigins)
+    ) {
       logger.warn(`CORS: Origin ${origin} not allowed`);
       res.status(403).json({
         statusCode: 403,

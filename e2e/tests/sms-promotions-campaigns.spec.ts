@@ -1,10 +1,11 @@
 import { test, expect } from '../support/fixtures';
 import { API, CONSUMER } from '../support/env';
 
-// Online Store step 7: a campaign end to end against the mock SMS provider (Redis is off in the e2e API, so a run is processed
-// right after it is sent). The shop builds an audience from a pasted list, writes a Bangla message, sees the audience and the
-// cost, is stopped when the balance is short, tops up, sends, reads the results and the message log, and a customer stops the
+// Online Store step 7, journey J25: a campaign end to end against the mock SMS provider (Redis is off in the e2e API, so a run is
+// processed right after it is sent). The shop builds an audience from a pasted list, writes a Bangla message, sees the audience and
+// the cost, is stopped when the balance is short, tops up, sends, reads the results and the message log, and a customer stops the
 // messages with the unsubscribe link in the text. Nothing leaves the machine.
+// The file name sorts after sms-core (J23) and sms-digital-invoice (J24) on purpose: they count the shop's sent messages in the log.
 
 const STAMP = Date.now();
 const tail = String(STAMP).slice(-5);
@@ -86,7 +87,7 @@ test('[E2E-J25] Campaign: audience from a list, cost preview, stop when short, s
 
   // 6. The customer opens the link: nothing changes until the button is pressed, then the shop's opt-out list has the number
   const publicPage = await page.context().newPage();
-  const url = (link as string).replace(/^https?:\/\/[^/]+/, 'http://localhost:8000');
+  const url = (link as string).replace(/^https?:\/\/[^/]+/, new URL(API).origin);
   await publicPage.goto(url);
   await expect(publicPage.getByRole('button', { name: 'Yes, stop messages' })).toBeVisible();
   let [{ n }] = await db.rows('SELECT count(*)::int AS n FROM sms_opt_outs WHERE consumer_id = $1 AND phone = $2', [shopId, `88${numbers[0]}`]);
