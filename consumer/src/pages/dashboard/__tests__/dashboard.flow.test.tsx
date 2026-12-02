@@ -100,3 +100,43 @@ it("[CO-FLOW-DASH-002] period selectors send independent daily, weekly and month
     top_products_period: "weekly",
   });
 });
+
+it("[CO-FLOW-DASH-003] a refund of a cancelled web order is shown beside Collected and under the payment methods; a pending one is a note; none shows nothing", async () => {
+  renderWithProviders(<Dashboard />);
+  await screen.findByText("Product 19");
+  expect(screen.queryByText(/Cancelled-order refunds:/)).toBeNull();
+  expect(screen.queryByText(/Pending refunds:/)).toBeNull();
+
+  server.use(
+    http.get(`${API}${endpoints.getDashboardAnalytics}`, () =>
+      ok({
+        ...data,
+        summary: {
+          ...data.summary,
+          today_cancel_refunds: 200,
+          today_pending_cancel_refunds: 150,
+        },
+        cancel_refund_breakdown: [
+          {
+            payment_method: "ONLINE_GATEWAY",
+            total_amount: 200,
+            transaction_count: 1,
+          },
+        ],
+      }),
+    ),
+  );
+  renderWithProviders(<Dashboard />);
+  const sale = await screen.findAllByText("Today's Sale Amount");
+  const saleCard = sale[sale.length - 1].closest(".ant-card") as HTMLElement;
+  await within(saleCard).findByText(/Cancelled-order refunds:/);
+  expect(saleCard.textContent).toContain("200.00");
+  expect(
+    within(saleCard).getByText(/Pending refunds:/).parentElement?.textContent,
+  ).toContain("150.00");
+  expect(
+    await screen.findAllByText(
+      /Refunded to the gateway on cancelled web orders/,
+    ),
+  ).toHaveLength(1);
+});

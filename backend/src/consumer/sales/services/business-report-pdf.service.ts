@@ -468,7 +468,9 @@ export class BusinessReportPdfService {
       !report.return_payment_breakdown?.length &&
       !report.summary.total_refund &&
       !report.summary.due_reduced &&
-      !report.summary.cancelled_orders_count
+      !report.summary.cancelled_orders_count &&
+      !report.summary.cancel_refunds &&
+      !report.summary.pending_cancel_refunds
     ) {
       return;
     }
@@ -485,6 +487,20 @@ export class BusinessReportPdfService {
         'Due cancelled (no money paid out)',
         '-',
         this.money(report.summary.due_reduced),
+      ]);
+    }
+    if (report.summary.cancel_refunds) {
+      rows.push([
+        'Refunded to the gateway on cancelled web orders (off money collected)',
+        String(report.summary.cancel_refunds_count ?? 0),
+        this.money(report.summary.cancel_refunds),
+      ]);
+    }
+    if (report.summary.pending_cancel_refunds) {
+      rows.push([
+        'Gateway refunds still pending (not subtracted yet)',
+        String(report.summary.pending_cancel_refunds_count ?? 0),
+        this.money(report.summary.pending_cancel_refunds),
       ]);
     }
     if (report.summary.cancelled_orders_count) {

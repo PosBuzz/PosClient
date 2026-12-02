@@ -251,4 +251,33 @@ describe('BusinessReportPdfService layout (unit)', () => {
     expect(text).toContain('Due cancelled (no money paid out)');
     expect(text).toContain('BDT 250.00');
   });
+  it('[BE-RPT-PDF-002] a gateway refund on a cancelled web order is printed as its own line, and a pending one as a note that is not subtracted', async () => {
+    const { service } = setup();
+    await service.generate(
+      5,
+      {},
+      report({
+        return_payment_breakdown: [],
+        summary: summary({
+          total_refund: 0,
+          cancel_refunds: 200,
+          cancel_refunds_count: 1,
+          pending_cancel_refunds: 150,
+          pending_cancel_refunds_count: 2,
+        }),
+      }),
+    );
+    const text = recorder.documents[0].calls
+      .filter((c) => c[0] === 'text')
+      .map((c) => String(c[1]));
+    expect(text).toContain('RETURNS, REFUNDS & DUE CANCELLED');
+    expect(text).toContain(
+      'Refunded to the gateway on cancelled web orders (off money collected)',
+    );
+    expect(text).toContain('BDT 200.00');
+    expect(text).toContain(
+      'Gateway refunds still pending (not subtracted yet)',
+    );
+    expect(text).toContain('BDT 150.00');
+  });
 });

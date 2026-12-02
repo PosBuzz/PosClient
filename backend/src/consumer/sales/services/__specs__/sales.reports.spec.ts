@@ -11,6 +11,8 @@ describe('SalesService.getSalesStats (unit)', () => {
   const arrange = () => {
     jest.useFakeTimers().setSystemTime(new Date(2026, 4, 6, 10)); // Wednesday
     const ctx = setupSales();
+    // no refund of a cancelled web order (D-134)
+    ctx.prisma.$queryRaw.mockResolvedValue([]);
     ctx.prisma.sale.aggregate
       .mockResolvedValueOnce({ _count: 2, _sum: { total_amount: '100' } })
       .mockResolvedValueOnce({ _count: 5, _sum: { total_amount: '400.5' } })
@@ -190,6 +192,8 @@ describe('SalesService.getEODReport (unit)', () => {
   const world = () => {
     jest.useFakeTimers().setSystemTime(local(18));
     const ctx = setupSales();
+    // no refund of a cancelled web order (D-134)
+    ctx.prisma.$queryRaw.mockResolvedValue([]);
     const s1: any = {
       id: 1,
       sale_number: 'S1',
@@ -315,6 +319,10 @@ describe('SalesService.getEODReport (unit)', () => {
     const report = await service.getEODReport(5, { date: '2026-05-05' });
     expect(report.summary).toEqual({
       advance_collected: 0,
+      cancel_refunds: 0,
+      cancel_refunds_count: 0,
+      pending_cancel_refunds: 0,
+      pending_cancel_refunds_count: 0,
       cancelled_orders_count: 0,
       cancelled_orders_amount: 0,
       total_sales: 3,

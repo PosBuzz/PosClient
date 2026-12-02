@@ -906,6 +906,46 @@ const EODReport = () => {
             />
           ) : null}
 
+          {eodData.summary.cancel_refunds ? (
+            <Alert
+              type="info"
+              showIcon
+              style={{ marginBottom: 16 }}
+              message={
+                <>
+                  {eodData.summary.cancel_refunds_count} gateway refund(s) on
+                  cancelled web orders:{" "}
+                  <Money value={eodData.summary.cancel_refunds} />
+                </>
+              }
+              description={
+                <>
+                  Refunded in this period, so they come off money collected (net
+                  money collected:{" "}
+                  <Money value={eodData.summary.net_money_collected ?? 0} />
+                  ). Net sales are not reduced again: the cancellation already
+                  did that.
+                </>
+              }
+            />
+          ) : null}
+
+          {eodData.summary.pending_cancel_refunds ? (
+            <Alert
+              type="warning"
+              showIcon
+              style={{ marginBottom: 16 }}
+              message={
+                <>
+                  {eodData.summary.pending_cancel_refunds_count} gateway
+                  refund(s) on cancelled web orders still pending:{" "}
+                  <Money value={eodData.summary.pending_cancel_refunds} />
+                </>
+              }
+              description="Not subtracted yet. Each one comes off money collected on the day the gateway confirms it."
+            />
+          ) : null}
+
           {eodData.summary.total_returns > 0 && (
             <Card title="Return Value Breakdown" style={{ marginBottom: 16 }}>
               <Row gutter={[16, 16]}>
@@ -943,7 +983,8 @@ const EODReport = () => {
               </Row>
               <Text type="secondary">
                 Returned value includes refunds, exchange credit and cancelled
-                due. Only cash and digital refunds reduce money collected.
+                due. Only cash and digital refunds reduce money collected, and
+                so do gateway refunds of cancelled web orders (shown above).
               </Text>
             </Card>
           )}

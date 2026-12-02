@@ -399,6 +399,10 @@ describe('PromotionsService create/read (unit)', () => {
         sale_type: 'sale',
         payment_status: { not: 'cancelled' },
         deleted_at: null,
+        NOT: {
+          stock_mode: 'HOLD_THEN_DEDUCT',
+          online_order_status: { in: ['CANCELLED', 'RETURNED'] },
+        },
       },
       _count: { _all: true },
       _sum: { promotion_discount: true, total_amount: true },
@@ -653,6 +657,10 @@ describe('PromotionsService create/read (unit)', () => {
       sale_type: 'sale',
       payment_status: { not: 'cancelled' },
       deleted_at: null,
+      NOT: {
+        stock_mode: 'HOLD_THEN_DEDUCT',
+        online_order_status: { in: ['CANCELLED', 'RETURNED'] },
+      },
     };
     expect(prisma.sale.findMany).toHaveBeenCalledWith({
       where,
@@ -1011,6 +1019,10 @@ describe('PromotionsService.findActive and exhaustion (unit)', () => {
         sale_type: 'sale',
         payment_status: { not: 'cancelled' },
         deleted_at: null,
+        NOT: {
+          stock_mode: 'HOLD_THEN_DEDUCT',
+          online_order_status: { in: ['CANCELLED', 'RETURNED'] },
+        },
       },
       _sum: { promotion_discount: true },
     });
@@ -1247,6 +1259,10 @@ describe('PromotionsService cart evaluation (unit)', () => {
       sale_type: 'sale',
       payment_status: { not: 'cancelled' },
       deleted_at: null,
+      NOT: {
+        stock_mode: 'HOLD_THEN_DEDUCT',
+        online_order_status: { in: ['CANCELLED', 'RETURNED'] },
+      },
       sale_date: { gte: startOfDay, lte: endOfDay },
     });
     const total = await evaluate(

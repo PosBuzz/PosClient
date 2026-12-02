@@ -34,6 +34,7 @@ import {
   orderMovement,
   orderTotals,
 } from '../revenue-queries';
+import { cancelRefundsIn, sumRefunds } from '../cancel-refunds';
 import {
   CreateSaleDto,
   PaymentStatus,
@@ -2183,6 +2184,17 @@ export class SalesService {
         },
       });
 
+      // Money given back to the gateway for cancelled web orders (D-134), on the day the gateway confirmed it. The payment that
+      // was taken stays in the day it was taken, so the refund comes off net money collected, never off net sale.
+      const cancelRefunds = await cancelRefundsIn(
+        this.prisma,
+        consumerId,
+        { gte: startOfDay, lte: endOfDay },
+        eodDto.branch_id,
+      );
+      const cancelRefundsTotal = sumRefunds(cancelRefunds.confirmed);
+      const pendingCancelRefunds = sumRefunds(cancelRefunds.pending);
+
       const operationalCosts = await this.prisma.operationalCost.findMany({
         where: {
           consumer_id: consumerId,
@@ -2883,7 +2895,11 @@ export class SalesService {
       const netCashSales =
         cashSales - cashRefunds + partnerPayoutsCash - partnerPaymentsCash;
       const netMoneyCollected =
-        realMoneyCollected - cashRefunds - digitalRefunds - partnerPaymentsMade;
+        realMoneyCollected -
+        cashRefunds -
+        digitalRefunds -
+        cancelRefundsTotal -
+        partnerPaymentsMade;
       const netOperatingCashFlow = netMoneyCollected - totalOperationalCosts;
 
       const summary: EODSummary = {
@@ -2943,6 +2959,10 @@ export class SalesService {
         credit_refunds: creditRefunds,
         cash_refunds: cashRefunds,
         digital_refunds: digitalRefunds,
+        cancel_refunds: cancelRefundsTotal,
+        cancel_refunds_count: cancelRefunds.confirmed.length,
+        pending_cancel_refunds: pendingCancelRefunds,
+        pending_cancel_refunds_count: cancelRefunds.pending.length,
         net_cash_sales: netCashSales,
         net_money_collected: netMoneyCollected,
         net_operating_result:
@@ -2964,6 +2984,15 @@ export class SalesService {
         delivery_partners: deliveryPartners,
         payment_method_breakdown: paymentMethodBreakdown,
         return_payment_breakdown: returnPaymentBreakdown,
+        cancel_refund_breakdown: cancelRefunds.confirmed.length
+          ? [
+              {
+                payment_method: 'ONLINE_GATEWAY',
+                total_amount: cancelRefundsTotal,
+                transaction_count: cancelRefunds.confirmed.length,
+              },
+            ]
+          : [],
         product_sales: productSales,
         hourly_sales: hourlySales,
         payment_status_breakdown: paymentStatusBreakdown,

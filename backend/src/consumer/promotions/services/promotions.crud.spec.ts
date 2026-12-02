@@ -359,6 +359,10 @@ describe('PromotionsService create/read/update/remove (unit)', () => {
         sale_type: 'sale',
         payment_status: { not: 'cancelled' },
         deleted_at: null,
+        NOT: {
+          stock_mode: 'HOLD_THEN_DEDUCT',
+          online_order_status: { in: ['CANCELLED', 'RETURNED'] },
+        },
       },
       _count: { _all: true },
       _sum: { promotion_discount: true, total_amount: true },

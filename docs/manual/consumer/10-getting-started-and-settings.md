@@ -224,7 +224,7 @@ From top to bottom:
 
 | Card | What it shows |
 | --- | --- |
-| Today's Sale Amount | The total of today's sales that are not cancelled. Below it, "Collected:" is the money actually received. If something is unpaid, a red "Due:" amount also shows. |
+| Today's Sale Amount | The total of today's sales that are not cancelled. Below it, "Collected:" is the money actually received. If something is unpaid, a red "Due:" amount also shows. When a refunded cancelled web order is involved, a line says how much was refunded to the gateway (already taken off Collected), and a line "Pending refunds" shows refunds the gateway has not confirmed yet (not taken off). |
 | Today's Sale Count | The number of sales today. Caption "Completed invoices". |
 | Today's Returns | The total value of returns made today, with the number of returns in brackets. Below it, "Refund:" is the money-back part and "Exchange:" is the exchange part. |
 | Today's Net Sale | Today's sales minus refunds. Caption "Gross Sale - Refunds". Exchanges are not taken off. |

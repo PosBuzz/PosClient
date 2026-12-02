@@ -128,3 +128,47 @@ it("[CO-FLOW-EOD-006] distinguishes cancelled due, credit refunds and money paid
   ).toBeInTheDocument();
   expect(screen.getByText(/this is not net profit/)).toBeInTheDocument();
 });
+
+it("[CO-FLOW-EOD-007] gateway refunds on cancelled web orders are announced with the net money collected, and pending ones as a separate note", async () => {
+  const data = responseContract<any>("eod");
+  server.use(
+    http.get(`${API}${endpoints.getSales}/reports/eod`, () =>
+      ok({
+        ...data,
+        summary: {
+          ...data.summary,
+          cancel_refunds: 200,
+          cancel_refunds_count: 1,
+          pending_cancel_refunds: 150,
+          pending_cancel_refunds_count: 2,
+          net_money_collected: 815,
+        },
+      }),
+    ),
+  );
+  renderWithProviders(<EOD />);
+  const done = await screen.findByText(
+    /1 gateway refund\(s\) on cancelled web orders:/,
+  );
+  expect(done.textContent).toContain("200.00");
+  expect(done.closest(".ant-alert")?.textContent).toContain(
+    "net money collected: 815.00",
+  );
+  expect(done.closest(".ant-alert")?.textContent).toContain(
+    "Net sales are not reduced again",
+  );
+  const pending = await screen.findByText(
+    /2 gateway refund\(s\) on cancelled web orders still pending:/,
+  );
+  expect(pending.textContent).toContain("150.00");
+});
+
+it("[CO-FLOW-EOD-008] with no refund of a cancelled web order the report shows no such notice", async () => {
+  const data = responseContract<any>("eod");
+  server.use(
+    http.get(`${API}${endpoints.getSales}/reports/eod`, () => ok(data)),
+  );
+  renderWithProviders(<EOD />);
+  await screen.findByText("Gross Sales");
+  expect(screen.queryByText(/on cancelled web orders/)).toBeNull();
+});

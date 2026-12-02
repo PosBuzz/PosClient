@@ -230,7 +230,14 @@ Money received another way, such as bKash or Nagad send money, cannot be sent ba
 
 After a refund or after points are returned, the cancelled order cannot be moved to another status. Make a new order instead. If the gateway is down when you refund, the order is still cancelled and the refund shows as failed. Open **Payment** and press **Try again** later.
 
-> **Good to know: how a refunded cancelled order appears in your reports.** A cancelled order is taken off your **Net Sale** (on the Dashboard, End of Day and the sales summaries), so a cancelled order does not count as a sale. The money figures are different. The Dashboard's **Collected** figure, its **Payment Breakdown**, and the End of Day report's money collected and payment methods still show the money the customer paid on that order, **even after you refunded it through the gateway**. The gateway refund is not shown as a separate line in those reports yet. To know what you really kept, look at the order's **Payment** window (it shows the refund and its status) and at your gateway's own statement. The Return Payment Breakdown is for returns made in the POS and does not include the refund of a cancelled web order. PosBuzz plans to add a separate "cancel refunds" figure to these reports.
+> **Good to know: how a refunded cancelled order appears in your reports.** A cancelled order is taken off your **Net Sale** once (on the Dashboard, End of Day, the Business Report and the sales summaries), so it does not count as a sale. The money it took stays on the day it was received. The refund comes off **money collected** on the day the gateway **confirmed** it, never off Net Sale a second time.
+>
+> - **Dashboard:** under **Today's Sale Amount**, **Collected** is already lower by the refund, and the line "After ... refunded on cancelled web orders" says by how much. The **Payment Breakdown** card keeps the amounts received and adds a line "Refunded to the gateway on cancelled web orders". Only an order that had counted as a sale lowers **Collected**: one that was cancelled before it was Confirmed never was in it.
+> - **Business Report (End of Day) and its PDF:** a blue notice shows the refunds confirmed in the period and the **net money collected**; the PDF lists them under **Returns, Refunds & Due Cancelled**.
+> - **A refund the gateway has not confirmed yet** (it shows as pending in the order's **Payment** window) is not subtracted. It appears as a separate "pending" note on the day it was asked for. When the gateway confirms it, it moves into that day's refunds.
+> - **A refund that failed, or never started,** changes no figure. Refund it again from **Payment**, or in the gateway's panel.
+> - **Returns are separate.** A refund made through **Returns** is in **Refund Method Breakdown** and **Cash Refunds** as before, and is not counted again here.
+> - Money you hand back yourself and then cancel with **Cancel without a refund** is not recorded as a refund, so the reports still show it as collected.
 
 ---
 

@@ -26,6 +26,7 @@ import {
   orderTotals,
   totalsOf,
 } from '../../sales/revenue-queries';
+import { cancelRefundsIn, sumRefunds } from '../../sales/cancel-refunds';
 @Injectable()
 export class DashboardService {
   private readonly logger = new Logger(DashboardService.name);
@@ -212,6 +213,9 @@ export class DashboardService {
         totalExpiringCount,
         weekOrders,
         dayOrders,
+        weekCancelRefunds,
+        dayCancelRefunds,
+        paymentCancelRefunds,
       ] = await Promise.all([
         this.prisma.sale.aggregate({
           where: weeklyWhere,
@@ -338,6 +342,25 @@ export class DashboardService {
           received_amount: true,
         }),
         orderTotals(this.prisma, baseWhere, today),
+        // Refunds of cancelled web orders (D-134), on the day the gateway confirmed them
+        cancelRefundsIn(
+          this.prisma,
+          consumerId,
+          { gte: weekStart, lte: weekEnd },
+          query.branch_id,
+        ),
+        cancelRefundsIn(
+          this.prisma,
+          consumerId,
+          { gte: todayStart, lte: todayEnd },
+          query.branch_id,
+        ),
+        cancelRefundsIn(
+          this.prisma,
+          consumerId,
+          { gte: paymentDateRange.start, lte: paymentDateRange.end },
+          query.branch_id,
+        ),
       ]);
       const weekTotals = totalsOf(weekOrders, week);
 
@@ -430,6 +453,15 @@ export class DashboardService {
         };
       });
 
+      const cancelRefundBreakdown = paymentCancelRefunds.confirmed.length
+        ? [
+            {
+              payment_method: 'ONLINE_GATEWAY',
+              total_amount: sumRefunds(paymentCancelRefunds.confirmed),
+              transaction_count: paymentCancelRefunds.confirmed.length,
+            },
+          ]
+        : [];
       const paymentMethodBreakdown = paymentBreakdown.map((item) => ({
         payment_method: item.payment_method,
         total_amount: Number(item._sum.amount ?? 0),
@@ -478,8 +510,14 @@ export class DashboardService {
       const todaySavedPaid = Number(todayAgg._sum.received_amount ?? 0);
       const weeklyGross = weeklySaved + weekTotals.total;
       const todayGross = todaySaved + dayOrders.total;
-      const weeklyReceived = weeklySavedPaid + weekTotals.received;
-      const todayReceived = todaySavedPaid + dayOrders.received;
+      // A refund of a cancelled web order comes off the money collected, never off net sale (the cancellation already did).
+      // Only an order that was counted as a sale has its money in "collected"; one cancelled before Confirmed never had.
+      const weeklyCancelRefunds = sumRefunds(weekCancelRefunds.confirmed, true);
+      const todayCancelRefunds = sumRefunds(dayCancelRefunds.confirmed, true);
+      const weeklyReceived =
+        weeklySavedPaid + weekTotals.received - weeklyCancelRefunds;
+      const todayReceived =
+        todaySavedPaid + dayOrders.received - todayCancelRefunds;
       // A cancelled order owes nothing
       const weeklyDue = Math.max(
         0,
@@ -511,6 +549,8 @@ export class DashboardService {
           weekly_due: weeklyDue,
           weekly_transactions: (weeklyAgg._count.id ?? 0) + weekTotals.count,
           weekly_cancelled_total: weekTotals.cancelledTotal,
+          weekly_cancel_refunds: weeklyCancelRefunds,
+          weekly_pending_cancel_refunds: sumRefunds(weekCancelRefunds.pending),
           weekly_returns_total: weeklyReturnsTotal,
           weekly_refunds_total: weeklyRefunds,
           weekly_exchanges_total: weeklyExchanges,
@@ -522,6 +562,8 @@ export class DashboardService {
           today_due: todayDue,
           today_transactions: (todayAgg._count.id ?? 0) + dayOrders.count,
           today_cancelled_total: dayOrders.cancelledTotal,
+          today_cancel_refunds: todayCancelRefunds,
+          today_pending_cancel_refunds: sumRefunds(dayCancelRefunds.pending),
           today_returns_total: todayReturnsTotal,
           today_refunds_total: todayRefunds,
           today_exchanges_total: todayExchanges,
@@ -531,6 +573,7 @@ export class DashboardService {
         weekly_sales_trend: weeklySalesTrend,
         payment_method_breakdown: paymentMethodBreakdown,
         return_payment_breakdown: returnPaymentMethodBreakdown,
+        cancel_refund_breakdown: cancelRefundBreakdown,
         top_products: topProducts,
         low_stock: lowStock,
         expiring_items: expiringItems,

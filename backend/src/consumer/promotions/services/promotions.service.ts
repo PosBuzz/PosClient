@@ -42,6 +42,18 @@ type PromotionCartPayload = {
   }>;
 };
 
+/**
+ * A web order that was cancelled (or sent back) gives its promotion use back: it never became a sale, so it must not use up a
+ * promotion's limit or show in what the promotion sold. A web order waiting to be confirmed still holds its use, so the limit
+ * cannot be passed while orders are open.
+ */
+const NOT_GIVEN_BACK = {
+  NOT: {
+    stock_mode: 'HOLD_THEN_DEDUCT' as const,
+    online_order_status: { in: ['CANCELLED', 'RETURNED'] },
+  },
+};
+
 @Injectable()
 export class PromotionsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -155,6 +167,7 @@ export class PromotionsService {
         sale_type: 'sale',
         payment_status: { not: 'cancelled' },
         deleted_at: null,
+        ...NOT_GIVEN_BACK,
       },
       _count: {
         _all: true,
@@ -879,6 +892,7 @@ export class PromotionsService {
           sale_type: 'sale',
           payment_status: { not: 'cancelled' },
           deleted_at: null,
+          ...NOT_GIVEN_BACK,
         },
         _sum: {
           promotion_discount: true,
@@ -891,6 +905,7 @@ export class PromotionsService {
           sale_type: 'sale',
           payment_status: { not: 'cancelled' },
           deleted_at: null,
+          ...NOT_GIVEN_BACK,
         },
       }),
     ]);
@@ -914,6 +929,7 @@ export class PromotionsService {
       sale_type: 'sale',
       payment_status: { not: 'cancelled' },
       deleted_at: null,
+      ...NOT_GIVEN_BACK,
     };
 
     if (dailyReset) {
@@ -1449,6 +1465,7 @@ export class PromotionsService {
         sale_type: 'sale',
         payment_status: { not: 'cancelled' },
         deleted_at: null,
+        ...NOT_GIVEN_BACK,
       };
 
       if (filters.date_from || filters.date_to) {

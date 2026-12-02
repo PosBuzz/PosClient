@@ -574,6 +574,12 @@ export interface EODSummary {
   net_sale_amount: number;
   cash_refunds: number;
   digital_refunds?: number;
+  /** Refunded to the gateway on cancelled web orders and confirmed in the period: off net money collected, not off net sale */
+  cancel_refunds?: number;
+  cancel_refunds_count?: number;
+  /** Asked for in the period, not yet confirmed by the gateway: a note, never subtracted */
+  pending_cancel_refunds?: number;
+  pending_cancel_refunds_count?: number;
   net_cash_sales: number;
   net_money_collected?: number;
   net_operating_result: number;
@@ -590,6 +596,7 @@ export interface EODReportResponse {
   delivery_partners?: DeliveryPartnerReportRow[];
   payment_method_breakdown: PaymentMethodBreakdown[];
   return_payment_breakdown: PaymentMethodBreakdown[];
+  cancel_refund_breakdown?: PaymentMethodBreakdown[];
   product_sales: ProductSalesStats[];
   hourly_sales: {
     hour: number;
@@ -618,6 +625,10 @@ export interface DashboardAnalyticsSummary {
   weekly_transactions: number;
   weekly_cancelled_total?: number;
   today_cancelled_total?: number;
+  weekly_cancel_refunds?: number;
+  weekly_pending_cancel_refunds?: number;
+  today_cancel_refunds?: number;
+  today_pending_cancel_refunds?: number;
   weekly_returns_total: number;
   weekly_refunds_total?: number;
   weekly_exchanges_total?: number;
@@ -681,6 +692,7 @@ export interface DashboardAnalyticsResponse {
   weekly_sales_trend: DashboardSalesTrendPoint[];
   payment_method_breakdown: DashboardPaymentBreakdownPoint[];
   return_payment_breakdown: DashboardReturnPaymentBreakdownPoint[];
+  cancel_refund_breakdown?: DashboardPaymentBreakdownPoint[];
   top_products: DashboardTopProductPoint[];
   low_stock: {
     total_critical_items: number;

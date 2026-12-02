@@ -1,4 +1,5 @@
 {
+  "cancel_refund_breakdown": [],
   "date": "2026-03-14",
   "delivery_partners": [],
   "hourly_sales": [
@@ -223,6 +224,8 @@
   "summary": {
     "advance_collected": 0,
     "average_transaction_value": 213,
+    "cancel_refunds": 0,
+    "cancel_refunds_count": 0,
     "cancelled_orders_amount": 0,
     "cancelled_orders_count": 0,
     "cash_refunds": 80,
@@ -252,6 +255,8 @@
     "partner_payments_made": 0,
     "partner_payouts_cash": 0,
     "partner_payouts_received": 0,
+    "pending_cancel_refunds": 0,
+    "pending_cancel_refunds_count": 0,
     "period_sales_collected": 1045,
     "real_money_collected": 1095,
     "reward_point_sales": 0,

@@ -139,6 +139,10 @@ describe('PromotionsService cart evaluation: eligibility gates (unit)', () => {
       sale_type: 'sale',
       payment_status: { not: 'cancelled' },
       deleted_at: null,
+      NOT: {
+        stock_mode: 'HOLD_THEN_DEDUCT',
+        online_order_status: { in: ['CANCELLED', 'RETURNED'] },
+      },
     };
     expect(prisma.sale.aggregate).toHaveBeenCalledWith({
       where,
@@ -235,6 +239,10 @@ describe('PromotionsService cart evaluation: eligibility gates (unit)', () => {
         sale_type: 'sale',
         payment_status: { not: 'cancelled' },
         deleted_at: null,
+        NOT: {
+          stock_mode: 'HOLD_THEN_DEDUCT',
+          online_order_status: { in: ['CANCELLED', 'RETURNED'] },
+        },
       },
     });
     const daily = await run(
@@ -612,6 +620,10 @@ describe('PromotionsService active promotions and sales (unit)', () => {
       sale_type: 'sale',
       payment_status: { not: 'cancelled' },
       deleted_at: null,
+      NOT: {
+        stock_mode: 'HOLD_THEN_DEDUCT',
+        online_order_status: { in: ['CANCELLED', 'RETURNED'] },
+      },
     };
     expect(prisma.sale.findMany).toHaveBeenCalledWith({
       where,
