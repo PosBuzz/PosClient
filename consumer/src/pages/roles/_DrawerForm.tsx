@@ -1,7 +1,7 @@
 /* eslint-disable */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Drawer, Form, Input } from "antd";
-import { useEffect } from "react";
+import { Alert, Button, Drawer, Form, Input } from "antd";
+import { useEffect, useMemo } from "react";
 import { get, patch, post } from "../../api/crud-api";
 import { endpoints } from "../../api/endpoints";
 import { useMessageStore } from "../../stores/messageStore";
@@ -9,6 +9,11 @@ import { queryKeys, queryStaleTimeMap } from "../../constants/queryKeys";
 import { Permissions } from "../../constants/permissions";
 import { getErrorMessage } from "../../utils/api-error";
 import PermissionGroups from "../../components/PermissionGroups";
+import {
+  findMissing,
+  requirementError,
+  type DepOption,
+} from "../../utils/permission-requirements";
 
 const permissionGuide = {
   [Permissions.profile]: {
@@ -197,6 +202,28 @@ export default function DrawerForm({
     staleTime: queryStaleTimeMap[queryKeys.planPermissions],
   });
 
+  const depOptions: DepOption[] = useMemo(
+    () =>
+      (permissionOptions || []).map((o: any) => ({
+        id: o.value,
+        action: o.action,
+        title: o.title || o.action,
+        requires: o.requires,
+      })),
+    [permissionOptions],
+  );
+  // A role saved before the dependency rules (D-130) may lack some: it is not changed, but saving it asks for them
+  const legacyMissing = useMemo(
+    () =>
+      isEditing && editedItem && !editedItem.is_admin
+        ? findMissing(
+            depOptions,
+            (editedItem.permissions ?? []).map((p: any) => p.permission_id),
+          )
+        : [],
+    [isEditing, editedItem, depOptions],
+  );
+
   const onFinish = async (formValues: any) => {
     const payload = {
       name: formValues.name,
@@ -251,6 +278,16 @@ export default function DrawerForm({
           onFinishFailed={onFinishFailed}
           autoComplete="off"
         >
+          {legacyMissing.length ? (
+            <Alert
+              type="warning"
+              showIcon
+              style={{ marginBottom: 16 }}
+              data-testid="legacy-role-warning"
+              message="This role was saved before permissions had to come with what they need"
+              description="Nothing was changed. To save it, add the permissions flagged below or untick the ones that need them."
+            />
+          ) : null}
           <Form.Item
             label="Name"
             name="name"
@@ -270,9 +307,23 @@ export default function DrawerForm({
                 required: true,
                 message: "This field is required",
               },
+              {
+                // The server refuses the same (D-130); the sentence says what is missing and why
+                validator: (_: unknown, ids: number[] | undefined) => {
+                  if (isEditing && editedItem?.is_admin)
+                    return Promise.resolve();
+                  const error = requirementError(
+                    findMissing(depOptions, ids ?? []),
+                  );
+                  return error
+                    ? Promise.reject(new Error(error))
+                    : Promise.resolve();
+                },
+              },
             ]}
           >
             <PermissionGroups
+              skipRequirements={Boolean(isEditing && editedItem?.is_admin)}
               options={permissionOptions || []}
               extra={(option) => permissionGuide[option.action] ?? null}
             />

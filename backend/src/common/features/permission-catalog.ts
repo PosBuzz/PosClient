@@ -378,6 +378,15 @@ export const PERMISSION_CATALOG: readonly PermissionDefinition[] = [
   ...CAMPAIGN_PERMISSIONS,
 ];
 
+/** The features of which a permission needs any one (its own feature and alternatives); empty = none */
+export function permissionFeatureNeeds(
+  definition: PermissionDefinition,
+): string[] {
+  return definition.featureKey
+    ? [definition.featureKey, ...definition.altFeatureKeys]
+    : [];
+}
+
 export function permissionDefinition(
   action: string,
 ): PermissionDefinition | undefined {

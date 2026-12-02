@@ -1,6 +1,6 @@
 /* eslint-disable */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Drawer, Form, Input } from "antd";
+import { Alert, Button, Drawer, Form, Input } from "antd";
 import { useEffect, useMemo } from "react";
 import { get, patch, post } from "../../api/http";
 import { endpoints } from "../../api/endpoints";
@@ -8,6 +8,11 @@ import PermissionGroups, {
   type PermissionRow,
 } from "../../components/PermissionGroups";
 import { permissionAvailable } from "../../utils/permission-features";
+import {
+  findMissing,
+  requirementError,
+  type DepOption,
+} from "../../utils/permission-requirements";
 import { useMessageStore } from "../../stores/messageStore";
 import { getErrorMessage } from "../../utils/api-error";
 import FeaturesInput, {
@@ -74,6 +79,29 @@ export default function DrawerForm({
         permissionAvailable(p, featureKeys.split("|")),
       ),
     [permissionRows, featureKeys],
+  );
+
+  const depOptions: DepOption[] = useMemo(
+    () =>
+      (permissionRows ?? []).map((p) => ({
+        id: p.id,
+        action: p.action,
+        title: p.label || p.action,
+        requires: p.requires,
+      })),
+    [permissionRows],
+  );
+  // A plan saved before the dependency rules (D-130) may lack some: it is not changed, but saving it asks for them
+  const legacyMissing = useMemo(
+    () =>
+      isEditing && editedItem
+        ? findMissing(
+            depOptions,
+            (editedItem.permissions ?? []).map((p: any) => p.permission_id),
+            (editedItem.features ?? []).map((f: any) => f.feature_key),
+          )
+        : [],
+    [isEditing, editedItem, depOptions],
   );
 
   const onFinish = async (formValues: any) => {
@@ -167,6 +195,16 @@ export default function DrawerForm({
           }}
           autoComplete="off"
         >
+          {legacyMissing.length ? (
+            <Alert
+              type="warning"
+              showIcon
+              style={{ marginBottom: 16 }}
+              data-testid="legacy-plan-warning"
+              message="This plan was saved before permissions had to come with what they need"
+              description="Nothing was changed. To save it, add the permissions and features flagged below or untick the ones that need them."
+            />
+          ) : null}
           <Form.Item
             label="Name"
             name="name"
@@ -230,9 +268,39 @@ export default function DrawerForm({
                 required: true,
                 message: "This field is required",
               },
+              {
+                // The server refuses the same (D-130); the sentence says what is missing and why
+                validator: (_: unknown, ids: number[] | undefined) => {
+                  const error = requirementError(
+                    findMissing(
+                      depOptions,
+                      ids ?? [],
+                      featureKeys ? featureKeys.split("|") : [],
+                    ),
+                  );
+                  return error
+                    ? Promise.reject(new Error(error))
+                    : Promise.resolve();
+                },
+              },
             ]}
           >
-            <PermissionGroups options={visiblePermissions} />
+            <PermissionGroups
+              options={visiblePermissions}
+              allOptions={permissionRows ?? []}
+              heldFeatures={featureKeys ? featureKeys.split("|") : []}
+              onAddFeatures={(keys) => {
+                const current: PlanFeatureValue[] =
+                  form.getFieldValue("features") ?? [];
+                const have = new Set(current.map((f) => f.key));
+                form.setFieldValue("features", [
+                  ...current,
+                  ...keys
+                    .filter((k) => !have.has(k))
+                    .map((key) => ({ key, limit: null })),
+                ]);
+              }}
+            />
           </Form.Item>
 
           <Form.Item wrapperCol={{ offset: 8, span: 16 }}>

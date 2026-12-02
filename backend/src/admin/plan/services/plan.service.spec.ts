@@ -101,7 +101,9 @@ describe('PlanService (unit)', () => {
     expect(error.getStatus()).toBe(404);
     expect(error.message).toBe('Plan not found');
     prisma.permission.findMany.mockResolvedValue([{ id: 1 }]);
-    await expect(service.findAllPermissions()).resolves.toEqual([{ id: 1 }]);
+    await expect(service.findAllPermissions()).resolves.toEqual([
+      { id: 1, requires: { permissions: [], features: [] } },
+    ]);
     expect(prisma.permission.findMany).toHaveBeenCalledWith({
       orderBy: { id: 'asc' },
     });
@@ -302,6 +304,63 @@ describe('PlanService (unit)', () => {
       await service.update(5, { permission_ids: [2, 1] });
       expect(tx.consumer.findMany).not.toHaveBeenCalled();
       expect(tx.rolePermission.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('permission dependencies (D-130)', () => {
+    const rows = (...actions: string[]) =>
+      actions.map((action) => ({
+        action,
+        label: action,
+        feature_key: null,
+        alt_feature_keys: [],
+      }));
+
+    it('[BE-DEP-020] create refuses a plan whose permission lacks a required permission, naming both and the reason; nothing is created', async () => {
+      const { prisma, service } = setup();
+      prisma.permission.findMany.mockResolvedValue(rows('online_store.orders'));
+      const error = await service
+        .create({ name: 'P', price: 1, permission_ids: [1] } as any)
+        .catch((e) => e);
+      expect(error.getStatus()).toBe(400);
+      expect(error.message).toContain(
+        '"Manage web orders" needs "View web orders"',
+      );
+      expect(prisma.plan.create).not.toHaveBeenCalled();
+    });
+
+    it('[BE-DEP-021] create refuses a permission whose required plan feature is not in the plan (email campaigns without email)', async () => {
+      const { prisma, service } = setup();
+      prisma.permission.findMany.mockResolvedValue(
+        rows('campaigns.send_email', 'campaigns.view'),
+      );
+      const error = await service
+        .create({
+          name: 'P',
+          price: 1,
+          permission_ids: [1, 2],
+          features: [{ key: 'campaigns' }],
+        } as any)
+        .catch((e) => e);
+      expect(error.getStatus()).toBe(400);
+      expect(error.message).toContain('the plan feature "Email messaging"');
+      expect(prisma.plan.create).not.toHaveBeenCalled();
+    });
+
+    it('[BE-DEP-022] update checks the permissions it sends against the features the plan has now, and a rename alone is never checked (legacy plans are untouched)', async () => {
+      const { tx, service } = setup();
+      tx.permission.findMany.mockResolvedValue(rows('promotions.manage'));
+      const error = await service
+        .update(4, { permission_ids: [1] } as any)
+        .catch((e) => e);
+      expect(error.getStatus()).toBe(400);
+      expect(error.message).toContain(
+        '"Manage promotions" needs "View promotions"',
+      );
+      expect(tx.plan.update).not.toHaveBeenCalled();
+      tx.plan.update.mockResolvedValue({ id: 4 });
+      await service.update(4, { name: 'Renamed' });
+      expect(tx.plan.update).toHaveBeenCalledTimes(1);
     });
   });
 });

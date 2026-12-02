@@ -193,3 +193,54 @@ it("[AD-ERR-021] deleting a plan that is in use shows the server's 409 message",
   await user.click(await screen.findByRole("button", { name: "Yes" }));
   expect(await screen.findByText(message)).toBeInTheDocument();
 });
+
+it("[AD-DEP-010] a plan with a permission that lacks what it needs cannot be saved: the sentence says why, nothing is sent; Add required fixes it", async () => {
+  const permissions = withPlanEndpoints().map((p) => ({
+    ...p,
+    requires:
+      p.action === "promotions.manage"
+        ? {
+            permissions: [
+              {
+                any_of: ["promotions.view"],
+                labels: ["View promotions"],
+                reason:
+                  "Changing a promotion starts from the list of promotions, which needs permission to see promotions.",
+              },
+            ],
+            features: [],
+          }
+        : { permissions: [], features: [] },
+  }));
+  server.use(
+    http.get(`${API}${endpoints.plan}/permissions`, () => ok(permissions)),
+  );
+  const created = captureRequests("post", endpoints.plan);
+  const { user } = renderWithProviders(<Page />);
+  await screen.findByText("Plan 1");
+  await user.click(screen.getByRole("button", { name: /Add New/ }));
+  await user.type(screen.getByLabelText("Name"), "Dependent");
+  await user.type(screen.getByLabelText("Price"), "10");
+  await user.click(
+    await screen.findByRole("checkbox", { name: "Manage promotions" }),
+  );
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  expect(
+    (await screen.findAllByText(/"Manage promotions" needs "View promotions"/))
+      .length,
+  ).toBeGreaterThan(0);
+  expect(created.calls).toHaveLength(0);
+  await user.click(
+    screen.getByRole("button", {
+      name: "Add required permissions and features",
+    }),
+  );
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(created.calls).toHaveLength(1));
+  expect([...created.calls[0].body.permission_ids].sort()).toEqual(
+    [
+      idOf(permissions, "promotions.manage"),
+      idOf(permissions, "promotions.view"),
+    ].sort(),
+  );
+});

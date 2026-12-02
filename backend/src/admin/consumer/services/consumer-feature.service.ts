@@ -18,6 +18,10 @@ import {
   featureDefinition,
   FEATURES,
 } from '../../../common/features/feature-keys';
+import {
+  assertNoNewRoleViolations,
+  shopRoleViolations,
+} from '../../../common/features/permission-requirements';
 import { FeatureService } from '../../../common/features/feature.service';
 import { UpsertConsumerFeatureOverrideDto } from '../dto/consumer-feature-override.dto';
 
@@ -136,6 +140,7 @@ export class ConsumerFeatureService {
         granted_by_id: grantedById ?? null,
       };
       const row = await this.prisma.$transaction(async (tx) => {
+        const before = await shopRoleViolations(tx, consumerId);
         const saved = await tx.consumerFeatureOverride.upsert({
           where: {
             consumer_id_feature_key: {
@@ -147,6 +152,7 @@ export class ConsumerFeatureService {
           create: { consumer_id: consumerId, feature_key: key, ...data },
         });
         await enforceEntitlements(tx, consumerId, { grantAdmin: true });
+        await assertNoNewRoleViolations(before, tx, consumerId);
         return saved;
       });
       await this.featureService.invalidateConsumer(consumerId);
@@ -183,10 +189,12 @@ export class ConsumerFeatureService {
       if (!existing) throw new NotFoundException('Override not found');
 
       await this.prisma.$transaction(async (tx) => {
+        const before = await shopRoleViolations(tx, consumerId);
         await tx.consumerFeatureOverride.delete({ where: { id: existing.id } });
         // the shop is back on what its plan says: that may give the Admin role permissions again (an override that
         // had switched a plan feature off)
         await enforceEntitlements(tx, consumerId, { grantAdmin: true });
+        await assertNoNewRoleViolations(before, tx, consumerId);
       });
       await this.featureService.invalidateConsumer(consumerId);
       return { success: true };

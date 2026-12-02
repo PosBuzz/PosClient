@@ -80,6 +80,7 @@ describe('UsersService (unit)', () => {
         title: 'Sales',
         description: 'Run the POS.',
         feature_key: null,
+        requires: { permissions: [], features: [] },
       },
       {
         label: 'online_store.view',
@@ -89,6 +90,7 @@ describe('UsersService (unit)', () => {
         title: 'online_store.view',
         description: null,
         feature_key: 'online_store',
+        requires: { permissions: [], features: [] },
       },
     ]);
     expect(loadEffectiveFeatures).toHaveBeenCalledWith(prisma, 2);
@@ -108,6 +110,10 @@ describe('UsersService (unit)', () => {
       include: { permissions: { include: { permission: true } } },
     });
     entitledTo(1, 2);
+    prisma.permission.findMany.mockResolvedValue([
+      { action: 'sales' },
+      { action: 'view_product' },
+    ]);
     prisma.role.create.mockResolvedValue({ id: 3 });
     await expect(
       service.createRole(
@@ -381,6 +387,10 @@ describe('UsersService (unit)', () => {
       const { prisma, service } = setup();
       prisma.role.findFirst.mockResolvedValue({ id: 3 });
       entitledTo(1, 2);
+      prisma.permission.findMany.mockResolvedValue([
+        { action: 'sales' },
+        { action: 'view_product' },
+      ]);
       prisma.role.update.mockResolvedValue({ id: 3, name: 'New' });
       await expect(
         service.updateRole(
@@ -670,5 +680,66 @@ describe('UsersService (unit)', () => {
       'Error updating user with ID 6',
       true,
     );
+  });
+
+  describe('permission dependencies (D-130)', () => {
+    it('[BE-DEP-010] createRole refuses a permission whose requirement is missing, naming both and the reason, and creates nothing', async () => {
+      const { prisma, service } = setup();
+      entitledTo(1, 2);
+      prisma.permission.findMany.mockResolvedValue([
+        { action: 'online_store.payments.refund' },
+      ]);
+      const error = await service
+        .createRole({ name: 'R', permission_ids: [1] } as any, 5)
+        .catch((e) => e);
+      expect(error).toBeInstanceOf(BadRequestException);
+      expect(error.message).toContain(
+        '"Refund online payments" needs "View online payments"',
+      );
+      expect(error.message).toContain(
+        'Seeing refund buttons needs permission to see payments',
+      );
+      expect(prisma.role.create).not.toHaveBeenCalled();
+    });
+
+    it('[BE-DEP-011] updateRole refuses the same way; an Admin role is exempt; a rename without permissions is never checked', async () => {
+      const { prisma, service } = setup();
+      entitledTo(1);
+      prisma.permission.findMany.mockResolvedValue([
+        { action: 'campaigns.send_email' },
+      ]);
+      prisma.role.findFirst.mockResolvedValue({ id: 3, is_admin: false });
+      const error = await service
+        .updateRole(3, { name: 'N', permission_ids: [1] } as any, 5)
+        .catch((e) => e);
+      expect(error).toBeInstanceOf(BadRequestException);
+      expect(error.message).toContain(
+        '"Send email campaigns" needs "View campaigns"',
+      );
+      expect(prisma.role.update).not.toHaveBeenCalled();
+
+      prisma.role.findFirst.mockResolvedValue({ id: 3, is_admin: true });
+      prisma.role.update.mockResolvedValue({ id: 3 });
+      await service.updateRole(3, { name: 'N', permission_ids: [1] }, 5);
+      expect(prisma.role.update).toHaveBeenCalledTimes(1);
+
+      prisma.role.findFirst.mockResolvedValue({ id: 3, is_admin: false });
+      await service.updateRole(3, { name: 'Only a rename' }, 5);
+      expect(prisma.role.update).toHaveBeenCalledTimes(2);
+    });
+
+    it('[BE-DEP-012] a plan feature the shop lacks that a permission needs refuses the role (email campaigns without the email feature)', async () => {
+      const { prisma, service } = setup();
+      entitledTo(1, 2);
+      prisma.permission.findMany.mockResolvedValue([
+        { action: 'campaigns.send_email' },
+        { action: 'campaigns.view' },
+      ]);
+      const error = await service
+        .createRole({ name: 'R', permission_ids: [1, 2] } as any, 5)
+        .catch((e) => e);
+      expect(error).toBeInstanceOf(BadRequestException);
+      expect(error.message).toContain('the plan feature "Email messaging"');
+    });
   });
 });

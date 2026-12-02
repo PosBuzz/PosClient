@@ -1,6 +1,19 @@
-import { Card, Checkbox, Space, Tag, Typography } from "antd";
-import { useMemo } from "react";
+import {
+  CheckCircleOutlined,
+  ExclamationCircleOutlined,
+} from "@ant-design/icons";
+import { Alert, Button, Card, Checkbox, Space, Tag, Typography } from "antd";
+import { useMemo, useState } from "react";
 import { PERMISSION_MODULES } from "../constants/planFeatures";
+import {
+  affectedByRemoval,
+  dependentsToRemove,
+  findMissing,
+  withRequired,
+  type Affected,
+  type DepOption,
+  type Requires,
+} from "../utils/permission-requirements";
 
 const { Text } = Typography;
 
@@ -16,6 +29,8 @@ export interface PermissionOption {
   feature_key?: string | null;
   /** More features that also unlock it (any of feature_key or these); the server already filtered the list */
   alt_feature_keys?: string[] | null;
+  /** What the permission needs (other permissions, plan features) and why (D-130) */
+  requires?: Requires | null;
 }
 
 interface Props {
@@ -23,6 +38,8 @@ interface Props {
   value?: number[];
   onChange?: (ids: number[]) => void;
   /** Longer text and "gives access to" chips for permissions that have them (the POS guide) */
+  /** An Admin role holds everything its plan gives and is exempt from the dependency rules */
+  skipRequirements?: boolean;
   extra?: (option: PermissionOption) => {
     summary?: string;
     gives?: string[];
@@ -41,6 +58,7 @@ export default function PermissionGroups({
   value = [],
   onChange,
   extra,
+  skipRequirements = false,
 }: Props) {
   const groups = useMemo(() => {
     const byModule = new Map<string, PermissionOption[]>();
@@ -63,11 +81,39 @@ export default function PermissionGroups({
   }, [options]);
 
   const selected = new Set(value);
+  const depOptions: DepOption[] = useMemo(
+    () =>
+      options.map((o) => ({
+        id: o.value,
+        action: o.action,
+        title: o.title || o.action,
+        requires: skipRequirements ? null : o.requires,
+      })),
+    [options, skipRequirements],
+  );
+  const titleOf = new Map(depOptions.map((o) => [o.id, o.title]));
+  const missing = findMissing(depOptions, value);
+  const [unticked, setUnticked] = useState<{
+    id: number;
+    affected: Affected[];
+  } | null>(null);
+
   const toggle = (ids: number[], on: boolean) => {
     const next = new Set(selected);
     ids.forEach((id) => (on ? next.add(id) : next.delete(id)));
     onChange?.([...next]);
+    if (ids.length === 1 && !on) {
+      const affected = affectedByRemoval(depOptions, [...next], ids[0]);
+      setUnticked(affected.length ? { id: ids[0], affected } : null);
+    } else {
+      setUnticked(null);
+    }
   };
+  const addRequired = () => {
+    onChange?.(withRequired(depOptions, value));
+    setUnticked(null);
+  };
+  const fixable = missing.some((m) => m.kind === "permission" && m.fix.length);
 
   if (!options.length) {
     return (
@@ -77,6 +123,81 @@ export default function PermissionGroups({
 
   return (
     <Space direction="vertical" size={12} style={{ width: "100%" }}>
+      {unticked ? (
+        <Alert
+          type="warning"
+          showIcon
+          role="status"
+          data-testid="untick-affects"
+          message={`Unticking "${titleOf.get(unticked.id)}" affects ${unticked.affected.length} other permission${unticked.affected.length === 1 ? "" : "s"}`}
+          description={
+            <ul style={{ margin: 0, paddingLeft: 18 }}>
+              {unticked.affected.map((a) => (
+                <li key={a.optionId}>{a.message}</li>
+              ))}
+            </ul>
+          }
+          action={
+            <Space direction="vertical" size={4}>
+              <Button
+                size="small"
+                onClick={() => {
+                  const drop = new Set(
+                    dependentsToRemove(
+                      depOptions,
+                      [...value, unticked.id],
+                      unticked.id,
+                    ),
+                  );
+                  onChange?.(value.filter((id) => !drop.has(id)));
+                  setUnticked(null);
+                }}
+              >
+                Also untick them
+              </Button>
+              <Button
+                size="small"
+                onClick={() => {
+                  onChange?.([...value, unticked.id]);
+                  setUnticked(null);
+                }}
+              >
+                Keep it ticked
+              </Button>
+            </Space>
+          }
+        />
+      ) : null}
+      {missing.length ? (
+        <Alert
+          type="error"
+          showIcon
+          role="alert"
+          data-testid="missing-requirements"
+          message="Some ticked permissions are missing what they need"
+          description={
+            <ul style={{ margin: 0, paddingLeft: 18 }}>
+              {missing.map((m) => (
+                <li key={`${m.optionId}|${m.message}`}>
+                  {m.message}
+                  {m.kind === "feature"
+                    ? " Your plan does not include it."
+                    : m.fix.length
+                      ? ""
+                      : " Your plan does not offer it."}
+                </li>
+              ))}
+            </ul>
+          }
+          action={
+            fixable ? (
+              <Button size="small" type="primary" onClick={addRequired}>
+                Add required permissions
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : null}
       {groups.map((group) => {
         const ids = group.options.map((option) => option.value);
         const count = ids.filter((id) => selected.has(id)).length;
@@ -127,6 +248,63 @@ export default function PermissionGroups({
                           {description}
                         </Text>
                       </div>
+                    ) : null}
+                    {selected.has(option.value) &&
+                    (option.requires?.permissions.length ||
+                      option.requires?.features.length) ? (
+                      <ul
+                        style={{
+                          margin: "4px 0 0 24px",
+                          padding: 0,
+                          listStyle: "none",
+                          fontSize: 12,
+                        }}
+                        aria-label={`What ${option.title || option.action} needs`}
+                      >
+                        {option.requires.permissions.map((r) => {
+                          const met = r.any_of.some((a) =>
+                            options.some(
+                              (o) => o.action === a && selected.has(o.value),
+                            ),
+                          );
+                          const on = selected.has(option.value);
+                          return (
+                            <li key={r.any_of.join("|")}>
+                              <Text type="secondary">
+                                Needs{" "}
+                                {r.labels.length === 1
+                                  ? r.labels[0]
+                                  : `one of ${r.labels.join(" or ")}`}
+                                . {r.reason}{" "}
+                              </Text>
+                              {on ? (
+                                met ? (
+                                  <Text type="success">
+                                    <CheckCircleOutlined /> Included
+                                  </Text>
+                                ) : (
+                                  <Text type="danger" strong>
+                                    <ExclamationCircleOutlined /> Missing
+                                  </Text>
+                                )
+                              ) : null}
+                            </li>
+                          );
+                        })}
+                        {option.requires.features.map((r) => (
+                          <li key={`f-${r.any_of.join("|")}`}>
+                            <Text type="secondary">
+                              Needs the plan feature {r.labels.join(" or ")}.{" "}
+                              {r.reason}{" "}
+                            </Text>
+                            {selected.has(option.value) ? (
+                              <Text type="danger" strong>
+                                <ExclamationCircleOutlined /> Not in your plan
+                              </Text>
+                            ) : null}
+                          </li>
+                        ))}
+                      </ul>
                     ) : null}
                     {more?.gives?.length ? (
                       <div style={{ marginLeft: 24, marginTop: 4 }}>

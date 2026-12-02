@@ -21,6 +21,11 @@ import {
   featureDefinition,
   featureLabel,
 } from '../../../common/features/feature-keys';
+import { requirementsFor } from '../../../common/features/permission-dependencies';
+import {
+  actionsOf,
+  assertRequirementsMet,
+} from '../../../common/features/permission-requirements';
 import { FeatureService } from '../../../common/features/feature.service';
 
 const planInclude = {
@@ -101,6 +106,12 @@ export class PlanService {
         );
       }
     }
+    // What a permission needs besides its own feature: other permissions and further plan features (D-130)
+    assertRequirementsMet(
+      await actionsOf(db, permissionIds),
+      featureKeys,
+      'plan',
+    );
   }
 
   async create(data: CreatePlanDto) {
@@ -401,7 +412,14 @@ export class PlanService {
   /** Permission catalogue used to populate the plan form. */
   async findAllPermissions() {
     try {
-      return await this.prisma.permission.findMany({ orderBy: { id: 'asc' } });
+      const rows = await this.prisma.permission.findMany({
+        orderBy: { id: 'asc' },
+      });
+      // what each permission needs and why (D-130), for the plan maker
+      return rows.map((row) => ({
+        ...row,
+        requires: requirementsFor(row.action),
+      }));
     } catch (error) {
       if (isClientError(error)) {
         throw error;

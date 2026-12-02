@@ -81,3 +81,75 @@ it("[CO-PGRP-011] editing a role shows its permissions ticked across groups and 
   expect(within(store).getByText("1 of 2")).toBeInTheDocument();
   expect(errors).not.toHaveBeenCalled();
 });
+
+const withRequires = () =>
+  contract().map((p) => ({
+    ...p,
+    requires:
+      p.action === "promotions.manage"
+        ? {
+            permissions: [
+              {
+                any_of: ["promotions.view"],
+                labels: ["View promotions"],
+                reason:
+                  "Changing a promotion starts from the list of promotions, which needs permission to see promotions.",
+              },
+            ],
+            features: [],
+          }
+        : { permissions: [], features: [] },
+  }));
+
+it("[CO-DEP-010] saving a role whose permission lacks a requirement is blocked with the reason, nothing is sent; Add required permissions fixes it and the save goes through", async () => {
+  server.use(
+    http.get(`${API}${endpoints.role}`, () => ok([])),
+    http.get(`${API}${endpoints.planPermissions}`, () => ok(withRequires())),
+  );
+  const created = captureRequests("post", endpoints.role);
+  const { user } = renderWithProviders(<Page />);
+  await user.click(await screen.findByRole("button", { name: /Add New/ }));
+  await user.type(await screen.findByLabelText("Name"), "Promoter");
+  await user.click(
+    await screen.findByRole("checkbox", { name: "Manage promotions" }),
+  );
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  expect(
+    (await screen.findAllByText(/"Manage promotions" needs "View promotions"/))
+      .length,
+  ).toBeGreaterThan(0);
+  expect(created.calls).toHaveLength(0);
+
+  await user.click(
+    screen.getByRole("button", { name: "Add required permissions" }),
+  );
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(created.calls).toHaveLength(1));
+  expect([...created.calls[0].body.permission_ids].sort()).toEqual(
+    [idOf("promotions.manage"), idOf("promotions.view")].sort(),
+  );
+});
+
+it("[CO-DEP-011] editing a role saved before the rules shows a warning that nothing was changed, and flags what it lacks", async () => {
+  const role = {
+    id: 9,
+    name: "Old promoter",
+    permissions: [
+      {
+        permission_id: idOf("promotions.manage"),
+        permission: { action: "promotions.manage", label: "Manage promotions" },
+      },
+    ],
+  };
+  server.use(
+    http.get(`${API}${endpoints.role}`, () => ok([role])),
+    http.get(`${API}${endpoints.planPermissions}`, () => ok(withRequires())),
+  );
+  const { user } = renderWithProviders(<Page />);
+  const row = (await screen.findByText("Old promoter")).closest("tr")!;
+  await user.click(within(row).getByRole("button", { name: /edit/i }));
+  expect(await screen.findByTestId("legacy-role-warning")).toHaveTextContent(
+    "Nothing was changed",
+  );
+  expect(screen.getByTestId("missing-requirements")).toBeInTheDocument();
+});
