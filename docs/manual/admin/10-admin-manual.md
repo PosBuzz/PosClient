@@ -136,14 +136,14 @@ The screenshot above shows the demo data: 6 shops, 4 active, 2 on Enterprise, 1 
 
 ## Plans
 
-**What it is.** A plan is a package. It sets a price, how many products a shop may create, and which permissions (features) the shop's staff can use.
+**What it is.** A plan is a package. It sets a price, how many products a shop may create, which **features** the shop gets (such as the Online Store, SMS, email and campaigns), and which permissions the shop's staff can use.
 
 **Where to find it.** Menu > **Plans**. Needs the *plans* permission.
 
 ![Plans list](images/admin/plans-d.png)
 *The Plans list.*
 
-**What you see.** A table with the columns **Name**, **Price**, **Max Products** (a green **Unlimited** tag when no limit is set), **Permissions** (one blue tag per permission) and **Actions** (edit and delete icons). The **Add New** button is at the top right.
+**What you see.** A table with the columns **Name**, **Price**, **Max Products** (a green **Unlimited** tag when no limit is set), **Features**, **Permissions** (one blue tag per permission) and **Actions** (edit and delete icons). The **Add New** button is at the top right.
 
 ### How to add a plan
 
@@ -171,7 +171,8 @@ The screenshot above shows the demo data: 6 shops, 4 active, 2 on Enterprise, 1 
 | Name | Yes | The plan's name, shown in lists and drop-downs. |
 | Price | Yes | The amount charged for one month. It is filled into new bills automatically. |
 | Max Products | No | The most products a shop on this plan may create. Leave blank for unlimited. If you type a number it must be at least 1 (otherwise: **Must be at least 1**). |
-| Permissions | Yes | Pick one or more from the list. You can type to search. Click the small cross on a tag to remove it. |
+| Features | No | Switches for what the plan includes beyond the basics, grouped as Online Store, Messaging, Campaigns and Security. Some have a number box (a limit). A limit left blank means unlimited. See "Plan features and the Online Store" below. |
+| Permissions | Yes | Cards of tick boxes, one card per group of permissions. The tick box in a card's title ticks the whole group. Permissions for a feature the plan does not include are hidden. Under a ticked permission a small list says what it needs and why (see below). |
 
 What happens next: the panel closes, the list refreshes and you see **Saved Successfully**.
 
@@ -185,6 +186,50 @@ What happens next: the panel closes, the list refreshes and you see **Saved Succ
 *The Update Plan panel opens with the current values.*
 
 > **Good to know:** a permission you add or remove here changes what the staff of **every shop on that plan** can do. Removing *sales*, for example, hides the Sales menu from those shops and blocks the Point of Sale page. Staff may need to reload the page to see the change.
+
+### Plan features and the Online Store
+
+The **Features** box of the plan has one switch per feature. Turn on only what the plan should include. When a feature is off, the permissions that belong to it are hidden and cannot be ticked. Turning a feature off also unticks its permissions.
+
+| Group | Feature | What it does | Limit box |
+|---|---|---|---|
+| Online Store | **Online Store** | The shop can run its own website. Without it the Online Store menu is hidden and every other Online Store feature does nothing. | None. |
+| Online Store | **Custom domains** | The shop can connect its own web address. | **Domains**. Blank means unlimited. |
+| Online Store | **Online Store products** | Products that can be published on the website. | **Products**. Blank means unlimited. The shop sees *Your plan allows N products on the website* and cannot publish more. |
+| Online Store | **Online payment gateways** | The payment gateways the website can use at checkout. Without it the shop can still take bKash and Nagad send money. | **Gateways**. Blank means all. |
+| Messaging | **SMS messaging** | The shop can send SMS. The **Messaging** menu in the Shop App is shown only for plans that have this. | None. |
+| Messaging | **Email messaging** | The shop can send email (campaigns, automations, order messages). | None. |
+| Messaging | **Monthly free SMS credit** | SMS credit added to the shop every month. | **Free SMS per month**. Blank means none set. |
+| Messaging | **Monthly email allowance** | Caps the campaign emails a shop sends in a calendar month (Bangladesh time). | **Campaign emails per month**. Blank means unlimited. |
+| Campaigns | **Campaigns** | Campaigns and automations. | None. |
+| Security | **Two-step login** | Two-step login for the shop's users. | None. |
+
+**Email allowance.** Turn on **Monthly email allowance** and type a number to limit the shop's campaign emails per month.
+
+- Switched off, or switched on with the number left blank, the shop has **no limit**. Plans that existed before this feature have no limit until you set one.
+- **0** is allowed. It means the shop can send no campaign emails.
+- It counts only emails sent by campaigns and automations. Sign-in codes, invoices, order messages and the shop's own test email are never counted or stopped. SMS is not affected.
+- When the shop reaches the number, running campaigns pause and the shop is told when the allowance resets (on the first day of the next month). Nothing is sent twice. See "Email allowance" in Part 7 of the Shop App manual.
+- It is a limit, not a charge. Nothing is billed for email.
+
+**Per-shop changes.** To give one shop something different from its plan (a trial, an add-on, or taking a feature away), use **Consumers > Features** (see "Features and per-shop overrides" under Consumers). The plan is not changed.
+
+### Permissions that need other permissions
+
+Some permissions do nothing without another one, or without a plan feature. For example **Manage web orders** needs **View web orders**, and **Send email campaigns** needs **View campaigns** and the **Email messaging** feature. This applies to the Online Store, Messaging, Campaigns and Promotions permissions. The older permissions (Sales, Inventory and so on) are not affected.
+
+In the plan panel:
+
+1. Tick a permission. A short list under it says **Needs ...** and gives the reason, with **Included**, **Missing** or **Not in the plan** beside each need.
+2. If something is missing, a red box says **Some ticked permissions are missing what they need**. Press **Add required permissions and features** to tick the missing permissions and switch on the missing features in one click.
+3. If you press **Save** with something missing, the plan is **not** saved. The message names both permissions and the reason.
+4. When you untick a permission that other ticked permissions need, a yellow box lists them. Press **Also untick them** or **Keep it ticked**.
+
+The same check applies when you save a **per-shop override** that would leave one of the shop's roles with a permission it can no longer use: the change is refused and nothing is saved. Problems that already existed are ignored, so this never blocks an unrelated change.
+
+**Plans made before these rules.** A plan that already breaks a rule keeps working and nothing in it is changed. When you open it to edit, a yellow box says *This plan was saved before permissions had to come with what they need* and nothing was changed. Add what is flagged, or untick the permissions that need it, before you can save.
+
+> **Good to know:** a shop's staff roles get the same protection in the Shop App. A role cannot be saved with a permission whose needs are missing. See Part 6 of the Shop App manual.
 
 ### How to delete a plan
 
@@ -262,6 +307,7 @@ If the plan is still in use the server refuses and shows the reason in a red mes
 | Green spreadsheet icon | Downloads the shop's billing history as an Excel file. |
 | Download icon | Opens the shop's billing history as a PDF in a new tab. |
 | Pencil | Edits the shop. |
+| **Features** | Opens the shop's features: what its plan includes, what is on now, and per-shop overrides (see below). Shown on active shops. |
 | **Import data** | Copies data from this shop into another shop (see below). |
 | Red bin | Deletes (hides) the shop, after a confirmation. |
 
@@ -321,6 +367,27 @@ Use this to change the plan or raise **Max Branches** when a shop grows. Changin
 
 ![Update Consumer panel](images/admin/consumers-edit-d.png)
 *The Update Consumer panel. Password is empty and optional.*
+
+### Features and per-shop overrides
+
+Press **Features** on a shop's row. The panel is called **Features: (shop name)** and shows the shop's plan. Every feature of the plan system is listed in its group (Online Store, Messaging, Campaigns, Security). Each feature shows:
+
+- a tag **On now** or **Off now**, with its limit (for example "Products: 100" or "Campaign emails per month: 5,000"), and **(from override)** when an override decides it;
+- **Plan:** **Included** (with its limit) or **Not included**;
+- **Override:** **None**, or the override with **On** or **Off**, its limit, when it ends and the reason.
+
+With the *modify_consumers* permission you can press **Add override** or **Edit override** on a feature:
+
+| Field | Notes |
+|---|---|
+| This shop has the feature | On gives the shop the feature even if its plan lacks it. Off takes it away even if the plan includes it. |
+| Limit (for features with a number) | Replaces the plan's limit for this shop. Leave it empty for no limit. For **Monthly email allowance**, an override that is off also means no limit. |
+| Expires (optional) | After this time the plan decides again. Leave empty to keep the override until you remove it. |
+| Reason | Up to 500 characters. Shown to other super-admins, for example "30-day trial". |
+
+Press **Save** (you see **Saved Successfully**). To go back to what the plan says, press **Remove override** and confirm **Remove this override?**.
+
+A change that would leave a staff role of that shop holding a permission it can no longer use (for example switching off **Email messaging** while a role can send email campaigns) is refused with a message naming the permission and the reason. Fix the role first, or keep the feature on.
 
 ### How to download billing history
 

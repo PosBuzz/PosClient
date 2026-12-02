@@ -23,6 +23,8 @@ A list of every sale that was marked as an online order. You use it to move each
 
 Menu: **Sales** > **Online Orders**. You need the **Sales** permission.
 
+Orders placed on your shop's own website (Online Store) also appear here, with a **Website** tag and a number starting with **W-**. Part 6 explains them: stock holds, payments, **Payment unconfirmed**, blocking a number and cancelling a paid order. A person without **View web orders** sees only the orders staff entered by hand.
+
 An order appears here when the cashier ticks **This is an Online Order** on **Sales** > **New Sale** before completing the sale. A different tick box on that screen, **Deliver products later (reserve inventory)**, sends the sale to **Pending Deliveries** instead (see that section).
 
 ### What you see

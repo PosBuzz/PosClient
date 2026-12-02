@@ -610,13 +610,15 @@ Menu > **Settings** > **Roles**. You need the Users & Roles permission.
 - The role named "admin" (in any capital letters) has no actions. It cannot be edited or deleted.
 - The list shows 10 roles per page. If loading fails: "Failed to load data".
 
+> **Note on the pictures:** the screenshots in this section were taken before the permissions list was changed to grouped tick boxes. The fields and buttons below describe the current screen.
+
 ### Form fields (drawer "Add Role" or "Update Role")
 
 | Field | Required | Notes |
 | --- | --- | --- |
 | Name | Yes | Must be different from other role names in your shop. |
-| Permissions | Yes | A multi-select box with search. Each choice shows its friendly title and a one-line explanation. You can search by title, internal name or explanation. Only permissions in your shop's plan are listed. A clear-all x clears the choices. |
-| Permission Guide | (read only) | A collapsible list with one item per available permission, showing the title, the internal name, an explanation and blue tags of what it gives. The first two items start open. Before it loads it says "Permission guide will appear after permissions load." |
+| Permissions | Yes | A list of cards, one card per group of permissions (for example Sales, Online Store, Campaigns). Each permission has a tick box, its friendly title and a one-line explanation. The tick box in a card's title ticks or unticks the whole group, and the card shows how many are ticked (for example "2 of 5"). Only permissions in your shop's plan are listed. Under a ticked permission, a small list says what it needs and why (see "A permission can need other permissions" in Part 6). |
+| What each permission gives | (read only) | Where a permission has a longer explanation, blue tags under its tick box list what it gives. This replaces the separate Permission Guide that older versions showed. |
 
 The button at the bottom is **Save**.
 
@@ -669,8 +671,8 @@ What each permission means in the guide:
 1. Open **Settings** > **Roles**.
 2. Click **Add New**.
 3. Type the role name in **Name**.
-4. Click **Permissions** and choose each permission the role needs. You can type to search.
-5. Check the **Permission Guide** if you are not sure what a permission does.
+4. In **Permissions**, tick each permission the role needs. Read the one-line explanation under each if you are not sure what it does. If a red box appears saying permissions are missing what they need, press **Add required permissions**.
+5. Check that no permission shows **Missing**.
 6. Click **Save**.
 
 ![Role saved](images/consumer/roles-saved-toast-d.png)
@@ -718,6 +720,8 @@ What each permission means in the guide:
 | Failed to load data | The list could not load. | Reload the page. |
 
 > **Good to know:** A role cannot give anything outside your shop's plan.
+
+> **Online Store, Messaging and Campaign permissions.** If your plan has these, the permission list also has groups for them, and some permissions need others to be useful (for example **Manage web orders** needs **View web orders** and **Sales**). Under each ticked permission the drawer lists what it needs and why, with **Included** or **Missing**. If something is missing, a red box says **Some ticked permissions are missing what they need**, **Save** is refused, and **Add required permissions** ticks them in one click. Part 6 lists the permissions and what each needs. Roles saved before these rules keep working, but the drawer asks you to add what is missing before you save them again.
 
 ## Users
 
