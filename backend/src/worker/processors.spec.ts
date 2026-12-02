@@ -238,6 +238,43 @@ describe('worker processors', () => {
     ).resolves.toEqual({ handled: false, event_type: 'payment.paid' });
   });
 
+  it('[BE-WRK-016] a failed payment message is thrown for the queue to retry too, and a thrown non-Error is wrapped', async () => {
+    const onEvent = jest.fn().mockResolvedValue({ queued: 0 });
+    const build = (reason: unknown) =>
+      buildProcessors({
+        noop: false,
+        retention,
+        orderMessages: {
+          onOrderPlaced: jest.fn().mockRejectedValue(reason),
+          onPaymentPaid: jest.fn().mockRejectedValue(reason),
+        },
+        automations: {
+          onEvent,
+          scanDueShops: jest.fn(),
+          processDue: jest.fn(),
+        },
+      })['automation.evaluate']!;
+    await expect(
+      build(new Error('mail down'))(
+        eventJob('payment.paid', { sale_id: 9, payment_id: 4 }),
+        't',
+      ),
+    ).rejects.toThrow('mail down');
+    expect(onEvent).toHaveBeenCalledTimes(1);
+    await expect(
+      build('plain string')(
+        eventJob('payment.paid', { sale_id: 9, payment_id: 4 }),
+        't',
+      ),
+    ).rejects.toThrow('plain string');
+    await expect(
+      build('another string')(
+        eventJob('online_order.placed', { sale_id: 9 }),
+        't',
+      ),
+    ).rejects.toThrow('another string');
+  });
+
   it('[BE-WRK-014] campaign mail is delivered like transactional mail, on its own queue', async () => {
     const deliver = jest.fn().mockResolvedValue({ status: 'sent' });
     const processors = buildProcessors({
