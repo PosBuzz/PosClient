@@ -45,7 +45,8 @@ export const formatCount = (n: number) => n.toLocaleString('en-US');
  *
  * What counts: campaign mail only, that is `email_logs` rows of the `campaign` stream with the shop's id that the provider took
  * (SENT, DELIVERED, BOUNCED, COMPLAINED; FAILED and SUPPRESSED did not go out), plus mail a run has just handed to the queue
- * that is not logged yet (an accepted recipient with no such log row in the last day), so a fast run cannot outrun the log.
+ * that is not logged yet (an accepted recipient, or an automation firing handed to the queue, with no such log row in the last day),
+ * so a fast run cannot outrun the log. Automation emails (D-132) count like campaign emails: they are on the same stream.
  * What never counts and is never blocked: sign-in and two-step codes, invoices and receipts, order messages, the campaign test
  * send (all `transactional` stream) and anything else that is not a campaign email.
  */
@@ -103,6 +104,13 @@ export class EmailAllowanceService {
             AND NOT EXISTS (
               SELECT 1 FROM email_logs l
                WHERE l.recipient_id = r.id AND l.status IN ('SENT', 'DELIVERED', 'BOUNCED', 'COMPLAINED')))
+        +
+        (SELECT COUNT(*) FROM automation_occurrences o
+          WHERE o.consumer_id = ${consumerId} AND o.status = 'DONE' AND o.email_handed_at IS NOT NULL
+            AND o.email_handed_at >= ${pendingFrom} AND o.email_handed_at < ${end}
+            AND NOT EXISTS (
+              SELECT 1 FROM email_logs l
+               WHERE l.automation_occurrence_id = o.id AND l.status IN ('SENT', 'DELIVERED', 'BOUNCED', 'COMPLAINED')))
       ) AS used`;
     return Number(row?.used ?? 0);
   }

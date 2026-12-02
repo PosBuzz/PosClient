@@ -1,6 +1,9 @@
 import { test, expect } from '../support/fixtures';
 import { CONSUMER } from '../support/env';
 
+// Each journey is its own visitor: the storefront limits orders to 10 a minute per address (read from x-real-ip, which nginx sets in production)
+const VISITOR_IP = { 'x-real-ip': '198.51.100.22' };
+
 // Online Store step 6: a customer pays for a web order through a payment gateway and the shop follows the money in the POS.
 // The gateways are the SSLCommerz and bKash mocks (backend/test/payment-mocks), started by playwright.config. The journey sets the
 // gateway up in the POS (keys, test, switch On), then drives the real storefront: card/wallet payment on the SSLCommerz mock page,
@@ -70,7 +73,7 @@ test('[E2E-J27] web payment: the customer pays through a gateway and the shop se
   await api.patch('/consumer/store/payments/manual/bkash', { enabled: true, account_number: '01712345678', instructions: 'Use Send Money, not Payment.' });
 
   // ---- The customer pays through SSLCommerz
-  const shopper = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const shopper = await browser.newContext({ viewport: { width: 1280, height: 900 }, extraHTTPHeaders: VISITOR_IP });
   const site = await shopper.newPage();
   const fillCheckout = async (phone: string) => {
     // Found by search: the full listing may still be the cached one an earlier journey loaded
@@ -224,7 +227,7 @@ test('[E2E-J27] web payment: the customer pays through a gateway and the shop se
 
   // ---- Phone width
   if (SHOTS) {
-    const phoneCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const phoneCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, extraHTTPHeaders: VISITOR_IP });
     const small = await phoneCtx.newPage();
     await small.goto(`${SHOP}/products?q=${encodeURIComponent(name)}`);
     await small.getByRole('link', { name: new RegExp(name) }).first().click();

@@ -324,18 +324,23 @@ export class AutomationsController {
     return { deleted: true };
   }
 
-  @HasPermissions([GroupPermission.campaignsSend])
+  // The permission of the automation's channel is checked in the service (D-132), as for campaigns
+  @HasPermissions([GroupPermission.campaignsView])
   @Post(':id/activate')
   @HttpCode(200)
   activate(@Param('id', ParseIntPipe) id: number, @Req() req: Request) {
-    return this.automations.activate(consumerId(req), id);
+    return this.automations.activate(
+      consumerId(req),
+      id,
+      req.user?.permissions,
+    );
   }
 
-  @HasPermissions([GroupPermission.campaignsSend])
+  @HasPermissions([GroupPermission.campaignsView])
   @Post(':id/pause')
   @HttpCode(200)
   pause(@Param('id', ParseIntPipe) id: number, @Req() req: Request) {
-    return this.automations.pause(consumerId(req), id);
+    return this.automations.pause(consumerId(req), id, req.user?.permissions);
   }
 
   @HasPermissions([GroupPermission.campaignsView])

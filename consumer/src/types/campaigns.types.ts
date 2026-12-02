@@ -207,6 +207,10 @@ export interface Automation {
   window_start: string | null;
   window_end: string | null;
   body: string;
+  /** SMS (default) or EMAIL (D-132); chosen when the automation is made */
+  channel: "SMS" | "EMAIL";
+  /** Email only */
+  subject: string | null;
   segment_id: number | null;
   sender_id: string | null;
   promotion_id: number | null;

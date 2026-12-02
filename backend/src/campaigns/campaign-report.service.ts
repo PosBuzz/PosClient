@@ -63,9 +63,23 @@ export class CampaignReportService {
   async automation(consumerId: number, id: number): Promise<MessageReport> {
     const found = await this.prisma.automation.findFirst({
       where: { id, consumer_id: consumerId },
-      select: { id: true },
+      select: { id: true, channel: true },
     });
     if (!found) throw new NotFoundException('Automation not found.');
+    if (found.channel === 'EMAIL') {
+      // An email automation (D-132): each firing's mail result comes from the send log, like an email campaign
+      const rows = await this.prisma.$queryRaw<
+        { recipient_status: string; log_status: string | null; n: number }[]
+      >(Prisma.sql`
+        SELECT CASE WHEN o.status = 'DONE' THEN 'ACCEPTED' WHEN o.status = 'PENDING' THEN 'PENDING' ELSE 'SKIPPED' END AS recipient_status,
+               COALESCE(l.status::text, CASE WHEN o.status = 'DONE' THEN 'QUEUED' END) AS log_status,
+               COUNT(*)::int AS n
+          FROM automation_occurrences o
+          LEFT JOIN LATERAL (SELECT status FROM email_logs WHERE automation_occurrence_id = o.id ORDER BY id DESC LIMIT 1) l ON TRUE
+         WHERE o.automation_id = ${id} AND o.consumer_id = ${consumerId}
+         GROUP BY 1, 2`);
+      return this.emailReport(consumerId, 'automation', id, rows);
+    }
     const messages = await this.prisma.$queryRaw<MessageRow[]>(Prisma.sql`
       SELECT CASE WHEN o.status = 'DONE' THEN 'ACCEPTED' WHEN o.status = 'PENDING' THEN 'PENDING' ELSE 'SKIPPED' END AS recipient_status,
              m.status AS message_status, m.delivery_status,
@@ -94,6 +108,15 @@ export class CampaignReportService {
         LEFT JOIN LATERAL (SELECT status FROM email_logs WHERE recipient_id = r.id ORDER BY id DESC LIMIT 1) l ON TRUE
        WHERE r.campaign_id = ${id} AND r.consumer_id = ${consumerId}
        GROUP BY 1, 2`);
+    return this.emailReport(consumerId, 'campaign', id, rows);
+  }
+
+  private async emailReport(
+    consumerId: number,
+    kind: 'campaign' | 'automation',
+    id: number,
+    rows: { recipient_status: string; log_status: string | null; n: number }[],
+  ): Promise<MessageReport> {
     const mapped: MessageRow[] = rows.map((row) => ({
       recipient_status: row.recipient_status,
       // QUEUED/SENT/DELIVERED/BOUNCED/COMPLAINED all mean the mail was handed on
@@ -111,7 +134,7 @@ export class CampaignReportService {
       n: row.n,
       cost: 0,
     }));
-    const report = await this.build(consumerId, 'campaign', id, mapped);
+    const report = await this.build(consumerId, kind, id, mapped);
     const count = (status: string) =>
       rows
         .filter((row) => row.log_status === status)

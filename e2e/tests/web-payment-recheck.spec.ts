@@ -2,6 +2,9 @@ import pg from 'pg';
 import { test, expect } from '../support/fixtures';
 import { CONSUMER, stackEnv } from '../support/env';
 
+// Each journey is its own visitor: the storefront limits orders to 10 a minute per address (read from x-real-ip, which nginx sets in production)
+const VISITOR_IP = { 'x-real-ip': '198.51.100.31' };
+
 // Online Store D-102: the customer's browser says "paid", the gateway says failed. The attempt stays open, the shop's pages say
 // "checking" and offer no second payment, and after 24 hours without the money the POS flags the order and lets staff check again.
 // The worker of this stack runs no-op processors, so the passing of time is set in the database (a separate, guarded connection:
@@ -35,7 +38,7 @@ test('[E2E-J31] a payment the customer claimed and the gateway did not confirm: 
   await api.patch('/consumer/store/payments/gateways/sslcommerz', { enabled: true });
 
   // ---- The customer orders, fails the payment on the gateway's page, and the browser then claims success
-  const shopper = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const shopper = await browser.newContext({ viewport: { width: 1280, height: 900 }, extraHTTPHeaders: VISITOR_IP });
   const site = await shopper.newPage();
   const PHONE = `0175${tail}1`;
   await site.goto(`${SHOP}/products?q=${encodeURIComponent(name)}`);

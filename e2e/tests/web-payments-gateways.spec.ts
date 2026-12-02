@@ -1,6 +1,9 @@
 import { test, expect } from '../support/fixtures';
 import { CONSUMER } from '../support/env';
 
+// Each journey is its own visitor: the storefront limits orders to 10 a minute per address (read from x-real-ip, which nginx sets in production)
+const VISITOR_IP = { 'x-real-ip': '198.51.100.30' };
+
 // Online Store step 9, journey J30 (PayStation added with D-103): aamarPay, ShurjoPay, PortWallet, EPS and PayStation, each against its mock (backend/test/payment-mocks, started by
 // playwright.config). The owner sets aamarPay up on the Payments screen and the other two through the same routes; customers pay, fail
 // and cancel on the mock pages; the shop sees the money in Online Orders; a PortWallet refund through Returns stays "pending" and
@@ -118,7 +121,7 @@ test('[E2E-J30] web payments II: aamarPay, ShurjoPay, PortWallet, EPS and PaySta
   }
 
   // ---- The customer pays
-  const shopper = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const shopper = await browser.newContext({ viewport: { width: 1280, height: 900 }, extraHTTPHeaders: VISITOR_IP });
   const site = await shopper.newPage();
   const fillCheckout = async (phone: string, method: RegExp) => {
     await site.goto(`${SHOP}/products?q=${encodeURIComponent(name)}`);
@@ -317,7 +320,7 @@ test('[E2E-J30] web payments II: aamarPay, ShurjoPay, PortWallet, EPS and PaySta
 
   // ---- Phone width
   if (SHOTS) {
-    const phoneCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const phoneCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, extraHTTPHeaders: VISITOR_IP });
     const small = await phoneCtx.newPage();
     await small.goto(`${SHOP}/products?q=${encodeURIComponent(name)}`);
     await small.getByRole('link', { name: new RegExp(name) }).first().click();

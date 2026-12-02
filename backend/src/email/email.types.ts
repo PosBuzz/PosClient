@@ -29,6 +29,9 @@ export interface EmailMessage {
     campaignId?: number;
     /** `campaign_recipients.id` as text (a BigInt does not survive JSON) */
     recipientId?: string;
+    /** Automation mail (D-132): the automation and `automation_occurrences.id` as text */
+    automationId?: number;
+    automationOccurrenceId?: string;
   };
 }
 

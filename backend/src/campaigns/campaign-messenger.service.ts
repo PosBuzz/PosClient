@@ -44,7 +44,10 @@ export interface EmailSpec {
   shopEmail: string;
   subject: string;
   body: string;
-  campaignId: number;
+  /** A campaign email has `campaignId`, an automation email (D-132) `automationId` and the firing's id */
+  campaignId?: number;
+  automationId?: number;
+  automationOccurrenceId?: bigint;
   promotionId?: number | null;
   uniqueCodes: boolean;
   offerUrl?: string | null;
@@ -134,8 +137,8 @@ export class CampaignMessengerService {
     ];
     const owner = {
       consumerId: spec.consumerId,
-      campaignId: spec.campaignId,
-      automationId: null,
+      campaignId: spec.campaignId ?? null,
+      automationId: spec.automationId ?? null,
       recipientId,
       customerId: person.customerId,
       phone: person.phone,
@@ -153,6 +156,7 @@ export class CampaignMessengerService {
         {
           consumerId: spec.consumerId,
           campaignId: spec.campaignId,
+          automationId: spec.automationId,
           promotionId: spec.promotionId,
         },
         person,
@@ -204,6 +208,11 @@ export class CampaignMessengerService {
           consumerId: spec.consumerId,
           campaignId: spec.campaignId,
           recipientId: recipientId === null ? undefined : String(recipientId),
+          automationId: spec.automationId,
+          automationOccurrenceId:
+            spec.automationOccurrenceId === undefined
+              ? undefined
+              : String(spec.automationOccurrenceId),
         },
       },
       { idempotencyKey },

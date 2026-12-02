@@ -23,6 +23,8 @@ import { findViolations } from '../helpers/invariants';
 import { saleDto as domainSaleDto } from '../helpers/domain';
 
 const DAY = 86_400_000;
+/** What a role that may switch automations on and off holds (the controller passes the caller's permissions) */
+const SEND = ['campaigns.send', 'campaigns.send_email'];
 const BANGLA = 'ধন্যবাদ {customer_name}';
 
 describe('automations: events, daily scan, delayed sending, promo codes on sales (real Postgres)', () => {
@@ -79,7 +81,7 @@ describe('automations: events, daily scan, delayed sending, promo codes on sales
     } as never);
   const live = async (over: Record<string, unknown> = {}) => {
     const row = await make(over);
-    await automations.activate(c.shop, row.id);
+    await automations.activate(c.shop, row.id, SEND);
     return row;
   };
   /** A sale for the customer, `daysAgo` days back */
@@ -192,7 +194,7 @@ describe('automations: events, daily scan, delayed sending, promo codes on sales
     await expect(
       automations.update(c.shop, two.id, { name: 'One' }),
     ).rejects.toBeInstanceOf(ConflictException);
-    await automations.activate(c.shop, one.id);
+    await automations.activate(c.shop, one.id, SEND);
     await expect(
       automations.update(c.shop, one.id, { body: 'x' }),
     ).rejects.toThrow('Pause the automation before editing');
@@ -224,12 +226,12 @@ describe('automations: events, daily scan, delayed sending, promo codes on sales
     await expect(automations.remove(c.shop, row.id)).rejects.toBeInstanceOf(
       NotFoundException,
     );
-    await expect(automations.activate(c.shop, row.id)).rejects.toBeInstanceOf(
-      NotFoundException,
-    );
-    await expect(automations.pause(c.shop, row.id)).rejects.toBeInstanceOf(
-      NotFoundException,
-    );
+    await expect(
+      automations.activate(c.shop, row.id, SEND),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    await expect(
+      automations.pause(c.shop, row.id, SEND),
+    ).rejects.toBeInstanceOf(NotFoundException);
     await expect(
       automations.occurrences(c.shop, row.id),
     ).rejects.toBeInstanceOf(NotFoundException);
@@ -238,14 +240,18 @@ describe('automations: events, daily scan, delayed sending, promo codes on sales
 
   it('[BE-CAMP-303] {AutomationService.activate} {AutomationService.pause} (happy-path) an automation is switched on and off', async () => {
     const row = await make();
-    expect((await automations.activate(c.shop, row.id)).status).toBe('ACTIVE');
-    expect((await automations.pause(c.shop, row.id)).status).toBe('PAUSED');
+    expect((await automations.activate(c.shop, row.id, SEND)).status).toBe(
+      'ACTIVE',
+    );
+    expect((await automations.pause(c.shop, row.id, SEND)).status).toBe(
+      'PAUSED',
+    );
   });
 
   it('[BE-CAMP-304] {AutomationService.activate} (failure) a plan without SMS or no provider cannot switch an automation on', async () => {
     const row = await make();
     jest.spyOn(smsService, 'isConfigured').mockReturnValue(false);
-    await expect(automations.activate(c.shop, row.id)).rejects.toThrow(
+    await expect(automations.activate(c.shop, row.id, SEND)).rejects.toThrow(
       'not available right now',
     );
     jest.restoreAllMocks();
@@ -259,9 +265,9 @@ describe('automations: events, daily scan, delayed sending, promo codes on sales
       )
       .clear();
     try {
-      await expect(automations.activate(c.shop, row.id)).rejects.toBeInstanceOf(
-        ForbiddenException,
-      );
+      await expect(
+        automations.activate(c.shop, row.id, SEND),
+      ).rejects.toBeInstanceOf(ForbiddenException);
     } finally {
       await db.planFeature.create({
         data: { plan_id: c.w.tenant.plan.id, feature_key: 'messaging.sms' },
@@ -481,7 +487,7 @@ describe('automations: events, daily scan, delayed sending, promo codes on sales
         ?.detail,
     ).toBe('The customer is not in the audience');
     expect(sms.sent.length - before).toBe(1);
-    await automations.pause(c.shop, row2.id);
+    await automations.pause(c.shop, row2.id, SEND);
     const again = await saleFor(outside.id);
     await engine.onEvent(c.shop, 'sale.created', { sale_id: again.id });
     await db.automationOccurrence.updateMany({

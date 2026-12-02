@@ -7,6 +7,7 @@ import {
   InputNumber,
   Modal,
   Popconfirm,
+  Radio,
   Select,
   Space,
   Switch,
@@ -21,6 +22,8 @@ import PageTitle from "../../components/PageTitle";
 import { Permissions } from "../../constants/permissions";
 import { queryKeys, queryStaleTimeMap } from "../../constants/queryKeys";
 import { useCan } from "../../hooks/useCan";
+import { usePlanFeatures } from "../../hooks/usePlanFeatures";
+import { PlanFeatures } from "../../constants/planFeatures";
 import { useMessageStore } from "../../stores/messageStore";
 import type {
   Automation,
@@ -79,6 +82,8 @@ const BLANK: AutomationInput = {
   window_start: null,
   window_end: null,
   body: "",
+  channel: "SMS",
+  subject: null,
   segment_id: null,
   sender_id: null,
   promotion_id: null,
@@ -162,7 +167,13 @@ export default function Automations() {
   const queryClient = useQueryClient();
   const { messageApi } = useMessageStore();
   const canCreate = useCan(Permissions.campaigns_create);
-  const canSend = useCan(Permissions.campaigns_send);
+  const canSendSms = useCan(Permissions.campaigns_send);
+  const canSendEmail = useCan(Permissions.campaigns_send_email);
+  const { hasFeature } = usePlanFeatures();
+  const emailPlan = hasFeature(PlanFeatures.messagingEmail);
+  // Switching an automation on or off needs the permission of its channel (D-132)
+  const canSwitch = (row: Automation) =>
+    row.channel === "EMAIL" ? canSendEmail : canSendSms;
   const [editing, setEditing] = useState<Automation | "new" | null>(null);
   const [form, setForm] = useState<AutomationInput>(BLANK);
   const [unit, setUnit] = useState(1);
@@ -190,6 +201,7 @@ export default function Automations() {
     queryClient.invalidateQueries({ queryKey: [queryKeys.automations] });
   const set = (change: Partial<AutomationInput>) =>
     setForm((f) => ({ ...f, ...change }));
+  const isEmail = form.channel === "EMAIL";
   const transactional =
     TRIGGERS.find((t) => t.value === form.trigger)?.transactional ?? false;
 
@@ -199,6 +211,10 @@ export default function Automations() {
         ...form,
         name: form.name.trim(),
         offer_url: form.offer_url?.trim() || null,
+        subject: isEmail ? (form.subject ?? "").trim() : null,
+        sender_id: isEmail ? null : form.sender_id,
+        // an email always carries its own unsubscribe link
+        opt_out_link: isEmail ? false : form.opt_out_link,
       };
       return editing && editing !== "new"
         ? campaignsApi.updateAutomation(editing.id, input)
@@ -296,6 +312,12 @@ export default function Automations() {
             columns={[
               { title: "Name", dataIndex: "name" },
               {
+                title: "Sent by",
+                dataIndex: "channel",
+                render: (c: Automation["channel"]) =>
+                  c === "EMAIL" ? "Email" : "SMS",
+              },
+              {
                 title: "When",
                 dataIndex: "trigger",
                 render: (t: AutomationTrigger) =>
@@ -325,7 +347,7 @@ export default function Automations() {
                 key: "actions",
                 render: (_: unknown, row) => (
                   <Space wrap>
-                    {canSend && row.status !== "ACTIVE" ? (
+                    {canSwitch(row) && row.status !== "ACTIVE" ? (
                       <Button
                         type="link"
                         onClick={() =>
@@ -335,7 +357,7 @@ export default function Automations() {
                         Turn on
                       </Button>
                     ) : null}
-                    {canSend && row.status === "ACTIVE" ? (
+                    {canSwitch(row) && row.status === "ACTIVE" ? (
                       <Button
                         type="link"
                         onClick={() =>
@@ -377,7 +399,12 @@ export default function Automations() {
         onOk={() => save.mutate()}
         okText="Save"
         confirmLoading={save.isPending}
-        okButtonProps={{ disabled: !form.name.trim() || !form.body.trim() }}
+        okButtonProps={{
+          disabled:
+            !form.name.trim() ||
+            !form.body.trim() ||
+            (isEmail && !(form.subject ?? "").trim()),
+        }}
         width={640}
       >
         <Form layout="vertical">
@@ -387,6 +414,29 @@ export default function Automations() {
               value={form.name}
               maxLength={100}
               onChange={(e) => set({ name: e.target.value })}
+            />
+          </Form.Item>
+          <Form.Item label="Send by">
+            <Radio.Group
+              aria-label="Send by"
+              disabled={editing !== "new"}
+              value={form.channel}
+              onChange={(e) =>
+                set({
+                  channel: e.target.value as Automation["channel"],
+                  ...(e.target.value === "EMAIL"
+                    ? { sender_id: null, opt_out_link: false }
+                    : { subject: null }),
+                })
+              }
+              options={[
+                { value: "SMS", label: "SMS" },
+                {
+                  value: "EMAIL",
+                  label: emailPlan ? "Email" : "Email (not in your plan)",
+                  disabled: !emailPlan,
+                },
+              ]}
             />
           </Form.Item>
           <Form.Item label="Send when">
@@ -488,8 +538,20 @@ export default function Automations() {
               }))}
             />
           </Form.Item>
-          <Form.Item label="Message">
+          {isEmail ? (
+            <Form.Item label="Subject">
+              <Input
+                aria-label="Subject"
+                value={form.subject ?? ""}
+                maxLength={150}
+                onChange={(e) => set({ subject: e.target.value })}
+              />
+            </Form.Item>
+          ) : null}
+          <Form.Item label={isEmail ? "Email text" : "Message"}>
             <MessageBodyField
+              email={isEmail}
+              rows={isEmail ? 8 : undefined}
               value={form.body}
               onChange={(body) => set({ body })}
               variables={
@@ -543,14 +605,24 @@ export default function Automations() {
                 value={form.offer_url ?? ""}
                 onChange={(e) => set({ offer_url: e.target.value })}
               />
-              <label className="flex items-center gap-2">
-                <Switch
-                  aria-label="Add a stop-messages link"
-                  checked={form.opt_out_link}
-                  onChange={(on) => set({ opt_out_link: on })}
-                />
-                Add a link so customers can stop messages
-              </label>
+              {isEmail ? (
+                <p>
+                  Sent in your shop&apos;s name; replies go to your shop email.
+                  Every email has an unsubscribe link, and a customer who
+                  unsubscribes is not emailed again by your shop. Emails count
+                  against your plan&apos;s monthly email allowance and stop when
+                  it is used up.
+                </p>
+              ) : (
+                <label className="flex items-center gap-2">
+                  <Switch
+                    aria-label="Add a stop-messages link"
+                    checked={form.opt_out_link}
+                    onChange={(on) => set({ opt_out_link: on })}
+                  />
+                  Add a link so customers can stop messages
+                </label>
+              )}
             </Space>
           )}
         </Form>

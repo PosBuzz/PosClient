@@ -239,6 +239,17 @@ export class AutomationDto extends MessageFieldsDto {
   @MaxLength(100)
   name: string;
 
+  /** SMS (default) or EMAIL (D-132). Chosen once; a later change is refused. */
+  @IsOptional()
+  @IsIn(['SMS', 'EMAIL'])
+  channel?: 'SMS' | 'EMAIL';
+
+  /** Email only */
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  subject?: string | null;
+
   @IsIn(TRIGGERS)
   trigger: (typeof TRIGGERS)[number];
 

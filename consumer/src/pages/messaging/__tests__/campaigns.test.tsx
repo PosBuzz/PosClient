@@ -533,6 +533,8 @@ describe("Automations", () => {
     window_start: null,
     window_end: null,
     body: "আবার আসুন",
+    channel: "SMS",
+    subject: null,
     segment_id: null,
     sender_id: null,
     promotion_id: null,
@@ -601,6 +603,92 @@ describe("Automations", () => {
       params: { days: 30 },
       delay_minutes: 0,
     });
+  });
+
+  it("[CO-EAUTO-001] an email automation needs a subject, is sent without an SMS sender or stop-link switch, and saves its channel and subject", async () => {
+    get(endpoints.automations, []);
+    get(endpoints.audiences, []);
+    get(endpoints.promotionChoices, []);
+    get(endpoints.features, {
+      features: [
+        { key: "messaging.email", label: "Email messaging", limit: null },
+      ],
+    });
+    const create = captureRequests(
+      "post",
+      endpoints.automations,
+      automation({ channel: "EMAIL", subject: "Thanks" }),
+    );
+    const { user } = renderWithProviders(<Automations />, {
+      permissions: [...ALL, "campaigns.send_email"],
+    });
+    await user.click(
+      await screen.findByRole("button", { name: "New automation" }),
+    );
+    await user.type(
+      await screen.findByLabelText("Automation name"),
+      "Thank you mail",
+    );
+    await user.click(await screen.findByRole("radio", { name: "Email" }));
+    fireEvent.change(await screen.findByLabelText("Message"), {
+      target: { value: "Thank you {customer_name}" },
+    });
+    // no subject yet: it cannot be saved
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(screen.queryByLabelText("Add a stop-messages link")).toBeNull();
+    expect(
+      screen.getByText(/Every email has an unsubscribe link/),
+    ).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Subject"), "Thanks from us");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(create.calls).toHaveLength(1));
+    expect(create.calls[0].body).toMatchObject({
+      name: "Thank you mail",
+      channel: "EMAIL",
+      subject: "Thanks from us",
+      sender_id: null,
+      opt_out_link: false,
+    });
+  });
+
+  it("[CO-EAUTO-002] Email cannot be chosen when the plan lacks it; an email automation is switched on only with the email permission; the channel cannot change when editing", async () => {
+    get(endpoints.automations, [
+      automation({ channel: "EMAIL", subject: "Thanks", name: "Mail one" }),
+    ]);
+    get(endpoints.audiences, []);
+    get(endpoints.promotionChoices, []);
+    get(endpoints.features, { features: [] });
+    const { user, unmount } = renderWithProviders(<Automations />, {
+      permissions: ALL,
+    });
+    expect(await screen.findByText("Mail one")).toBeInTheDocument();
+    // campaigns.send alone does not let a person switch an email automation on
+    expect(screen.queryByRole("button", { name: "Turn on" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "New automation" }));
+    expect(
+      await screen.findByRole("radio", { name: "Email (not in your plan)" }),
+    ).toBeDisabled();
+    unmount();
+
+    get(endpoints.features, {
+      features: [
+        { key: "messaging.email", label: "Email messaging", limit: null },
+      ],
+    });
+    const second = renderWithProviders(<Automations />, {
+      permissions: [
+        "campaigns.view",
+        "campaigns.create",
+        "campaigns.send_email",
+      ],
+    });
+    expect(await screen.findByText("Mail one")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", { name: "Turn on" }),
+    ).toBeInTheDocument();
+    await second.user.click(screen.getByRole("button", { name: "Edit" }));
+    expect(await screen.findByRole("radio", { name: "Email" })).toBeDisabled();
+    expect(screen.getByLabelText("Subject")).toHaveValue("Thanks");
   });
 
   it("[CO-CAMP-042] the order-status trigger explains it cannot carry an offer", async () => {

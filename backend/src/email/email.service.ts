@@ -169,6 +169,10 @@ export class EmailService {
           recipient_id: context?.recipientId
             ? BigInt(context.recipientId)
             : null,
+          automation_id: context?.automationId ?? null,
+          automation_occurrence_id: context?.automationOccurrenceId
+            ? BigInt(context.automationOccurrenceId)
+            : null,
         },
       });
     } catch (logError) {

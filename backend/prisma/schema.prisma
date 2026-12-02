@@ -498,24 +498,28 @@ enum EmailSuppressionReason {
 /// One row per email we handed to the provider (or refused to), so delivery events can be matched and a person can see
 /// what happened. It holds no subject or body, because those can contain sign-in codes.
 model EmailLog {
-  id                  BigInt         @id @default(autoincrement())
-  to_email            String
-  kind                String
-  stream              String         @default("transactional")
-  provider            String
-  provider_message_id String?        @unique
-  status              EmailLogStatus
-  error               String?
+  id                       BigInt         @id @default(autoincrement())
+  to_email                 String
+  kind                     String
+  stream                   String         @default("transactional")
+  provider                 String
+  provider_message_id      String?        @unique
+  status                   EmailLogStatus
+  error                    String?
   /// Set on campaign mail (D-112), so a campaign's delivery, bounce and complaint results can be counted
-  consumer_id         Int?
-  campaign_id         Int?
-  recipient_id        BigInt?
-  created_at          DateTime       @default(now())
-  updated_at          DateTime       @updatedAt
+  consumer_id              Int?
+  campaign_id              Int?
+  recipient_id             BigInt?
+  /// Set on automation mail (D-132): which automation and which firing, so the monthly allowance counts it and a result can be traced
+  automation_id            Int?
+  automation_occurrence_id BigInt?
+  created_at               DateTime       @default(now())
+  updated_at               DateTime       @updatedAt
 
   consumer Consumer? @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
 
   @@index([to_email, created_at])
+  @@index([automation_occurrence_id])
   @@index([campaign_id, status])
   @@index([consumer_id, stream, created_at])
   @@map("email_logs")
@@ -3901,6 +3905,9 @@ model Automation {
   window_start       DateTime?
   window_end         DateTime?
   body               String
+  /// SMS (default) or EMAIL (D-132). An email automation has a subject and no sender ID; chosen once at creation.
+  channel            CampaignChannel   @default(SMS)
+  subject            String?
   template_id        Int?
   segment_id         Int?
   sender_id          String?
@@ -3927,18 +3934,20 @@ model Automation {
 
 /// One firing of an automation for one customer. The unique key makes a repeated event or a rerun of the daily job harmless.
 model AutomationOccurrence {
-  id             BigInt                     @id @default(autoincrement())
-  consumer_id    Int
-  automation_id  Int
-  customer_id    Int
+  id              BigInt                     @id @default(autoincrement())
+  consumer_id     Int
+  automation_id   Int
+  customer_id     Int
   /// What this firing is about: `sale:42`, `birthday:2026`, `inactive:<last sale id>`, `first:<sale id>` ...
-  occurrence_key String
-  due_at         DateTime
-  status         AutomationOccurrenceStatus @default(PENDING)
-  detail         String?
-  sms_message_id BigInt?
-  created_at     DateTime                   @default(now())
-  processed_at   DateTime?
+  occurrence_key  String
+  due_at          DateTime
+  status          AutomationOccurrenceStatus @default(PENDING)
+  detail          String?
+  sms_message_id  BigInt?
+  /// Set when an email automation handed the mail to the mail queue (D-132): counted by the monthly allowance until its log row exists
+  email_handed_at DateTime?
+  created_at      DateTime                   @default(now())
+  processed_at    DateTime?
 
   consumer   Consumer   @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
   automation Automation @relation(fields: [automation_id], references: [id], onDelete: Cascade)

@@ -1,6 +1,9 @@
 import { test, expect } from '../support/fixtures';
 import { CONSUMER } from '../support/env';
 
+// Each journey is its own visitor: the storefront limits orders to 10 a minute per address (read from x-real-ip, which nginx sets in production)
+const VISITOR_IP = { 'x-real-ip': '198.51.100.32' };
+
 // D-120: cancelling a website order that was paid through a gateway. The dialog says money was received and how much, makes staff
 // choose, refunds to the gateway (the mock records it) and the order is cancelled with stock back. Screenshots go to E2E_SHOTS.
 
@@ -32,7 +35,7 @@ test('[E2E-J32] cancelling a paid web order: the dialog shows the money, asks fo
   await api.patch('/consumer/store/payments/gateways/sslcommerz', { enabled: true });
 
   // ---- The customer orders and pays on the gateway's page
-  const shopper = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const shopper = await browser.newContext({ viewport: { width: 1280, height: 900 }, extraHTTPHeaders: VISITOR_IP });
   const site = await shopper.newPage();
   const PHONE = `0176${tail}1`;
   await site.goto(`${SHOP}/products?q=${encodeURIComponent(name)}`);

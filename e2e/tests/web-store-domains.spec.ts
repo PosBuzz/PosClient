@@ -1,6 +1,9 @@
 import { test, expect } from '../support/fixtures';
 import { CONSUMER, ADMIN } from '../support/env';
 
+// Each journey is its own visitor: the storefront limits orders to 10 a minute per address (read from x-real-ip, which nginx sets in production)
+const VISITOR_IP = { 'x-real-ip': '198.51.100.28' };
+
 // Online Store step 8: custom domains and SEO, against the mock Cloudflare inside the API. The shop connects its own address
 // in Online Store -> Settings -> Domain, follows it to Live with "Check now", and the free address then redirects to it.
 // The storefront (port 3003) is asked with the Host header, as nginx would pass it; it learns of each change at once through
@@ -87,7 +90,7 @@ test('[E2E-J28] own web address: connect, go Live, redirect, SEO settings, previ
   // The real address is https; locally the preview is tried on the free address's storefront port after making it main again
   const domains = await api.get('/consumer/store/domains');
   await api.put(`/consumer/store/domains/${domains.domains.find((d: any) => d.kind === 'SUBDOMAIN').id}/primary`, {});
-  const shopper = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const shopper = await browser.newContext({ viewport: { width: 1280, height: 900 }, extraHTTPHeaders: VISITOR_IP });
   const web = await shopper.newPage();
   const SHOP = `http://${FREE}:3003`;
   await expect.poll(async () => (await visit(FREE)).status()).toBe(200);
@@ -96,7 +99,7 @@ test('[E2E-J28] own web address: connect, go Live, redirect, SEO settings, previ
   await expect(web.getByText(words)).toBeVisible();
   await expect(web.getByRole('status')).toContainText('Preview');
   if (SHOTS) await web.screenshot({ path: `${SHOTS}/web-preview-desktop.png`, fullPage: true });
-  const stranger = await (await browser.newContext()).newPage();
+  const stranger = await (await browser.newContext({ extraHTTPHeaders: VISITOR_IP })).newPage();
   await stranger.goto(`${SHOP}/about`);
   await expect(stranger.getByText(words)).toHaveCount(0);
   await web.getByRole('button', { name: 'Leave preview' }).click();
@@ -114,7 +117,7 @@ test('[E2E-J28] own web address: connect, go Live, redirect, SEO settings, previ
     await expect(find).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/pos-seo-phone.png`, fullPage: true });
     await page.setViewportSize({ width: 1280, height: 720 });
-    const small = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+    const small = await (await browser.newContext({ viewport: { width: 390, height: 844 }, extraHTTPHeaders: VISITOR_IP })).newPage();
     await small.goto(`${SHOP}/about?preview=${link.token}`);
     await small.screenshot({ path: `${SHOTS}/web-preview-phone.png`, fullPage: true });
   }

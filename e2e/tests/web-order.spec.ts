@@ -1,6 +1,9 @@
 import { test, expect } from '../support/fixtures';
 import { CONSUMER } from '../support/env';
 
+// Each journey is its own visitor: the storefront limits orders to 10 a minute per address (read from x-real-ip, which nginx sets in production)
+const VISITOR_IP = { 'x-real-ip': '198.51.100.21' };
+
 // Online Store step 5c-2: a customer orders on the shop's website and the shop follows the order through the POS.
 // The storefront (port 3003) is a separate app; the shop is the Host header (consumer1.localhost). The journey sets the
 // shop up through the API (store published, a product with a category, stock in the Online branch, the product published),
@@ -41,7 +44,7 @@ test('[E2E-J26] web order: the customer orders on the website, tracks it, and th
   await api.post('/consumer/store/products/publish', { product_ids: [product.id] });
 
   // ---- The customer browses and orders
-  const shopper = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const shopper = await browser.newContext({ viewport: { width: 1280, height: 900 }, extraHTTPHeaders: VISITOR_IP });
   const site = await shopper.newPage();
   await site.goto(`${SHOP}/products`);
   await expect(site.getByRole('link', { name: new RegExp(name) }).first()).toBeVisible();
@@ -145,7 +148,7 @@ test('[E2E-J26] web order: the customer orders on the website, tracks it, and th
 
   // ---- Phone width: the same pages stay usable
   if (SHOTS) {
-    const phone = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, extraHTTPHeaders: VISITOR_IP });
     const small = await phone.newPage();
     await small.goto(`${SHOP}/products`);
     await small.screenshot({ path: `${SHOTS}/web-products-phone.png`, fullPage: true });

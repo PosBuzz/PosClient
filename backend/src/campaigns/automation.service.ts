@@ -11,7 +11,13 @@ import { FeatureService } from '../common/features/feature.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { SmsService } from '../sms/sms.service';
 import { isTransactionalTrigger, parseTriggerParams } from './automation-rules';
-import { validateMessageParts } from './campaign-input';
+import {
+  CAMPAIGN_EMAIL_BODY_MAX,
+  CAMPAIGN_SUBJECT_MAX,
+} from './campaign-email';
+import { SUBJECT_VARIABLES, validateMessageParts } from './campaign-input';
+import { extractVariables } from './campaign-template';
+import { GroupPermission } from '../common/features/permission-catalog';
 import { SegmentService } from './segment.service';
 
 export interface AutomationInput {
@@ -22,6 +28,10 @@ export interface AutomationInput {
   window_start: Date | null;
   window_end: Date | null;
   body: string;
+  /** SMS (the default) or EMAIL (D-132); chosen when the automation is made */
+  channel: 'SMS' | 'EMAIL';
+  /** Email only: the subject line, with {customer_name} and {shop_name} */
+  subject: string | null;
   template_id: number | null;
   segment_id: number | null;
   sender_id: string | null;
@@ -81,6 +91,14 @@ export class AutomationService {
       trigger: AutomationTrigger;
     },
   ) {
+    if (
+      draft.channel === 'EMAIL' &&
+      !(await this.features.has(consumerId, FEATURE_KEYS.messagingEmail))
+    ) {
+      throw new ForbiddenException(
+        "Your plan doesn't include email messaging.",
+      );
+    }
     const input = await this.normalise(consumerId, draft);
     try {
       return await this.prisma.automation.create({
@@ -109,6 +127,11 @@ export class AutomationService {
     if (current.status === 'ACTIVE') {
       throw new ConflictException('Pause the automation before editing it.');
     }
+    if (draft.channel !== undefined && draft.channel !== current.channel) {
+      throw new BadRequestException(
+        'The channel of an automation cannot be changed. Make a new automation instead.',
+      );
+    }
     const input = await this.normalise(consumerId, {
       ...this.toInput(current),
       ...draft,
@@ -136,8 +159,45 @@ export class AutomationService {
     await this.prisma.automation.delete({ where: { id } });
   }
 
-  async activate(consumerId: number, id: number) {
-    await this.get(consumerId, id);
+  /**
+   * Switching an automation on or off needs the permission of its channel: `campaigns.send` for SMS, `campaigns.send_email` for
+   * email (D-132). The routes only require `campaigns.view`, because the guard cannot choose by what the automation is.
+   */
+  private async assertCanSwitch(
+    automation: { channel: 'SMS' | 'EMAIL' },
+    permissions: readonly string[] | undefined,
+  ) {
+    const email = automation.channel === 'EMAIL';
+    const needed = email
+      ? GroupPermission.campaignsSendEmail
+      : GroupPermission.campaignsSend;
+    if (!permissions?.includes(needed)) {
+      throw new ForbiddenException(
+        email
+          ? 'You need the Send email campaigns permission to switch an email automation on or off.'
+          : 'You need the Send campaigns permission to switch an SMS automation on or off.',
+      );
+    }
+  }
+
+  async activate(
+    consumerId: number,
+    id: number,
+    permissions?: readonly string[],
+  ) {
+    const automation = await this.get(consumerId, id);
+    await this.assertCanSwitch(automation, permissions);
+    if (automation.channel === 'EMAIL') {
+      if (!(await this.features.has(consumerId, FEATURE_KEYS.messagingEmail))) {
+        throw new ForbiddenException(
+          "Your plan doesn't include email messaging.",
+        );
+      }
+      return this.prisma.automation.update({
+        where: { id },
+        data: { status: 'ACTIVE' },
+      });
+    }
     if (!(await this.features.has(consumerId, FEATURE_KEYS.messagingSms))) {
       throw new ForbiddenException("Your plan doesn't include SMS messaging.");
     }
@@ -150,8 +210,9 @@ export class AutomationService {
     });
   }
 
-  async pause(consumerId: number, id: number) {
-    await this.get(consumerId, id);
+  async pause(consumerId: number, id: number, permissions?: readonly string[]) {
+    const automation = await this.get(consumerId, id);
+    await this.assertCanSwitch(automation, permissions);
     return this.prisma.automation.update({
       where: { id },
       data: { status: 'PAUSED' },
@@ -203,6 +264,8 @@ export class AutomationService {
       window_start: row.window_start,
       window_end: row.window_end,
       body: row.body,
+      channel: row.channel,
+      subject: row.subject,
       template_id: row.template_id,
       segment_id: row.segment_id,
       sender_id: row.sender_id,
@@ -222,6 +285,8 @@ export class AutomationService {
       window_start: input.window_start,
       window_end: input.window_end,
       body: input.body.trim(),
+      channel: input.channel,
+      subject: input.subject,
       template_id: input.template_id,
       segment_id: input.segment_id,
       sender_id: input.sender_id,
@@ -259,6 +324,8 @@ export class AutomationService {
       window_start: draft.window_start ?? null,
       window_end: draft.window_end ?? null,
       body: body ?? '',
+      channel: draft.channel ?? 'SMS',
+      subject: draft.subject?.trim() || null,
       template_id: draft.template_id ?? null,
       segment_id: draft.segment_id ?? null,
       sender_id: draft.sender_id?.trim() || null,
@@ -299,7 +366,37 @@ export class AutomationService {
       input.offer_url = null;
       input.opt_out_link = false;
     }
-    problems.push(...validateMessageParts(input));
+    const email = input.channel === 'EMAIL';
+    problems.push(
+      ...validateMessageParts({
+        ...input,
+        max_length: email ? CAMPAIGN_EMAIL_BODY_MAX : undefined,
+      }),
+    );
+    if (email) {
+      const subject = input.subject ?? '';
+      if (!subject) problems.push('Write the subject of the email.');
+      if (subject.length > CAMPAIGN_SUBJECT_MAX) {
+        problems.push(
+          `The subject may be at most ${CAMPAIGN_SUBJECT_MAX} characters.`,
+        );
+      }
+      if (/[\r\n]/.test(draft.subject ?? '')) {
+        problems.push('The subject must be on one line.');
+      }
+      for (const name of extractVariables(subject)) {
+        if (!SUBJECT_VARIABLES.includes(name)) {
+          problems.push(
+            `{${name}} cannot be used in the subject. Use {customer_name} or {shop_name}.`,
+          );
+        }
+      }
+      if (input.sender_id) {
+        problems.push('An email automation has no SMS sender ID.');
+      }
+    } else if (input.subject) {
+      problems.push('Only an email automation has a subject.');
+    }
     if (problems.length) throw new BadRequestException(problems.join(' '));
     if (input.segment_id !== null) {
       await this.segments.get(consumerId, input.segment_id);

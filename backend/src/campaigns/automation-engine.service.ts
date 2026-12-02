@@ -15,6 +15,7 @@ import {
 } from './automation-rules';
 import {
   CampaignMessengerService,
+  EmailSpec,
   MessageSpec,
 } from './campaign-messenger.service';
 import { CampaignSettingsService } from './campaign-settings.service';
@@ -25,6 +26,8 @@ import {
   insideWindow,
   windowEnd,
 } from './dhaka-time';
+import { EmailAllowanceService } from './email-allowance.service';
+import { looksLikeEmail } from './campaign-email';
 import { SegmentFilter } from './segment-filter';
 import { SegmentService } from './segment.service';
 
@@ -33,6 +36,9 @@ const CLAIM_TIMEOUT_MS = 10 * 60_000;
 
 /** A customer's phone is a Bangladeshi mobile (the same shape `normalizeBdMobile` accepts) */
 const VALID_PHONE = Prisma.sql`regexp_replace(c.phone, '[^0-9]', '', 'g') ~ '^(88)?01[3-9][0-9]{8}$'`;
+
+/** A customer's email is a plausible address (the same shape the email campaign audience uses) */
+const VALID_EMAIL = Prisma.sql`c.email IS NOT NULL AND lower(btrim(c.email)) ~ '^[^[:space:]@<>"]+@[^[:space:]@<>"]+[.][^[:space:]@<>"]{2,}$'`;
 
 const COUNTED = Prisma.sql`s.deleted_at IS NULL AND s.sale_type = 'sale' AND (s.stock_mode = 'LEGACY_DEDUCTED' OR s.confirmed_at IS NOT NULL)`;
 
@@ -56,6 +62,7 @@ export class AutomationEngineService {
     private readonly messenger: CampaignMessengerService,
     private readonly features: FeatureService,
     private readonly sms: SmsService,
+    private readonly allowances: EmailAllowanceService,
   ) {}
 
   /** An event from the outbox. Events no automation listens to do nothing. */
@@ -204,12 +211,15 @@ export class AutomationEngineService {
     const due = new Date(now.getTime() + automation.delay_minutes * 60_000);
     const params = automation.params as TriggerParams;
     const consumerId = automation.consumer_id;
+    // The customer must be reachable on the automation's channel: a mobile number for SMS, an address for email (D-132)
+    const reachable =
+      automation.channel === 'EMAIL' ? VALID_EMAIL : VALID_PHONE;
     const insert = (key: Prisma.Sql, from: Prisma.Sql, where: Prisma.Sql) =>
       this.prisma.$executeRaw(Prisma.sql`
         INSERT INTO automation_occurrences (consumer_id, automation_id, customer_id, occurrence_key, due_at)
         SELECT c.consumer_id, ${automation.id}, c.id, ${key}, ${due}
           FROM ${from}
-         WHERE c.consumer_id = ${consumerId} AND ${VALID_PHONE} AND ${where}
+         WHERE c.consumer_id = ${consumerId} AND ${reachable} AND ${where}
         ON CONFLICT (automation_id, customer_id, occurrence_key) DO NOTHING`);
     const from = Prisma.sql`customers c ${STATS}`;
     const lower = (days: number) =>
@@ -259,7 +269,7 @@ export class AutomationEngineService {
           INSERT INTO automation_occurrences (consumer_id, automation_id, customer_id, occurrence_key, due_at)
           SELECT c.consumer_id, ${automation.id}, c.id, 'due:' || s.id, ${due}
             FROM sales s JOIN customers c ON c.id = s.customer_id
-           WHERE s.consumer_id = ${consumerId} AND c.consumer_id = ${consumerId} AND ${VALID_PHONE}
+           WHERE s.consumer_id = ${consumerId} AND c.consumer_id = ${consumerId} AND ${reachable}
              AND ${COUNTED} AND s.payment_status IN ('due', 'partial') AND s.total_amount > s.received_amount
              AND s.sale_date <= ${upper(days)} AND s.sale_date > ${lower(days)}
           ON CONFLICT (automation_id, customer_id, occurrence_key) DO NOTHING`);
@@ -298,6 +308,9 @@ export class AutomationEngineService {
     if (automation.status !== 'ACTIVE') return skip('The automation is off');
     if (!this.inWindow(automation, dhakaDay(now))) {
       return skip('Outside the automation’s dates');
+    }
+    if (automation.channel === 'EMAIL') {
+      return this.handleEmail(id, occurrence, automation, now, skip);
     }
     if (!this.sms.isConfigured()) return skip('SMS sending is not available');
     if (
@@ -405,6 +418,138 @@ export class AutomationEngineService {
               } as Record<string, string>
             )[result.status] ?? result.status),
         sms_message_id: 'messageId' in result ? BigInt(result.messageId) : null,
+        processed_at: now,
+      },
+    });
+    return done ? 'sent' : 'skipped';
+  }
+
+  /**
+   * An email automation's firing (D-132). The checks are the SMS ones with email's own: the plan's email feature, the monthly
+   * allowance as a hard stop (nothing is sent once it is used up; the firing is skipped and says why), quiet hours for
+   * promotional triggers, a valid address, the audience, and the shop's email opt-out list and the platform suppression list
+   * (inside `sendEmail`). Every mail carries the unsubscribe link and the one-click headers.
+   */
+  private async handleEmail(
+    id: bigint,
+    occurrence: { customer_id: number; occurrence_key: string },
+    automation: Automation & {
+      segment: { filter: unknown } | null;
+      consumer: { company_name: string };
+    },
+    now: Date,
+    skip: (detail: string) => Promise<'skipped'>,
+  ): Promise<'sent' | 'skipped' | 'deferred'> {
+    const consumerId = automation.consumer_id;
+    if (!(await this.features.has(consumerId, FEATURE_KEYS.messagingEmail))) {
+      return skip("The plan doesn't include email messaging");
+    }
+    const transactional = isTransactionalTrigger(automation.trigger);
+    if (!transactional) {
+      const settings = await this.settings.get(consumerId);
+      if (
+        insideWindow(
+          dhakaParts(now).minute,
+          settings.quiet_start_minute,
+          settings.quiet_end_minute,
+        )
+      ) {
+        await this.prisma.automationOccurrence.update({
+          where: { id },
+          data: {
+            due_at: windowEnd(now, settings.quiet_end_minute as number),
+            processed_at: null,
+          },
+        });
+        return 'deferred';
+      }
+    }
+    const allowance = await this.allowances.status(consumerId, now);
+    if (allowance.remaining !== null && allowance.remaining <= 0) {
+      return skip(`Not sent: ${this.allowances.usedUpMessage(allowance)}`);
+    }
+    const person = await this.segments.person(
+      consumerId,
+      occurrence.customer_id,
+    );
+    const customer = await this.prisma.customer.findFirst({
+      where: { id: occurrence.customer_id, consumer_id: consumerId },
+      select: { email: true },
+    });
+    const email = customer?.email?.trim().toLowerCase() ?? '';
+    if (!person || !email || !looksLikeEmail(email)) {
+      return skip('The customer has no valid email address');
+    }
+    if (automation.segment) {
+      const filter = automation.segment.filter as SegmentFilter;
+      if (
+        !(await this.segments.matches(
+          consumerId,
+          filter,
+          person.customer_id as number,
+          now,
+        ))
+      ) {
+        return skip('The customer is not in the audience');
+      }
+    }
+    const shop = await this.prisma.consumer.findUniqueOrThrow({
+      where: { id: consumerId },
+      select: { email: true },
+    });
+    const spec: EmailSpec = {
+      consumerId,
+      shopName: automation.consumer.company_name,
+      shopEmail: shop.email,
+      subject: automation.subject ?? '',
+      body: automation.body,
+      automationId: automation.id,
+      automationOccurrenceId: id,
+      promotionId: automation.promotion_id,
+      uniqueCodes: automation.unique_codes,
+      offerUrl: automation.offer_url,
+    };
+    const result = await this.messenger.sendEmail(
+      spec,
+      {
+        customerId: person.customer_id,
+        name: person.name,
+        phone: normalizeBdMobile(person.phone) ?? person.phone,
+        points: person.points,
+        due: person.due,
+        lastPurchase: person.last_purchase,
+        email,
+      },
+      `automation-email:${automation.id}:${occurrence.customer_id}:${occurrence.occurrence_key}`,
+      null,
+    );
+    if (result.status === 'no_provider') {
+      // Switched off for now: try again later instead of losing it
+      await this.prisma.automationOccurrence.update({
+        where: { id },
+        data: {
+          due_at: new Date(now.getTime() + 10 * 60_000),
+          processed_at: null,
+        },
+      });
+      return 'deferred';
+    }
+    const done = result.status === 'queued' || result.status === 'sent';
+    await this.prisma.automationOccurrence.update({
+      where: { id },
+      data: {
+        status: done ? 'DONE' : 'SKIPPED',
+        detail: done
+          ? null
+          : ((
+              {
+                opted_out: 'Not sent: the customer unsubscribed',
+                suppressed:
+                  'Not sent: this address bounced or complained before',
+                invalid_email: 'The customer has no valid email address',
+              } as Record<string, string>
+            )[result.status] ?? result.status),
+        email_handed_at: done ? now : null,
         processed_at: now,
       },
     });
