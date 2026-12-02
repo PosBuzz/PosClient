@@ -42,16 +42,6 @@ test('[E2E-J33] role maker: a permission without what it needs is flagged with t
   await affects.getByRole('button', { name: 'Keep it ticked' }).click();
   await expect(page.getByRole('checkbox', { name: 'View online payments' })).toBeChecked();
 
-  // The phone width: nothing runs off the screen, the sentence still shows
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole('checkbox', { name: 'View online payments' }).uncheck();
-  await expect(page.getByTestId('untick-affects')).toBeVisible();
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  expect(overflow).toBeLessThanOrEqual(1);
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/role-maker-untick-phone.png` });
-  await page.getByTestId('untick-affects').getByRole('button', { name: 'Keep it ticked' }).click();
-  await page.setViewportSize({ width: 1280, height: 900 });
-
   // Saved with everything it needs
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Saved Successfully')).toBeVisible();
@@ -62,6 +52,19 @@ test('[E2E-J33] role maker: a permission without what it needs is flagged with t
     'online_store.payments.view',
     'online_store.view',
   ]);
+
+  // The phone width, a fresh drawer: nothing runs off the screen, the sentence still shows
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${CONSUMER}/roles`);
+  await page.getByRole('button', { name: /Add New/ }).click();
+  await page.getByRole('checkbox', { name: 'Refund online payments' }).check();
+  await expect(page.getByTestId('missing-requirements')).toContainText('needs "View online payments"');
+  await page.getByRole('checkbox', { name: 'Refund online payments' }).scrollIntoViewIfNeeded();
+  const drawerOverflow = await page.locator('.ant-drawer-content').evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(drawerOverflow).toBeLessThanOrEqual(1);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/role-maker-missing-phone.png` });
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 1280, height: 900 });
 
   // The server refuses the same thing when the editor is bypassed
   const refused = await page.request.fetch(`http://localhost:8000/api/v1/consumer/users/roles/${role.id}`, { method: 'PATCH', data: { permission_ids: [] }, failOnStatusCode: false });
@@ -101,15 +104,20 @@ test('[E2E-J34] plan maker: a permission without its permission or plan feature 
   await expect(page.getByTestId('untick-affects')).toContainText('"Send email campaigns" needs "View campaigns"');
   await page.getByTestId('untick-affects').getByRole('button', { name: 'Keep it ticked' }).click();
 
-  await page.setViewportSize({ width: 390, height: 844 });
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  expect(overflow).toBeLessThanOrEqual(1);
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/plan-maker-phone.png` });
-  await page.setViewportSize({ width: 1280, height: 900 });
-
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Saved Successfully')).toBeVisible();
   const plan = (await adminApi.get('/admin/plans')).find((p: { name: string }) => p.name === name);
   expect(plan.features.map((f: { feature_key: string }) => f.feature_key).sort()).toEqual(['campaigns', 'messaging.email']);
   await adminApi.delete(`/admin/plans/${plan.id}`);
+
+  // The phone width, a fresh drawer: nothing runs off the screen
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${ADMIN}/plans`);
+  await page.getByRole('button', { name: /Add New/ }).click();
+  await page.getByRole('switch', { name: 'Campaigns' }).click();
+  await page.getByRole('checkbox', { name: 'Send email campaigns' }).check();
+  await expect(page.getByTestId('missing-requirements')).toContainText('needs "View campaigns"');
+  const drawerOverflow = await page.locator('.ant-drawer-content').evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(drawerOverflow).toBeLessThanOrEqual(1);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/plan-maker-missing-phone.png` });
 });

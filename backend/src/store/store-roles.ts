@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { GroupPermission as P } from '../common/features/permission-catalog';
+import { findViolations } from '../common/features/permission-dependencies';
 import { writeStoreAudit } from './store-provisioning';
 
 /**
@@ -51,6 +52,24 @@ export const STORE_ROLE_TEMPLATES: ReadonlyArray<{
   },
 ];
 
+/**
+ * The template actions a role can hold when the plan only gives `available` of them: a permission whose requirement is not
+ * available is left out too (D-130), so a default role is never made in breach of the dependency rules.
+ */
+export function coherentActions(wanted: readonly string[]): string[] {
+  let kept = [...wanted];
+  for (let i = 0; i < 10; i++) {
+    const broken = new Set(
+      findViolations(kept)
+        .filter((v) => v.kind === 'permission')
+        .map((v) => v.action),
+    );
+    if (!broken.size) break;
+    kept = kept.filter((a) => !broken.has(a));
+  }
+  return kept;
+}
+
 const CREATED = 'roles.defaults_created';
 const STRIPPED = 'roles.feature_off';
 const RESTORED = 'roles.defaults_restored';
@@ -99,8 +118,13 @@ export async function ensureDefaultStoreRoles(
   const names: string[] = [];
   const granted: Record<string, string[]> = {};
   for (const template of STORE_ROLE_TEMPLATES) {
+    const allowedActions = coherentActions(
+      permissions
+        .filter((p) => template.actions.includes(p.action))
+        .map((p) => p.action),
+    );
     const ids = permissions
-      .filter((p) => template.actions.includes(p.action))
+      .filter((p) => allowedActions.includes(p.action))
       .map((p) => p.id);
     if (!ids.length) continue;
     const existing = await tx.role.findUnique({
@@ -195,11 +219,17 @@ export async function healDefaultStoreRoles(
     if (held.length !== was.length || held.some((a, i) => a !== was[i])) {
       continue; // the shop edited it
     }
+    const grantable = new Set(
+      coherentActions(
+        wanted
+          .filter(
+            (p) => template.actions.includes(p.action) && allowed.has(p.id),
+          )
+          .map((p) => p.action),
+      ),
+    );
     const missing = wanted.filter(
-      (p) =>
-        template.actions.includes(p.action) &&
-        allowed.has(p.id) &&
-        !held.includes(p.action),
+      (p) => grantable.has(p.action) && !held.includes(p.action),
     );
     if (!missing.length) continue;
     await tx.rolePermission.createMany({

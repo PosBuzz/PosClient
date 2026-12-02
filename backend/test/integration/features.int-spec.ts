@@ -93,7 +93,11 @@ describe('plan features, overrides and entitlements (real database)', () => {
         },
       },
     });
-  const STORE_ACTIONS = ['online_store.view', 'online_store.orders'];
+  const STORE_ACTIONS = [
+    'online_store.view',
+    'online_store.orders',
+    'online_store.orders.view', // managing web orders needs seeing them (D-130)
+  ];
   /** An add-on override unlocks every permission of its feature, not only the ones a plan lists */
   const ALL_STORE_ACTIONS = PERMISSION_CATALOG.filter(
     (p) => p.featureKey === STORE,
@@ -417,7 +421,7 @@ describe('plan features, overrides and entitlements (real database)', () => {
       expect(await features.limit(cid(), 'online_store.products')).toBeNull();
       expect(
         await db.planPermission.count({ where: { plan_id: plan.id } }),
-      ).toBe(4);
+      ).toBe(5);
       await plans.update(plan.id, {
         permission_ids: await idsOf(['sales', 'online_store.view']),
       });
@@ -674,6 +678,7 @@ describe('plan features, overrides and entitlements (real database)', () => {
         description: expect.stringContaining('Online Store menu'),
         feature_key: STORE,
         alt_feature_keys: [],
+        requires: { permissions: [], features: [] },
       });
       expect(after[0]).toMatchObject({
         module: 'POS',
@@ -851,16 +856,22 @@ describe('plan features, overrides and entitlements (real database)', () => {
 
       it('[BE-FEAT-041] {ConsumerUsersService.createRole} {ConsumerUsersService.updateRole} a role keeps messaging permissions while either feature is on and loses them when the last one goes', async () => {
         const plan = await shopWith('Both', [SMS, EMAIL]);
-        const [send] = await idsOf(['messaging.send']);
+        const [send, view] = await idsOf(['messaging.send', 'messaging.view']);
         const role: any = await users.createRole(
-          { name: 'Messenger', permission_ids: [send] },
+          { name: 'Messenger', permission_ids: [send, view] },
           cid(),
         );
-        expect(await actionsOf(role.id)).toEqual(['messaging.send']);
+        expect(await actionsOf(role.id)).toEqual([
+          'messaging.send',
+          'messaging.view',
+        ]);
 
         // SMS leaves the plan, email stays: still entitled
         await plans.update(plan.id, { features: [{ key: EMAIL }] });
-        expect(await actionsOf(role.id)).toEqual(['messaging.send']);
+        expect(await actionsOf(role.id)).toEqual([
+          'messaging.send',
+          'messaging.view',
+        ]);
         let leaks = (
           await (await import('../helpers/invariants')).findViolations(db)
         ).filter((v) => v.id === 'INV-23');
@@ -875,7 +886,7 @@ describe('plan features, overrides and entitlements (real database)', () => {
         const refused = await failure(
           users.updateRole(
             role.id,
-            { name: 'Messenger', permission_ids: [send] },
+            { name: 'Messenger', permission_ids: [send, view] },
             cid(),
           ),
         );
