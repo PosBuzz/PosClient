@@ -50,9 +50,9 @@ test('[E2E-J28] own web address: connect, go Live, redirect, SEO settings, previ
   await expect(card.getByText('Main address')).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/pos-domain-live-desktop.png`, fullPage: true });
 
-  // ---- The storefront: the free address redirects for good, with path and query; the own address serves
+  // ---- The storefront: the free address redirects (302, temporary since D-104), with path and query; the own address serves
   const moved = await visit(FREE, '/products?sort=newest');
-  expect(moved.status()).toBe(301);
+  expect(moved.status()).toBe(302);
   expect(moved.headers()['location']).toBe(`https://${DOMAIN}/products?sort=newest`);
   const own = await visit(DOMAIN);
   expect(own.status()).toBe(200);

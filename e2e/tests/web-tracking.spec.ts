@@ -8,6 +8,9 @@ import { CONSUMER } from '../support/env';
 // A visitor who declines loads nothing and their order carries no ad ids. Sales by campaign shows the confirmed orders under their campaign.
 // Screenshots at ~1280px and ~390px go to E2E_SHOTS when set (never into git).
 
+// The other journeys place many orders from this machine in the same minute and the API allows 10 orders a minute per visitor address,
+// so this journey is its own visitor (the storefront reads the visitor's address from x-real-ip, which nginx sets in production).
+const VISITOR_IP = { 'x-real-ip': '198.51.100.29' };
 const STAMP = Date.now();
 const tail = String(STAMP).slice(-6);
 const SHOP = 'http://consumer1.localhost:3003';
@@ -66,7 +69,7 @@ test('[E2E-J29] tracking: consented purchases reach Pixel, GA4 and the Conversio
   expect(audit.map((a) => a.diff).join()).not.toContain(TOKEN);
 
   // ---- A visitor from an ad: the third-party scripts are stubbed, and any request to them is recorded
-  const visitorContext = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const visitorContext = await browser.newContext({ viewport: { width: 1280, height: 900 }, extraHTTPHeaders: VISITOR_IP });
   const thirdParty: string[] = [];
   await visitorContext.route(/connect\.facebook\.net|googletagmanager\.com|google-analytics\.com|facebook\.com/, (route) => {
     thirdParty.push(route.request().url());
@@ -178,7 +181,7 @@ test('[E2E-J29] tracking: consented purchases reach Pixel, GA4 and the Conversio
   expect(await site.evaluate(() => ((window as any).fbq?.queue as unknown[][] | undefined)?.filter((e) => e[1] === 'Purchase').length ?? 0)).toBe(0);
 
   // ---- A visitor who declines: nothing loads, the order carries labels but no ad ids and no server event
-  const decliner = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const decliner = await browser.newContext({ viewport: { width: 390, height: 844 }, extraHTTPHeaders: VISITOR_IP });
   const blocked: string[] = [];
   await decliner.route(/connect\.facebook\.net|googletagmanager\.com|google-analytics\.com/, (route) => {
     blocked.push(route.request().url());

@@ -251,7 +251,9 @@ test('[E2E-J18] an oversized or disallowed image is refused before any upload, a
   await input.setInputFiles({ name: 'notes.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
   await expect(page.getByText('You can only upload JPG, PNG or WEBP images.').first()).toBeVisible();
 
-  expect(signatures).toHaveLength(0);
+  // D-113: a picture over 3 MB is signed for, made smaller in the browser and only then refused (this one cannot be shrunk); a wrong
+  // format never reaches the server. Nothing is ever sent to Cloudinary.
+  expect(signatures).toHaveLength(1);
   expect(cloudinary.posts).toHaveLength(0);
 
   // exactly 3 MB is allowed
