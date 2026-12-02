@@ -2,6 +2,11 @@ import { HttpException } from '@nestjs/common';
 import { expectGenericWrapping } from '../../../../test/helpers/error-wrapping';
 import { PlanService } from './plan.service';
 
+jest.mock('../../../common/features/entitlements', () => ({
+  ...jest.requireActual('../../../common/features/entitlements'),
+  healShopDefaultRoles: jest.fn(),
+}));
+
 function setup() {
   const tx: any = {
     planPermission: { findMany: jest.fn(), deleteMany: jest.fn() },

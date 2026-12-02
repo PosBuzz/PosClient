@@ -236,22 +236,17 @@ export class PlanService {
           );
         }
 
+        const gainedFor: number[] = [];
         const updated = await this.updatePlanRow(
           tx,
           planId,
           rest,
           permission_ids,
+          gainedFor,
         );
-
-        if (permission_ids !== undefined && wanted === undefined) {
-          // The plan may have gained a permission a default store role template wants (D-131)
-          const consumers = await tx.consumer.findMany({
-            where: { plan_id: planId },
-            select: { id: true },
-          });
-          for (const consumer of consumers) {
-            await healShopDefaultRoles(tx, consumer.id);
-          }
+        // The plan may have gained a permission a default store role template wants (D-131); the plan row is saved now
+        for (const consumerId of gainedFor) {
+          await healShopDefaultRoles(tx, consumerId);
         }
 
         if (wanted !== undefined) {
@@ -313,6 +308,7 @@ export class PlanService {
     planId: number,
     rest: Omit<UpdatePlanDto, 'permission_ids' | 'features'>,
     permission_ids: number[] | undefined,
+    gainedFor: number[],
   ) {
     // An empty list is a real request (remove every permission), not "no change"
     if (permission_ids) {
@@ -375,6 +371,7 @@ export class PlanService {
           },
         });
 
+        gainedFor.push(...consumersWithPlan.map((c) => c.id));
         for (const consumer of consumersWithPlan) {
           if (consumer.roles.length > 0) {
             const adminRoleId = consumer.roles[0].id;

@@ -2119,7 +2119,7 @@
       "PermissionsGuard"
     ],
     "permissions": [
-      "campaigns.send"
+      "campaigns.view"
     ]
   },
   {
@@ -2147,7 +2147,7 @@
       "PermissionsGuard"
     ],
     "permissions": [
-      "campaigns.send"
+      "campaigns.view"
     ]
   },
   {

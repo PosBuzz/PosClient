@@ -212,6 +212,9 @@ test('[E2E-J4] removing the sales permission from the plan in the admin app remo
     await adminPage.getByRole('row').filter({hasText:plan.name}).locator('.anticon-edit').click();
     const drawer=adminPage.locator('.ant-drawer-content');
     await drawer.getByTestId('permission-group-POS').getByRole('checkbox',{name:'Sales',exact:true}).uncheck();
+    // D-130: web order permissions need Sales, so the editor says which are affected; untick them too, then save
+    const affects=drawer.getByTestId('untick-affects');
+    if(await affects.count()) await affects.getByRole('button',{name:'Also untick them'}).click();
     await drawer.getByRole('button',{name:'Save',exact:true}).click();
     await expect(drawer).toBeHidden();
     await page.reload();

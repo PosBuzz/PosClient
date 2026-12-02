@@ -6,7 +6,11 @@
     "feature_key": null,
     "id": 1,
     "label": "Profile",
-    "module": "POS"
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    }
   },
   {
     "action": "users",
@@ -15,7 +19,11 @@
     "feature_key": null,
     "id": 2,
     "label": "Users & Roles",
-    "module": "POS"
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    }
   },
   {
     "action": "add_product",
@@ -24,7 +32,11 @@
     "feature_key": null,
     "id": 3,
     "label": "Add Product",
-    "module": "POS"
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    }
   },
   {
     "action": "edit_product",
@@ -33,7 +45,11 @@
     "feature_key": null,
     "id": 4,
     "label": "Edit Product",
-    "module": "POS"
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    }
   },
   {
     "action": "view_product",
@@ -42,7 +58,11 @@
     "feature_key": null,
     "id": 5,
     "label": "View Product",
-    "module": "POS"
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    }
   },
   {
     "action": "delete_product",
@@ -51,7 +71,11 @@
     "feature_key": null,
     "id": 6,
     "label": "Delete Product",
-    "module": "POS"
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    }
   },
   {
     "action": "branches",
@@ -60,7 +84,11 @@
     "feature_key": null,
     "id": 7,
     "label": "Branches",
-    "module": "POS"
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    }
   },
   {
     "action": "vendors",
@@ -69,7 +97,11 @@
     "feature_key": null,
     "id": 8,
     "label": "Vendors",
-    "module": "POS"
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    }
   },
   {
     "action": "customers",
@@ -78,7 +110,11 @@
     "feature_key": null,
     "id": 9,
     "label": "Customers",
-    "module": "POS"
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    }
   },
   {
     "action": "inventory_batches",
@@ -87,7 +123,11 @@
     "feature_key": null,
     "id": 10,
     "label": "Inventory",
-    "module": "POS"
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    }
   },
   {
     "action": "inventory_transfer",
@@ -96,7 +136,11 @@
     "feature_key": null,
     "id": 11,
     "label": "Inventory Transfer",
-    "module": "POS"
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    }
   },
   {
     "action": "inventory_adjustment",
@@ -105,7 +149,11 @@
     "feature_key": null,
     "id": 12,
     "label": "Inventory Adjustment",
-    "module": "POS"
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    }
   },
   {
     "action": "sales",
@@ -114,7 +162,11 @@
     "feature_key": null,
     "id": 13,
     "label": "Sales",
-    "module": "POS"
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    }
   },
   {
     "action": "business_insights",
@@ -123,7 +175,11 @@
     "feature_key": null,
     "id": 14,
     "label": "Business Insights",
-    "module": "POS"
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    }
   },
   {
     "action": "quotations",
@@ -132,7 +188,11 @@
     "feature_key": null,
     "id": 15,
     "label": "Quotations",
-    "module": "POS"
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    }
   },
   {
     "action": "companyProfile",
@@ -141,7 +201,11 @@
     "feature_key": null,
     "id": 16,
     "label": "Company Profile",
-    "module": "POS"
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    }
   },
   {
     "action": "product_audit",
@@ -150,7 +214,11 @@
     "feature_key": null,
     "id": 17,
     "label": "Product Audit",
-    "module": "POS"
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    }
   },
   {
     "action": "receipt_settings",
@@ -159,7 +227,11 @@
     "feature_key": null,
     "id": 18,
     "label": "Receipt & Printer Settings",
-    "module": "POS"
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    }
   },
   {
     "action": "support",
@@ -168,7 +240,11 @@
     "feature_key": null,
     "id": 19,
     "label": "Support",
-    "module": "POS"
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    }
   },
   {
     "action": "promotions.view",
@@ -177,7 +253,11 @@
     "feature_key": null,
     "id": 20,
     "label": "View promotions",
-    "module": "POS"
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    }
   },
   {
     "action": "promotions.manage",
@@ -186,7 +266,21 @@
     "feature_key": null,
     "id": 21,
     "label": "Manage promotions",
-    "module": "POS"
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": [
+        {
+          "any_of": [
+            "promotions.view"
+          ],
+          "labels": [
+            "View promotions"
+          ],
+          "reason": "Changing a promotion starts from the list of promotions, which needs permission to see promotions."
+        }
+      ]
+    }
   },
   {
     "action": "online_store.view",
@@ -195,7 +289,11 @@
     "feature_key": "online_store",
     "id": 43,
     "label": "View Online Store",
-    "module": "ONLINE_STORE"
+    "module": "ONLINE_STORE",
+    "requires": {
+      "features": [],
+      "permissions": []
+    }
   },
   {
     "action": "online_store.storefront.edit",
@@ -204,7 +302,21 @@
     "feature_key": "online_store",
     "id": 44,
     "label": "Edit storefront",
-    "module": "ONLINE_STORE"
+    "module": "ONLINE_STORE",
+    "requires": {
+      "features": [],
+      "permissions": [
+        {
+          "any_of": [
+            "online_store.view"
+          ],
+          "labels": [
+            "View Online Store"
+          ],
+          "reason": "Editing the storefront is reached from the Online Store menu, which needs permission to see the Online Store."
+        }
+      ]
+    }
   },
   {
     "action": "online_store.products.edit",
@@ -213,7 +325,21 @@
     "feature_key": "online_store",
     "id": 45,
     "label": "Edit web products",
-    "module": "ONLINE_STORE"
+    "module": "ONLINE_STORE",
+    "requires": {
+      "features": [],
+      "permissions": [
+        {
+          "any_of": [
+            "online_store.view"
+          ],
+          "labels": [
+            "View Online Store"
+          ],
+          "reason": "Editing web products is reached from the Online Store menu, which needs permission to see the Online Store."
+        }
+      ]
+    }
   },
   {
     "action": "online_store.publish",
@@ -222,7 +348,21 @@
     "feature_key": "online_store",
     "id": 46,
     "label": "Publish",
-    "module": "ONLINE_STORE"
+    "module": "ONLINE_STORE",
+    "requires": {
+      "features": [],
+      "permissions": [
+        {
+          "any_of": [
+            "online_store.view"
+          ],
+          "labels": [
+            "View Online Store"
+          ],
+          "reason": "Publishing is reached from the Online Store menu, which needs permission to see the Online Store."
+        }
+      ]
+    }
   },
   {
     "action": "online_store.seo",
@@ -231,7 +371,21 @@
     "feature_key": "online_store",
     "id": 47,
     "label": "Edit SEO & Google",
-    "module": "ONLINE_STORE"
+    "module": "ONLINE_STORE",
+    "requires": {
+      "features": [],
+      "permissions": [
+        {
+          "any_of": [
+            "online_store.view"
+          ],
+          "labels": [
+            "View Online Store"
+          ],
+          "reason": "The SEO screen is read with permission to see the Online Store; a person cannot open it to edit without it."
+        }
+      ]
+    }
   },
   {
     "action": "online_store.marketing",
@@ -240,7 +394,21 @@
     "feature_key": "online_store",
     "id": 48,
     "label": "Marketing & Ads",
-    "module": "ONLINE_STORE"
+    "module": "ONLINE_STORE",
+    "requires": {
+      "features": [],
+      "permissions": [
+        {
+          "any_of": [
+            "online_store.view"
+          ],
+          "labels": [
+            "View Online Store"
+          ],
+          "reason": "Marketing and ads is reached from the Online Store menu, which needs permission to see the Online Store."
+        }
+      ]
+    }
   },
   {
     "action": "online_store.offers",
@@ -249,7 +417,21 @@
     "feature_key": "online_store",
     "id": 49,
     "label": "Web offers",
-    "module": "ONLINE_STORE"
+    "module": "ONLINE_STORE",
+    "requires": {
+      "features": [],
+      "permissions": [
+        {
+          "any_of": [
+            "promotions.manage"
+          ],
+          "labels": [
+            "Manage promotions"
+          ],
+          "reason": "A website offer is a promotion: it is created on the Promotions screen, which needs permission to manage promotions."
+        }
+      ]
+    }
   },
   {
     "action": "online_store.orders",
@@ -258,7 +440,30 @@
     "feature_key": "online_store",
     "id": 50,
     "label": "Manage web orders",
-    "module": "ONLINE_STORE"
+    "module": "ONLINE_STORE",
+    "requires": {
+      "features": [],
+      "permissions": [
+        {
+          "any_of": [
+            "online_store.orders.view"
+          ],
+          "labels": [
+            "View web orders"
+          ],
+          "reason": "Changing the status of a web order starts from seeing it in the list of web orders."
+        },
+        {
+          "any_of": [
+            "sales"
+          ],
+          "labels": [
+            "Sales"
+          ],
+          "reason": "The Online Orders screen where orders are managed is part of Sales."
+        }
+      ]
+    }
   },
   {
     "action": "online_store.orders.view",
@@ -267,7 +472,21 @@
     "feature_key": "online_store",
     "id": 51,
     "label": "View web orders",
-    "module": "ONLINE_STORE"
+    "module": "ONLINE_STORE",
+    "requires": {
+      "features": [],
+      "permissions": [
+        {
+          "any_of": [
+            "sales"
+          ],
+          "labels": [
+            "Sales"
+          ],
+          "reason": "The Online Orders screen is part of Sales: without Sales it cannot be opened."
+        }
+      ]
+    }
   },
   {
     "action": "online_store.settings",
@@ -276,7 +495,21 @@
     "feature_key": "online_store",
     "id": 52,
     "label": "Store settings",
-    "module": "ONLINE_STORE"
+    "module": "ONLINE_STORE",
+    "requires": {
+      "features": [],
+      "permissions": [
+        {
+          "any_of": [
+            "online_store.view"
+          ],
+          "labels": [
+            "View Online Store"
+          ],
+          "reason": "Store settings is reached from the Online Store menu, which needs permission to see the Online Store."
+        }
+      ]
+    }
   },
   {
     "action": "online_store.payments",
@@ -285,7 +518,21 @@
     "feature_key": "online_store",
     "id": 53,
     "label": "Manage online payments",
-    "module": "ONLINE_STORE"
+    "module": "ONLINE_STORE",
+    "requires": {
+      "features": [],
+      "permissions": [
+        {
+          "any_of": [
+            "online_store.payments.view"
+          ],
+          "labels": [
+            "View online payments"
+          ],
+          "reason": "Turning a payment method on or off is done on the Payments screen, which needs permission to see online payments."
+        }
+      ]
+    }
   },
   {
     "action": "online_store.payments.view",
@@ -294,7 +541,21 @@
     "feature_key": "online_store",
     "id": 54,
     "label": "View online payments",
-    "module": "ONLINE_STORE"
+    "module": "ONLINE_STORE",
+    "requires": {
+      "features": [],
+      "permissions": [
+        {
+          "any_of": [
+            "online_store.view"
+          ],
+          "labels": [
+            "View Online Store"
+          ],
+          "reason": "The Payments screen is reached from the Online Store menu, which needs permission to see the Online Store."
+        }
+      ]
+    }
   },
   {
     "action": "online_store.payments.refund",
@@ -303,7 +564,21 @@
     "feature_key": "online_store",
     "id": 55,
     "label": "Refund online payments",
-    "module": "ONLINE_STORE"
+    "module": "ONLINE_STORE",
+    "requires": {
+      "features": [],
+      "permissions": [
+        {
+          "any_of": [
+            "online_store.payments.view"
+          ],
+          "labels": [
+            "View online payments"
+          ],
+          "reason": "Seeing refund buttons needs permission to see payments: the refund button is in the payment window."
+        }
+      ]
+    }
   },
   {
     "action": "online_store.secrets",
@@ -312,7 +587,23 @@
     "feature_key": "online_store",
     "id": 56,
     "label": "Gateway keys",
-    "module": "ONLINE_STORE"
+    "module": "ONLINE_STORE",
+    "requires": {
+      "features": [],
+      "permissions": [
+        {
+          "any_of": [
+            "online_store.payments",
+            "online_store.marketing"
+          ],
+          "labels": [
+            "Manage online payments",
+            "Marketing & Ads"
+          ],
+          "reason": "Gateway keys and tokens are entered on the Payments and Marketing screens, which need permission to manage payments or marketing."
+        }
+      ]
+    }
   },
   {
     "action": "online_store.messages.sms",
@@ -321,7 +612,21 @@
     "feature_key": "messaging.sms",
     "id": 57,
     "label": "Order SMS switches",
-    "module": "ONLINE_STORE"
+    "module": "ONLINE_STORE",
+    "requires": {
+      "features": [],
+      "permissions": [
+        {
+          "any_of": [
+            "online_store.view"
+          ],
+          "labels": [
+            "View Online Store"
+          ],
+          "reason": "The order message switches is reached from the Online Store menu, which needs permission to see the Online Store."
+        }
+      ]
+    }
   },
   {
     "action": "online_store.messages.email",
@@ -330,7 +635,21 @@
     "feature_key": "messaging.email",
     "id": 58,
     "label": "Order email switches",
-    "module": "ONLINE_STORE"
+    "module": "ONLINE_STORE",
+    "requires": {
+      "features": [],
+      "permissions": [
+        {
+          "any_of": [
+            "online_store.view"
+          ],
+          "labels": [
+            "View Online Store"
+          ],
+          "reason": "The order message switches is reached from the Online Store menu, which needs permission to see the Online Store."
+        }
+      ]
+    }
   },
   {
     "action": "messaging.view",
@@ -341,7 +660,11 @@
     "feature_key": "messaging.sms",
     "id": 59,
     "label": "View messaging",
-    "module": "MESSAGING"
+    "module": "MESSAGING",
+    "requires": {
+      "features": [],
+      "permissions": []
+    }
   },
   {
     "action": "messaging.send",
@@ -352,7 +675,21 @@
     "feature_key": "messaging.sms",
     "id": 60,
     "label": "Send messages",
-    "module": "MESSAGING"
+    "module": "MESSAGING",
+    "requires": {
+      "features": [],
+      "permissions": [
+        {
+          "any_of": [
+            "messaging.view"
+          ],
+          "labels": [
+            "View messaging"
+          ],
+          "reason": "Sending a message opens from the Messaging pages, which need permission to see messaging."
+        }
+      ]
+    }
   },
   {
     "action": "messaging.templates",
@@ -363,7 +700,21 @@
     "feature_key": "messaging.sms",
     "id": 61,
     "label": "Message templates",
-    "module": "MESSAGING"
+    "module": "MESSAGING",
+    "requires": {
+      "features": [],
+      "permissions": [
+        {
+          "any_of": [
+            "messaging.view"
+          ],
+          "labels": [
+            "View messaging"
+          ],
+          "reason": "Message templates opens from the Messaging pages, which need permission to see messaging."
+        }
+      ]
+    }
   },
   {
     "action": "messaging.settings",
@@ -374,7 +725,21 @@
     "feature_key": "messaging.sms",
     "id": 62,
     "label": "Messaging settings",
-    "module": "MESSAGING"
+    "module": "MESSAGING",
+    "requires": {
+      "features": [],
+      "permissions": [
+        {
+          "any_of": [
+            "messaging.view"
+          ],
+          "labels": [
+            "View messaging"
+          ],
+          "reason": "Messaging settings opens from the Messaging pages, which need permission to see messaging."
+        }
+      ]
+    }
   },
   {
     "action": "messaging.billing",
@@ -385,7 +750,21 @@
     "feature_key": "messaging.sms",
     "id": 63,
     "label": "Messaging statement",
-    "module": "MESSAGING"
+    "module": "MESSAGING",
+    "requires": {
+      "features": [],
+      "permissions": [
+        {
+          "any_of": [
+            "messaging.view"
+          ],
+          "labels": [
+            "View messaging"
+          ],
+          "reason": "The messaging statement opens from the Messaging pages, which need permission to see messaging."
+        }
+      ]
+    }
   },
   {
     "action": "campaigns.view",
@@ -394,7 +773,11 @@
     "feature_key": "campaigns",
     "id": 64,
     "label": "View campaigns",
-    "module": "CAMPAIGNS"
+    "module": "CAMPAIGNS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    }
   },
   {
     "action": "campaigns.create",
@@ -403,7 +786,33 @@
     "feature_key": "campaigns",
     "id": 65,
     "label": "Create campaigns",
-    "module": "CAMPAIGNS"
+    "module": "CAMPAIGNS",
+    "requires": {
+      "features": [
+        {
+          "any_of": [
+            "messaging.sms",
+            "messaging.email"
+          ],
+          "labels": [
+            "SMS messaging",
+            "Email messaging"
+          ],
+          "reason": "A campaign is sent by SMS or email, so the plan needs one of those."
+        }
+      ],
+      "permissions": [
+        {
+          "any_of": [
+            "campaigns.view"
+          ],
+          "labels": [
+            "View campaigns"
+          ],
+          "reason": "Creating a campaign works on the Campaigns pages, which need permission to see campaigns."
+        }
+      ]
+    }
   },
   {
     "action": "campaigns.send",
@@ -412,7 +821,31 @@
     "feature_key": "campaigns",
     "id": 66,
     "label": "Send campaigns",
-    "module": "CAMPAIGNS"
+    "module": "CAMPAIGNS",
+    "requires": {
+      "features": [
+        {
+          "any_of": [
+            "messaging.sms"
+          ],
+          "labels": [
+            "SMS messaging"
+          ],
+          "reason": "An SMS campaign needs the SMS feature."
+        }
+      ],
+      "permissions": [
+        {
+          "any_of": [
+            "campaigns.view"
+          ],
+          "labels": [
+            "View campaigns"
+          ],
+          "reason": "Sending a campaign works on the Campaigns pages, which need permission to see campaigns."
+        }
+      ]
+    }
   },
   {
     "action": "campaigns.send_email",
@@ -421,6 +854,30 @@
     "feature_key": "campaigns",
     "id": 67,
     "label": "Send email campaigns",
-    "module": "CAMPAIGNS"
+    "module": "CAMPAIGNS",
+    "requires": {
+      "features": [
+        {
+          "any_of": [
+            "messaging.email"
+          ],
+          "labels": [
+            "Email messaging"
+          ],
+          "reason": "An email campaign needs the email feature."
+        }
+      ],
+      "permissions": [
+        {
+          "any_of": [
+            "campaigns.view"
+          ],
+          "labels": [
+            "View campaigns"
+          ],
+          "reason": "Sending an email campaign works on the Campaigns pages, which need permission to see campaigns."
+        }
+      ]
+    }
   }
 ]

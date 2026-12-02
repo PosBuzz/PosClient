@@ -17,7 +17,7 @@ test('[E2E-J33] role maker: a permission without what it needs is flagged with t
   // Ticking "Refund online payments" alone: flagged, with the reason, as text and not only colour
   await page.getByRole('checkbox', { name: 'Refund online payments' }).check();
   const alert = page.getByTestId('missing-requirements');
-  await expect(alert).toContainText('"Refund online payments" needs "View online payments": Seeing refund buttons needs permission to see payments.');
+  await expect(alert).toContainText('"Refund online payments" needs "View online payments": Seeing refund buttons needs permission to see payments');
   await expect(page.getByRole('list', { name: 'What Refund online payments needs' })).toContainText('Missing');
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/role-maker-missing-desktop.png`, fullPage: true });
 

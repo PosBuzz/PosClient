@@ -417,7 +417,8 @@ describe('response contracts for the canonical business day', () => {
           );
       }
       if (call.name === 'plan-permissions') {
-        // The canonical shop's plan also has the Online Store (500 products) and two of its permissions
+        // The canonical shop's plan also has the Online Store (500 products) and three of its permissions (managing web orders
+        // needs seeing them, D-130)
         await seedPermissionCatalog(db);
         await db.planFeature.createMany({
           data: [
@@ -433,7 +434,13 @@ describe('response contracts for the canonical business day', () => {
           data: (
             await db.permission.findMany({
               where: {
-                action: { in: ['online_store.view', 'online_store.orders'] },
+                action: {
+                  in: [
+                    'online_store.view',
+                    'online_store.orders',
+                    'online_store.orders.view',
+                  ],
+                },
               },
             })
           ).map((p) => ({

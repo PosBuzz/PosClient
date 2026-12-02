@@ -6,6 +6,10 @@
     "feature_key": null,
     "label": "profile",
     "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
     "title": "Profile",
     "value": 1
   },
@@ -16,6 +20,10 @@
     "feature_key": null,
     "label": "users",
     "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
     "title": "Users & Roles",
     "value": 2
   },
@@ -26,6 +34,10 @@
     "feature_key": null,
     "label": "add_product",
     "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
     "title": "Add Product",
     "value": 3
   },
@@ -36,6 +48,10 @@
     "feature_key": null,
     "label": "edit_product",
     "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
     "title": "Edit Product",
     "value": 4
   },
@@ -46,6 +62,10 @@
     "feature_key": null,
     "label": "view_product",
     "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
     "title": "View Product",
     "value": 5
   },
@@ -56,6 +76,10 @@
     "feature_key": null,
     "label": "delete_product",
     "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
     "title": "Delete Product",
     "value": 6
   },
@@ -66,6 +90,10 @@
     "feature_key": null,
     "label": "branches",
     "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
     "title": "Branches",
     "value": 7
   },
@@ -76,6 +104,10 @@
     "feature_key": null,
     "label": "vendors",
     "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
     "title": "Vendors",
     "value": 8
   },
@@ -86,6 +118,10 @@
     "feature_key": null,
     "label": "customers",
     "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
     "title": "Customers",
     "value": 9
   },
@@ -96,6 +132,10 @@
     "feature_key": null,
     "label": "inventory_batches",
     "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
     "title": "Inventory",
     "value": 10
   },
@@ -106,6 +146,10 @@
     "feature_key": null,
     "label": "inventory_transfer",
     "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
     "title": "Inventory Transfer",
     "value": 11
   },
@@ -116,6 +160,10 @@
     "feature_key": null,
     "label": "inventory_adjustment",
     "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
     "title": "Inventory Adjustment",
     "value": 12
   },
@@ -126,6 +174,10 @@
     "feature_key": null,
     "label": "sales",
     "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
     "title": "Sales",
     "value": 13
   },
@@ -136,6 +188,10 @@
     "feature_key": null,
     "label": "business_insights",
     "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
     "title": "Business Insights",
     "value": 14
   },
@@ -146,6 +202,10 @@
     "feature_key": null,
     "label": "quotations",
     "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
     "title": "Quotations",
     "value": 15
   },
@@ -156,6 +216,10 @@
     "feature_key": null,
     "label": "companyProfile",
     "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
     "title": "Company Profile",
     "value": 16
   },
@@ -166,6 +230,10 @@
     "feature_key": null,
     "label": "product_audit",
     "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
     "title": "Product Audit",
     "value": 17
   },
@@ -176,6 +244,10 @@
     "feature_key": null,
     "label": "receipt_settings",
     "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
     "title": "Receipt & Printer Settings",
     "value": 18
   },
@@ -186,6 +258,10 @@
     "feature_key": null,
     "label": "support",
     "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
     "title": "Support",
     "value": 19
   },
@@ -196,6 +272,10 @@
     "feature_key": null,
     "label": "promotions.view",
     "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
     "title": "View promotions",
     "value": 20
   },
@@ -206,6 +286,20 @@
     "feature_key": null,
     "label": "promotions.manage",
     "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": [
+        {
+          "any_of": [
+            "promotions.view"
+          ],
+          "labels": [
+            "View promotions"
+          ],
+          "reason": "Changing a promotion starts from the list of promotions, which needs permission to see promotions."
+        }
+      ]
+    },
     "title": "Manage promotions",
     "value": 21
   },
@@ -216,6 +310,10 @@
     "feature_key": "online_store",
     "label": "online_store.view",
     "module": "ONLINE_STORE",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
     "title": "View Online Store",
     "value": 43
   },
@@ -226,7 +324,54 @@
     "feature_key": "online_store",
     "label": "online_store.orders",
     "module": "ONLINE_STORE",
+    "requires": {
+      "features": [],
+      "permissions": [
+        {
+          "any_of": [
+            "online_store.orders.view"
+          ],
+          "labels": [
+            "View web orders"
+          ],
+          "reason": "Changing the status of a web order starts from seeing it in the list of web orders."
+        },
+        {
+          "any_of": [
+            "sales"
+          ],
+          "labels": [
+            "Sales"
+          ],
+          "reason": "The Online Orders screen where orders are managed is part of Sales."
+        }
+      ]
+    },
     "title": "Manage web orders",
     "value": 50
+  },
+  {
+    "action": "online_store.orders.view",
+    "alt_feature_keys": [],
+    "description": "See web orders on the Online Orders screen and the list of blocked phone numbers. Without it a person sees only the online orders staff entered by hand.",
+    "feature_key": "online_store",
+    "label": "online_store.orders.view",
+    "module": "ONLINE_STORE",
+    "requires": {
+      "features": [],
+      "permissions": [
+        {
+          "any_of": [
+            "sales"
+          ],
+          "labels": [
+            "Sales"
+          ],
+          "reason": "The Online Orders screen is part of Sales: without Sales it cannot be opened."
+        }
+      ]
+    },
+    "title": "View web orders",
+    "value": 51
   }
 ]

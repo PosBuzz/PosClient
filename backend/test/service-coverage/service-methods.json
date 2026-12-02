@@ -227,7 +227,7 @@
     "service": "AutomationEngineService",
     "method": "onEvent",
     "file": "src/campaigns/automation-engine.service.ts",
-    "line": 62,
+    "line": 69,
     "throws": 0,
     "consumerId": true
   },
@@ -235,7 +235,7 @@
     "service": "AutomationEngineService",
     "method": "processDue",
     "file": "src/campaigns/automation-engine.service.ts",
-    "line": 176,
+    "line": 183,
     "throws": 0,
     "consumerId": false
   },
@@ -243,7 +243,7 @@
     "service": "AutomationEngineService",
     "method": "scan",
     "file": "src/campaigns/automation-engine.service.ts",
-    "line": 152,
+    "line": 159,
     "throws": 0,
     "consumerId": true
   },
@@ -251,7 +251,7 @@
     "service": "AutomationEngineService",
     "method": "scanDueShops",
     "file": "src/campaigns/automation-engine.service.ts",
-    "line": 124,
+    "line": 131,
     "throws": 0,
     "consumerId": false
   },
@@ -259,23 +259,23 @@
     "service": "AutomationService",
     "method": "activate",
     "file": "src/campaigns/automation.service.ts",
-    "line": 139,
-    "throws": 2,
+    "line": 183,
+    "throws": 3,
     "consumerId": true
   },
   {
     "service": "AutomationService",
     "method": "create",
     "file": "src/campaigns/automation.service.ts",
-    "line": 76,
-    "throws": 1,
+    "line": 86,
+    "throws": 2,
     "consumerId": true
   },
   {
     "service": "AutomationService",
     "method": "get",
     "file": "src/campaigns/automation.service.ts",
-    "line": 68,
+    "line": 78,
     "throws": 1,
     "consumerId": true
   },
@@ -283,7 +283,7 @@
     "service": "AutomationService",
     "method": "list",
     "file": "src/campaigns/automation.service.ts",
-    "line": 48,
+    "line": 58,
     "throws": 0,
     "consumerId": true
   },
@@ -291,7 +291,7 @@
     "service": "AutomationService",
     "method": "occurrences",
     "file": "src/campaigns/automation.service.ts",
-    "line": 161,
+    "line": 222,
     "throws": 0,
     "consumerId": true
   },
@@ -299,7 +299,7 @@
     "service": "AutomationService",
     "method": "pause",
     "file": "src/campaigns/automation.service.ts",
-    "line": 153,
+    "line": 213,
     "throws": 0,
     "consumerId": true
   },
@@ -307,7 +307,7 @@
     "service": "AutomationService",
     "method": "remove",
     "file": "src/campaigns/automation.service.ts",
-    "line": 131,
+    "line": 154,
     "throws": 1,
     "consumerId": true
   },
@@ -315,8 +315,8 @@
     "service": "AutomationService",
     "method": "update",
     "file": "src/campaigns/automation.service.ts",
-    "line": 103,
-    "throws": 2,
+    "line": 121,
+    "throws": 3,
     "consumerId": true
   },
   {
@@ -523,7 +523,7 @@
     "service": "CampaignMessengerService",
     "method": "cancelQueued",
     "file": "src/campaigns/campaign-messenger.service.ts",
-    "line": 304,
+    "line": 313,
     "throws": 0,
     "consumerId": false
   },
@@ -531,7 +531,7 @@
     "service": "CampaignMessengerService",
     "method": "send",
     "file": "src/campaigns/campaign-messenger.service.ts",
-    "line": 216,
+    "line": 225,
     "throws": 0,
     "consumerId": false
   },
@@ -539,7 +539,7 @@
     "service": "CampaignMessengerService",
     "method": "sendEmail",
     "file": "src/campaigns/campaign-messenger.service.ts",
-    "line": 121,
+    "line": 124,
     "throws": 0,
     "consumerId": false
   },
@@ -571,7 +571,7 @@
     "service": "CampaignReportService",
     "method": "summary",
     "file": "src/campaigns/campaign-report.service.ts",
-    "line": 133,
+    "line": 156,
     "throws": 0,
     "consumerId": true
   },
@@ -811,7 +811,7 @@
     "service": "ConsumerFeatureService",
     "method": "list",
     "file": "src/admin/consumer/services/consumer-feature.service.ts",
-    "line": 46,
+    "line": 50,
     "throws": 1,
     "consumerId": true
   },
@@ -819,7 +819,7 @@
     "service": "ConsumerFeatureService",
     "method": "remove",
     "file": "src/admin/consumer/services/consumer-feature.service.ts",
-    "line": 171,
+    "line": 177,
     "throws": 2,
     "consumerId": true
   },
@@ -827,7 +827,7 @@
     "service": "ConsumerFeatureService",
     "method": "upsert",
     "file": "src/admin/consumer/services/consumer-feature.service.ts",
-    "line": 108,
+    "line": 112,
     "throws": 4,
     "consumerId": true
   },
@@ -891,7 +891,7 @@
     "service": "ConsumerUsersService",
     "method": "createRole",
     "file": "src/consumer/users/services/users.service.ts",
-    "line": 190,
+    "line": 213,
     "throws": 1,
     "consumerId": true
   },
@@ -899,7 +899,7 @@
     "service": "ConsumerUsersService",
     "method": "createUser",
     "file": "src/consumer/users/services/users.service.ts",
-    "line": 291,
+    "line": 315,
     "throws": 1,
     "consumerId": true
   },
@@ -907,7 +907,7 @@
     "service": "ConsumerUsersService",
     "method": "deleteRole",
     "file": "src/consumer/users/services/users.service.ts",
-    "line": 153,
+    "line": 162,
     "throws": 4,
     "consumerId": true
   },
@@ -915,7 +915,7 @@
     "service": "ConsumerUsersService",
     "method": "deleteUser",
     "file": "src/consumer/users/services/users.service.ts",
-    "line": 270,
+    "line": 294,
     "throws": 1,
     "consumerId": true
   },
@@ -923,7 +923,7 @@
     "service": "ConsumerUsersService",
     "method": "getRoles",
     "file": "src/consumer/users/services/users.service.ts",
-    "line": 127,
+    "line": 136,
     "throws": 1,
     "consumerId": true
   },
@@ -931,7 +931,7 @@
     "service": "ConsumerUsersService",
     "method": "getUsers",
     "file": "src/consumer/users/services/users.service.ts",
-    "line": 227,
+    "line": 251,
     "throws": 1,
     "consumerId": true
   },
@@ -939,7 +939,7 @@
     "service": "ConsumerUsersService",
     "method": "permissionOptions",
     "file": "src/consumer/users/services/users.service.ts",
-    "line": 40,
+    "line": 45,
     "throws": 1,
     "consumerId": true
   },
@@ -947,7 +947,7 @@
     "service": "ConsumerUsersService",
     "method": "updateRole",
     "file": "src/consumer/users/services/users.service.ts",
-    "line": 378,
+    "line": 402,
     "throws": 1,
     "consumerId": true
   },
@@ -955,7 +955,7 @@
     "service": "ConsumerUsersService",
     "method": "updateUser",
     "file": "src/consumer/users/services/users.service.ts",
-    "line": 422,
+    "line": 450,
     "throws": 2,
     "consumerId": true
   },
@@ -1219,7 +1219,7 @@
     "service": "EmailAllowanceService",
     "method": "status",
     "file": "src/campaigns/email-allowance.service.ts",
-    "line": 59,
+    "line": 60,
     "throws": 0,
     "consumerId": true
   },
@@ -1227,7 +1227,7 @@
     "service": "EmailAllowanceService",
     "method": "usedUpMessage",
     "file": "src/campaigns/email-allowance.service.ts",
-    "line": 111,
+    "line": 119,
     "throws": 0,
     "consumerId": false
   },
@@ -2267,7 +2267,7 @@
     "service": "PlanService",
     "method": "create",
     "file": "src/admin/plan/services/plan.service.ts",
-    "line": 106,
+    "line": 118,
     "throws": 1,
     "consumerId": false
   },
@@ -2275,7 +2275,7 @@
     "service": "PlanService",
     "method": "findAll",
     "file": "src/admin/plan/services/plan.service.ts",
-    "line": 150,
+    "line": 162,
     "throws": 1,
     "consumerId": false
   },
@@ -2283,7 +2283,7 @@
     "service": "PlanService",
     "method": "findAllPermissions",
     "file": "src/admin/plan/services/plan.service.ts",
-    "line": 402,
+    "line": 422,
     "throws": 1,
     "consumerId": false
   },
@@ -2291,7 +2291,7 @@
     "service": "PlanService",
     "method": "findOne",
     "file": "src/admin/plan/services/plan.service.ts",
-    "line": 169,
+    "line": 181,
     "throws": 2,
     "consumerId": false
   },
@@ -2299,7 +2299,7 @@
     "service": "PlanService",
     "method": "listFeatureDefinitions",
     "file": "src/admin/plan/services/plan.service.ts",
-    "line": 46,
+    "line": 52,
     "throws": 0,
     "consumerId": false
   },
@@ -2307,7 +2307,7 @@
     "service": "PlanService",
     "method": "remove",
     "file": "src/admin/plan/services/plan.service.ts",
-    "line": 418,
+    "line": 445,
     "throws": 1,
     "consumerId": false
   },
@@ -2315,7 +2315,7 @@
     "service": "PlanService",
     "method": "update",
     "file": "src/admin/plan/services/plan.service.ts",
-    "line": 194,
+    "line": 206,
     "throws": 1,
     "consumerId": false
   },

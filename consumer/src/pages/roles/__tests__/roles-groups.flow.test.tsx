@@ -78,7 +78,11 @@ it("[CO-PGRP-011] editing a role shows its permissions ticked across groups and 
   expect(
     within(store).getByRole("checkbox", { name: "View Online Store" }),
   ).not.toBeChecked();
-  expect(within(store).getByText("1 of 2")).toBeInTheDocument();
+  expect(
+    within(store).getByText(
+      `1 of ${contract().filter((p) => p.module === "ONLINE_STORE").length}`,
+    ),
+  ).toBeInTheDocument();
   expect(errors).not.toHaveBeenCalled();
 });
 

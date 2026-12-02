@@ -321,6 +321,19 @@
         },
         "permission_id": 50,
         "plan_id": 1
+      },
+      {
+        "permission": {
+          "action": "online_store.orders.view",
+          "alt_feature_keys": [],
+          "description": "See web orders on the Online Orders screen and the list of blocked phone numbers. Without it a person sees only the online orders staff entered by hand.",
+          "feature_key": "online_store",
+          "id": 51,
+          "label": "View web orders",
+          "module": "ONLINE_STORE"
+        },
+        "permission_id": 51,
+        "plan_id": 1
       }
     ],
     "price": 100,
