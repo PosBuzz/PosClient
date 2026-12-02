@@ -644,6 +644,11 @@ describe('email campaigns: audience, sending, unsubscribe, results, pacing, perm
   });
 
   it('[BE-ECAMP-170] (happy-path) an email-only plan (email and campaigns, no SMS) reaches campaigns and templates, makes and sends an email campaign, and an SMS campaign is refused in the plan’s words', async () => {
+    // made while the plan still had SMS: the plan then loses it
+    const text = await campaigns.create(c.shop, c.manager.id, {
+      name: 'Text',
+      body: 'ঈদ',
+    });
     await db.planFeature.deleteMany({
       where: { plan_id: c.w.tenant.plan.id, feature_key: 'messaging.sms' },
     });
@@ -674,15 +679,50 @@ describe('email campaigns: audience, sending, unsubscribe, results, pacing, perm
     expect(mail.sent).toHaveLength(1);
     expect(sms.sent).toHaveLength(0);
     // SMS is not in this plan: an SMS campaign cannot be sent
-    const text = await campaigns.create(c.shop, c.manager.id, {
-      name: 'Text',
-      body: 'ঈদ',
-    });
     const sender = await as(['campaigns.view', 'campaigns.send']);
     const refused = await sender.post(`/consumer/campaigns/${text.id}/send`);
     expect(refused.status).toBe(403);
     expect(refused.body.message).toBe(
       "Your plan doesn't include SMS messaging.",
     );
+  });
+  it('[BE-ECAMP-171] {CampaignService.create} {CampaignService.update} (failure) on a plan without SMS an SMS campaign draft cannot be created or saved (in the plan’s words, over HTTP too); an email draft still can', async () => {
+    const text = await campaigns.create(c.shop, c.manager.id, {
+      name: 'Text before',
+      body: 'ঈদ',
+    });
+    await db.planFeature.deleteMany({
+      where: { plan_id: c.w.tenant.plan.id, feature_key: 'messaging.sms' },
+    });
+    await context.moduleRef.get(FEATURE_CACHE, { strict: false }).clear();
+    const refusal = "Your plan doesn't include SMS messaging.";
+    await expect(
+      campaigns.create(c.shop, c.manager.id, { name: 'Text', body: 'ঈদ' }),
+    ).rejects.toThrow(refusal);
+    // the channel is SMS when none is given
+    await expect(
+      campaigns.create(c.shop, c.manager.id, {
+        name: 'Text',
+        channel: 'SMS',
+        body: 'ঈদ',
+      }),
+    ).rejects.toThrow(refusal);
+    await expect(
+      campaigns.update(c.shop, text.id, { name: 'Renamed' }),
+    ).rejects.toThrow(refusal);
+    const user = await as(['campaigns.view', 'campaigns.create']);
+    const made = await user.post('/consumer/campaigns', {
+      name: 'Text over HTTP',
+      body: 'ঈদ',
+    });
+    expect(made.status).toBe(403);
+    expect(made.body.message).toBe(refusal);
+    const saved = await user.patch(`/consumer/campaigns/${text.id}`, {
+      name: 'Renamed',
+    });
+    expect(saved.status).toBe(403);
+    expect(saved.body.message).toBe(refusal);
+    expect(await db.campaign.count({ where: { consumer_id: c.shop } })).toBe(1);
+    expect((await draft()).channel).toBe('EMAIL');
   });
 });

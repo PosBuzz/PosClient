@@ -99,6 +99,7 @@ export class AutomationService {
         "Your plan doesn't include email messaging.",
       );
     }
+    await this.assertPlanHasSms(consumerId, draft.channel ?? 'SMS');
     const input = await this.normalise(consumerId, draft);
     try {
       return await this.prisma.automation.create({
@@ -132,6 +133,7 @@ export class AutomationService {
         'The channel of an automation cannot be changed. Make a new automation instead.',
       );
     }
+    await this.assertPlanHasSms(consumerId, current.channel);
     const input = await this.normalise(consumerId, {
       ...this.toInput(current),
       ...draft,
@@ -177,6 +179,16 @@ export class AutomationService {
           ? 'You need the Send email campaigns permission to switch an email automation on or off.'
           : 'You need the Send campaigns permission to switch an SMS automation on or off.',
       );
+    }
+  }
+
+  /** An SMS draft is refused when the plan lacks SMS, so an email-only plan never holds an SMS campaign or automation */
+  private async assertPlanHasSms(consumerId: number, channel: 'SMS' | 'EMAIL') {
+    if (
+      channel === 'SMS' &&
+      !(await this.features.has(consumerId, FEATURE_KEYS.messagingSms))
+    ) {
+      throw new ForbiddenException("Your plan doesn't include SMS messaging.");
     }
   }
 

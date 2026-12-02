@@ -424,4 +424,40 @@ describe('email automations: validation, sending, unsubscribe, quiet hours, allo
     expect(JSON.stringify(report)).toContain('"sent"');
     expect(report.sent).toBe(1);
   });
+  it('[BE-EAUTO-122] {AutomationService.create} {AutomationService.update} (failure) on a plan without SMS an SMS automation draft cannot be created or saved, in the plan’s words; an email automation still can', async () => {
+    const text = await automations.create(c.shop, c.manager.id, {
+      name: 'Text before',
+      trigger: 'AFTER_SALE',
+      channel: 'SMS',
+      body: BODY,
+    } as never);
+    await db.planFeature.deleteMany({
+      where: { plan_id: c.w.tenant.plan.id, feature_key: 'messaging.sms' },
+    });
+    await clearCache();
+    const refusal = "Your plan doesn't include SMS messaging.";
+    await expect(
+      automations.create(c.shop, c.manager.id, {
+        name: 'Text',
+        trigger: 'AFTER_SALE',
+        channel: 'SMS',
+        body: BODY,
+      } as never),
+    ).rejects.toThrow(refusal);
+    // the channel is SMS when none is given
+    await expect(
+      automations.create(c.shop, c.manager.id, {
+        name: 'Text',
+        trigger: 'AFTER_SALE',
+        body: BODY,
+      } as never),
+    ).rejects.toThrow(refusal);
+    await expect(
+      automations.update(c.shop, text.id, { name: 'Renamed' }),
+    ).rejects.toThrow(refusal);
+    expect(await db.automation.count({ where: { consumer_id: c.shop } })).toBe(
+      1,
+    );
+    expect((await make()).channel).toBe('EMAIL');
+  });
 });

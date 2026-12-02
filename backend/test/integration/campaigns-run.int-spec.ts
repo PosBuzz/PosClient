@@ -360,6 +360,8 @@ describe('campaigns: estimate, lifecycle, runner, report (real Postgres)', () =>
     await expect(campaigns.send(c.shop, sender.id)).rejects.toThrow(
       'not assigned to your shop',
     );
+    // made while the plan still has SMS (a draft is refused without it); the plan then loses SMS
+    const fresh = await draft();
     await db.planFeature.deleteMany({
       where: { plan_id: c.w.tenant.plan.id, feature_key: 'messaging.sms' },
     });
@@ -370,7 +372,6 @@ describe('campaigns: estimate, lifecycle, runner, report (real Postgres)', () =>
       )
       .clear();
     try {
-      const fresh = await draft();
       await expect(campaigns.send(c.shop, fresh.id)).rejects.toBeInstanceOf(
         ForbiddenException,
       );
