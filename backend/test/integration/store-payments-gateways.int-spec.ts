@@ -94,18 +94,22 @@ describe('online store payments II: aamarPay, ShurjoPay, PortWallet, EPS (real P
     config = get(ConfigService);
     secret = config.storeInternalSecret;
   });
+  // A failed beforeAll leaves some of these unset; every one still has to be closed or Jest never exits (open mock servers)
   afterAll(async () => {
-    await context.app.close();
-    await aamar.close();
-    await shurjo.close();
-    await port.close();
-    await eps.close();
-    delete process.env.EPS_SANDBOX_URL;
-    delete process.env.AAMARPAY_SANDBOX_URL;
-    delete process.env.SHURJOPAY_SANDBOX_URL;
-    delete process.env.PORTWALLET_SANDBOX_URL;
-    delete process.env.PUBLIC_API_URL;
-    await disconnect();
+    try {
+      await context?.app.close();
+    } finally {
+      await aamar?.close();
+      await shurjo?.close();
+      await port?.close();
+      await eps?.close();
+      delete process.env.EPS_SANDBOX_URL;
+      delete process.env.AAMARPAY_SANDBOX_URL;
+      delete process.env.SHURJOPAY_SANDBOX_URL;
+      delete process.env.PORTWALLET_SANDBOX_URL;
+      delete process.env.PUBLIC_API_URL;
+      await disconnect();
+    }
   });
   beforeEach(async () => {
     await resetDb();

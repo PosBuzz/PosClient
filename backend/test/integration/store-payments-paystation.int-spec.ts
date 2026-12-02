@@ -56,12 +56,16 @@ describe('online store payments III: PayStation (real Postgres, gateway mock)', 
     config = get(ConfigService);
     secret = config.storeInternalSecret;
   });
+  // A failed beforeAll leaves some of these unset; every one still has to be closed or Jest never exits (open mock servers)
   afterAll(async () => {
-    await context.app.close();
-    await mock.close();
-    delete process.env.PAYSTATION_SANDBOX_URL;
-    delete process.env.PUBLIC_API_URL;
-    await disconnect();
+    try {
+      await context?.app.close();
+    } finally {
+      await mock?.close();
+      delete process.env.PAYSTATION_SANDBOX_URL;
+      delete process.env.PUBLIC_API_URL;
+      await disconnect();
+    }
   });
   beforeEach(async () => {
     await resetDb();

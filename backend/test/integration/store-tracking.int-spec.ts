@@ -82,14 +82,18 @@ describe('online store tracking and attribution (real Postgres, Meta mock)', () 
     config = get(ConfigService);
     secret = config.storeInternalSecret;
   });
+  // A failed beforeAll leaves some of these unset; every one still has to be closed or Jest never exits (open mock servers)
   afterAll(async () => {
-    await context.app.close();
-    await meta.close();
-    await ssl.close();
-    delete process.env.META_GRAPH_URL;
-    delete process.env.SSLCOMMERZ_SANDBOX_URL;
-    delete process.env.PUBLIC_API_URL;
-    await disconnect();
+    try {
+      await context?.app.close();
+    } finally {
+      await meta?.close();
+      await ssl?.close();
+      delete process.env.META_GRAPH_URL;
+      delete process.env.SSLCOMMERZ_SANDBOX_URL;
+      delete process.env.PUBLIC_API_URL;
+      await disconnect();
+    }
   });
   beforeEach(async () => {
     await resetDb();
