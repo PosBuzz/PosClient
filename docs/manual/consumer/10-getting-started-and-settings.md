@@ -622,6 +622,8 @@ Menu > **Settings** > **Roles**. You need the Users & Roles permission.
 
 The button at the bottom is **Save**.
 
+> **About the pictures of the role screen.** The pictures below (Add Role to Role saved) were taken before the permission list became cards with a one-line explanation and a "needs" list under each ticked permission. Your screen looks like the description in the table above; the pictures show the older permission picker. They will be retaken.
+
 ![Add Role](images/consumer/roles-add-empty-d.png)
 
 *The Add Role drawer. The Permission Guide is below the two boxes.*
