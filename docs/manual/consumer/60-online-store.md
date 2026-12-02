@@ -203,6 +203,8 @@ Money received another way, such as bKash or Nagad send money, cannot be sent ba
 
 After a refund or after points are returned, the cancelled order cannot be moved to another status. Make a new order instead. If the gateway is down when you refund, the order is still cancelled and the refund shows as failed. Open **Payment** and press **Try again** later.
 
+> **Good to know: how a refunded cancelled order appears in your reports.** A cancelled order is taken off your **Net Sale** (on the Dashboard, End of Day and the sales summaries), so a cancelled order does not count as a sale. The money figures are different. The Dashboard's **Collected** figure, its **Payment Breakdown**, and the End of Day report's money collected and payment methods still show the money the customer paid on that order, **even after you refunded it through the gateway**. The gateway refund is not shown as a separate line in those reports yet. To know what you really kept, look at the order's **Payment** window (it shows the refund and its status) and at your gateway's own statement. The Return Payment Breakdown is for returns made in the POS and does not include the refund of a cancelled web order. PosBuzz plans to add a separate "cancel refunds" figure to these reports.
+
 ---
 
 ## Payments
