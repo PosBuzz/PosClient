@@ -9,7 +9,8 @@ zone (`posbuzz.cloud` cannot be it: its subdomains open the staging POS). Replac
 - [ ] Production website domain `posbuzz.store` bought and in Cloudflare (own zone).
 - [ ] A staging website domain bought and in Cloudflare.
 - [ ] `free -m` on the server: each enabled stack adds up to about 1.7 GB (redis 384 MB, worker 768 MB, storefront 512 MB limits).
-- [ ] Decide for the owner: price of email and top-up packs (nothing is charged today), whether custom domains are offered at launch (needs 4.5).
+- [x] Decided (D-136, D-137): custom domains are **not** offered at launch (off for every plan; nothing to set up in 4.5 for launch), and there are **no email top-up packs** and no email price at launch.
+- [ ] Set **Campaign emails per month** on every plan that has Email messaging (plan editor, feature "Monthly email allowance"). A plan with the feature on and the number blank is unlimited. Proposal in D-137; the owner chooses the numbers.
 
 ## 1. BEFORE the merge into staging / main (the migrations run when the new backend starts)
 For `stg` first, then `prod`:
