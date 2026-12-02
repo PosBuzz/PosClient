@@ -293,10 +293,12 @@ describe('features over HTTP', () => {
         price: 120,
         permission_ids: [
           await permissionId('sales'),
+          await permissionId('campaigns.view'),
           await permissionId('campaigns.send'),
         ],
         features: [
           { key: 'campaigns' },
+          { key: 'messaging.sms' },
           { key: 'messaging.monthly_free_credit', limit: 100 },
         ],
       });
@@ -307,20 +309,22 @@ describe('features over HTTP', () => {
         gold.features.map((f: any) => [f.feature_key, f.limit_value]),
       ).toEqual([
         ['campaigns', null],
+        ['messaging.sms', null],
         ['messaging.monthly_free_credit', 100],
       ]);
 
       const patched = await asAdmin().patch(`/admin/plans/${gold.id}`, {
-        features: [{ key: 'campaigns' }],
+        features: [{ key: 'campaigns' }, { key: 'messaging.sms' }],
         permission_ids: [
           await permissionId('sales'),
+          await permissionId('campaigns.view'),
           await permissionId('campaigns.send'),
         ],
       });
       expect(patched.status).toBe(200);
       expect(
         await db.planFeature.findMany({ where: { plan_id: gold.id } }),
-      ).toHaveLength(1);
+      ).toHaveLength(2);
 
       const unknown = await asAdmin().patch(`/admin/plans/${gold.id}`, {
         features: [{ key: 'flying_cars' }],
@@ -341,8 +345,8 @@ describe('features over HTTP', () => {
         features: [],
       });
       expect(needs.status).toBe(400);
-      expect(needs.body.message).toBe(
-        'The permission "Send campaigns" needs the feature "Campaigns", which this plan does not include.',
+      expect(needs.body.message).toMatch(
+        /^The permission "(View|Send) campaigns" needs the feature "Campaigns", which this plan does not include\.$/,
       );
       expect(
         (

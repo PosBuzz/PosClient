@@ -5,6 +5,7 @@ import {
 } from '../../store/store-provisioning';
 import {
   ensureDefaultStoreRoles,
+  healDefaultStoreRoles,
   noteStoreRolesStripped,
 } from '../../store/store-roles';
 import { FEATURE_KEYS } from './feature-keys';
@@ -199,10 +200,26 @@ export async function enforceEntitlements(
   if (features.has(FEATURE_KEYS.onlineStore)) {
     if (await provisionStore(tx, consumerId)) {
       await ensureDefaultStoreRoles(tx, consumerId, allowedPermissionIds);
+      await healDefaultStoreRoles(tx, consumerId, allowedPermissionIds);
     }
   } else {
     await suspendStoreForPlan(tx, consumerId);
     await noteStoreRolesStripped(tx, consumerId);
   }
   return { allowedPermissionIds, adminRoleIds };
+}
+
+/**
+ * A plan or override gave the shop a permission: unedited default store roles receive the ones their template wants (D-131).
+ * No-op for a shop without the Online Store.
+ */
+export async function healShopDefaultRoles(
+  tx: Prisma.TransactionClient,
+  consumerId: number,
+  now: Date = new Date(),
+): Promise<void> {
+  const features = await loadEffectiveFeatures(tx, consumerId, now);
+  if (!features.has(FEATURE_KEYS.onlineStore)) return;
+  const allowed = await loadAllowedPermissionIds(tx, consumerId, features, now);
+  await healDefaultStoreRoles(tx, consumerId, allowed);
 }

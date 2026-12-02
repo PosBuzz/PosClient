@@ -14,6 +14,7 @@ import { errorStack } from '../../../common/utils/error.util';
 import { isClientError } from '../../../common/errors/client-error';
 import {
   enforceEntitlements,
+  healShopDefaultRoles,
   permissionFeatureKeys,
 } from '../../../common/features/entitlements';
 import {
@@ -241,6 +242,17 @@ export class PlanService {
           rest,
           permission_ids,
         );
+
+        if (permission_ids !== undefined && wanted === undefined) {
+          // The plan may have gained a permission a default store role template wants (D-131)
+          const consumers = await tx.consumer.findMany({
+            where: { plan_id: planId },
+            select: { id: true },
+          });
+          for (const consumer of consumers) {
+            await healShopDefaultRoles(tx, consumer.id);
+          }
+        }
 
         if (wanted !== undefined) {
           await tx.planFeature.deleteMany({

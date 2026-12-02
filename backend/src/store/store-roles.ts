@@ -54,6 +54,7 @@ export const STORE_ROLE_TEMPLATES: ReadonlyArray<{
 const CREATED = 'roles.defaults_created';
 const STRIPPED = 'roles.feature_off';
 const RESTORED = 'roles.defaults_restored';
+const HEALED = 'roles.defaults_healed';
 
 type Tx = Prisma.TransactionClient;
 
@@ -96,6 +97,7 @@ export async function ensureDefaultStoreRoles(
   if (!permissions.some((p) => p.action.startsWith('online_store.'))) return;
 
   const names: string[] = [];
+  const granted: Record<string, string[]> = {};
   for (const template of STORE_ROLE_TEMPLATES) {
     const ids = permissions
       .filter((p) => template.actions.includes(p.action))
@@ -122,13 +124,103 @@ export async function ensureDefaultStoreRoles(
       skipDuplicates: true,
     });
     names.push(template.name);
+    // What the role held right after this step: a role that still holds exactly this was never edited (see healDefaultStoreRoles)
+    granted[template.name] = (
+      await tx.rolePermission.findMany({
+        where: { role_id: roleId },
+        select: { permission: { select: { action: true } } },
+      })
+    )
+      .map((row) => row.permission.action)
+      .sort();
   }
   await writeStoreAudit(tx, {
     consumerId,
     action: last === null ? CREATED : RESTORED,
     entity: 'role',
-    diff: { roles: names },
+    diff: { roles: names, granted },
   });
+}
+
+/**
+ * Default roles heal (D-131): when the plan gains a permission a default template wants, a role that is still an unedited
+ * template role gets it. "Unedited" is exact: the role holds precisely what the audit log says it was last given (created,
+ * restored or healed by this code). A role the shop edited (any permission added or removed), renamed, or created itself
+ * is never touched; shops whose roles were created before this record existed are left alone. Only permissions the shop
+ * is entitled to are added, and the Admin role is never involved. Every heal is audited (`roles.defaults_healed`).
+ * The caller holds the shop's store lock. Returns the roles that gained something.
+ */
+export async function healDefaultStoreRoles(
+  tx: Tx,
+  consumerId: number,
+  allowedPermissionIds: number[],
+): Promise<Array<{ role: string; added: string[] }>> {
+  const last = await tx.storeAuditLog.findFirst({
+    where: {
+      consumer_id: consumerId,
+      action: { in: [CREATED, STRIPPED, RESTORED, HEALED] },
+    },
+    orderBy: { id: 'desc' },
+    select: { action: true, diff: true },
+  });
+  if (!last || last.action === STRIPPED) return [];
+  const recorded = (last.diff as { granted?: Record<string, string[]> } | null)
+    ?.granted;
+  if (!recorded) return [];
+
+  const allowed = new Set(allowedPermissionIds);
+  const wanted = await tx.permission.findMany({
+    where: {
+      action: { in: STORE_ROLE_TEMPLATES.flatMap((t) => [...t.actions]) },
+    },
+    select: { id: true, action: true },
+  });
+  const nextGranted: Record<string, string[]> = { ...recorded };
+  const healed: Array<{ role: string; added: string[] }> = [];
+  for (const template of STORE_ROLE_TEMPLATES) {
+    const was = recorded[template.name];
+    if (!was) continue;
+    const role = await tx.role.findUnique({
+      where: {
+        consumer_id_name: { consumer_id: consumerId, name: template.name },
+      },
+      select: {
+        id: true,
+        is_admin: true,
+        permissions: { select: { permission: { select: { action: true } } } },
+      },
+    });
+    if (!role || role.is_admin) continue;
+    const held = role.permissions.map((p) => p.permission.action).sort();
+    if (held.length !== was.length || held.some((a, i) => a !== was[i])) {
+      continue; // the shop edited it
+    }
+    const missing = wanted.filter(
+      (p) =>
+        template.actions.includes(p.action) &&
+        allowed.has(p.id) &&
+        !held.includes(p.action),
+    );
+    if (!missing.length) continue;
+    await tx.rolePermission.createMany({
+      data: missing.map((p) => ({ role_id: role.id, permission_id: p.id })),
+      skipDuplicates: true,
+    });
+    nextGranted[template.name] = [
+      ...held,
+      ...missing.map((p) => p.action),
+    ].sort();
+    healed.push({ role: template.name, added: missing.map((p) => p.action) });
+  }
+  if (healed.length) {
+    await writeStoreAudit(tx, {
+      consumerId,
+      action: HEALED,
+      entity: 'role',
+      diff: { roles: healed, granted: nextGranted },
+    });
+  }
+  return healed;
 }
 
 /** The feature went away, and with it the permissions: note it, so they come back when the feature does */
