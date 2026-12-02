@@ -11,6 +11,8 @@ import { CONSUMER } from '../support/env';
 // The other journeys place many orders from this machine in the same minute and the API allows 10 orders a minute per visitor address,
 // so this journey is its own visitor (the storefront reads the visitor's address from x-real-ip, which nginx sets in production).
 const VISITOR_IP = { 'x-real-ip': '198.51.100.29' };
+// the visitor who declines cookies is another person on another address (the limit is per address per minute)
+const DECLINER_IP = { 'x-real-ip': '198.51.100.129' };
 const STAMP = Date.now();
 const tail = String(STAMP).slice(-6);
 const SHOP = 'http://consumer1.localhost:3003';
@@ -181,7 +183,7 @@ test('[E2E-J29] tracking: consented purchases reach Pixel, GA4 and the Conversio
   expect(await site.evaluate(() => ((window as any).fbq?.queue as unknown[][] | undefined)?.filter((e) => e[1] === 'Purchase').length ?? 0)).toBe(0);
 
   // ---- A visitor who declines: nothing loads, the order carries labels but no ad ids and no server event
-  const decliner = await browser.newContext({ viewport: { width: 390, height: 844 }, extraHTTPHeaders: VISITOR_IP });
+  const decliner = await browser.newContext({ viewport: { width: 390, height: 844 }, extraHTTPHeaders: DECLINER_IP });
   const blocked: string[] = [];
   await decliner.route(/connect\.facebook\.net|googletagmanager\.com|google-analytics\.com/, (route) => {
     blocked.push(route.request().url());
