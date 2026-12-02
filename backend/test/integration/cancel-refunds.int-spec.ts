@@ -401,5 +401,8 @@ describe('a cancelled and refunded web order in the money reports', () => {
     // The PDF is made from the EOD report: it carries the refund and the pending note
     const pdf = (await web.pdfOf(D2)).toString('latin1');
     expect(pdf.startsWith('%PDF')).toBe(true);
+    // The PDF for D1 is one page: the sign-off line is not left alone on a second page
+    const first = (await web.pdfOf(D1)).toString('latin1');
+    expect(first.match(/\/Type \/Page\b(?!s)/g)).toHaveLength(1);
   });
 });

@@ -198,9 +198,11 @@ export class BusinessReportPdfService {
           report.summary.real_money_collected ??
             report.summary.cash_sales + (report.summary.digital_sales || 0),
         ),
-        sub: report.summary.partner_payouts_received
-          ? `Incl. ${this.money(report.summary.partner_payouts_received)} delivery partner payouts`
-          : 'Cash & digital bank inflow',
+        sub: report.summary.cancel_refunds
+          ? `Net ${this.money(report.summary.net_money_collected)} after refunds`
+          : report.summary.partner_payouts_received
+            ? `Incl. ${this.money(report.summary.partner_payouts_received)} delivery partner payouts`
+            : 'Cash & digital bank inflow',
         color: '#059669',
       },
       {
@@ -643,7 +645,7 @@ export class BusinessReportPdfService {
     doc.y = startY + boxHeight + 16;
 
     // Verification & Sign-off Line
-    this.ensure(doc, 45);
+    this.ensure(doc, 30);
     const signY = doc.y;
     const signColWidth = this.width / 3;
 

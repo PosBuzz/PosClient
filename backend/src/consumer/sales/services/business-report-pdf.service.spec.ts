@@ -280,4 +280,36 @@ describe('BusinessReportPdfService layout (unit)', () => {
     );
     expect(text).toContain('BDT 150.00');
   });
+  it('[BE-RPT-PDF-003] when a gateway refund went out, the money collected card shows what is left after refunds, as the End of Day page does', async () => {
+    const { service } = setup();
+    await service.generate(
+      5,
+      {},
+      report({
+        summary: summary({
+          real_money_collected: 800,
+          cancel_refunds: 200,
+          net_money_collected: 500,
+        }),
+      }),
+    );
+    const text = recorder.documents[0].calls
+      .filter((c) => c[0] === 'text')
+      .map((c) => String(c[1]));
+    expect(text).toContain('BDT 800.00');
+    expect(text).toContain('Net BDT 500.00 after refunds');
+  });
+  it('[BE-RPT-PDF-004] with no gateway refund the money collected card keeps its usual caption', async () => {
+    const { service } = setup();
+    await service.generate(
+      5,
+      {},
+      report({ summary: summary({ partner_payouts_received: 0 }) }),
+    );
+    const text = recorder.documents[0].calls
+      .filter((c) => c[0] === 'text')
+      .map((c) => String(c[1]));
+    expect(text).toContain('Cash & digital bank inflow');
+    expect(text.join('|')).not.toContain('after refunds');
+  });
 });
