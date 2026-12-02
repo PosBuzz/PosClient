@@ -376,11 +376,13 @@ function Dashboard() {
                     fontSize: "11px",
                     display: "flex",
                     justifyContent: "space-between",
+                    flexWrap: "wrap",
+                    columnGap: "8px",
                     color: isDarkMode ? "#94a3b8" : "#8c8c8c",
                   }}
                 >
                   <span>
-                    Collected:{" "}
+                    Collected (after refunds):{" "}
                     <span style={{ color: "#52c41a", fontWeight: 600 }}>
                       <Money
                         value={
@@ -400,6 +402,23 @@ function Dashboard() {
                     </span>
                   )}
                 </div>
+                {(data?.summary?.today_return_cash_refunds ?? 0) > 0 && (
+                  <div
+                    style={{
+                      marginTop: "4px",
+                      fontSize: "11px",
+                      color: isDarkMode ? "#94a3b8" : "#8c8c8c",
+                    }}
+                    title="Cash and digital money paid back to customers for returns today. Already taken off Collected."
+                  >
+                    Returns refunds paid back:{" "}
+                    <span style={{ color: "#cf1322", fontWeight: 600 }}>
+                      <Money
+                        value={data?.summary?.today_return_cash_refunds ?? 0}
+                      />
+                    </span>
+                  </div>
+                )}
                 {(data?.summary?.today_cancel_refunds ?? 0) > 0 && (
                   <div
                     style={{

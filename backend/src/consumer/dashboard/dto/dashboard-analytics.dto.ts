@@ -31,7 +31,10 @@ export class DashboardAnalyticsDto {
 export interface DashboardSummary {
   // Gross figures — sale rows are never rewritten when a return happens
   weekly_total_sale: number;
+  /** Money collected net of refunds: taken off are Returns cash/digital refunds (`weekly_return_cash_refunds`) and gateway refunds of cancelled web orders (`weekly_cancel_refunds`), as End of Day's net money collected does */
   weekly_collected?: number;
+  /** Cash and digital money paid back for Returns dated that week; already taken off `weekly_collected` */
+  weekly_return_cash_refunds: number;
   weekly_due?: number;
   weekly_transactions: number;
   /** Confirmed online orders cancelled in the window (D-091) */
@@ -46,7 +49,10 @@ export interface DashboardSummary {
   weekly_returns_count: number;
   weekly_net_sale: number;
   today_total_sale: number;
+  /** Money collected net of refunds, see `weekly_collected` */
   today_collected?: number;
+  /** Cash and digital money paid back for Returns dated today; already taken off `today_collected` */
+  today_return_cash_refunds: number;
   today_due?: number;
   today_transactions: number;
   today_cancelled_total?: number;

@@ -1,7 +1,7 @@
 import { getPrisma, disconnect } from '../helpers/db';
 import { findViolations } from '../helpers/invariants';
 import { Boot, World, bootDomain, newWorld } from '../helpers/domain';
-import { figuresShop } from '../helpers/figures';
+import { figuresShop, sellAt } from '../helpers/figures';
 import { webOrders } from '../helpers/web-orders';
 import { DashboardService } from '../../src/consumer/dashboard/services/dashboard.service';
 import { SalesService } from '../../src/consumer/sales/services/sales.service';
@@ -19,6 +19,7 @@ describe('a cancelled and refunded web order in the money reports', () => {
   let w: World;
   let sales: SalesService;
   let web: ReturnType<typeof webOrders>;
+  let shop: Awaited<ReturnType<typeof figuresShop>>;
 
   beforeAll(async () => {
     boot = await bootDomain();
@@ -34,7 +35,8 @@ describe('a cancelled and refunded web order in the money reports', () => {
       where: { id: w.tenant.branches[0].id },
       data: { is_online: true },
     });
-    web = webOrders(db, boot, w, await figuresShop(db, w), sales);
+    shop = await figuresShop(db, w);
+    web = webOrders(db, boot, w, shop, sales);
   });
   afterEach(async () => {
     expect(await findViolations(db)).toEqual([]);
@@ -319,6 +321,9 @@ describe('a cancelled and refunded web order in the money reports', () => {
       today_collected: 800,
       today_due: 200,
     });
+    expect(d1.dash.summary.today_collected).toBe(
+      d1.eod.summary.net_money_collected,
+    );
     // (the sales stats and the Online Orders figures look from a day to the present, so they are read on D2 below)
     expect(d1.eod.payment_method_breakdown).toEqual(GATEWAY(800, 4));
     expect(d1.dash.payment_method_breakdown).toEqual(GATEWAY(800, 4));
@@ -341,7 +346,13 @@ describe('a cancelled and refunded web order in the money reports', () => {
       today_net_sale: -500,
       today_cancel_refunds: 200,
       today_pending_cancel_refunds: 200,
+      // 200 gateway refund of a counted order and 100 cash back for the return both come off: the same -300 as End of Day
+      today_collected: -300,
+      today_return_cash_refunds: 100,
     });
+    expect(d2.dash.summary.today_collected).toBe(
+      d2.eod.summary.net_money_collected,
+    );
     expect(d2.stats).toMatchObject({
       today_cancelled: 400,
       today_refund: 100,
@@ -374,8 +385,9 @@ describe('a cancelled and refunded web order in the money reports', () => {
       weekly_cancelled_total: 400,
       weekly_refunds_total: 100,
       weekly_net_sale: 500,
-      // collected is net of the cancel refund but, as before, not of Returns refunds (shown beside it)
-      weekly_collected: month.total_collected - month.cancel_refunds,
+      // collected is net of the cancel refund and (since 2026-12-02) of the Returns cash refund: End of Day's net money collected
+      weekly_collected: month.net_money_collected,
+      weekly_return_cash_refunds: 100,
       weekly_cancel_refunds: month.cancel_refunds,
       weekly_pending_cancel_refunds: month.pending_cancel_refunds,
       weekly_due: month.total_due,
@@ -404,5 +416,83 @@ describe('a cancelled and refunded web order in the money reports', () => {
     // The PDF for D1 is one page: the sign-off line is not left alone on a second page
     const first = (await web.pdfOf(D1)).toString('latin1');
     expect(first.match(/\/Type \/Page\b(?!s)/g)).toHaveLength(1);
+  });
+  describe('dashboard Collected is End of Day net money collected (D-134, 2026-12-02)', () => {
+    const same = async (day: string) => {
+      const s = await web.surfaces(day);
+      expect(s.dash.summary.today_collected).toBe(
+        s.eod.summary.net_money_collected,
+      );
+      return s;
+    };
+    const weekEqualsMonth = async (day: string) => {
+      const s = await web.surfaces(day);
+      expect(s.dash.summary.weekly_collected).toBe(
+        s.month.summary.net_money_collected,
+      );
+    };
+
+    it('[BE-REF-011] {SalesService.getEODReport} {DashboardService.getAnalytics} paid and kept: Collected equals net money collected on the day and for the week', async () => {
+      await web.place(D1, { confirmOn: D1 });
+      expect((await same(D1)).dash.summary.today_collected).toBe(200);
+      await same(D2);
+      await weekEqualsMonth(D2);
+    });
+
+    it('[BE-REF-012] {SalesService.getEODReport} {DashboardService.getAnalytics} cash on delivery and unpaid: nothing collected on either report', async () => {
+      await web.place(D1, { pay: 'cod', confirmOn: D1 });
+      expect((await same(D1)).dash.summary.today_collected).toBe(0);
+      await weekEqualsMonth(D1);
+    });
+
+    it('[BE-REF-013] {SalesService.getEODReport} {DashboardService.getAnalytics} paid, cancelled and refunded: the refund comes off once on both reports', async () => {
+      const order = await web.place(D1, { confirmOn: D1 });
+      await web.cancelAndRefund(order.id, D2, 'DONE');
+      await same(D1);
+      expect((await same(D2)).dash.summary.today_collected).toBe(-200);
+      await weekEqualsMonth(D2);
+      expect((await web.surfaces(D2)).dash.summary.weekly_collected).toBe(0);
+    });
+
+    it('[BE-REF-014] {SalesService.getEODReport} {DashboardService.getAnalytics} refund still pending: nothing is subtracted on either report', async () => {
+      const order = await web.place(D1, { confirmOn: D1 });
+      await web.cancelAndRefund(order.id, D2, 'PENDING');
+      expect((await same(D2)).dash.summary.today_collected).toBe(0);
+      await weekEqualsMonth(D2);
+      expect((await web.surfaces(D2)).dash.summary.weekly_collected).toBe(200);
+    });
+
+    it('[BE-REF-015] {SalesService.getEODReport} {DashboardService.getAnalytics} paid, dispatched and one unit returned with cash back: the cash comes off Collected and is not also a cancel refund', async () => {
+      const order = await web.place(D1, { confirmOn: D1 });
+      await web.move(order.id, 'OUT_FOR_DELIVERY', D1, '11:00');
+      await web.returnOne(order.id, D2);
+      await same(D1);
+      const day = await same(D2);
+      expect(day.dash.summary).toMatchObject({
+        today_collected: -100,
+        today_return_cash_refunds: 100,
+        today_cancel_refunds: 0,
+      });
+      await weekEqualsMonth(D2);
+      expect((await web.surfaces(D2)).dash.summary.weekly_collected).toBe(100);
+    });
+
+    it('[BE-REF-016] {SalesService.getEODReport} {DashboardService.getAnalytics} a POS-only sale with a cash return: Collected is net of the cash given back, as on End of Day', async () => {
+      const sale = await sellAt(
+        db,
+        boot,
+        w,
+        [{ variant: shop.variant, qty: 2 }],
+        {},
+        'full',
+        D1,
+      );
+      await web.returnOne(sale.id, D2);
+      expect((await same(D1)).dash.summary.today_collected).toBe(200);
+      const day = await same(D2);
+      expect(day.dash.summary.today_collected).toBe(-100);
+      await weekEqualsMonth(D2);
+      expect((await web.surfaces(D2)).dash.summary.weekly_collected).toBe(100);
+    });
   });
 });

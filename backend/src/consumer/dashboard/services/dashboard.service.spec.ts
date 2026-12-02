@@ -15,7 +15,7 @@ function setup() {
     sale: mk('aggregate'),
     return: mk('aggregate'),
     salePayment: mk('groupBy'),
-    returnPayment: mk('groupBy'),
+    returnPayment: mk('groupBy', 'aggregate'),
     saleItem: mk('groupBy'),
     inventoryBatch: mk('findMany', 'count'),
     productVariant: mk('findMany'),
@@ -32,6 +32,7 @@ function setup() {
   prisma.$queryRaw.mockResolvedValue([]);
   prisma.salePayment.groupBy.mockResolvedValue([]);
   prisma.returnPayment.groupBy.mockResolvedValue([]);
+  prisma.returnPayment.aggregate.mockResolvedValue({ _sum: { amount: null } });
   prisma.saleItem.groupBy.mockResolvedValue([]);
   prisma.inventoryBatch.findMany.mockResolvedValue([]);
   prisma.inventoryBatch.count.mockResolvedValue(0);
@@ -380,6 +381,7 @@ describe('DashboardService.getAnalytics response (unit)', () => {
       weekly_due: 300,
       weekly_transactions: 7,
       weekly_cancelled_total: 0,
+      weekly_return_cash_refunds: 0,
       weekly_cancel_refunds: 0,
       weekly_pending_cancel_refunds: 0,
       weekly_returns_total: 150,
@@ -392,6 +394,7 @@ describe('DashboardService.getAnalytics response (unit)', () => {
       today_due: 0,
       today_transactions: 2,
       today_cancelled_total: 0,
+      today_return_cash_refunds: 0,
       today_cancel_refunds: 0,
       today_pending_cancel_refunds: 0,
       today_returns_total: 25,
@@ -400,6 +403,48 @@ describe('DashboardService.getAnalytics response (unit)', () => {
       today_returns_count: 1,
       today_net_sale: 280,
     });
+  });
+
+  it('[BE-DASH-001] Collected takes off the cash and digital money paid back for Returns, over the same return dates End of Day uses, and never store credit, exchange or partner tender', async () => {
+    const { result, prisma } = await run(({ prisma }) => {
+      prisma.sale.aggregate
+        .mockResolvedValueOnce({
+          _count: { id: 7 },
+          _sum: { total_amount: '1000', received_amount: '700' },
+        })
+        .mockResolvedValueOnce({
+          _count: { id: 2 },
+          _sum: { total_amount: '300', received_amount: '350' },
+        });
+      prisma.returnPayment.aggregate
+        .mockResolvedValueOnce({ _sum: { amount: '90' } })
+        .mockResolvedValueOnce({ _sum: { amount: '40' } });
+    });
+    expect(result.summary).toMatchObject({
+      weekly_collected: 610,
+      weekly_return_cash_refunds: 90,
+      today_collected: 310,
+      today_return_cash_refunds: 40,
+    });
+    const calls = prisma.returnPayment.aggregate.mock.calls.map(
+      (c: any[]) => c[0].where,
+    );
+    expect(calls).toEqual([
+      {
+        payment_method: { notIn: ['CREDIT', 'EXCHANGE', 'DELIVERY_PARTNER'] },
+        return_record: {
+          consumer_id: 5,
+          return_date: { gte: WEEK_START, lte: WEEK_END },
+        },
+      },
+      {
+        payment_method: { notIn: ['CREDIT', 'EXCHANGE', 'DELIVERY_PARTNER'] },
+        return_record: {
+          consumer_id: 5,
+          return_date: { gte: TODAY_START, lte: TODAY_END },
+        },
+      },
+    ]);
   });
 
   it('[BE-MUT-719] empty periods report zeros, not nulls', async () => {

@@ -625,8 +625,10 @@ export interface DashboardAnalyticsSummary {
   weekly_transactions: number;
   weekly_cancelled_total?: number;
   today_cancelled_total?: number;
+  weekly_return_cash_refunds?: number;
   weekly_cancel_refunds?: number;
   weekly_pending_cancel_refunds?: number;
+  today_return_cash_refunds?: number;
   today_cancel_refunds?: number;
   today_pending_cancel_refunds?: number;
   weekly_returns_total: number;

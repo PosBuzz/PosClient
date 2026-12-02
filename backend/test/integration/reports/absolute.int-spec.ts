@@ -147,7 +147,7 @@ describe('reports: the business day against hand-computed numbers', () => {
       const { summary } = await dash();
       expect(summary).toMatchObject({
         today_total_sale: 1065,
-        today_collected: 1045, // received on the day's sales: 250 + 230 + 75 + 240 + 250
+        today_collected: 965, // received on the day's sales (250 + 230 + 75 + 240 + 250) less the 80 cash paid back for returns
         today_due: 20,
         today_transactions: 5,
         today_returns_count: 3, // R0, R1, R2

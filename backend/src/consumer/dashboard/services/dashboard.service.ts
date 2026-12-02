@@ -216,6 +216,8 @@ export class DashboardService {
         weekCancelRefunds,
         dayCancelRefunds,
         paymentCancelRefunds,
+        weekReturnCash,
+        dayReturnCash,
       ] = await Promise.all([
         this.prisma.sale.aggregate({
           where: weeklyWhere,
@@ -359,6 +361,14 @@ export class DashboardService {
           this.prisma,
           consumerId,
           { gte: paymentDateRange.start, lte: paymentDateRange.end },
+          query.branch_id,
+        ),
+        // Money handed back for Returns (cash and digital), the same rows End of Day takes off its net money collected
+        this.returnCashRefunds(consumerId, weekStart, weekEnd, query.branch_id),
+        this.returnCashRefunds(
+          consumerId,
+          todayStart,
+          todayEnd,
           query.branch_id,
         ),
       ]);
@@ -514,10 +524,18 @@ export class DashboardService {
       // Only an order that was counted as a sale has its money in "collected"; one cancelled before Confirmed never had.
       const weeklyCancelRefunds = sumRefunds(weekCancelRefunds.confirmed, true);
       const todayCancelRefunds = sumRefunds(dayCancelRefunds.confirmed, true);
+      // Money handed back for Returns also comes off (same as End of Day). Returns refunds have a return of their own
+      // (return_id set), so they are never also counted as cancel refunds.
       const weeklyReceived =
-        weeklySavedPaid + weekTotals.received - weeklyCancelRefunds;
+        weeklySavedPaid +
+        weekTotals.received -
+        weeklyCancelRefunds -
+        weekReturnCash;
       const todayReceived =
-        todaySavedPaid + dayOrders.received - todayCancelRefunds;
+        todaySavedPaid +
+        dayOrders.received -
+        todayCancelRefunds -
+        dayReturnCash;
       // A cancelled order owes nothing
       const weeklyDue = Math.max(
         0,
@@ -549,6 +567,7 @@ export class DashboardService {
           weekly_due: weeklyDue,
           weekly_transactions: (weeklyAgg._count.id ?? 0) + weekTotals.count,
           weekly_cancelled_total: weekTotals.cancelledTotal,
+          weekly_return_cash_refunds: weekReturnCash,
           weekly_cancel_refunds: weeklyCancelRefunds,
           weekly_pending_cancel_refunds: sumRefunds(weekCancelRefunds.pending),
           weekly_returns_total: weeklyReturnsTotal,
@@ -562,6 +581,7 @@ export class DashboardService {
           today_due: todayDue,
           today_transactions: (todayAgg._count.id ?? 0) + dayOrders.count,
           today_cancelled_total: dayOrders.cancelledTotal,
+          today_return_cash_refunds: dayReturnCash,
           today_cancel_refunds: todayCancelRefunds,
           today_pending_cancel_refunds: sumRefunds(dayCancelRefunds.pending),
           today_returns_total: todayReturnsTotal,
@@ -593,5 +613,30 @@ export class DashboardService {
         HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }
+  }
+
+  /**
+   * Money paid back to customers for Returns in a window: the cash and digital return payments of returns dated in it. Store
+   * credit, exchange value and the delivery-partner tender are not money leaving the till, so they stay out, exactly as in
+   * End of Day's `net_money_collected`.
+   */
+  private async returnCashRefunds(
+    consumerId: number,
+    from: Date,
+    to: Date,
+    branchId?: number,
+  ): Promise<number> {
+    const agg = await this.prisma.returnPayment.aggregate({
+      where: {
+        payment_method: { notIn: ['CREDIT', 'EXCHANGE', 'DELIVERY_PARTNER'] },
+        return_record: {
+          consumer_id: consumerId,
+          return_date: { gte: from, lte: to },
+          ...(branchId ? { branch_id: branchId } : {}),
+        },
+      },
+      _sum: { amount: true },
+    });
+    return Number(agg._sum.amount ?? 0);
   }
 }
