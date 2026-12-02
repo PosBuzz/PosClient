@@ -128,8 +128,13 @@ Both must return no rows. A batch that breaks the first rule can no longer be up
 `reserved_quantity` first); a sale in the second list cannot be updated, even to cancel it, until one of its two flags is cleared.
 Repeat for `stg`.
 
+Also before that merge (D-080, D-121): the consumer app no longer carries the old unsigned Cloudinary upload settings, so **picture
+uploads in the existing POS work only when `env/backend.env` has `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and
+`CLOUDINARY_API_SECRET`**; without all three the upload endpoint answers 503 "Image uploads are not set up yet." Check them on both
+servers first (`sudo posbuzz-ctl` shows how to read the env file), and add them if missing (section 3 explains the Cloudinary key).
+
 ### 8.2 Decide and buy (owner)
-- The website domain for shops' free addresses (PLAN names `posbuzz.shop`) and a **different** one, or a separate zone, for
+- The website domain for shops' free addresses (the owner's answer is `posbuzz.store`, PLAN 27.4 Q1; older PLAN sections and the nginx file use `posbuzz.shop` as a stand-in) and a **different** one, or a separate zone, for
   staging. `posbuzz.cloud` cannot be it: its subdomains already open the staging POS.
 - Check the server has room: `free -m`. Each enabled stack may use up to about 1.7 GB more (redis 384 MB, worker 768 MB,
   storefront 512 MB are the limits).
@@ -146,6 +151,15 @@ Templates with no values: `deploy/env-templates/store.backend.env.example` and `
    and on staging `PORT_STOREFRONT=4003`, `STOREFRONT_NOINDEX=true`. Production uses port 3003.
 4. When `WORKER_ENABLED=true`, also set `REDIS_ENABLED=true` and `REDIS_HOST=redis` in `env/backend.env` (the API then queues
    work for the worker). With the worker off, keep `REDIS_ENABLED=false`.
+5. **Email and SMS (needed for order messages, campaigns, two-step login and invoices; with the defaults nothing is sent and
+   the API still starts):** `EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET` (the signing secret of the Resend
+   webhook that points at `<PUBLIC_API_URL>/api/v1/webhooks/resend`), `EMAIL_FROM` (a verified
+   Resend sender such as `PosBuzz <no-reply@mail.<website domain>>`, with its SPF, DKIM and DMARC records added in Cloudflare) and
+   optionally `EMAIL_REPLY_TO`; `SMS_PROVIDER=mimsms`, `MIMSMS_USERNAME`, `MIMSMS_API_KEY` after MiMSMS has whitelisted the server's
+   outbound IP (D-085). Optional tuning, defaults are fine: `EMAIL_CAMPAIGN_MAX_PER_HOUR` (2000), `EMAIL_CAMPAIGN_BATCH` (50),
+   `SMS_PROVIDER_RATE_PER_SECOND`, `SMS_LOG_RETENTION_MONTHS` (13), `SMS_DEFAULT_SENDER_ID` (mock provider only), `OUTBOX_RELAY_*`,
+   `WORKER_SHUTDOWN_TIMEOUT_MS`. Leave `TURNSTILE_SECRET_KEY` unset: the storefront has no widget yet (D-095) and a set key would
+   reject every order. `SMTP_*` is for a local mail catcher only. Staging keeps both providers off (next paragraph).
 - **Staging safety:** a staging data refresh copies real customers into staging. Keep `SMS_PROVIDER` unset or `none` and
   `EMAIL_PROVIDER=none` there; the refresh script refuses to restart the staging worker if a live provider is set. Never copy
   production's `PAYMENT_ENCRYPTION_KEY` to staging.
@@ -155,7 +169,7 @@ Templates with no values: `deploy/env-templates/store.backend.env.example` and `
    certificate for the domain and its wildcard, saved as `/etc/ssl/posbuzz-store/origin.pem` and `origin.key` (root only).
    Staging: the same under `/etc/ssl/posbuzz-store-stg/`.
 2. Install `deploy/nginx/cloudflare-real-ip.conf` to `/etc/nginx/snippets/` and `deploy/nginx/posbuzz-store.conf` to
-   `/etc/nginx/sites-enabled/posbuzz-store`, after replacing `posbuzz.shop` and `STAGING-STORE-DOMAIN` with the real names.
+   `/etc/nginx/sites-enabled/posbuzz-store`, after replacing `posbuzz.shop` (the stand-in for the website domain, for example `posbuzz.store`) and `STAGING-STORE-DOMAIN` with the real names.
    Read the note at the top first: it becomes the server's default site for unknown names. `sudo nginx -t`, then reload.
 3. Compare the ranges in the snippet with https://www.cloudflare.com/ips/ .
 
@@ -198,3 +212,18 @@ polled and server-side Purchase events are not sent. Do not offer online payment
   of checks shows the answers, close the browser on a second try and see the recheck record it, then refund (from PosBuzz for
   SSLCommerz, bKash and PortWallet; in the gateway panel for the others, PayStation included). Where there is an IPN, check it arrived
   (`payment_webhook_logs`). None of the gateways has been tried with a real merchant account.
+
+### 8.8 Messages, plans and notices (owner and super-admin)
+- **Order messages (D-111):** each shop switches "order placed" and "payment received" messages (SMS and/or email) on itself under
+  Online Store -> Settings -> Order messages. They are off for every shop until then. SMS stops at zero credit (a shop with no SMS
+  credit gets no text), email needs the email provider of 8.3 step 5. Nothing is sent from staging.
+- **Email allowance (D-120):** the plan feature "Campaign emails per month" (Messaging group) is blank (no limit) on every plan after
+  the migration except that Enterprise gets the row, also blank. Set a number per plan in Super admin -> Plans if campaign email
+  should be limited; 0 means no campaign email. Sign-in codes, invoices and order messages are never counted. Email has no price yet.
+- **Plans and roles:** Order Handler keeps the `sales` permission (D-120); the roles Store Manager, Store Editor and Order Handler are
+  created for a shop when its Online Store is first set up (a plan with the feature, or Enterprise), not by a migration. Check one
+  shop's Staff -> Roles screen after the first shop is set up; refunds, payment settings and order-message switches stay with the Admin
+  unless the owner grants them.
+- **bKash notifications (SNS):** the address from Online Store -> Payments goes to bKash support; bKash then sends an Amazon SNS
+  confirmation that the server answers itself. **ShurjoPay** and **PayStation** also need the shop's notification address sent to
+  their support (8.7). None of this works until `PUBLIC_API_URL` is correct.

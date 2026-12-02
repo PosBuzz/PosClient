@@ -154,7 +154,7 @@ empty list with `redirect: null`; use `slug-redirects` for old slugs. Products w
 5000 products (a shop above that gets the newest 5000; the sitemap indexes can be split by the storefront).
 
 ### 4.8 `GET /slug-redirects/:entity/:slug` [5c]
-`entity` is `product`, `category` or `tag`. 200 `{ to_slug: string }` when the old slug was renamed (the storefront answers 301 to the new path; the
+`entity` is `product`, `category` or `tag`. 200 `{ to_slug: string }` when the old slug was renamed (the storefront answers a permanent redirect, 308, to the new path; the
 chain is already collapsed, so `to_slug` is the current slug); 404 "No redirect." otherwise.
 
 ### 4.9 `POST /quote` [5c]
