@@ -255,7 +255,7 @@ describe('DashboardService.getAnalytics queries (unit)', () => {
       },
       _sum: { amount: true },
       _count: { _all: true },
-      orderBy: { _sum: { amount: 'desc' } },
+      orderBy: [{ _sum: { amount: 'desc' } }, { payment_method: 'asc' }],
     });
     expect(prisma.returnPayment.groupBy).toHaveBeenCalledWith({
       by: ['payment_method'],
@@ -265,7 +265,7 @@ describe('DashboardService.getAnalytics queries (unit)', () => {
       },
       _sum: { amount: true },
       _count: { _all: true },
-      orderBy: { _sum: { amount: 'desc' } },
+      orderBy: [{ _sum: { amount: 'desc' } }, { payment_method: 'asc' }],
     });
     expect(prisma.saleItem.groupBy).toHaveBeenCalledWith({
       by: ['variant_id'],
@@ -279,7 +279,7 @@ describe('DashboardService.getAnalytics queries (unit)', () => {
         },
       },
       _sum: { quantity: true, line_total: true },
-      orderBy: { _sum: { quantity: 'desc' } },
+      orderBy: [{ _sum: { quantity: 'desc' } }, { variant_id: 'asc' }],
       take: 5,
     });
   });
@@ -306,7 +306,7 @@ describe('DashboardService.getAnalytics queries (unit)', () => {
         },
         branch: { select: { name: true } },
       },
-      orderBy: { expiry_date: 'asc' },
+      orderBy: [{ expiry_date: 'asc' }, { id: 'asc' }],
       take: 5,
     });
     expect(prisma.inventoryBatch.count).toHaveBeenCalledWith({ where });

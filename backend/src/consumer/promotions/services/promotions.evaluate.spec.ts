@@ -502,6 +502,7 @@ describe('PromotionsService active promotions and sales (unit)', () => {
     expect(call.orderBy).toEqual([
       { auto_apply: 'desc' },
       { created_at: 'desc' },
+      { id: 'desc' },
     ]);
     await service.findActive(5, 4);
     expect(prisma.promotion.findMany.mock.calls[1][0].where.AND).toEqual([
@@ -616,7 +617,7 @@ describe('PromotionsService active promotions and sales (unit)', () => {
       where,
       skip: 0,
       take: 20,
-      orderBy: { sale_date: 'desc' },
+      orderBy: [{ sale_date: 'desc' }, { id: 'desc' }],
       include: {
         customer: { select: { id: true, name: true, phone: true } },
         branch: { select: { id: true, name: true } },

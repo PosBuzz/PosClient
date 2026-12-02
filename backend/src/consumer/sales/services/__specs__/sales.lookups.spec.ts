@@ -272,7 +272,7 @@ describe('SalesService POS product lookups (unit)', () => {
         sale_unit: true,
         inventory_items: {
           where: { branch_id: 2, quantity: { gt: 0 }, ...notExpiredWhere() },
-          orderBy: { created_at: 'asc' },
+          orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
         },
       },
       take: 50,
@@ -350,7 +350,7 @@ describe('SalesService POS product lookups (unit)', () => {
         sale_unit: true,
         inventory_items: {
           where: { branch_id: 2, quantity: { gt: 0 }, ...notExpiredWhere() },
-          orderBy: { created_at: 'asc' },
+          orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
         },
       },
     });

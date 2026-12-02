@@ -262,7 +262,7 @@ describe('ExportService', () => {
     expect(EXPORT_ROW_LIMIT).toBe(20000);
     expect(prisma.customer.findMany.mock.calls[0][0]).toEqual({
       where: { consumer_id: 3 },
-      orderBy: { name: 'asc' },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
       take: EXPORT_ROW_LIMIT,
     });
     expect(prisma.productVariant.findMany.mock.calls[0][0]).toEqual({

@@ -270,7 +270,7 @@ export class DashboardService {
           },
           _sum: { amount: true },
           _count: { _all: true },
-          orderBy: { _sum: { amount: 'desc' } },
+          orderBy: [{ _sum: { amount: 'desc' } }, { payment_method: 'asc' }],
         }),
 
         this.prisma.returnPayment.groupBy({
@@ -287,14 +287,14 @@ export class DashboardService {
           },
           _sum: { amount: true },
           _count: { _all: true },
-          orderBy: { _sum: { amount: 'desc' } },
+          orderBy: [{ _sum: { amount: 'desc' } }, { payment_method: 'asc' }],
         }),
 
         this.prisma.saleItem.groupBy({
           by: ['variant_id'],
           where: { sale: topProductsWhere },
           _sum: { quantity: true, line_total: true },
-          orderBy: { _sum: { quantity: 'desc' } },
+          orderBy: [{ _sum: { quantity: 'desc' } }, { variant_id: 'asc' }],
           take: 5,
         }),
 
@@ -316,7 +316,7 @@ export class DashboardService {
             },
             branch: { select: { name: true } },
           },
-          orderBy: { expiry_date: 'asc' },
+          orderBy: [{ expiry_date: 'asc' }, { id: 'asc' }],
           take: 5,
         }),
 

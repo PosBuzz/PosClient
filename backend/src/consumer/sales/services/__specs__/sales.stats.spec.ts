@@ -303,7 +303,7 @@ describe('SalesService.getVariantSalesDetail (unit)', () => {
       where,
       skip: 0,
       take: 20,
-      orderBy: { sale: { sale_date: 'desc' } },
+      orderBy: [{ sale: { sale_date: 'desc' } }, { id: 'desc' }],
     });
   });
 
@@ -407,7 +407,7 @@ describe('SalesService user sales (unit)', () => {
       where,
       _sum: { total_amount: true },
       _count: { id: true },
-      orderBy: { _sum: { total_amount: 'desc' } },
+      orderBy: [{ _sum: { total_amount: 'desc' } }, { served_by_id: 'asc' }],
     });
     expect(prisma.user.findMany).toHaveBeenCalledWith({
       where: { id: { in: [4, 6] }, consumer_id: 5 },
@@ -499,7 +499,7 @@ describe('SalesService user sales (unit)', () => {
       where,
       skip: 10,
       take: 10,
-      orderBy: { sale_date: 'desc' },
+      orderBy: [{ sale_date: 'desc' }, { id: 'desc' }],
       select: {
         id: true,
         sale_number: true,

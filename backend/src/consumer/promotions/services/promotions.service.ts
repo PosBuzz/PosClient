@@ -414,9 +414,7 @@ export class PromotionsService {
           consumer_id: consumerId,
         },
         include: this.promotionInclude,
-        orderBy: {
-          created_at: 'desc',
-        },
+        orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
       });
 
       const summaryMap = await this.getPromotionSalesSummary(
@@ -637,7 +635,11 @@ export class PromotionsService {
               },
             },
           },
-          orderBy: [{ product: { name: 'asc' } }, { name: 'asc' }],
+          orderBy: [
+            { product: { name: 'asc' } },
+            { name: 'asc' },
+            { id: 'asc' },
+          ],
         }),
       ]);
 
@@ -697,7 +699,11 @@ export class PromotionsService {
       const promotions = await this.prisma.promotion.findMany({
         where,
         include: this.promotionInclude,
-        orderBy: [{ auto_apply: 'desc' }, { created_at: 'desc' }],
+        orderBy: [
+          { auto_apply: 'desc' },
+          { created_at: 'desc' },
+          { id: 'desc' },
+        ],
       });
 
       const evaluations = await Promise.all(
@@ -1365,9 +1371,7 @@ export class PromotionsService {
           where,
           skip,
           take: limit,
-          orderBy: {
-            sale_date: 'desc',
-          },
+          orderBy: [{ sale_date: 'desc' }, { id: 'desc' }],
           include: {
             customer: {
               select: {

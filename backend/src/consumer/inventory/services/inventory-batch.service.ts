@@ -308,12 +308,12 @@ export class InventoryBatchService {
               select: { id: true, name: true },
             },
             purchasePayments: {
-              orderBy: { created_at: 'desc' },
+              orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
             },
           },
           skip,
           take: limit,
-          orderBy: { created_at: 'desc' },
+          orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
         }),
         this.prisma.inventoryBatch.count({ where: whereClause }),
       ]);
@@ -366,7 +366,7 @@ export class InventoryBatchService {
             select: { id: true, name: true },
           },
           purchasePayments: {
-            orderBy: { created_at: 'desc' },
+            orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
           },
         },
       });
