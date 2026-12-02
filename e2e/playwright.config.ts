@@ -27,6 +27,6 @@ export default defineConfig({
     {command:"npm run preview --prefix ../consumer -- --host 0.0.0.0",url:"http://localhost:3000",reuseExistingServer:false,timeout:120000},
     {command:"npm run preview --prefix ../admin -- --host 0.0.0.0",url:"http://localhost:3001",reuseExistingServer:false,timeout:120000},
     // Step 5c-2: the shops' public website, built by prepare.mjs. The shared secret is the backend's development one (the API runs with NODE_ENV=test).
-    {command:"npm run start --prefix ../storefront",url:"http://localhost:3003/api/health",reuseExistingServer:false,timeout:120000,env:{STORE_API_URL:"http://localhost:8000",STORE_INTERNAL_SECRET:"dev-store-internal-secret-not-for-production"}},
+    {command:"npm run start --prefix ../storefront",url:"http://localhost:3003/api/health",reuseExistingServer:false,timeout:120000,env:{STORE_API_URL:"http://localhost:8000",STORE_INTERNAL_SECRET:"dev-store-internal-secret-not-for-production",STOREFRONT_CLIENT_IP_HEADER:"x-real-ip"}},
   ],
 });
