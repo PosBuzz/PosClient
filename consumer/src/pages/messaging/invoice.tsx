@@ -14,7 +14,9 @@ import { useEffect, useMemo, useState } from "react";
 import { smsApi } from "../../api/sms-api";
 import LowBalanceBanner from "../../components/LowBalanceBanner";
 import PageTitle from "../../components/PageTitle";
+import { PlanFeatures } from "../../constants/planFeatures";
 import { queryKeys, queryStaleTimeMap } from "../../constants/queryKeys";
+import { usePlanFeatures } from "../../hooks/usePlanFeatures";
 import { useAuthStore } from "../../stores/authStore";
 import type {
   InvoiceChannel,
@@ -67,9 +69,13 @@ export default function DigitalInvoiceSettings() {
     queryFn: smsApi.invoiceSettings,
     staleTime: queryStaleTimeMap[queryKeys.invoiceSettings],
   });
+  // Sender IDs, the SMS price and the SMS credit belong to the SMS feature; an email-only plan must not ask for them
+  const { hasFeature } = usePlanFeatures();
+  const smsPlan = hasFeature(PlanFeatures.messagingSms);
   const senders = useQuery({
     queryKey: [queryKeys.smsSenderIds],
     queryFn: smsApi.senderIds,
+    enabled: smsPlan,
     staleTime: queryStaleTimeMap[queryKeys.smsSenderIds],
   });
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -106,7 +112,7 @@ export default function DigitalInvoiceSettings() {
   const quote = useQuery({
     queryKey: ["invoice-quote", text, masked],
     queryFn: () => smsApi.quote(text, masked, "T"),
-    enabled: !!data && text.trim().length > 0 && !problem,
+    enabled: smsPlan && !!data && text.trim().length > 0 && !problem,
     staleTime: queryStaleTimeMap[queryKeys.smsPrices],
   });
 
@@ -162,11 +168,13 @@ export default function DigitalInvoiceSettings() {
         title="Digital invoice"
         breadcrumbs={[
           { title: "Dashboard", href: "/" },
-          { title: "Messaging settings", href: "/messaging/settings" },
+          smsPlan
+            ? { title: "Messaging settings", href: "/messaging/settings" }
+            : { title: "Messaging" },
           { title: "Digital invoice" },
         ]}
       />
-      <LowBalanceBanner />
+      {smsPlan ? <LowBalanceBanner /> : null}
       <Alert
         className="mb-4!"
         type={data.effective_enabled ? "success" : "info"}

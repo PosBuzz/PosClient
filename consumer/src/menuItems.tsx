@@ -415,7 +415,7 @@ export const MENU_ITEMS: MenuItem[] = [
         label: <span title="Digital invoice">Digital invoice</span>,
         key: "/messaging/invoice",
         permissions: [Permissions.messaging_settings],
-        feature: PlanFeatures.messagingSms,
+        feature: [PlanFeatures.messagingSms, PlanFeatures.messagingEmail],
       },
     ],
   },

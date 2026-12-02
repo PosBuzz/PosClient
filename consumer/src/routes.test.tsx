@@ -3,6 +3,7 @@ import type { ReactElement, ReactNode } from "react";
 import { MemoryRouter, Route, Routes, matchRoutes } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import RequireAuth from "./components/RequireAuth";
+import RequireFeature from "./components/RequireFeature";
 import RequirePermission from "./components/RequirePermission";
 import { Permissions } from "./constants/permissions";
 import { MENU_ITEMS, visibleMenuItems, type MenuItem } from "./menuItems";
@@ -28,6 +29,21 @@ function permissionOf(node: ReactNode): string | string[] | undefined {
   const kids = element.props?.children;
   for (const child of Array.isArray(kids) ? kids : [kids]) {
     const found = permissionOf(child);
+    if (found) return found;
+  }
+  return undefined;
+}
+/** The plan feature(s) a route's element is wrapped in, one of which is enough */
+function featureOf(node: ReactNode): string | string[] | undefined {
+  if (!node || typeof node !== "object" || !("props" in node)) return undefined;
+  const element = node as ReactElement<{
+    feature?: string | string[];
+    children?: ReactNode;
+  }>;
+  if (element.type === RequireFeature) return element.props.feature;
+  const kids = element.props?.children;
+  for (const child of Array.isArray(kids) ? kids : [kids]) {
+    const found = featureOf(child);
     if (found) return found;
   }
   return undefined;
@@ -96,6 +112,26 @@ describe("route permissions", () => {
       .map((r) => r.path)
       .sort();
     expect(open).toEqual(["/*", "/404", "/inactive", "/login"].sort());
+  });
+});
+
+describe("route plan features", () => {
+  const find = (defs: RouteDef[], path: string): RouteDef | undefined => {
+    for (const def of defs) {
+      if (def.path === path) return def;
+      const inner = def.children && find(def.children, path);
+      if (inner) return inner;
+    }
+    return undefined;
+  };
+  it("[CO-ROUTE-007] Digital invoice opens with SMS or email (the server accepts either); the SMS-only pages still need SMS", () => {
+    const features = (path: string) =>
+      [featureOf(find(routes as RouteDef[], path)?.element)].flat().sort();
+    expect(features("messaging/invoice")).toEqual([
+      "messaging.email",
+      "messaging.sms",
+    ]);
+    expect(features("messaging/settings")).toEqual(["messaging.sms"]);
   });
 });
 

@@ -63,10 +63,21 @@ describe("Messaging menu for an email-only plan", () => {
       "/messaging/log",
       "/messaging/sender-ids",
       "/messaging/settings",
-      "/messaging/invoice",
     ]) {
       expect(keys).not.toContain(sms);
     }
+  });
+
+  it("[CO-INV-020] Digital invoice shows on an email-only plan (the invoice goes by email), and on an SMS-only plan; it is hidden with neither", () => {
+    expect(keysOf(visibleMenuItems(MENU_ITEMS, all, emailOnly))).toContain(
+      "/messaging/invoice",
+    );
+    expect(keysOf(visibleMenuItems(MENU_ITEMS, all, withSms))).toContain(
+      "/messaging/invoice",
+    );
+    expect(
+      keysOf(visibleMenuItems(MENU_ITEMS, all, featureHelpers([]))),
+    ).not.toContain("/messaging/invoice");
   });
 
   it("[CO-SMS-015] an SMS-only plan keeps every SMS page and has no campaign pages without the campaigns feature", () => {

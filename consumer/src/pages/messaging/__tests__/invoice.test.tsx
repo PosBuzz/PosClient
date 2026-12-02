@@ -50,7 +50,15 @@ const senders = [
   },
 ];
 
-function arrange(settingsBody = settings()) {
+const SMS_PLAN = {
+  features: [{ key: "messaging.sms", label: "SMS", limit: null }],
+};
+const EMAIL_PLAN = {
+  features: [{ key: "messaging.email", label: "Email", limit: null }],
+};
+
+function arrange(settingsBody = settings(), plan = SMS_PLAN) {
+  get(endpoints.features, plan);
   get(endpoints.invoiceSettings, settingsBody);
   get(endpoints.smsSenderIds, senders);
   get(endpoints.smsBalance, {
@@ -257,5 +265,28 @@ describe("Digital invoice settings", () => {
     expect(
       await screen.findByText("Could not read the settings"),
     ).toBeInTheDocument();
+  });
+
+  it("[CO-INV-010] on an email-only plan the page opens and saves, and asks for no SMS sender IDs, price or credit", async () => {
+    arrange(settings({ channel: "EMAIL" }), EMAIL_PLAN);
+    const asked: string[] = [];
+    server.events.on("request:start", ({ request }) => {
+      asked.push(new URL(request.url).pathname);
+    });
+    const save = captureRequests(
+      "patch",
+      endpoints.invoiceSettings,
+      settings(),
+    );
+    const { user } = renderWithProviders(<Invoice />, { permissions: PERMS });
+    await screen.findByRole("radio", { name: "Email" });
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText("Digital invoice settings saved.");
+    expect(save.calls[0].body.channel).toBe("EMAIL");
+    server.events.removeAllListeners();
+    expect(asked.filter((path) => /\/messaging\/sms\//.test(path))).toEqual([]);
+    expect(
+      screen.queryByRole("link", { name: "Messaging settings" }),
+    ).toBeNull();
   });
 });
