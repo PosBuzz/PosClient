@@ -195,6 +195,8 @@ test('[E2E-J29] tracking: consented purchases reach Pixel, GA4 and the Conversio
   await small.getByRole('link', { name: new RegExp(name) }).first().click();
   await small.getByRole('button', { name: 'Add to cart' }).click();
   await small.goto(`${SHOP}/checkout`);
+  // The form must be hydrated before it is filled and sent, or the click submits it as a plain page form
+  await small.waitForLoadState('networkidle');
   await small.getByLabel('Name', { exact: true }).fill('Karim Uddin');
   await small.getByLabel('Mobile number').fill(`0175${tail}3`);
   await small.getByLabel('Address', { exact: true }).fill('House 9, Road 1, Dhanmondi');
