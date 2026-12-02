@@ -10,7 +10,7 @@ import { server } from "../test/msw/server";
 import { testQueryClient } from "../test/query-clients";
 import RequireFeature from "./RequireFeature";
 
-function renderGuard() {
+function renderGuard(feature: string | string[] = "messaging.sms") {
   return render(
     <QueryClientProvider client={testQueryClient()}>
       <MemoryRouter initialEntries={["/messaging"]}>
@@ -19,7 +19,7 @@ function renderGuard() {
           <Route
             path="/messaging"
             element={
-              <RequireFeature feature="messaging.sms">
+              <RequireFeature feature={feature}>
                 <div>messaging page</div>
               </RequireFeature>
             }
@@ -51,6 +51,26 @@ describe("RequireFeature", () => {
     );
     renderGuard();
     expect(screen.queryByText("messaging page")).not.toBeInTheDocument();
+    expect(await screen.findByText("home")).toBeInTheDocument();
+  });
+
+  it("[CO-SMS-016] with several features, any one is enough", async () => {
+    server.use(
+      http.get(`${API}${endpoints.features}`, () =>
+        ok({
+          features: [{ key: "messaging.email", label: "Email", limit: null }],
+        }),
+      ),
+    );
+    renderGuard(["messaging.sms", "messaging.email"]);
+    expect(await screen.findByText("messaging page")).toBeInTheDocument();
+  });
+
+  it("[CO-SMS-017] with several features and none held, the shop is sent home", async () => {
+    server.use(
+      http.get(`${API}${endpoints.features}`, () => ok({ features: [] })),
+    );
+    renderGuard(["messaging.sms", "messaging.email"]);
     expect(await screen.findByText("home")).toBeInTheDocument();
   });
 });

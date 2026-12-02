@@ -160,19 +160,35 @@ describe('campaigns over HTTP: permissions, plan feature, validation, one full f
     }
   });
 
-  it('[BE-CAMP-404] a shop without SMS messaging cannot read templates', async () => {
+  it('[BE-CAMP-404] a shop with neither SMS nor email messaging cannot read templates; either one is enough', async () => {
+    const plan = c.w.tenant.plan.id;
+    const feature = (feature_key: string) => ({
+      plan_id: plan,
+      feature_key,
+    });
     await db.planFeature.deleteMany({
-      where: { plan_id: c.w.tenant.plan.id, feature_key: 'messaging.sms' },
+      where: { plan_id: plan, feature_key: 'messaging.sms' },
     });
     await clearFeatures();
     try {
+      // email only: allowed
+      await db.planFeature.create({ data: feature('messaging.email') });
+      await clearFeatures();
       expect(
         (await manager().get('/consumer/messaging/templates')).status,
-      ).toBe(403);
-    } finally {
-      await db.planFeature.create({
-        data: { plan_id: c.w.tenant.plan.id, feature_key: 'messaging.sms' },
+      ).toBe(200);
+      // neither: refused in the plan's words
+      await db.planFeature.deleteMany({
+        where: { plan_id: plan, feature_key: 'messaging.email' },
       });
+      await clearFeatures();
+      const res = await manager().get('/consumer/messaging/templates');
+      expect(res.status).toBe(403);
+      expect(res.body.message).toBe(
+        "Your plan doesn't include SMS messaging or Email messaging.",
+      );
+    } finally {
+      await db.planFeature.create({ data: feature('messaging.sms') });
       await clearFeatures();
     }
   });

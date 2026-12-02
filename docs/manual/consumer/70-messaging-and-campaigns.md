@@ -5,7 +5,7 @@ Messages are how your shop talks to customers by SMS and email. This part covers
 Which of these you see depends on your plan and your role:
 
 - SMS needs a plan with **SMS messaging**. Email needs a plan with **Email messaging**. A plan may have both, one, or neither.
-- The **Messaging** menu (Campaigns, Automations, Audiences and the rest) is shown only when your plan includes **SMS messaging**, even if you only want to send email. A shop with email but no SMS in its plan does not get this menu at the moment. Ask PosBuzz if that is your case.
+- The **Messaging** menu is shown when your plan includes **SMS messaging** or **Email messaging**. With SMS you see all of it. With email only (and the **Campaigns** feature) you see **Campaigns**, **Audiences**, **Automations**, **Promo codes**, **Campaign results** and **Templates**; the SMS pages (Credit, Send SMS, Message log, Sender IDs, Messaging settings, Digital invoice) are not shown, and a new campaign or automation starts as **Email**.
 - **Campaigns** and **Automations** need the **Campaigns** feature in your plan.
 - Each action needs a permission, listed in each section. If a screen or button is missing, ask the shop owner.
 
@@ -55,7 +55,7 @@ The **Campaigns** list has one row per campaign: **Name**, **Channel** (SMS or E
 
 1. Press **New campaign**.
 2. Type a **Name**.
-3. Choose **Send by**: **SMS** or **Email**. You cannot change it after you save. If your plan has no email, the choice reads **Email (not in your plan)**.
+3. Choose **Send by**: **SMS** or **Email**. You cannot change it after you save. If your plan has no email, the choice reads **Email (not in your plan)**; if it has no SMS, it reads **SMS (not in your plan)** and a new campaign starts as email.
 4. Choose a **Type**: **One time**, **Daily in a period** or **Repeating**.
    - **One time**: choose **Send on** (leave empty to send now).
    - **Daily in a period**: choose the **First day**, the **Last day** and the time to **Send at (Dhaka time)**. A customer already reached earlier in the same campaign is skipped.

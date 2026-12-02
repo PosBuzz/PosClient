@@ -33,6 +33,59 @@ describe("Messaging menu", () => {
   });
 });
 
+describe("Messaging menu for an email-only plan", () => {
+  const emailOnly = featureHelpers([
+    { key: "messaging.email", label: "Email", limit: null },
+    { key: "campaigns", label: "Campaigns", limit: null },
+  ]);
+  const all = [
+    "messaging.view",
+    "messaging.send",
+    "messaging.settings",
+    "campaigns.view",
+  ];
+  it("[CO-SMS-014] shows the campaign pages and Templates, and hides the SMS-only pages", () => {
+    const keys = keysOf(visibleMenuItems(MENU_ITEMS, all, emailOnly));
+    expect(keys).toEqual(
+      expect.arrayContaining([
+        "/messaging-menu",
+        "/messaging/campaigns",
+        "/messaging/audiences",
+        "/messaging/automations",
+        "/messaging/promo-codes",
+        "/messaging/campaign-results",
+        "/messaging/templates",
+      ]),
+    );
+    for (const sms of [
+      "/messaging",
+      "/messaging/send",
+      "/messaging/log",
+      "/messaging/sender-ids",
+      "/messaging/settings",
+      "/messaging/invoice",
+    ]) {
+      expect(keys).not.toContain(sms);
+    }
+  });
+
+  it("[CO-SMS-015] an SMS-only plan keeps every SMS page and has no campaign pages without the campaigns feature", () => {
+    const keys = keysOf(visibleMenuItems(MENU_ITEMS, all, withSms));
+    expect(keys).toEqual(
+      expect.arrayContaining([
+        "/messaging",
+        "/messaging/send",
+        "/messaging/log",
+        "/messaging/templates",
+        "/messaging/sender-ids",
+        "/messaging/settings",
+        "/messaging/invoice",
+      ]),
+    );
+    expect(keys).not.toContain("/messaging/campaigns");
+  });
+});
+
 describe("Campaign menu entries", () => {
   const withBoth = featureHelpers([
     { key: "messaging.sms", label: "SMS", limit: null },

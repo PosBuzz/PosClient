@@ -171,6 +171,7 @@ export default function Automations() {
   const canSendEmail = useCan(Permissions.campaigns_send_email);
   const { hasFeature } = usePlanFeatures();
   const emailPlan = hasFeature(PlanFeatures.messagingEmail);
+  const smsPlan = hasFeature(PlanFeatures.messagingSms);
   // Switching an automation on or off needs the permission of its channel (D-132)
   const canSwitch = (row: Automation) =>
     row.channel === "EMAIL" ? canSendEmail : canSendSms;
@@ -256,7 +257,11 @@ export default function Automations() {
   });
   const open = (row: Automation | "new") => {
     setError(null);
-    const base = row === "new" ? BLANK : { ...row };
+    // A plan with email but no SMS starts a new automation as an email one
+    const base =
+      row === "new"
+        ? { ...BLANK, channel: emailPlan && !smsPlan ? "EMAIL" : BLANK.channel }
+        : { ...row };
     setForm(base);
     setUnit(
       base.delay_minutes % 1440 === 0 && base.delay_minutes
@@ -430,7 +435,11 @@ export default function Automations() {
                 })
               }
               options={[
-                { value: "SMS", label: "SMS" },
+                {
+                  value: "SMS",
+                  label: smsPlan ? "SMS" : "SMS (not in your plan)",
+                  disabled: !smsPlan,
+                },
                 {
                   value: "EMAIL",
                   label: emailPlan ? "Email" : "Email (not in your plan)",

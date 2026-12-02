@@ -435,9 +435,9 @@ export class CampaignSettingsController {
   }
 }
 
-/** Saved texts: part of messaging (feature `messaging.sms`), own permission to change them */
+/** Saved texts: part of messaging (SMS or email, the same texts serve both), own permission to change them */
 @UseGuards(ClientAuthGuard, FeatureGuard, PermissionsGuard)
-@RequireFeature(FEATURE_KEYS.messagingSms)
+@RequireFeature(FEATURE_KEYS.messagingSms, FEATURE_KEYS.messagingEmail)
 @Controller('consumer/messaging/templates')
 export class TemplatesController {
   constructor(private readonly templates: MessageTemplateService) {}

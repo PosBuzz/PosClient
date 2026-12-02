@@ -642,4 +642,47 @@ describe('email campaigns: audience, sending, unsubscribe, results, pacing, perm
       "Your plan doesn't include email messaging.",
     );
   });
+
+  it('[BE-ECAMP-170] (happy-path) an email-only plan (email and campaigns, no SMS) reaches campaigns and templates, makes and sends an email campaign, and an SMS campaign is refused in the plan’s words', async () => {
+    await db.planFeature.deleteMany({
+      where: { plan_id: c.w.tenant.plan.id, feature_key: 'messaging.sms' },
+    });
+    await context.moduleRef.get(FEATURE_CACHE, { strict: false }).clear();
+    const user = await as([
+      'messaging.view',
+      'campaigns.view',
+      'campaigns.create',
+      'campaigns.send_email',
+    ]);
+    expect((await user.get('/consumer/campaigns')).status).toBe(200);
+    expect((await user.get('/consumer/campaigns/meta')).status).toBe(200);
+    expect((await user.get('/consumer/audiences')).status).toBe(200);
+    expect((await user.get('/consumer/automations')).status).toBe(200);
+    expect((await user.get('/consumer/messaging/templates')).status).toBe(200);
+    await person('ann@example.test');
+    const made = await user.post('/consumer/campaigns', {
+      name: 'Email only',
+      channel: 'EMAIL',
+      subject: 'Eid at {shop_name}',
+      body: BODY,
+    });
+    expect(made.status).toBe(201);
+    const sent = await user.post(`/consumer/campaigns/${made.body.id}/send`);
+    expect(sent.status).toBe(200);
+    const run = await finished(made.body.id);
+    expect(run).toMatchObject({ status: 'COMPLETED', accepted: 1 });
+    expect(mail.sent).toHaveLength(1);
+    expect(sms.sent).toHaveLength(0);
+    // SMS is not in this plan: an SMS campaign cannot be sent
+    const text = await campaigns.create(c.shop, c.manager.id, {
+      name: 'Text',
+      body: 'ঈদ',
+    });
+    const sender = await as(['campaigns.view', 'campaigns.send']);
+    const refused = await sender.post(`/consumer/campaigns/${text.id}/send`);
+    expect(refused.status).toBe(403);
+    expect(refused.body.message).toBe(
+      "Your plan doesn't include SMS messaging.",
+    );
+  });
 });

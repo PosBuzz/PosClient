@@ -90,6 +90,7 @@ export default function CampaignEdit() {
   const canSendEmail = useCan(Permissions.campaigns_send_email);
   const { hasFeature } = usePlanFeatures();
   const emailPlan = hasFeature(PlanFeatures.messagingEmail);
+  const smsPlan = hasFeature(PlanFeatures.messagingSms);
   const [form, setForm] = useState<CampaignInput>(BLANK);
   const [estimate, setEstimate] = useState<CampaignEstimate | null>(null);
   const [estimateError, setEstimateError] = useState<string | null>(null);
@@ -106,6 +107,13 @@ export default function CampaignEdit() {
     staleTime: queryStaleTimeMap[queryKeys.campaign],
   });
   const campaign: Campaign | undefined = existing.data;
+  // A plan with email but no SMS starts a new campaign as an email one (SMS is not offered)
+  const emailOnly = emailPlan && !smsPlan;
+  useEffect(() => {
+    if (campaignId === null && emailOnly) {
+      setForm((f) => (f.channel === "EMAIL" ? f : { ...f, channel: "EMAIL" }));
+    }
+  }, [campaignId, emailOnly]);
   useEffect(() => {
     if (!campaign) return;
     setForm({
@@ -146,6 +154,7 @@ export default function CampaignEdit() {
     queryKey: [queryKeys.smsSenderIds],
     queryFn: smsApi.senderIds,
     staleTime: queryStaleTimeMap[queryKeys.smsSenderIds],
+    enabled: smsPlan,
   });
   const assigned = (senders.data ?? []).filter((s) => s.assigned && s.active);
 
@@ -341,7 +350,11 @@ export default function CampaignEdit() {
                 })
               }
               options={[
-                { value: "SMS", label: "SMS" },
+                {
+                  value: "SMS",
+                  label: smsPlan ? "SMS" : "SMS (not in your plan)",
+                  disabled: !smsPlan,
+                },
                 {
                   value: "EMAIL",
                   label: emailPlan ? "Email" : "Email (not in your plan)",

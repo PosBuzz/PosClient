@@ -22,8 +22,8 @@ export interface MenuItem {
   label: React.ReactNode;
   children?: MenuItem[];
   permissions?: string[];
-  /** Plan feature the shop must have (hidden otherwise, like a missing permission) */
-  feature?: string;
+  /** Plan feature the shop must have (hidden otherwise, like a missing permission); several = any one is enough */
+  feature?: string | string[];
 }
 
 export const MENU_ITEMS: MenuItem[] = [
@@ -343,27 +343,31 @@ export const MENU_ITEMS: MenuItem[] = [
     label: <span title="Messaging">Messaging</span>,
     key: "/messaging-menu",
     icon: <MessageOutlined />,
-    feature: PlanFeatures.messagingSms,
+    feature: [PlanFeatures.messagingSms, PlanFeatures.messagingEmail],
     children: [
       {
         label: <span title="Credit and prices">Credit</span>,
         key: "/messaging",
         permissions: [Permissions.messaging_view],
+        feature: PlanFeatures.messagingSms,
       },
       {
         label: <span title="Send SMS">Send SMS</span>,
         key: "/messaging/send",
         permissions: [Permissions.messaging_send],
+        feature: PlanFeatures.messagingSms,
       },
       {
         label: <span title="Message log">Message log</span>,
         key: "/messaging/log",
         permissions: [Permissions.messaging_view],
+        feature: PlanFeatures.messagingSms,
       },
       {
         label: <span title="Templates">Templates</span>,
         key: "/messaging/templates",
         permissions: [Permissions.messaging_view],
+        feature: [PlanFeatures.messagingSms, PlanFeatures.messagingEmail],
       },
       {
         label: <span title="Campaigns">Campaigns</span>,
@@ -399,16 +403,19 @@ export const MENU_ITEMS: MenuItem[] = [
         label: <span title="Sender IDs">Sender IDs</span>,
         key: "/messaging/sender-ids",
         permissions: [Permissions.messaging_view],
+        feature: PlanFeatures.messagingSms,
       },
       {
         label: <span title="Messaging settings">Messaging settings</span>,
         key: "/messaging/settings",
         permissions: [Permissions.messaging_settings],
+        feature: PlanFeatures.messagingSms,
       },
       {
         label: <span title="Digital invoice">Digital invoice</span>,
         key: "/messaging/invoice",
         permissions: [Permissions.messaging_settings],
+        feature: PlanFeatures.messagingSms,
       },
     ],
   },
@@ -432,8 +439,9 @@ export const visibleMenuItems = (
 ) => {
   const hasPermission = (required: string[] = []) =>
     !required.length || required.some((perm) => permissions?.includes(perm));
-  const hasFeature = (required?: string) =>
-    !required || features?.hasFeature(required) === true;
+  const hasFeature = (required?: string | string[]) =>
+    !required ||
+    [required].flat().some((key) => features?.hasFeature(key) === true);
   return items
     .filter(
       (item) => hasFeature(item.feature) && hasPermission(item.permissions),

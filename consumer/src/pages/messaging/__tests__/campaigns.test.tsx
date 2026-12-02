@@ -824,11 +824,16 @@ describe("Campaign results and rules", () => {
 });
 
 const EMAIL_ALL = [...ALL, "campaigns.send_email"];
+const SMS_FEATURE = { key: "messaging.sms", label: "SMS", limit: null };
+const EMAIL_FEATURE = {
+  key: "messaging.email",
+  label: "Email messaging",
+  limit: null,
+};
+// a shop with SMS; `on` adds email too
 const withEmailPlan = (on = true) =>
   get(endpoints.features, {
-    features: on
-      ? [{ key: "messaging.email", label: "Email messaging", limit: null }]
-      : [],
+    features: on ? [SMS_FEATURE, EMAIL_FEATURE] : [SMS_FEATURE],
   });
 const emailEstimate = (over = {}) =>
   estimate({
@@ -924,6 +929,52 @@ describe("Email campaigns (D-112)", () => {
       name: "Email (not in your plan)",
     });
     expect(option).toBeDisabled();
+  });
+
+  it("[CO-ECAMP-010] an email-only plan starts a new campaign as email, offers no SMS and never asks for sender IDs", async () => {
+    get(endpoints.features, { features: [EMAIL_FEATURE] });
+    get(endpoints.audiences, []);
+    get(endpoints.messageTemplates, []);
+    get(endpoints.promotionChoices, []);
+    let senderCalls = 0;
+    server.use(
+      http.get(`${API}${endpoints.smsSenderIds}`, () => {
+        senderCalls += 1;
+        return ok([] as never);
+      }),
+    );
+    const estimates = captureRequests(
+      "post",
+      endpoints.campaignsEstimate,
+      emailEstimate(),
+    );
+    const create = captureRequests(
+      "post",
+      endpoints.campaigns,
+      emailCampaign({ id: 9 }),
+    );
+    const { user } = renderWithProviders(<CampaignEdit />, {
+      permissions: EMAIL_ALL,
+      route: "/messaging/campaigns/new",
+      path: "/messaging/campaigns/:id",
+    });
+    expect(
+      await screen.findByRole("radio", { name: "SMS (not in your plan)" }),
+    ).toBeDisabled();
+    // the form is an email one: a subject, no SMS sender
+    expect(await screen.findByLabelText("Subject")).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Send from" })).toBeNull();
+    await user.type(screen.getByLabelText("Campaign name"), "Eid mail");
+    await user.type(screen.getByLabelText("Subject"), "Eid");
+    fireEvent.change(screen.getByLabelText("Message"), {
+      target: { value: "Come in." },
+    });
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(create.calls).toHaveLength(1));
+    expect(create.calls[0].body).toMatchObject({ channel: "EMAIL" });
+    await waitFor(() => expect(estimates.calls.length).toBeGreaterThan(0));
+    expect(estimates.calls.every((c) => c.body.channel === "EMAIL")).toBe(true);
+    expect(senderCalls).toBe(0);
   });
 
   it("[CO-ECAMP-003] the estimate of an email campaign says who gets it and that email is not charged: no parts, cost or balance", async () => {

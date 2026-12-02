@@ -323,7 +323,9 @@ export const routes = [
         path: "messaging/templates",
         element: (
           <RequirePermission permission={Permissions.messaging_view}>
-            <RequireFeature feature={PlanFeatures.messagingSms}>
+            <RequireFeature
+              feature={[PlanFeatures.messagingSms, PlanFeatures.messagingEmail]}
+            >
               <MessagingTemplates />
             </RequireFeature>
           </RequirePermission>
