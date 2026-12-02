@@ -1,5 +1,7 @@
 import {
   ALL_FEATURE_KEYS,
+  DEFAULT_ENTERPRISE_FEATURE_KEYS,
+  OFF_BY_DEFAULT_FEATURE_KEYS,
   FEATURE_KEYS,
   FEATURES,
   featureDefinition,
@@ -58,5 +60,22 @@ describe('feature registry', () => {
     expect(featureDefinition('nope')).toBeUndefined();
     expect(featureLabel('online_store')).toBe('Online Store');
     expect(featureLabel('nope')).toBe('nope');
+  });
+
+  it('[BE-FEAT-004] custom domains are off by default (D-136): the seeded Enterprise plan holds every other feature and not that one', () => {
+    expect([...OFF_BY_DEFAULT_FEATURE_KEYS]).toEqual([
+      'online_store.custom_domains',
+    ]);
+    expect(DEFAULT_ENTERPRISE_FEATURE_KEYS).not.toContain(
+      'online_store.custom_domains',
+    );
+    expect(DEFAULT_ENTERPRISE_FEATURE_KEYS).toHaveLength(
+      ALL_FEATURE_KEYS.length - 1,
+    );
+    for (const key of ALL_FEATURE_KEYS) {
+      if (key !== 'online_store.custom_domains') {
+        expect(DEFAULT_ENTERPRISE_FEATURE_KEYS).toContain(key);
+      }
+    }
   });
 });

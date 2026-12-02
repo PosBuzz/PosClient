@@ -194,7 +194,7 @@ The **Features** box of the plan has one switch per feature. Turn on only what t
 | Group | Feature | What it does | Limit box |
 |---|---|---|---|
 | Online Store | **Online Store** | The shop can run its own website. Without it the Online Store menu is hidden and every other Online Store feature does nothing. | None. |
-| Online Store | **Custom domains** | The shop can connect its own web address. | **Domains**. Blank means unlimited. |
+| Online Store | **Custom domains** | The shop can connect its own web address. Not offered at launch: no plan has it by default, and the shop sees no Domain tab and cannot add an address until you switch it on for a plan or give it to one shop as an override. | **Domains**. Blank means unlimited. |
 | Online Store | **Online Store products** | Products that can be published on the website. | **Products**. Blank means unlimited. The shop sees *Your plan allows N products on the website* and cannot publish more. |
 | Online Store | **Online payment gateways** | The payment gateways the website can use at checkout. Without it the shop can still take bKash and Nagad send money. | **Gateways**. Blank means all. |
 | Messaging | **SMS messaging** | The shop can send SMS. The **Messaging** menu in the Shop App is shown only for plans that have this. | None. |

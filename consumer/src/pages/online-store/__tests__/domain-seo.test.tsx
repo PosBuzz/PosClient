@@ -72,11 +72,18 @@ const settings = {
   delivery: null,
   payment_methods: [],
 };
-const openDomainTab = (permissions = ALL) =>
-  renderWithProviders(<Settings />, {
+const DOMAINS_FEATURE = {
+  key: "online_store.custom_domains",
+  label: "Custom domains",
+  limit: 1,
+};
+const openDomainTab = (permissions = ALL) => {
+  get(endpoints.features, { features: [DOMAINS_FEATURE] });
+  return renderWithProviders(<Settings />, {
     route: "/online-store/settings?tab=domain",
     permissions,
   });
+};
 const card = async (hostname: string) =>
   within(await screen.findByTestId(`domain-${hostname}`));
 
@@ -204,6 +211,40 @@ describe("Online Store domain tab", () => {
     expect(
       screen.queryByLabelText("Your website address"),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("Online Store domain tab is off by default (D-136)", () => {
+  it("[CO-OS-079] without the custom domains feature there is no Domain tab, and ?tab=domain shows the Store tab and asks for no addresses", async () => {
+    get(endpoints.storeSettings, settings);
+    let asked = 0;
+    server.use(
+      http.get(`${API}${endpoints.storeDomains}`, () => {
+        asked += 1;
+        return ok(domains() as never);
+      }),
+    );
+    get(endpoints.features, { features: [] });
+    renderWithProviders(<Settings />, {
+      route: "/online-store/settings?tab=domain",
+      permissions: ALL,
+    });
+    expect(await screen.findByRole("tab", { name: "Store" })).toBeVisible();
+    expect(screen.queryByRole("tab", { name: "Domain" })).toBeNull();
+    expect(screen.queryByLabelText("Your website address")).toBeNull();
+    await new Promise((r) => setTimeout(r, 200));
+    expect(asked).toBe(0);
+  });
+
+  it("[CO-OS-080] with the feature the Domain tab is there", async () => {
+    get(endpoints.storeSettings, settings);
+    get(endpoints.storeDomains, domains());
+    get(endpoints.features, { features: [DOMAINS_FEATURE] });
+    renderWithProviders(<Settings />, {
+      route: "/online-store/settings",
+      permissions: ALL,
+    });
+    expect(await screen.findByRole("tab", { name: "Domain" })).toBeVisible();
   });
 });
 

@@ -41,7 +41,8 @@ export const FEATURES: readonly FeatureDefinition[] = [
   {
     key: FEATURE_KEYS.onlineStoreCustomDomains,
     label: 'Custom domains',
-    description: 'Connect the shop’s own website address to the Online Store.',
+    description:
+      'Connect the shop’s own website address to the Online Store. Off for every plan until the owner decides otherwise (D-136); switch it on for one plan or one shop when it is wanted.',
     group: 'Online Store',
     limitLabel: 'Domains (blank = unlimited)',
   },
@@ -107,6 +108,18 @@ const BY_KEY = new Map<string, FeatureDefinition>(
 export const ALL_FEATURE_KEYS: readonly FeatureKey[] = FEATURES.map(
   (feature) => feature.key,
 );
+
+/**
+ * Features that no plan gets by default, not even Enterprise (D-136: custom domains are not offered at launch). The seed
+ * leaves them out of the Enterprise plan; a super-admin can still add one to a plan or give it to one shop as an override.
+ */
+export const OFF_BY_DEFAULT_FEATURE_KEYS: readonly FeatureKey[] = [
+  FEATURE_KEYS.onlineStoreCustomDomains,
+];
+
+/** What the seeded Enterprise plan holds: every feature except the ones that are off by default */
+export const DEFAULT_ENTERPRISE_FEATURE_KEYS: readonly FeatureKey[] =
+  ALL_FEATURE_KEYS.filter((key) => !OFF_BY_DEFAULT_FEATURE_KEYS.includes(key));
 
 export function isFeatureKey(value: unknown): value is FeatureKey {
   return typeof value === 'string' && BY_KEY.has(value);

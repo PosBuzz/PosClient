@@ -1,7 +1,7 @@
 import { Prisma, PrismaClient } from '@prisma/client';
 import * as bcryptjs from 'bcryptjs';
 import { seedPortfolio } from './portfolio-seed';
-import { ALL_FEATURE_KEYS } from '../src/common/features/feature-keys';
+import { DEFAULT_ENTERPRISE_FEATURE_KEYS } from '../src/common/features/feature-keys';
 import { PERMISSION_CATALOG } from '../src/common/features/permission-catalog';
 
 const prisma = new PrismaClient();
@@ -349,10 +349,11 @@ async function main() {
     }),
   );
 
-  // Plan features: Enterprise gets every feature, unlimited (null limits). Other plans get none; the super-admin adds
-  // features to a plan from the plan editor, so no plan logic is hard-coded.
+  // Plan features: Enterprise gets every feature except the ones that are off by default (custom domains, D-136),
+  // unlimited (null limits). Other plans get none; the super-admin adds features to a plan from the plan editor, so no
+  // plan logic is hard-coded.
   await Promise.all(
-    ALL_FEATURE_KEYS.map((feature_key) =>
+    DEFAULT_ENTERPRISE_FEATURE_KEYS.map((feature_key) =>
       prisma.planFeature.upsert({
         where: {
           plan_id_feature_key: { plan_id: enterprisePlan.id, feature_key },

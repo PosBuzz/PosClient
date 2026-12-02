@@ -22,7 +22,7 @@ Do these steps in order the first time. Each step names the screen where you do 
 8. **Decide which messages customers get.** Go to **Online Store > Settings > Order messages**. All four switches start off. See "Order messages" in Part 7.
 9. **Publish the website.** On **Online Store > Settings**, press **Publish website** under **Website status**. Until you do, visitors cannot see your shop.
 10. **Place a test order.** Open your website, order one product with cash on delivery, then find it in **Sales > Online Orders** (it has a **Website** tag). Move it through its statuses and cancel it when you are done.
-11. **Optional.** Connect your own web address (**Settings > Domain**), set up **SEO & Google**, and connect the Meta Pixel and Google Analytics (**Tracking & Attribution**).
+11. **Optional.** Set up **SEO & Google**, and connect the Meta Pixel and Google Analytics (**Tracking & Attribution**). Your website uses your free PosBuzz address (shown in **Online Store > Settings**). Connecting your own web address is not offered at the moment.
 
 > **Good to know:** a gateway can be set to **Sandbox** (testing, no real money) or **Live**. Test with Sandbox first. Switch to Live only when you have your Live keys.
 
@@ -130,7 +130,7 @@ A bar under the title tells you the state: *You have changes that are not saved.
 ### SEO & Google, Domain and Tracking
 
 - **Online Store > SEO & Google.** Choose whether search engines may show your shop (**Let Google find my website**), whether to share your shop's address and phone with Google, paste the Google Search Console verification code, and copy your site map. Anyone with View Online Store can read it. **Edit SEO & Google** is needed to change it.
-- **Online Store > Settings > Domain.** Connect your own web address. Your free address keeps working until your own address is live. Your plan limits how many own addresses you can have, and some plans have none.
+- **Online Store > Settings > Domain.** Connecting your own web address is **off for every plan at the moment** (it is not part of the launch), so you will not see the **Domain** tab, and the server refuses to add an address. Your free address is the one your customers use. If PosBuzz switches the feature on for your plan or your shop, the **Domain** tab appears: you type your address, add the records it shows at the place you bought the address, press **Check now** until it is **Live**, and your free address then sends visitors to it. Your plan limits how many own addresses you can have.
 - **Online Store > Tracking & Attribution.** Needs the **Marketing & Ads** permission. **Sales by campaign** shows what your advertising brought in. **Connect Pixel & GA4** connects the Meta Pixel and Google Analytics. Visitors are asked first; nothing loads and no purchase is reported unless the visitor presses **Accept** on your website.
 
 ---
@@ -303,7 +303,7 @@ Refunds, payment settings, gateway keys and the order-message switches are not i
 | Web offers | Create, change or delete a promotion that applies on the website. Needed as well as Manage promotions. |
 | View web orders | See web orders and the blocked numbers list. |
 | Manage web orders | Change the status of web orders, verify send-money payments, press Check again, block numbers. |
-| Store settings | Delivery, Online branch, store on or off and domain. |
+| Store settings | Delivery, Online branch, store on or off (and the Domain tab, when your plan has custom domains). |
 | View online payments | Open the Payments screen and the payment window of an order. |
 | Manage online payments | Turn gateways and send-money methods on or off, rename them, test the connection. |
 | Refund online payments | Refund an online payment, or send a refund again. |

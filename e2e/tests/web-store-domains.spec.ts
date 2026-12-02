@@ -1,5 +1,5 @@
 import { test, expect } from '../support/fixtures';
-import { CONSUMER, ADMIN } from '../support/env';
+import { API, CONSUMER, ADMIN } from '../support/env';
 
 // Each journey is its own visitor: the storefront limits orders to 10 a minute per address (read from x-real-ip, which nginx sets in production)
 const VISITOR_IP = { 'x-real-ip': '198.51.100.28' };
@@ -18,11 +18,28 @@ const STOREFRONT = 'http://localhost:3003';
 const CODE = `e2eVerify_${tail}`;
 const SHOTS = process.env.E2E_SHOTS;
 
-test('[E2E-J28] own web address: connect, go Live, redirect, SEO settings, preview, and the super-admin switch', async ({ consumerPage: page, adminPage: admin, api, request, browser }) => {
+test('[E2E-J28] own web address: connect, go Live, redirect, SEO settings, preview, and the super-admin switch', async ({ consumerPage: page, adminPage: admin, api, adminApi, request, browser }) => {
   test.setTimeout(180_000);
   const visit = (host: string, path = '/') => request.get(`${STOREFRONT}${path}`, { headers: { host }, maxRedirects: 0 });
+  const consumers = await adminApi.get('/admin/consumers?search=consumer1');
+  const shopId = (Array.isArray(consumers) ? consumers : consumers.data).find((c: any) => c.subdomain === 'consumer1').id as number;
   const settings = await api.get('/consumer/store/settings');
   if (settings.store.status !== 'LIVE') await api.post('/consumer/store/publish', {});
+  // D-136: own addresses are off for every plan by default: no Domain tab in the POS, and the server refuses to add one
+  await expect.poll(async () => (await api.get('/consumer/store/domains')).plan_allows).toBe(false);
+  await page.goto(`${CONSUMER}/online-store/settings?tab=domain`);
+  await expect(page.getByRole('tab', { name: 'Store' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Domain' })).toHaveCount(0);
+  await expect(page.getByLabel('Your website address')).toHaveCount(0);
+  const csrf = await (await page.request.get(`${API}/auth/csrf-token`, { headers: { Origin: CONSUMER } })).json();
+  const refused = await page.request.post(`${API}/consumer/store/domains`, { headers: { Origin: CONSUMER, 'X-CSRF-TOKEN': csrf.csrfToken }, data: { hostname: DOMAIN } });
+  expect(refused.status()).toBe(403);
+  expect((await refused.json()).message).toContain("Your plan doesn't include custom domains");
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/pos-domain-tab-hidden-desktop.png`, fullPage: true });
+  // The super-admin switches the feature on for this shop only (an override, removed again after the journey)
+  await adminApi.put(`/admin/consumers/${shopId}/feature-overrides/online_store.custom_domains`, { enabled: true });
+  await expect.poll(async () => (await api.get('/consumer/store/domains')).plan_allows).toBe(true);
+
   // A run that stopped half way must not leave this one without room
   for (const old of (await api.get('/consumer/store/domains')).domains) {
     if (old.kind === 'CUSTOM') await api.delete(`/consumer/store/domains/${old.id}`);
@@ -152,4 +169,14 @@ test('[E2E-J28] own web address: connect, go Live, redirect, SEO settings, previ
   await expect.poll(async () => (await visit(DOMAIN)).status()).toBe(404);
   expect((await visit(FREE)).status()).toBe(200);
   await shopper.close();
+});
+
+// Whatever happened, the seeded shop does not keep the override: the next journeys see the default (feature off)
+test.afterEach(async ({ adminApi }) => {
+  const consumers = await adminApi.get('/admin/consumers?search=consumer1');
+  const shop = (Array.isArray(consumers) ? consumers : consumers.data).find((c: any) => c.subdomain === 'consumer1');
+  const { overrides } = await adminApi.get(`/admin/consumers/${shop.id}/feature-overrides`);
+  if (overrides.some((o: { feature_key: string }) => o.feature_key === 'online_store.custom_domains')) {
+    await adminApi.delete(`/admin/consumers/${shop.id}/feature-overrides/online_store.custom_domains`);
+  }
 });

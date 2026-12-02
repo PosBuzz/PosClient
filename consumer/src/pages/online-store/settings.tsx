@@ -18,7 +18,9 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { storeApi } from "../../api/store-api";
 import PageTitle from "../../components/PageTitle";
+import { PlanFeatures } from "../../constants/planFeatures";
 import { Permissions } from "../../constants/permissions";
+import { usePlanFeatures } from "../../hooks/usePlanFeatures";
 import { queryKeys, queryStaleTimeMap } from "../../constants/queryKeys";
 import { useAuthStore } from "../../stores/authStore";
 import { useMessageStore } from "../../stores/messageStore";
@@ -65,7 +67,10 @@ const toForm = (s: StoreSettings): SettingsForm => ({
 export default function OnlineStoreSettings() {
   const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
-  const tab = params.get("tab") === "domain" ? "domain" : "store";
+  // Own web addresses are not offered at launch (D-136): without the plan feature the Domain tab is not shown at all
+  const { hasFeature } = usePlanFeatures();
+  const domainsOn = hasFeature(PlanFeatures.onlineStoreCustomDomains);
+  const tab = params.get("tab") === "domain" && domainsOn ? "domain" : "store";
   const { messageApi } = useMessageStore();
   const permissions = useAuthStore((s) => s.user?.permissions ?? []);
   const canSettings = permissions.includes(Permissions.online_store_settings);
@@ -145,7 +150,7 @@ export default function OnlineStoreSettings() {
         onChange={(key) => setParams({ tab: key }, { replace: true })}
         items={[
           { key: "store", label: "Store" },
-          { key: "domain", label: "Domain" },
+          ...(domainsOn ? [{ key: "domain", label: "Domain" }] : []),
         ]}
       />
       {tab === "domain" ? <DomainTab canEdit={canSettings} /> : null}

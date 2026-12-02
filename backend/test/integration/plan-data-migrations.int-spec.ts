@@ -638,4 +638,52 @@ describe('data migrations of the plan features work (real database, seeded like 
     await run(db, folder);
     expect((await rowsOf(enterprise.plan.id))[0].limit_value).toBe(5000);
   });
+
+  it('[BE-MIG-017] the custom domains migration (D-136) takes the feature off Enterprise only when no shop on it has an own address, never touches other plans, and is idempotent', async () => {
+    const { enterprise, second, gold } = await productionLikeShops();
+    const folder = '20261230110000_custom_domains_off_by_default';
+    const key = 'online_store.custom_domains';
+    const has = async (planId: number) =>
+      (await db.planFeature.count({
+        where: { plan_id: planId, feature_key: key },
+      })) === 1;
+    for (const plan of [enterprise.plan.id, gold.plan.id]) {
+      await db.planFeature.create({
+        data: { plan_id: plan, feature_key: key, limit_value: 1 },
+      });
+    }
+    const others = await db.planFeature.count({
+      where: { plan_id: enterprise.plan.id, feature_key: { not: key } },
+    });
+    // a shop on Enterprise with an own address keeps the feature for the whole plan
+    await db.storeDomain.create({
+      data: {
+        consumer_id: second.consumer.id,
+        hostname: 'www.keeps-its-address.test',
+        kind: 'CUSTOM',
+      },
+    });
+    await run(db, folder);
+    expect(await has(enterprise.plan.id)).toBe(true);
+    expect(await has(gold.plan.id)).toBe(true);
+    // the free address alone does not count: with the own address gone, the feature goes
+    await db.storeDomain.deleteMany({ where: { kind: 'CUSTOM' } });
+    await db.storeDomain.create({
+      data: {
+        consumer_id: second.consumer.id,
+        hostname: 'free.localhost',
+        kind: 'SUBDOMAIN',
+      },
+    });
+    await run(db, folder);
+    expect(await has(enterprise.plan.id)).toBe(false);
+    expect(await has(gold.plan.id)).toBe(true);
+    expect(
+      await db.planFeature.count({
+        where: { plan_id: enterprise.plan.id, feature_key: { not: key } },
+      }),
+    ).toBe(others);
+    await run(db, folder);
+    expect(await has(enterprise.plan.id)).toBe(false);
+  });
 });
