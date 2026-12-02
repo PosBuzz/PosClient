@@ -12,7 +12,7 @@ const tail = String(STAMP).slice(-6);
 const SHOP = 'http://consumer1.localhost:3003';
 const SHOTS = process.env.E2E_SHOTS;
 const SSL = { store_id: 'teststore001', store_passwd: 'teststore001@ssl' };
-const BKASH = { username: 'sandboxTokenizedUser02', password: 'sandboxTokenizedUser02@12345', app_key: '4f6o0cjiki2rfm34kfdadl1eqq', app_secret: '2is7hdktrekvrbljjh44ll3d9l1dtjo4pasmjvs5vl5qr3fug4b' };
+const BKASH = { username: 'test-user-not-real', password: 'test-password-not-real', app_key: 'test-app-key-not-real', app_secret: 'test-app-secret-not-real' };
 
 test('[E2E-J27] web payment: the customer pays through a gateway and the shop sees the money, verifies send money and refunds', async ({ consumerPage: page, api, db, browser }) => {
   test.setTimeout(300_000);

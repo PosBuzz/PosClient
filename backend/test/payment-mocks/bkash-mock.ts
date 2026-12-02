@@ -57,12 +57,10 @@ const str = (v: unknown) =>
 
 export async function startBkashMock(options: BkashMockOptions = {}) {
   const creds = {
-    username: options.username ?? 'sandboxTokenizedUser02',
-    password: options.password ?? 'sandboxTokenizedUser02@12345',
-    app_key: options.app_key ?? '4f6o0cjiki2rfm34kfdadl1eqq',
-    app_secret:
-      options.app_secret ??
-      '2is7hdktrekvrbljjh44ll3d9l1dtjo4pasmjvs5vl5qr3fug4b',
+    username: options.username ?? 'test-user-not-real',
+    password: options.password ?? 'test-password-not-real',
+    app_key: options.app_key ?? 'test-app-key-not-real',
+    app_secret: options.app_secret ?? 'test-app-secret-not-real',
   };
   const clock = { offset: 0 };
   const now = options.now ?? (() => Date.now() + clock.offset);
