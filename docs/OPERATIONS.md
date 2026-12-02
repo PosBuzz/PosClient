@@ -134,7 +134,7 @@ uploads in the existing POS work only when `env/backend.env` has `CLOUDINARY_CLO
 servers first (`sudo posbuzz-ctl` shows how to read the env file), and add them if missing (section 3 explains the Cloudinary key).
 
 ### 8.2 Decide and buy (owner)
-- The website domain for shops' free addresses (the owner's answer is `posbuzz.store`, PLAN 27.4 Q1; older PLAN sections and the nginx file use `posbuzz.shop` as a stand-in) and a **different** one, or a separate zone, for
+- The website domain for shops' free addresses (the owner's answer is `posbuzz.store`, PLAN 27.4 Q1, and the nginx file now says it; older PLAN sections write `posbuzz.shop` as a stand-in) and a **different** one, or a separate zone, for
   staging. `posbuzz.cloud` cannot be it: its subdomains already open the staging POS.
 - Check the server has room: `free -m`. Each enabled stack may use up to about 1.7 GB more (redis 384 MB, worker 768 MB,
   storefront 512 MB are the limits).
@@ -169,7 +169,7 @@ Templates with no values: `deploy/env-templates/store.backend.env.example` and `
    certificate for the domain and its wildcard, saved as `/etc/ssl/posbuzz-store/origin.pem` and `origin.key` (root only).
    Staging: the same under `/etc/ssl/posbuzz-store-stg/`.
 2. Install `deploy/nginx/cloudflare-real-ip.conf` to `/etc/nginx/snippets/` and `deploy/nginx/posbuzz-store.conf` to
-   `/etc/nginx/sites-enabled/posbuzz-store`, after replacing `posbuzz.shop` (the stand-in for the website domain, for example `posbuzz.store`) and `STAGING-STORE-DOMAIN` with the real names.
+   `/etc/nginx/sites-enabled/posbuzz-store`, after replacing `STAGING-STORE-DOMAIN` with the staging website domain (and `posbuzz.store` if a different production domain is bought).
    Read the note at the top first: it becomes the server's default site for unknown names. `sudo nginx -t`, then reload.
 3. Compare the ranges in the snippet with https://www.cloudflare.com/ips/ .
 
