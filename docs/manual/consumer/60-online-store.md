@@ -133,6 +133,33 @@ A bar under the title tells you the state: *You have changes that are not saved.
 - **Online Store > Settings > Domain.** Connecting your own web address is **off for every plan at the moment** (it is not part of the launch), so you will not see the **Domain** tab, and the server refuses to add an address. Your free address is the one your customers use. If PosBuzz switches the feature on for your plan or your shop, the **Domain** tab appears: you type your address, add the records it shows at the place you bought the address, press **Check now** until it is **Live**, and your free address then sends visitors to it. Your plan limits how many own addresses you can have.
 - **Online Store > Tracking & Attribution.** Needs the **Marketing & Ads** permission. **Sales by campaign** shows what your advertising brought in. **Connect Pixel & GA4** connects the Meta Pixel and Google Analytics. Visitors are asked first; nothing loads and no purchase is reported unless the visitor presses **Accept** on your website.
 
+#### Connect Pixel & GA4 (the Tracking fields)
+
+Open **Online Store > Tracking & Attribution** and choose the **Connect Pixel & GA4** tab. To see the tab you need **Marketing & Ads**. To change anything you need **Marketing & Ads** and **Gateway keys** (the **Connect** tab says so if you lack it, and the fields stay greyed out). Each of the two services has its own card with an **On / Off** switch at the top right.
+
+**Meta (Facebook) Pixel**
+
+| Field | What it is | Where to find it | If you leave it blank |
+|---|---|---|---|
+| **Pixel ID** | The number that tells Meta which pixel is yours. Digits only, 5 to 20 of them. | Meta **Events Manager**, in the details of your pixel (data source). | Nothing is sent to Meta. You cannot turn Meta **On** without it (the app says *Enter your Pixel ID before turning Meta on.*). Saving with the box empty clears the ID and switches Meta **Off**. |
+| **Conversions API access token (optional)** | A long key that lets PosBuzz's server report each purchase to Meta as well, so a purchase is counted even when the visitor's browser blocks the Pixel. | Meta **Events Manager**, in the pixel's **Settings**, under **Conversions API**, where you generate an access token. | Purchases are reported only from the visitor's browser. The saved token is never shown again; leaving the box empty keeps the saved one, and **Remove token** (after you confirm) deletes it. If you change the Pixel ID, the old token is dropped, so paste a new one. |
+| **Test event code (optional)** | A code from Meta that makes the server's events show in Events Manager's **Test events** tab. | Meta **Events Manager > Test events**. | Events are sent as normal events. Use it only while testing and remove it afterwards. |
+
+Press **Save Meta settings** to save these three. If the server cannot store tokens yet you see *Access tokens cannot be saved on this server yet. Please contact PosBuzz support.*
+
+**Google Analytics (GA4)**
+
+| Field | What it is | Where to find it | If you leave it blank |
+|---|---|---|---|
+| **Measurement ID** | Identifies your Google Analytics 4 data stream. It starts with **G-** followed by capital letters and numbers, for example `G-ABC1234567`. | Google Analytics > **Admin > Data streams**, then your website stream. | Nothing is sent to Google. You cannot turn Google Analytics **On** without it (*Enter your Measurement ID before turning Google Analytics on.*). Saving with the box empty clears the ID and switches it **Off**. A wrong format is refused with *The Measurement ID looks like G-ABC1234567*. |
+
+Press **Save Google settings** to save it.
+
+**The On / Off switch.** Turning a card **On** also saves the ID typed in its box. While a card is **Off**, your website does not load that service at all, even if an ID is saved.
+
+**What visitors and your website do.** Visitors are asked first. The Pixel and Google Analytics load, and anything is reported, only for visitors who press **Accept** on your website; nothing is tracked in your preview. For an accepted visitor the website reports page views, viewing a product, adding to the cart, starting checkout and the purchase, once per order. A purchase sent from the server is skipped if the order was cancelled before it was sent or is older than 7 days, and the **Purchases sent from our server** table at the bottom of the tab lists the recent ones with their status (**Waiting for payment**, **Sending**, **Sent**, **Not sent** with a note, or **Failed**). It stays empty until an accepted visitor orders and a token is saved.
+
+
 ---
 
 ## Settings

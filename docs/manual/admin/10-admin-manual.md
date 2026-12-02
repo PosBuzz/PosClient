@@ -23,9 +23,9 @@ Every Admin Panel user has a **role**, and every role holds a list of **permissi
 | Permission | What it unlocks |
 |---|---|
 | plans | Plans screen |
-| show_consumers | Consumers screen (list) |
+| show_consumers | Consumers screen (list) and the Shop domains screen |
 | add_consumers | **Add New** button on Consumers |
-| modify_consumers | Edit, Import data and the billing-history downloads on Consumers |
+| modify_consumers | Edit, Import data and the billing-history downloads on Consumers, and Switch off / Switch on on Shop domains |
 | delete_consumers | Delete, Restore and Delete forever on Consumers |
 | billing | Billing & Subscriptions screen |
 | portfolio | Portfolio Site screen |
@@ -805,6 +805,39 @@ The fields in each tab:
 For the *Icon* fields use the name of a free icon from the lucide icon set (for example *Zap* or *ShoppingBag*). The *Slug* is a short fixed id: lower case, words joined with dashes, never changed once the website uses it.
 
 > **Good to know:** the price columns in the Pricing Plans tab show a dollar sign (`$`) even though PosBuzz is billed in taka. The sign comes from the website's design. If prices on the website should read in another currency, check with the development team.
+
+## Shop domains
+
+**What it is.** A list of every web address that a shop has connected as its own (for example `www.myshop.com`). The free PosBuzz address (`rahim.posbuzz.xyz`) is never listed here. You use this screen to see which addresses work and to switch one off if you have to. Shops cannot connect their own address unless the **Custom domains** feature is on for their plan or for that shop (see *Plans*), so the list is empty until then and reads **No shop has connected an address**.
+
+**Where to find it.** Menu > **Shop domains** (page title **Shop domains**). Needs the *show_consumers* permission. The **Switch off** and **Switch on** buttons need *modify_consumers*; without it you can look but the buttons are not shown.
+
+**What you see.**
+
+- A search box, **Address or shop**. It matches part of the address, the shop's name or the shop's subdomain.
+- A **State** filter. Each choice shows how many addresses are in it: **Waiting for DNS**, **Checking**, **Live**, **Needs attention** and **Switched off**.
+- A table, 20 to a page, newest first:
+
+| Column | Meaning |
+|---|---|
+| Address | The address. A **Main address** tag means visitors to the shop's free address are sent to this one. |
+| Shop | The shop's name (or its subdomain if it has no name) and its number, for example *Rahim Store (#12)*. |
+| State | **Waiting for DNS**: the shop has added the address but its records are not found yet. **Checking**: PosBuzz is checking them. **Live**: the website answers at this address. **Needs attention**: the check failed. A switched-off address shows **Switched off** instead, whatever its check says. |
+| Why | For a switched-off address, the note you typed when you switched it off. For the others, the reason the last check failed. A dash means there is nothing to say. |
+| Last checked | When PosBuzz last checked the address, or a dash if it has not yet. |
+
+**Switch an address off.**
+
+1. Find the address and press **Switch off**.
+2. A box asks **Switch off *address*?** and explains: the website stops answering at this address, visitors use the shop's free address, and the shop is told to contact support.
+3. Optionally type a reason in the box (up to 300 characters). Only PosBuzz staff see it.
+4. Press **Switch off**. You see **The address is switched off.**
+
+An address that was the shop's main address stops being it, and the free address becomes the main one again.
+
+**Switch it on again.** Press **Switch on** on the row. You see **The address is switched on again.**
+
+> **Good to know:** switching off does not delete the address. The shop sees *This address was switched off by PosBuzz. Please contact support.* and cannot use it until you switch it on. If a change fails you see **The change could not be saved.** (or the server's own message), and if the list cannot load you see **The domains could not be loaded.**
 
 ## Support
 
