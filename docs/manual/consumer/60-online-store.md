@@ -93,7 +93,6 @@ Use the **Up** and **Down** buttons to change the order and **Remove** to delete
 
 **Zoom.** On the product page a customer with a mouse can move over the main picture to see a closer look. Clicking or tapping the picture opens it full screen. There they can pinch or double tap on a phone, use the **+** and **-** buttons, or swipe sideways to move between the product's pictures. This is why a large, sharp picture is worth the upload.
 
-> **Good to know:** the grey hint at the bottom of the Pictures card on the product page may still say "square picture, at least 800 pixels wide". The recommendation above (1600 x 2000, 4:5) is the one to follow.
 
 ---
 

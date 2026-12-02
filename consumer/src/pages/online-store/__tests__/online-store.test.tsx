@@ -200,6 +200,15 @@ describe("Online Store product page", () => {
     expect(await screen.findByText("Saved.")).toBeInTheDocument();
   });
 
+  it("[CO-OS-026] the pictures hint gives the real size guidance (1600 x 2000, 4:5), not the old square 800 px", async () => {
+    get(endpoints.storeProduct(1), detail());
+    renderProduct(ALL);
+    expect(
+      await screen.findByText(/Best size: 1600 × 2000 px \(4:5\)\. Under 3MB/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/800 pixels/)).not.toBeInTheDocument();
+  });
+
   it("[CO-OS-021] a size chart whose rows do not match the header is explained and nothing is sent", async () => {
     get(endpoints.storeProduct(1), detail());
     const sent = captureRequests("put", endpoints.storeProduct(1), detail());

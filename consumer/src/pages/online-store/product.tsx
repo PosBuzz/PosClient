@@ -25,6 +25,7 @@ import type {
   StoreProductSave,
 } from "../../types/store.types";
 import { getErrorMessage } from "../../utils/api-error";
+import { RECOMMENDED_PRODUCT_PICTURE } from "../../utils/shrink-image";
 import { setPageTitle } from "../../utils/setPageTitle";
 import { parseSizeChart, sizeChartToText } from "../../utils/size-chart";
 
@@ -345,8 +346,8 @@ export default function OnlineStoreProduct() {
                 <span>A product can have at most 10 pictures.</span>
               )}
               <small>
-                Use a clear square picture, at least 800 pixels wide, under 3MB
-                (JPG, PNG or WEBP).
+                Best size: {RECOMMENDED_PRODUCT_PICTURE}. Under 3MB (JPG, PNG or
+                WEBP).
               </small>
             </Space>
           </Card>
