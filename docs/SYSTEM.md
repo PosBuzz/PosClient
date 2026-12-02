@@ -289,8 +289,8 @@ password were rotated or revoked on 2026-10-16, and Cloudflare SSL is on Full (s
 - Add Telegram to the Healthchecks and UptimeRobot alerts.
 - Rotate the GCP API key in `ai-service/.env.example` history and the secrets from the old `k8s/base/secrets.yaml` (KI-088).
 
-Coverage ratchet: CI runs `scripts/coverage-ratchet.mjs` for backend, consumer and admin against `scripts/coverage-baseline.json`. The owner set the floors on
-2026-10-16: backend 80, consumer 50, admin 50 (admin branches 45, because they measure 48.6% today). Today's real numbers are higher (backend 100% of the files it
+Coverage ratchet: CI runs `scripts/coverage-ratchet.mjs` for backend, consumer, admin and storefront against `scripts/coverage-baseline.json`. The owner set the floors on
+2026-10-16: backend 80, consumer 50, admin 50 (admin branches 45, because they measure 48.6% today); the storefront floors (lines 94.97, statements 94.5, functions 92.12, branches 87.57) were set when it was added. Today's real numbers are higher (backend 100% of the files it
 measures, consumer 64.7% lines, admin 62.3%), so a drop of more than 0.5 points below a floor fails CI, and "above the baseline" lines in the CI log are only reminders.
 To tighten a floor: run the coverage, then `node scripts/coverage-ratchet.mjs --update`, review, commit. Never lower a floor to make CI pass.
 

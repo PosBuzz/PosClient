@@ -94,7 +94,9 @@ jobs:
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          git show "$PR_BASE_SHA:${{ matrix.app }}/package-lock.json" > "$RUNNER_TEMP/base-lock.json"
+          # An app that is new in this PR (the storefront) has no lockfile on the base: every package counts as new then
+          git show "$PR_BASE_SHA:${{ matrix.app }}/package-lock.json" > "$RUNNER_TEMP/base-lock.json" 2>/dev/null \
+            || echo '{"lockfileVersion":3,"packages":{}}' > "$RUNNER_TEMP/base-lock.json"
           set +e
           npm audit --json > "$RUNNER_TEMP/audit.json"
           audit_status=$?
