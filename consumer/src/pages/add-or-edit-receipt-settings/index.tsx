@@ -1086,6 +1086,12 @@ export default function ReceiptSettingsFormPage() {
                         name={["settings", "footer", "showPrintDate"]}
                       />
                     </Col>
+                    <Col xs={12} sm={8}>
+                      <ToggleItem
+                        label="Pin Thank You to Page Bottom"
+                        name={["settings", "footer", "pinThankYouToBottom"]}
+                      />
+                    </Col>
                   </Row>
                   {/* Footer Terms Text Added Here */}
                   <Row gutter={[16, 12]} style={{ marginTop: 16 }}>

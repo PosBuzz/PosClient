@@ -108,6 +108,11 @@ export interface ReceiptPdfSettings {
     termsText?: string;
     showThankYou: boolean;
     showPrintDate: boolean;
+    /**
+     * Pin the thank-you block (thank-you message, print date, "Powered by")
+     * to the bottom of the page. Terms stay under the content. Off when unset.
+     */
+    pinThankYouToBottom?: boolean;
   };
 
   // NOTE: Branding data like storeName, logoPath, branchName, etc.,
