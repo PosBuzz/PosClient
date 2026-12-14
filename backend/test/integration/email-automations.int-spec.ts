@@ -383,15 +383,18 @@ describe('email automations: validation, sending, unsubscribe, quiet hours, allo
   });
 
   it('[BE-EAUTO-120] {AutomationEngineService.scan} (happy-path) the daily scan finds customers by address for an email automation and by mobile number for an SMS one, each only for its own channel', async () => {
+    // today's day and month in Dhaka (what the scan uses), not in UTC: between 18:00 and 24:00 UTC they differ
+    const today = dhakaParts(new Date());
+    const birthday = new Date(Date.UTC(1990, today.month - 1, today.day));
     const both = await c.customer({
       email: 'both@example.test',
-      birthday: new Date(),
+      birthday,
     });
-    const phoneOnly = await c.customer({ email: null, birthday: new Date() });
+    const phoneOnly = await c.customer({ email: null, birthday });
     const emailOnly = await c.customer({
       phone: 'n/a',
       email: 'only@example.test',
-      birthday: new Date(),
+      birthday,
     });
     const mailAuto = await live({
       trigger: 'BIRTHDAY',
