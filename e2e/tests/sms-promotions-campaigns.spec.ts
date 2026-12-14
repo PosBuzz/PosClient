@@ -42,11 +42,13 @@ test('[E2E-J25] Campaign: audience from a list, cost preview, stop when short, s
 
   // 2. A campaign: the audience, the cost (2 × ৳0.75), and no balance yet
   await page.goto(`${CONSUMER}/messaging/campaigns/new`);
-  await page.getByLabel('Campaign name').fill(`J25 campaign ${STAMP}`);
   await page.getByRole('combobox', { name: 'Audience' }).click();
   await page.locator('.ant-select-item-option').filter({ hasText: `J25 list ${STAMP}` }).click();
   await page.getByRole('textbox', { name: 'Message', exact: true }).fill('ঈদ অফার {customer_name}: {unsubscribe_link}');
   await expect(page.getByText('You need ৳1.50 more.')).toBeVisible();
+  // The name goes in last and is checked: typed straight after the page opened it was once lost (Save stayed disabled for 90 s)
+  await page.getByLabel('Campaign name').fill(`J25 campaign ${STAMP}`);
+  await expect(page.getByLabel('Campaign name')).toHaveValue(`J25 campaign ${STAMP}`);
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Campaign saved')).toBeVisible();
   await expect(page).toHaveURL(/\/messaging\/campaigns\/\d+$/);
