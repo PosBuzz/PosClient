@@ -47,7 +47,8 @@ test('[E2E-J27] web payment: the customer pays through a gateway and the shop se
   await card.getByRole('button', { name: 'Test connection' }).click();
   await expect(card.getByText('Wrong store ID or password.')).toBeVisible();
   await card.getByRole('switch', { name: 'SSLCommerz on or off' }).click();
-  await expect(page.getByText(/before turning it on/)).toBeVisible();
+  // the "Keys saved. Test the connection before turning it on." toast can still be on screen, so match the server's refusal exactly
+  await expect(page.getByText('Test the connection in Sandbox mode before turning it on.', { exact: true })).toBeVisible();
   await card.getByLabel('Store password').fill(SSL.store_passwd);
   await card.getByRole('button', { name: 'Save keys' }).click();
   await expect(card.getByPlaceholder('••••@ssl')).toBeVisible();

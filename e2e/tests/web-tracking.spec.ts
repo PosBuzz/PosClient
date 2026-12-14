@@ -51,7 +51,7 @@ test('[E2E-J29] tracking: consented purchases reach Pixel, GA4 and the Conversio
   await page.getByLabel('Pixel ID').fill(PIXEL);
   await page.getByLabel('Conversions API access token').fill(TOKEN);
   await page.getByRole('button', { name: 'Save Meta settings' }).click();
-  await expect(page.getByText('Saved.')).toBeVisible();
+  await expect(page.getByText('Saved.', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Conversions API access token')).toHaveValue('');
   const meta = page.getByRole('switch', { name: 'Meta Pixel on or off' });
   if ((await meta.getAttribute('aria-checked')) !== 'true') await meta.click();
