@@ -173,13 +173,22 @@ export class MimsmsSmsProvider implements SmsProvider {
       MobileNumber: to,
       TrackingId: trackingId,
     });
-    // The body's own `status` says the call worked; the delivery status is inside the row, or in `responseResult`
+    // Real reply (verified): a FLAT body { statusCode, status: "Ok", trackingId, dlrCode: "4", operatorStatus:
+    // "DELIVERY PENDING", mobileNumber }. The body's own `status` only says the call worked. Older shapes with the status
+    // inside a success_Data/data row, or in `responseResult`, are still read. Only operatorStatus wording is mapped to a
+    // state; the numeric dlrCode is kept in the detail for the record, and its other values are unverified.
     const first = rows(pick(body, 'success_Data', 'data'))[0];
-    const detail =
+    const source = first ?? body;
+    const wording =
+      text(pick(source, 'operatorStatus')) ??
       (first
         ? text(pick(first, 'status', 'dlrStatus', 'deliveryStatus'))
-        : null) ?? text(pick(body, 'responseResult'));
-    return { state: mapDeliveryState(detail), detail };
+        : null) ??
+      text(pick(body, 'responseResult'));
+    const dlrCode = text(pick(source, 'dlrCode'));
+    const detail =
+      wording && dlrCode ? `${wording} (dlrCode ${dlrCode})` : wording;
+    return { state: mapDeliveryState(wording), detail };
   }
 
   private assertBatch(size: number): void {
@@ -374,7 +383,8 @@ export function mapDeliveryState(status: string | null): SmsDeliveryState {
   if (/undeliver|fail|reject|expired|block|invalid/.test(value)) {
     return 'UNDELIVERED';
   }
-  if (/deliver/.test(value)) return 'DELIVERED';
+  // Pending wording wins over "deliver": the real status "DELIVERY PENDING" must never read as DELIVERED
   if (/pend|queue|submit|sent|process|wait/.test(value)) return 'PENDING';
+  if (/deliver/.test(value)) return 'DELIVERED';
   return 'UNKNOWN';
 }

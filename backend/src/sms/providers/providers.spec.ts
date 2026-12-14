@@ -408,6 +408,38 @@ describe('MimsmsSmsProvider', () => {
     ).toBe('PENDING');
   });
 
+  it('[BE-SMS-047] the real flat /DlrApi reply (operatorStatus DELIVERY PENDING, dlrCode 4) is PENDING and keeps the code in the detail', async () => {
+    const real = provider({
+      status: 200,
+      body: {
+        statusCode: '200',
+        status: 'Ok',
+        trackingId: 'EBV7KREWE9J0IZ6',
+        dlrCode: '4',
+        operatorStatus: 'DELIVERY PENDING',
+        mobileNumber: '8801701137886',
+      },
+    });
+    expect(
+      await real.provider.deliveryReport('8801701137886', 'EBV7KREWE9J0IZ6'),
+    ).toEqual({ state: 'PENDING', detail: 'DELIVERY PENDING (dlrCode 4)' });
+    const done = provider({
+      status: 200,
+      body: { statusCode: '200', status: 'Ok', operatorStatus: 'DELIVERED' },
+    });
+    expect(
+      (await done.provider.deliveryReport('8801701137886', 'T')).state,
+    ).toBe('DELIVERED');
+  });
+
+  it('[BE-SMS-048] "DELIVERY PENDING" is never DELIVERED, failure words still win (failure)', () => {
+    expect(mapDeliveryState('DELIVERY PENDING')).toBe('PENDING');
+    expect(mapDeliveryState('Delivery Waiting')).toBe('PENDING');
+    expect(mapDeliveryState('DELIVERY FAILED')).toBe('UNDELIVERED');
+    expect(mapDeliveryState('Undelivered')).toBe('UNDELIVERED');
+    expect(mapDeliveryState('DELIVERED')).toBe('DELIVERED');
+  });
+
   it('[BE-SMS-040] delivery wording maps to a state', () => {
     expect(mapDeliveryState('Delivered')).toBe('DELIVERED');
     expect(mapDeliveryState('Undelivered')).toBe('UNDELIVERED');
