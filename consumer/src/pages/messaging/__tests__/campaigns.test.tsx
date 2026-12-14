@@ -977,6 +977,36 @@ describe("Email campaigns (D-112)", () => {
     expect(senderCalls).toBe(0);
   });
 
+  it("[CO-ECAMP-011] nothing is estimated before the plan is known, so an email-only plan never sends an SMS estimate", async () => {
+    server.use(
+      http.get(`${API}${endpoints.features}`, async () => {
+        await new Promise((r) => setTimeout(r, 900));
+        return ok({ features: [EMAIL_FEATURE] } as never);
+      }),
+    );
+    get(endpoints.audiences, []);
+    get(endpoints.messageTemplates, []);
+    get(endpoints.promotionChoices, []);
+    const estimates = captureRequests(
+      "post",
+      endpoints.campaignsEstimate,
+      emailEstimate(),
+    );
+    renderWithProviders(<CampaignEdit />, {
+      permissions: EMAIL_ALL,
+      route: "/messaging/campaigns/new",
+      path: "/messaging/campaigns/:id",
+    });
+    // past the 400 ms pause before an estimate, while the plan is still loading
+    await new Promise((r) => setTimeout(r, 600));
+    expect(estimates.calls).toHaveLength(0);
+    expect(
+      await screen.findByRole("radio", { name: "SMS (not in your plan)" }),
+    ).toBeDisabled();
+    await waitFor(() => expect(estimates.calls.length).toBeGreaterThan(0));
+    expect(estimates.calls.every((c) => c.body.channel === "EMAIL")).toBe(true);
+  });
+
   it("[CO-ECAMP-003] the estimate of an email campaign says who gets it and that email is not charged: no parts, cost or balance", async () => {
     withEmailPlan();
     arrangeEditor(emailCampaign(), emailEstimate());

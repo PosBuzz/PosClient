@@ -88,7 +88,7 @@ export default function CampaignEdit() {
   const canCreate = useCan(Permissions.campaigns_create);
   const canSendSms = useCan(Permissions.campaigns_send);
   const canSendEmail = useCan(Permissions.campaigns_send_email);
-  const { hasFeature } = usePlanFeatures();
+  const { hasFeature, isLoading: featuresLoading } = usePlanFeatures();
   const emailPlan = hasFeature(PlanFeatures.messagingEmail);
   const smsPlan = hasFeature(PlanFeatures.messagingSms);
   const [form, setForm] = useState<CampaignInput>(BLANK);
@@ -184,7 +184,8 @@ export default function CampaignEdit() {
     ],
   );
   useEffect(() => {
-    if (!canCreate || !editable) return;
+    // Not before the plan is known: an email-only plan flips the channel to EMAIL once its features arrive
+    if (!canCreate || !editable || featuresLoading) return;
     let live = true;
     const timer = setTimeout(() => {
       campaignsApi
@@ -207,7 +208,7 @@ export default function CampaignEdit() {
       live = false;
       clearTimeout(timer);
     };
-  }, [estimateInput, canCreate, editable]);
+  }, [estimateInput, canCreate, editable, featuresLoading]);
 
   const payload = (): CampaignInput => ({
     ...form,
