@@ -520,7 +520,8 @@ jobs:
   backend-mutation-unit:
     name: Backend mutation (unit)
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # A cold run takes about 2 hours; the cache below is saved only when the job finishes, so it must not be cut off
+    timeout-minutes: 180
     permissions:
       contents: read
       pull-requests: read
