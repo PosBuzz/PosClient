@@ -186,8 +186,8 @@ describe('short links', () => {
     expect(offerTarget('https://shop.example/offer', null)).toBe(
       'https://shop.example/offer',
     );
-    expect(shortUrl('https://posbuzz.store/', 'Ab3dE9xYz1')).toBe(
-      'https://posbuzz.store/c/Ab3dE9xYz1',
+    expect(shortUrl('https://shop.posbuzz.com/', 'Ab3dE9xYz1')).toBe(
+      'https://shop.posbuzz.com/c/Ab3dE9xYz1',
     );
   });
 });

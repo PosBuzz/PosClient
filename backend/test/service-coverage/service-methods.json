@@ -4691,7 +4691,7 @@
     "service": "SubdomainUtilService",
     "method": "extractSubdomainFromHost",
     "file": "src/common/services/subdomain-util.service.ts",
-    "line": 53,
+    "line": 68,
     "throws": 0,
     "consumerId": false
   },
@@ -4699,7 +4699,7 @@
     "service": "SubdomainUtilService",
     "method": "extractSubdomainFromRequest",
     "file": "src/common/services/subdomain-util.service.ts",
-    "line": 100,
+    "line": 115,
     "throws": 0,
     "consumerId": false
   },
@@ -4707,7 +4707,7 @@
     "service": "SubdomainUtilService",
     "method": "extractSubdomainFromUrl",
     "file": "src/common/services/subdomain-util.service.ts",
-    "line": 20,
+    "line": 35,
     "throws": 0,
     "consumerId": false
   },
@@ -4715,7 +4715,7 @@
     "service": "SubdomainUtilService",
     "method": "getExcludedSubdomains",
     "file": "src/common/services/subdomain-util.service.ts",
-    "line": 145,
+    "line": 160,
     "throws": 0,
     "consumerId": false
   },
@@ -4723,7 +4723,7 @@
     "service": "SubdomainUtilService",
     "method": "isExcludedSubdomain",
     "file": "src/common/services/subdomain-util.service.ts",
-    "line": 136,
+    "line": 151,
     "throws": 0,
     "consumerId": false
   },

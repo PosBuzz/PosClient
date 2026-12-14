@@ -24,7 +24,7 @@ describe('host and signature', () => {
     (raw) => expect(parseHost(raw)).toBeNull(),
   );
   it('[SF-HOST-003] real domains are https without a port, *.localhost is http with it', () => {
-    expect(originOf('shop.posbuzz.store', '8443')).toBe('https://shop.posbuzz.store');
+    expect(originOf('shop.posbuzz.com', '8443')).toBe('https://shop.posbuzz.com');
     expect(originOf('demo.localhost', '3003')).toBe('http://demo.localhost:3003');
     expect(originOf('demo.localhost', '80')).toBe('http://demo.localhost');
     expect(originOf('localhost', null)).toBe('http://localhost');

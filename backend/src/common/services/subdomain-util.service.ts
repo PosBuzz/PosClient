@@ -8,7 +8,22 @@ import { Injectable, Logger } from '@nestjs/common';
 @Injectable()
 export class SubdomainUtilService {
   private readonly logger = new Logger(SubdomainUtilService.name);
-  private readonly excludedSubdomains = ['www', 'api', 'admin', 'app'];
+  /**
+   * Names on our own domains that are never a shop: the apps, the mail and sending hosts (Resend uses `send` and `rsend`),
+   * the staging and portfolio sites, and the target shops' own domains point to (`customers`).
+   */
+  private readonly excludedSubdomains = [
+    'www',
+    'api',
+    'admin',
+    'app',
+    'portfolio',
+    'mail',
+    'send',
+    'rsend',
+    'staging',
+    'customers',
+  ];
 
   /**
    * Extract subdomain from a full URL or hostname
@@ -131,7 +146,7 @@ export class SubdomainUtilService {
    * Check if a subdomain is in the excluded list
    *
    * @param subdomain - Subdomain to check
-   * @returns true if subdomain is excluded (www, api, admin, app)
+   * @returns true if subdomain is excluded (see `excludedSubdomains`)
    */
   isExcludedSubdomain(subdomain: string): boolean {
     return this.excludedSubdomains.includes(subdomain.toLowerCase());

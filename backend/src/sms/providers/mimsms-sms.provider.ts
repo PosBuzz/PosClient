@@ -86,9 +86,11 @@ function rows(value: unknown, depth = 0): Json[] {
  *
  * Field names are kept in this one file, with tolerant parsing (the API mixes casing and spellings, and .NET binds
  * request names case-insensitively). Verified against the real API: POST /SMS (`SenderName`, `TransactionType`,
- * `MobileNumber`, `CampaignId`, `Message`, credentials `UserName` and `Apikey`) and /BalanceCheck (`data[0].balance`,
- * `data[0].expair_Date`). NOT yet verified against the real API: /OneToMany, /DSMS and /DlrApi (the public docs do not
- * list their fields; the V2 release note says OneToMany takes a structured `smsData` array, which we do not send yet).
+ * `MobileNumber`, `CampaignId`, `Message`, credentials `UserName` and `Apikey`), /OneToMany (one `Message`, recipients as
+ * `smsData: [{ MobNumber }]`), /DSMS (`smsData: [{ MobNumber, Message }]`, one text per recipient), /BalanceCheck
+ * (`data[0].balance`, `data[0].expair_Date`) and /DlrApi (flat reply). Both batch calls answer 200 with `success_Data`
+ * rows (`mobNumber`, `trackingId`, `sms_Count`, `lang_Type`) and an empty `error_Data` array. The older comma-joined
+ * `MobileNumber` and `MessageParameters` shapes get HTTP 500 with an empty body (verified 2026-12-14).
  * Phone numbers must be `8801XXXXXXXXX`: the national `01XXXXXXXXX` form is refused with statusCode 206.
  */
 export class MimsmsSmsProvider implements SmsProvider {
@@ -121,9 +123,9 @@ export class MimsmsSmsProvider implements SmsProvider {
     return this.sendBatch('/OneToMany', {
       SenderName: request.senderId,
       TransactionType: request.transactionType,
-      MobileNumber: request.to.join(','),
       CampaignId: NO_CAMPAIGN,
       Message: request.message,
+      smsData: request.to.map((number) => ({ MobNumber: number })),
     });
   }
 
@@ -137,9 +139,9 @@ export class MimsmsSmsProvider implements SmsProvider {
       SenderName: request.senderId,
       TransactionType: request.transactionType,
       CampaignId: NO_CAMPAIGN,
-      MessageParameters: request.items.map((item) => ({
-        mobNumber: item.to,
-        message: item.message,
+      smsData: request.items.map((item) => ({
+        MobNumber: item.to,
+        Message: item.message,
       })),
     });
   }

@@ -26,13 +26,14 @@ const RESERVED_SUFFIXES = [
 export const BUILT_IN_PLATFORM_DOMAINS = [
   'posbuzz.xyz',
   'posbuzz.cloud',
-  'posbuzz.shop',
   'posbuzz.com',
+  'posbuzz.duckdns.org',
 ];
 
 /** Shared hosting and tunnelling domains: a shop does not own them, so Cloudflare cannot verify them either */
 const SHARED_DOMAINS = [
   'cloudflare.com',
+  'duckdns.org',
   'workers.dev',
   'pages.dev',
   'github.io',

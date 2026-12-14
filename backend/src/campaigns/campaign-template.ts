@@ -98,6 +98,6 @@ export const SAMPLE_VALUES: Record<TemplateVariable, string> = {
   due_amount: '350',
   last_purchase_date: '12 Nov 2026',
   coupon_code: 'EID1A2B3C',
-  offer_link: 'https://posbuzz.store/c/Ab3dE9xYz',
-  unsubscribe_link: 'https://posbuzz.store/c/Zy9xE3dBa',
+  offer_link: 'https://shop.posbuzz.com/c/Ab3dE9xYz',
+  unsubscribe_link: 'https://shop.posbuzz.com/c/Zy9xE3dBa',
 };

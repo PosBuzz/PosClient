@@ -42,7 +42,12 @@ Owner's steps in order: `docs/OPERATIONS.md` section 8. None of it has run on th
   job turns that red. A storefront that does not build does not stop the other apps either.
 - **Staging refresh:** stops the staging worker, empties its queues and starts it again, unless staging has a live SMS or email
   provider.
-- **nginx:** `nginx/posbuzz-store.conf` + `nginx/cloudflare-real-ip.conf`, installed by hand.
+- **nginx:** `nginx/posbuzz-store.conf` + `nginx/cloudflare-real-ip.conf`, installed by hand (OPERATIONS 8.4 has the order and commands). Production shops: `*.posbuzz.com`
+  (Cloudflare proxied, Origin CA certificate in `/etc/ssl/posbuzz-store/`); staging shops: `posbuzz.duckdns.org` and `*.posbuzz.duckdns.org` (Let's Encrypt). The file has no default server,
+  so a host nginx does not know never gets store content. `Host` is passed on unchanged: the storefront finds the shop from it.
+- **Staging certificates:** `ops/duckdns-cert.sh`, installed by hand as `/usr/local/sbin/posbuzz-duckdns-cert`. certbot with DNS-01 through the DuckDNS update API; the token is
+  read from the environment variable `DUCKDNS_TOKEN` or from the root-only `/opt/posbuzz-staging/env/duckdns.env` (never in git). Issues two lineages (`posbuzz-duckdns-apex`,
+  `posbuzz-duckdns-wildcard`, because DuckDNS holds one TXT value per name); renewal is certbot's own timer, and the deploy hook runs `nginx -t && systemctl reload nginx`.
 - **Env templates:** `env-templates/`.
 
 ## Access and recovery

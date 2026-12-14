@@ -333,6 +333,9 @@
     },
     "@nestjs/platform-express": {
       "multer": "^2.5.0"
+    },
+    "exceljs": {
+      "unzipper": "^0.12.5"
     }
   },
   "engines": {

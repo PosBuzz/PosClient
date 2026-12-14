@@ -46,6 +46,26 @@ const EMPTY_ERROR_ROW = {
   failedNumbers: '',
   errorParm: '',
 };
+/** A real success reply of POST /OneToMany and /DSMS (verified 2026-12-14): error_Data is an empty array */
+const REAL_BATCH_OK = {
+  status: 200,
+  body: {
+    statusCode: '200',
+    status: 'Success',
+    trxnId: 'TRX1',
+    responseResult: 'Send Successfully',
+    numberQty: '1',
+    success_Data: [
+      {
+        mobNumber: '8801701137886',
+        trackingId: 'TRX6393286805490789380',
+        sms_Count: 1,
+        lang_Type: 'Text',
+      },
+    ],
+    error_Data: [],
+  },
+};
 /** A real success reply of POST /SMS, as captured from the live API */
 const REAL_SEND_OK = {
   statusCode: '200',
@@ -136,7 +156,7 @@ describe('MimsmsSmsProvider', () => {
     });
   });
 
-  it('[BE-SMS-032] sendOneToMany posts the numbers comma-separated to /OneToMany and sendPersonalised posts messageParameters to /DSMS', async () => {
+  it('[BE-SMS-032] sendOneToMany posts smsData to /OneToMany and /DSMS', async () => {
     const many = provider(
       ok({
         success_Data: [
@@ -152,7 +172,10 @@ describe('MimsmsSmsProvider', () => {
       message: 'x',
     });
     expect(many.calls[0].url).toMatch(/\/OneToMany$/);
-    expect(many.calls[0].body.MobileNumber).toBe('8801712345678,8801812345678');
+    expect(many.calls[0].body.smsData).toEqual([
+      { MobNumber: '8801712345678' },
+      { MobNumber: '8801812345678' },
+    ]);
     expect(many.calls[0].body.SenderName).toBe('PosBuzz');
     expect(result.rejected).toEqual([
       { to: '8801812345678', error: 'Blocked' },
@@ -169,9 +192,98 @@ describe('MimsmsSmsProvider', () => {
     });
     expect(dsms.calls[0].url).toMatch(/\/DSMS$/);
     expect(dsms.calls[0].body.SenderName).toBe('PosBuzz');
-    expect(dsms.calls[0].body.MessageParameters).toEqual([
-      { mobNumber: '8801712345678', message: 'Hi Rina' },
+    expect(dsms.calls[0].body.smsData).toEqual([
+      { MobNumber: '8801712345678', Message: 'Hi Rina' },
     ]);
+  });
+
+  it('[BE-SMS-067] /OneToMany sends one Message and smsData of MobNumber only, no comma-joined MobileNumber (the old shape got HTTP 500)', async () => {
+    const many = provider(REAL_BATCH_OK);
+    const result = await many.provider.sendOneToMany({
+      senderId: 'PosBuzz',
+      transactionType: 'T',
+      to: ['8801701137886'],
+      message: 'Hello',
+    });
+    const body = many.calls[0].body;
+    expect(body).toMatchObject({
+      UserName: 'user',
+      Apikey: 'key',
+      SenderName: 'PosBuzz',
+      TransactionType: 'T',
+      CampaignId: 'null',
+      Message: 'Hello',
+      smsData: [{ MobNumber: '8801701137886' }],
+    });
+    expect(body.MobileNumber).toBeUndefined();
+    expect(result.accepted).toEqual([
+      {
+        to: '8801701137886',
+        trackingId: 'TRX6393286805490789380',
+        smsCount: 1,
+        langType: 'Text',
+      },
+    ]);
+    expect(result.rejected).toEqual([]);
+  });
+
+  it('[BE-SMS-068] /DSMS sends smsData rows of MobNumber and Message with no top-level Message (the old messageParameters shape got HTTP 500)', async () => {
+    const dsms = provider(REAL_BATCH_OK);
+    const result = await dsms.provider.sendPersonalised({
+      senderId: 'PosBuzz',
+      transactionType: 'T',
+      items: [{ to: '8801701137886', message: 'Hi Rina' }],
+    });
+    const body = dsms.calls[0].body;
+    expect(body.smsData).toEqual([
+      { MobNumber: '8801701137886', Message: 'Hi Rina' },
+    ]);
+    expect(body.Message).toBeUndefined();
+    expect(body.MessageParameters).toBeUndefined();
+    expect(body.CampaignId).toBe('null');
+    expect(result.accepted).toHaveLength(1);
+    expect(result.rejected).toEqual([]);
+  });
+
+  it('[BE-SMS-069] an HTTP 500 with an empty body on a batch call is unknown, the message may have been accepted (failure)', async () => {
+    const down = provider({ status: 500, body: '' });
+    await expect(
+      down.provider.sendOneToMany({
+        senderId: 's',
+        transactionType: 'T',
+        to: ['8801701137886'],
+        message: 'x',
+      }),
+    ).rejects.toMatchObject({ kind: 'unknown' });
+    await expect(
+      down.provider.sendPersonalised({
+        senderId: 's',
+        transactionType: 'T',
+        items: [{ to: '8801701137886', message: 'x' }],
+      }),
+    ).rejects.toMatchObject({ kind: 'unknown' });
+  });
+
+  it('[BE-SMS-070] a 400 validation reply on a batch call is rejected with the field message (failure)', async () => {
+    const bad = provider({
+      status: 400,
+      body: {
+        errors: {
+          'SmsData[0].MobNumber': ['The MobNumber field is required.'],
+        },
+      },
+    });
+    await expect(
+      bad.provider.sendOneToMany({
+        senderId: 's',
+        transactionType: 'T',
+        to: ['8801701137886'],
+        message: 'x',
+      }),
+    ).rejects.toMatchObject({
+      kind: 'rejected',
+      message: expect.stringContaining('The MobNumber field is required.'),
+    });
   });
 
   it('[BE-SMS-033] a batch must hold 1 to 1,000 recipients (failure)', async () => {

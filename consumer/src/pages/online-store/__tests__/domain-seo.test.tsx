@@ -38,7 +38,7 @@ const domain = (over: Partial<StoreDomain> = {}): StoreDomain => ({
         purpose: "Sends visitors to your PosBuzz website",
         type: "CNAME",
         name: "www.rupkotha.com",
-        value: "customers.posbuzz.store",
+        value: "customers.posbuzz.com",
       },
     ],
     steps: ["Sign in where you bought your domain."],
@@ -56,7 +56,7 @@ const free = domain({
   instructions: null,
 });
 const domains = (over: Partial<StoreDomains> = {}): StoreDomains => ({
-  cname_target: "customers.posbuzz.store",
+  cname_target: "customers.posbuzz.com",
   available: true,
   plan_allows: true,
   limit: 1,
@@ -106,7 +106,7 @@ describe("Online Store domain tab", () => {
     const added = await card("www.rupkotha.com");
     expect(added.getByText("Waiting for DNS")).toBeInTheDocument();
     expect(added.getByText(/cannot see your DNS records yet/)).toBeVisible();
-    expect(added.getByText("customers.posbuzz.store")).toBeInTheDocument();
+    expect(added.getByText("customers.posbuzz.com")).toBeInTheDocument();
     expect(
       added.queryByRole("button", { name: "Make main address" }),
     ).not.toBeInTheDocument();

@@ -71,17 +71,14 @@ describe('campaign email', () => {
 
   it('[BE-ECAMP-004] the shop name is the From display name on the platform address, with quotes and angle brackets removed; no name keeps the configured From', () => {
     expect(
-      fromWithShopName(
-        'PosBuzz <no-reply@mail.posbuzz.store>',
-        'Rina "Fashion" <Shop>',
-      ),
-    ).toBe('"Rina Fashion Shop" <no-reply@mail.posbuzz.store>');
-    expect(fromWithShopName('no-reply@mail.posbuzz.store', 'Flamingo')).toBe(
-      '"Flamingo" <no-reply@mail.posbuzz.store>',
+      fromWithShopName('PosBuzz <store@posbuzz.com>', 'Rina "Fashion" <Shop>'),
+    ).toBe('"Rina Fashion Shop" <store@posbuzz.com>');
+    expect(fromWithShopName('store@posbuzz.com', 'Flamingo')).toBe(
+      '"Flamingo" <store@posbuzz.com>',
     );
-    expect(
-      fromWithShopName('PosBuzz <no-reply@mail.posbuzz.store>', '"<>"'),
-    ).toBe('PosBuzz <no-reply@mail.posbuzz.store>');
+    expect(fromWithShopName('PosBuzz <store@posbuzz.com>', '"<>"')).toBe(
+      'PosBuzz <store@posbuzz.com>',
+    );
   });
 
   it('[BE-ECAMP-005] only addresses that look like an address are mailed', () => {

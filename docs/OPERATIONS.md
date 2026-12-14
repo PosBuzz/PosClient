@@ -134,8 +134,10 @@ uploads in the existing POS work only when `env/backend.env` has `CLOUDINARY_CLO
 servers first (`sudo posbuzz-ctl` shows how to read the env file), and add them if missing (section 3 explains the Cloudinary key).
 
 ### 8.2 Decide and buy (owner)
-- The website domain for shops' free addresses (the owner's answer is `posbuzz.store`, PLAN 27.4 Q1, and the nginx file now says it; older PLAN sections write `posbuzz.shop` as a stand-in) and a **different** one, or a separate zone, for
-  staging. `posbuzz.cloud` cannot be it: its subdomains already open the staging POS.
+- The website domains are decided (D-139, 2026-12-14): **production** shops live at `<shop>.posbuzz.com` (Cloudflare proxied, SSL mode Full,
+  Cloudflare Universal SSL covers one level, so `shop.posbuzz.com` works and `a.shop.posbuzz.com` would not); **staging** shops live at
+  `<shop>.posbuzz.duckdns.org` plus the apex `posbuzz.duckdns.org` (DuckDNS, not Cloudflare; the wildcard already resolves to the server,
+  195.35.45.101). Nothing to buy. `posbuzz.store` and `posbuzz.shop` in older documents are superseded.
 - Check the server has room: `free -m`. Each enabled stack may use up to about 1.7 GB more (redis 384 MB, worker 768 MB,
   storefront 512 MB are the limits).
 
@@ -143,7 +145,7 @@ servers first (`sudo posbuzz-ctl` shows how to read the env file), and add them 
 Templates with no values: `deploy/env-templates/store.backend.env.example` and `store.stack.env.example`.
 1. Make new values for **each environment**: `openssl rand -hex 32` (STORE_INTERNAL_SECRET), `openssl rand -base64 32`
    (PAYMENT_ENCRYPTION_KEY). Put the encryption key in the password manager: losing it means every shop types its gateway keys again.
-2. Add the backend lines to `env/backend.env`: `STORE_BASE_DOMAIN`, `STORE_INTERNAL_SECRET`, `PAYMENT_ENCRYPTION_KEY`,
+2. Add the backend lines to `env/backend.env`: `STORE_BASE_DOMAIN` (`posbuzz.com`; staging `posbuzz.duckdns.org`), `STORE_INTERNAL_SECRET`, `PAYMENT_ENCRYPTION_KEY`,
    `PUBLIC_API_URL` (`https://api.posbuzz.xyz`, staging `https://api.posbuzz.cloud`), `CLOUDINARY_CLOUD_NAME`,
    `STORE_PLATFORM_DOMAINS`, `STOREFRONT_INTERNAL_URL=http://storefront:3000`, `CF_HOSTNAMES_PROVIDER` (see 8.5). Also set
    `INVOICE_BASE_URL` and `SHORT_LINK_BASE_URL` to the API address if they are not set yet (D-087, D-094).
@@ -153,10 +155,9 @@ Templates with no values: `deploy/env-templates/store.backend.env.example` and `
    work for the worker). With the worker off, keep `REDIS_ENABLED=false`.
 5. **Email and SMS (needed for order messages, campaigns, two-step login and invoices; with the defaults nothing is sent and
    the API still starts):** `EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET` (the signing secret of the Resend
-   webhook that points at `<PUBLIC_API_URL>/api/v1/webhooks/resend`), `EMAIL_FROM` (a verified
-   Resend sender such as `PosBuzz <no-reply@mail.<website domain>>`, with its SPF, DKIM and DMARC records added in Cloudflare) and
+   webhook that points at `<PUBLIC_API_URL>/api/v1/webhooks/resend`), `EMAIL_FROM` (`PosBuzz <store@posbuzz.com>`: the Resend domain `posbuzz.com` is verified and sends through `send.posbuzz.com`, so the records already exist in Cloudflare and the root SPF is not changed) and
    optionally `EMAIL_REPLY_TO`; `SMS_PROVIDER=mimsms`, `MIMSMS_USERNAME`, `MIMSMS_API_KEY` after MiMSMS has whitelisted the server's
-   outbound IP (D-085; whether MiMSMS enforces the whitelist is not confirmed: the first real call worked from a non-server IP, so check with MiMSMS before relying on either answer). The sender name MiMSMS needs (`SenderName`, for example `QUIZ BOX BD`, spaces allowed) is not an env var: it is a sender ID that super-admin creates and assigns to a shop, and it must match a sender registered at MiMSMS exactly. Numbers go out as `8801XXXXXXXXX` (MiMSMS refuses `01XXXXXXXXX` with statusCode 206); `SmsService` normalises them. If you ever put a value with spaces in an env file, quote it. Optional tuning, defaults are fine: `EMAIL_CAMPAIGN_MAX_PER_HOUR` (2000), `EMAIL_CAMPAIGN_BATCH` (50),
+   outbound IP (the five calls the app makes, /SMS, /OneToMany, /DSMS, /BalanceCheck and /DlrApi, are verified against the real API as of 2026-12-14) (D-085; whether MiMSMS enforces the whitelist is not confirmed: the first real call worked from a non-server IP, so check with MiMSMS before relying on either answer). The sender name MiMSMS needs (`SenderName`, for example `QUIZ BOX BD`, spaces allowed) is not an env var: it is a sender ID that super-admin creates and assigns to a shop, and it must match a sender registered at MiMSMS exactly. Numbers go out as `8801XXXXXXXXX` (MiMSMS refuses `01XXXXXXXXX` with statusCode 206); `SmsService` normalises them. If you ever put a value with spaces in an env file, quote it. Optional tuning, defaults are fine: `EMAIL_CAMPAIGN_MAX_PER_HOUR` (2000), `EMAIL_CAMPAIGN_BATCH` (50),
    `SMS_PROVIDER_RATE_PER_SECOND`, `SMS_LOG_RETENTION_MONTHS` (13), `SMS_DEFAULT_SENDER_ID` (mock provider only), `OUTBOX_RELAY_*`,
    `WORKER_SHUTDOWN_TIMEOUT_MS`. Leave `TURNSTILE_SECRET_KEY` unset: the storefront has no widget yet (D-095) and a set key would
    reject every order. `SMTP_*` is for a local mail catcher only. Staging keeps both providers off (next paragraph).
@@ -164,14 +165,96 @@ Templates with no values: `deploy/env-templates/store.backend.env.example` and `
   `EMAIL_PROVIDER=none` there; the refresh script refuses to restart the staging worker if a live provider is set. Never copy
   production's `PAYMENT_ENCRYPTION_KEY` to staging.
 
-### 8.4 DNS, certificate, nginx (production names shown)
-1. Cloudflare, website zone: proxied `A` records for `@` and `*` to the server; SSL mode **Full (strict)**; an Origin CA
-   certificate for the domain and its wildcard, saved as `/etc/ssl/posbuzz-store/origin.pem` and `origin.key` (root only).
-   Staging: the same under `/etc/ssl/posbuzz-store-stg/`.
-2. Install `deploy/nginx/cloudflare-real-ip.conf` to `/etc/nginx/snippets/` and `deploy/nginx/posbuzz-store.conf` to
-   `/etc/nginx/sites-enabled/posbuzz-store`, after replacing `STAGING-STORE-DOMAIN` with the staging website domain (and `posbuzz.store` if a different production domain is bought).
-   Read the note at the top first: it becomes the server's default site for unknown names. `sudo nginx -t`, then reload.
-3. Compare the ranges in the snippet with https://www.cloudflare.com/ips/ .
+### 8.4 DNS, certificate, nginx: install runbook (D-139)
+Names: production `*.posbuzz.com` (Cloudflare proxied, Full), staging `posbuzz.duckdns.org` and `*.posbuzz.duckdns.org` (DuckDNS, Let's Encrypt).
+Files: `deploy/nginx/posbuzz-store.conf`, `deploy/nginx/cloudflare-real-ip.conf`, `deploy/ops/duckdns-cert.sh`. All commands run on the VPS
+over SSH as `testadmin` with `sudo`, from a checkout of the repo (or after copying the three files over with `scp`). **Do the VPS steps (A to D) first and
+add the Cloudflare wildcard record (E) last**: until the record exists nothing reaches the new blocks, so installing first changes nothing public.
+
+**A. Back up and look first**
+```
+sudo cp -a /etc/nginx /root/nginx-backup-$(date +%F)
+sudo nginx -t && sudo nginx -V 2>&1 | head -1          # nginx must pass its own test before you touch it
+ls /etc/nginx/sites-enabled/ /etc/nginx/snippets/
+```
+**B. Staging certificate (DuckDNS, DNS-01).** The token is on the DuckDNS account page. Put it in a root-only file; do not paste it into commands, chat or git:
+```
+sudo apt install -y certbot
+sudo install -m 755 deploy/ops/duckdns-cert.sh /usr/local/sbin/posbuzz-duckdns-cert
+sudo install -m 600 /dev/null /opt/posbuzz-staging/env/duckdns.env
+sudoedit /opt/posbuzz-staging/env/duckdns.env          # one line: DUCKDNS_TOKEN=<token>   (the script also accepts it from the environment)
+sudo posbuzz-duckdns-cert issue --dry-run              # against Let's Encrypt staging: nothing is issued
+sudo posbuzz-duckdns-cert issue                        # two certificates: posbuzz-duckdns-apex and posbuzz-duckdns-wildcard
+sudo certbot certificates                               # both listed, expiry about 90 days ahead
+sudo posbuzz-duckdns-cert renew-test                    # renewal rehearsal; the certbot timer then renews by itself
+systemctl list-timers | grep certbot
+```
+The script sets the TXT record through the DuckDNS update API, waits `DUCKDNS_PROPAGATION_SECONDS` (default 40), and clears it. It needs `DUCKDNS_TOKEN`
+only; a renewal reads the same file, and every issue or renewal ends with `nginx -t && systemctl reload nginx` (the deploy hook, saved in
+`/etc/letsencrypt/renewal/*.conf`). Two certificates, not one, because DuckDNS keeps a single TXT value per name. If the first validation is refused, wait a minute and retry
+(DNS caches); `sudo journalctl -u certbot` and `/var/log/letsencrypt/letsencrypt.log` show why.
+
+**C. Production origin certificate (Cloudflare Origin CA).** Cloudflare dashboard -> `posbuzz.com` -> SSL/TLS -> Origin Server -> Create Certificate:
+RSA, hostnames `*.posbuzz.com` and `posbuzz.com`, 15 years. Save the two texts on the server (root only) and nowhere else:
+```
+sudo install -d -m 700 /etc/ssl/posbuzz-store
+sudoedit /etc/ssl/posbuzz-store/origin.pem             # the certificate
+sudoedit /etc/ssl/posbuzz-store/origin.key             # the private key
+sudo chmod 600 /etc/ssl/posbuzz-store/origin.key
+```
+**D. nginx**
+```
+sudo install -m 644 deploy/nginx/cloudflare-real-ip.conf /etc/nginx/snippets/cloudflare-real-ip.conf
+sudo install -m 644 deploy/nginx/posbuzz-store.conf /etc/nginx/sites-enabled/posbuzz-store
+sudo nginx -t                                          # must say "test is successful"; a "http2 directive is deprecated" warning is expected (posbuzz.conf has it too)
+sudo systemctl reload nginx
+```
+Compare the Cloudflare ranges in the snippet with https://www.cloudflare.com/ips/ . The storefront containers must be up first for the proxy to answer
+(`sudo posbuzz-ctl status`; production on 127.0.0.1:3003, staging on 4003, section 8.6). The file has **no default server**: a host nginx does not know is never
+served store content (it falls to the same site as before, the first 443 block of `posbuzz.conf`). Exact names win over the wildcard, so `posbuzz.com`,
+`www.posbuzz.com` and the POS hosts are unchanged.
+
+**Verify staging (works before any Cloudflare change; the wildcard already resolves to the server)**
+```
+dig +short posbuzz.duckdns.org demo.posbuzz.duckdns.org                    # both 195.35.45.101
+curl -sI http://demo.posbuzz.duckdns.org/ | head -3                         # 301 to https
+curl -sI https://demo.posbuzz.duckdns.org/ | head -5                        # a valid certificate (no -k), x-robots-tag: noindex, nofollow
+curl -sI https://posbuzz.duckdns.org/ | head -3                             # apex certificate valid
+curl -s -o /dev/null -w '%{http_code}\n' https://demo.posbuzz.duckdns.org/api/revalidate    # 404
+curl -s https://no-such-shop.posbuzz.duckdns.org/ -o /dev/null -w '%{http_code}\n'          # 404 from the storefront for an unknown shop
+echo | openssl s_client -connect 195.35.45.101:443 -servername demo.posbuzz.duckdns.org 2>/dev/null | openssl x509 -noout -issuer -dates -ext subjectAltName
+```
+With a real staging shop (its POS subdomain, say `rupkotha`, with the Online Store published) `https://rupkotha.posbuzz.duckdns.org/` shows its site.
+
+**E. Cloudflare (production), after A to D pass.** Settings in the list below, then add the record: DNS -> Add record -> `A`, name `*`, content `195.35.45.101`,
+**Proxied**. Do not edit or delete any existing record. Verify production:
+```
+dig +short demo.posbuzz.com                                               # Cloudflare addresses (proxied), not 195.35.45.101
+curl -sI http://demo.posbuzz.com/ | head -3                               # 301 to https (Cloudflare "Always Use HTTPS")
+curl -sI https://demo.posbuzz.com/ | head -8                              # 200 or the shop page; server: cloudflare; no x-robots-tag
+curl -s -o /dev/null -w '%{http_code}\n' https://demo.posbuzz.com/api/revalidate      # 404
+curl -s -o /dev/null -w '%{http_code}\n' https://no-such-shop.posbuzz.com/            # 404 from the storefront
+curl -sI https://www.posbuzz.com/ | head -3                               # unchanged: still the existing site
+dig +short MX posbuzz.com; dig +short TXT posbuzz.com; dig +short CNAME send.posbuzz.com   # unchanged
+```
+A name that has its own record (`www`, `send`, the Resend names, `_dmarc`) is **not** caught by `*`. Names the owner has not given a record but that must never be a shop
+(`api`, `admin`, `app`, `portfolio`, `mail`, `rsend`, `staging`, `customers`) would reach the storefront and get its 404; they are also refused as shop names by the backend.
+
+**Cloudflare settings for `posbuzz.com`** (dashboard, zone `posbuzz.com`):
+- SSL/TLS -> Overview: encryption mode **Full** (the origin certificate above is accepted by Full; **Full (strict)** also works with an Origin CA certificate and is preferred once it is installed).
+- SSL/TLS -> Edge Certificates: **Always Use HTTPS** on; **Minimum TLS Version 1.2**; Automatic HTTPS Rewrites on; HSTS only when the owner decides.
+- DNS: add only `A *` -> `195.35.45.101` proxied. Keep **every existing MX, DKIM, SPF (TXT), Resend CNAME and `send.` record untouched**. The Resend domain `posbuzz.com`
+  is verified with sending on `send.posbuzz.com`, so the SPF at the root stays as it is. The owner adds `_dmarc.posbuzz.com` TXT `v=DMARC1; p=none` (monitoring only).
+- Universal SSL (the free edge certificate) covers `posbuzz.com` and `*.posbuzz.com`: one level only.
+
+**Rollback** (each step undoes the one before it; production and the POS are not involved)
+1. Cloudflare: delete (or un-proxy to DNS only) the `A *` record. Shop sites stop at once; nothing else changes.
+2. nginx: `sudo rm /etc/nginx/sites-enabled/posbuzz-store && sudo nginx -t && sudo systemctl reload nginx`. The snippet can stay.
+3. Staging certificates: `sudo certbot delete --cert-name posbuzz-duckdns-apex` and `--cert-name posbuzz-duckdns-wildcard`; remove `/opt/posbuzz-staging/env/duckdns.env`; revoke the DuckDNS token on its account page if it may have leaked.
+4. Restore the first backup if something else broke: `sudo rm -r /etc/nginx && sudo cp -a /root/nginx-backup-<date> /etc/nginx && sudo nginx -t && sudo systemctl reload nginx`.
+
+Checked on the development machine only: `nginx -t` (docker `nginx:stable`, stub certificates, together with `posbuzz.conf`) and the certificate script against a stub `curl`
+and `certbot`. **Not tried against the real DuckDNS, Let's Encrypt or Cloudflare.**
 
 ### 8.5 Custom domains (only when wanted)
 Cloudflare for SaaS on the website zone: a fallback origin record, a `customers.` CNAME target, a token limited to "Custom

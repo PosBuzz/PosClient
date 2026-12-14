@@ -77,7 +77,7 @@ function setup(
   const compliance: any = { isOptedOut: jest.fn().mockResolvedValue(false) };
   const config: any = {
     invoiceBaseUrl: 'https://inv.example',
-    emailFrom: 'PosBuzz <no-reply@mail.posbuzz.store>',
+    emailFrom: 'PosBuzz <store@posbuzz.com>',
   };
   const service = new InvoiceDispatchService(
     prisma,
@@ -232,7 +232,7 @@ describe('InvoiceDispatchService (unit)', () => {
     const [message, options] = email.send.mock.calls[0];
     expect(message).toMatchObject({
       to: 'ann@example.com',
-      from: '"Rahim Store" <no-reply@mail.posbuzz.store>',
+      from: '"Rahim Store" <store@posbuzz.com>',
       replyTo: 'shop@example.com',
       kind: 'invoice',
       stream: 'transactional',

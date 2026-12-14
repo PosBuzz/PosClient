@@ -81,7 +81,7 @@ export const configValidationSchema = Joi.object({
   // mail at all: nothing is sent, and two-step login cannot be enforced. `resend` is the production adapter (needs
   // RESEND_API_KEY). `smtp` is for a local mail catcher such as Mailpit (SMTP_HOST/SMTP_PORT).
   EMAIL_PROVIDER: Joi.string().valid('none', 'resend', 'smtp').default('none'),
-  EMAIL_FROM: Joi.string().default('PosBuzz <no-reply@mail.posbuzz.store>'),
+  EMAIL_FROM: Joi.string().default('PosBuzz <store@posbuzz.com>'),
   EMAIL_REPLY_TO: Joi.string().allow('').optional(),
   RESEND_API_KEY: Joi.string().when('EMAIL_PROVIDER', {
     is: 'resend',

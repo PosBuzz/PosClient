@@ -13,7 +13,7 @@ describe('store host names', () => {
   it.each([
     ['rupkotha.localhost', 'rupkotha.localhost'],
     ['RupKotha.Localhost', 'rupkotha.localhost'],
-    ['  rupkotha.posbuzz.store  ', 'rupkotha.posbuzz.store'],
+    ['  rupkotha.posbuzz.com  ', 'rupkotha.posbuzz.com'],
     ['rupkotha.localhost:3003', 'rupkotha.localhost'],
     ['www.myshop.com.', 'www.myshop.com'],
     ['localhost', 'localhost'],
@@ -48,8 +48,8 @@ describe('store host names', () => {
   });
 
   it('[BE-STORE-003] the free address is the shop subdomain on the base domain, lowercase; a bad subdomain gives none', () => {
-    expect(subdomainHostname('Rupkotha', 'posbuzz.store')).toBe(
-      'rupkotha.posbuzz.store',
+    expect(subdomainHostname('Rupkotha', 'posbuzz.com')).toBe(
+      'rupkotha.posbuzz.com',
     );
     expect(subdomainHostname('rupkotha', 'localhost')).toBe(
       'rupkotha.localhost',

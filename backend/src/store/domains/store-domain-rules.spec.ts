@@ -6,7 +6,7 @@ import {
 import { recheckAfterMs } from './store-domain-sync.service';
 
 const OPTIONS = {
-  baseDomain: 'posbuzz.store',
+  baseDomain: 'posbuzz.com',
   platformDomains: ['posbuzz-stg.shop', 'own-brand.com'],
 };
 const check = (raw: unknown) => checkCustomHostname(raw, OPTIONS);
@@ -43,11 +43,12 @@ describe('custom hostname rules', () => {
     'shop.test',
     'shop.example',
     'a.b.onion',
-    'posbuzz.store',
-    'x.posbuzz.store',
+    'posbuzz.com',
+    'x.posbuzz.com',
     'posbuzz.xyz',
     'shop.posbuzz.cloud',
-    'customers.posbuzz.shop',
+    'customers.posbuzz.duckdns.org',
+    'x.duckdns.org',
     'deep.own-brand.com',
     'me.github.io',
     'a.workers.dev',
@@ -59,8 +60,8 @@ describe('custom hostname rules', () => {
   });
 
   it('[BE-DOMR-003] a name that only looks like a platform name is the shop’s own', () => {
-    expect(check('notposbuzz.store')).toMatchObject({ ok: true });
-    expect(check('posbuzz.store.example-shop.com')).toMatchObject({ ok: true });
+    expect(check('notposbuzz.com')).toMatchObject({ ok: true });
+    expect(check('posbuzz.com.example-shop.com')).toMatchObject({ ok: true });
   });
 
   it('[BE-DOMR-004] only the bare domain is an apex, including two-part endings', () => {
@@ -85,14 +86,14 @@ describe('custom hostname rules', () => {
       ownership: { name: '_cf-custom-hostname.www.a.com', value: 'v1' },
       errors: [],
     };
-    const www = dnsInstructions('www.a.com', 'customers.posbuzz.store', cf);
+    const www = dnsInstructions('www.a.com', 'customers.posbuzz.com', cf);
     expect(www.records.map((r) => [r.type, r.name, r.value])).toEqual([
-      ['CNAME', 'www.a.com', 'customers.posbuzz.store'],
+      ['CNAME', 'www.a.com', 'customers.posbuzz.com'],
       ['TXT', '_cf-custom-hostname.www.a.com', 'v1'],
       ['TXT', '_acme-challenge.www.a.com', 'v2'],
     ]);
     expect(www.note).toBeNull();
-    const apex = dnsInstructions('a.com', 'customers.posbuzz.store', null);
+    const apex = dnsInstructions('a.com', 'customers.posbuzz.com', null);
     expect(apex.records).toHaveLength(1);
     expect(apex.note).toMatch(/www\.a\.com/);
   });

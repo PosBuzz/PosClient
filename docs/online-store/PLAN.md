@@ -2,7 +2,9 @@
 
 Version 9 · 29 Nov 2026 · Draft for the PosBuzz team
 
-v2 added the decisions, the Online Store as a plan feature with its own permissions, and the payment gateways. v3 adds the scalability architecture, email via Resend with two-step login, SMS reselling through MiMSMS, campaigns and automations, the digital invoice, and the Release 1 scope. v4 records the owner's answers: storefront domain `posbuzz.store`, enterprise plan gets everything, dynamic plans and SMS pricing, offline top-up, code first with deployment at the end, gateway order bKash then SSLCommerz (§27). v5 records the owner's answers to the remaining questions (§27.4): stock is deducted at Out for delivery, there is no SMS overdraft, users switch their own two-step login, there is no campaign approval step, and campaign hours are chosen by the shop. v6: the branch is assigned at confirmation, all online orders follow the hold-then-deduct rule, web orders are numbered with a `W-` prefix, and Meta ad-spend import and the Meta app are dropped (§27.7). v7: online orders sell from a dedicated **Online branch** instead of a branch picked at confirmation (§27.9). Decided on 29 Nov, 17:48. v8: online orders count as sales from **Confirmed**; delivery-later stays as it is and is exclusive with online orders; online orders must use the Online branch; collisions between the two flows are listed (§27.10). v9: the owner asked for no collisions, so the recommended answers are adopted and the no-collision guarantees are spelled out (§27.12).
+> **Domains superseded (D-139, 2026-12-14).** Wherever this plan says `posbuzz.com` or `posbuzz.com`, read **`posbuzz.com`** for production (shops at `<shop>.posbuzz.com`, Cloudflare proxied, SSL Full, Universal SSL covers one level) and **`posbuzz.duckdns.org`** for staging (`<shop>.posbuzz.duckdns.org`, DuckDNS, Let's Encrypt wildcard by DNS-01). Email is sent from `store@posbuzz.com` through the verified Resend domain `posbuzz.com` (sending on `send.posbuzz.com`), not `mail.posbuzz.com`. Nothing needs to be bought. Install steps: `docs/OPERATIONS.md` 8.4.
+
+v2 added the decisions, the Online Store as a plan feature with its own permissions, and the payment gateways. v3 adds the scalability architecture, email via Resend with two-step login, SMS reselling through MiMSMS, campaigns and automations, the digital invoice, and the Release 1 scope. v4 records the owner's answers: storefront domain `posbuzz.com`, enterprise plan gets everything, dynamic plans and SMS pricing, offline top-up, code first with deployment at the end, gateway order bKash then SSLCommerz (§27). v5 records the owner's answers to the remaining questions (§27.4): stock is deducted at Out for delivery, there is no SMS overdraft, users switch their own two-step login, there is no campaign approval step, and campaign hours are chosen by the shop. v6: the branch is assigned at confirmation, all online orders follow the hold-then-deduct rule, web orders are numbered with a `W-` prefix, and Meta ad-spend import and the Meta app are dropped (§27.7). v7: online orders sell from a dedicated **Online branch** instead of a branch picked at confirmation (§27.9). Decided on 29 Nov, 17:48. v8: online orders count as sales from **Confirmed**; delivery-later stays as it is and is exclusive with online orders; online orders must use the Online branch; collisions between the two flows are listed (§27.10). v9: the owner asked for no collisions, so the recommended answers are adopted and the no-collision guarantees are spelled out (§27.12).
 Based on: the Flamingo E-commerce Module developer doc (v1.0) and menu demo, the PosClient codebase (`staging` branch, read on 29 Nov 2026), and current Cloudflare and Next.js documentation.
 
 **Status (2 Dec 2026):** all code work of this plan is built on branch `feat/online-store`, including permission dependencies (D-130), default-role healing (D-131) and email automations (D-132); see `docs/SYSTEM.md` section 5. Open: the owner's release checklist (`RELEASE-CHECKLIST.md`), real-merchant gateway pilots, refund-aware reports (D-134), the price of email.
@@ -168,11 +170,11 @@ Owner answers and the code-first delivery order are in §27. Remaining open ques
 
 | Option | Example | Certificate cost | Notes |
 |---|---|---|---|
-| **A. New domain (recommended)** | `rupkotha.posbuzz.shop` | Free (Universal SSL covers `*.posbuzz.shop`) | Clean, short and brandable. Needs a domain purchase, so the owner must approve the spend. Also a separate zone for staging (`*.posbuzz-stg.shop` or similar). |
+| **A. New domain (recommended)** | `rupkotha.posbuzz.com` | Free (Universal SSL covers `*.posbuzz.com`) | Clean, short and brandable. Needs a domain purchase, so the owner must approve the spend. Also a separate zone for staging (`*.posbuzz-stg.shop` or similar). |
 | B. Second level under ours | `rupkotha.shop.posbuzz.xyz` | Cloudflare Advanced Certificate Manager (about $10/month; unverified current price) | Universal SSL only covers one level of wildcard. |
 | C. Suffix on the same level | `rupkotha-shop.posbuzz.xyz` | Free | No purchase, but it mixes POS and website names in one namespace. It also needs a reserved-name check against `consumers.subdomain`. |
 
-**Decided (D1): A.** The owner provides a separate domain. Use one short domain for shop websites and use it for both free subdomains and the Cloudflare for SaaS CNAME target (`customers.posbuzz.shop`). The website subdomain defaults to the shop's POS subdomain, and the owner can change it.
+**Decided (D1): A.** The owner provides a separate domain. Use one short domain for shop websites and use it for both free subdomains and the Cloudflare for SaaS CNAME target (`customers.posbuzz.com`). The website subdomain defaults to the shop's POS subdomain, and the owner can change it.
 
 ### 4.3 Custom domains
 
@@ -185,10 +187,10 @@ Owner answers and the code-first delivery order are in §27. Remaining open ques
 **How the owner connects a domain.** This happens in POS → Online Store → Settings & Integrations → Domain.
 1. The owner types `www.myshop.com`. The backend checks the format and that no other shop has it, then calls `POST /zones/{zone}/custom_hostnames` with `ssl: { method: "txt", type: "dv" }`.
 2. The screen shows exactly which records to add at their registrar:
-   - `CNAME www → customers.posbuzz.shop`
+   - `CNAME www → customers.posbuzz.com`
    - the TXT records for pre-validation and the certificate, so the switch happens without downtime.
 3. A background check polls `GET /custom_hostnames/{id}` until both `status` and `ssl.status` are `active`, then marks the domain **Live**. The state is shown in plain words: Waiting for DNS → Checking → Live → Needs attention.
-4. After the domain is Live, it becomes the **primary host**. The `*.posbuzz.shop` subdomain then redirects (302, temporary since D-104, because the main address can change) to it, with the path and query kept.
+4. After the domain is Live, it becomes the **primary host**. The `*.posbuzz.com` subdomain then redirects (302, temporary since D-104, because the main address can change) to it, with the path and query kept.
 5. Removing the domain calls `DELETE` on the custom hostname, and the subdomain becomes primary again.
 
 **Root domains (`myshop.com` without www).** Standard Cloudflare for SaaS needs a CNAME, and pointing an A record at a fixed IP is an Enterprise add-on. So v1 guidance is:
@@ -198,15 +200,15 @@ Owner answers and the code-first delivery order are in §27. Remaining open ques
 
 **SSL-mode risk (spike in Phase 0).**
 - SYSTEM.md says the zones use **Full (strict)**.
-- With Cloudflare for SaaS, the origin receives the customer's hostname as SNI. Our origin certificate (Cloudflare Origin CA for `*.posbuzz.shop`) won't match it, so strict mode may return **526 errors** for custom domains.
+- With Cloudflare for SaaS, the origin receives the customer's hostname as SNI. Our origin certificate (Cloudflare Origin CA for `*.posbuzz.com`) won't match it, so strict mode may return **526 errors** for custom domains.
 - Test on staging first. Possible fixes:
-  - a Configuration Rule that sets SSL mode to Full only for non-`posbuzz.shop` hosts (availability on Free is unverified);
+  - a Configuration Rule that sets SSL mode to Full only for non-`posbuzz.com` hosts (availability on Free is unverified);
   - or a default nginx certificate that Cloudflare accepts under Full.
 - Don't launch custom domains until this passes.
 
 ### 4.4 Request routing
 - **nginx.**
-  - Add `*.posbuzz.shop` and a catch-all for custom hostnames that proxy to the storefront (3003), with `Host` preserved.
+  - Add `*.posbuzz.com` and a catch-all for custom hostnames that proxy to the storefront (3003), with `Host` preserved.
   - Unknown hosts get a 404 page from the storefront, never the POS app. The current `default` upstream is the POS app, so the custom-hostname catch-all must sit on its own `server` block.
   - Add `X-Accel-Buffering: no` for streaming.
 - **Storefront `proxy.ts`.**
@@ -633,7 +635,7 @@ Plus one live ৳10 payment with a real merchant before it is offered to all sho
 **Compose and nginx**
 - Add a `storefront` service to `docker-compose.prod.yml` and staging: production port 127.0.0.1:3003, staging 4003.
 - New nginx `server` blocks:
-  - `*.posbuzz.shop` (the website domain) on an Origin CA wildcard certificate;
+  - `*.posbuzz.com` (the website domain) on an Origin CA wildcard certificate;
   - a catch-all for custom hostnames, proxying to 3003 with `Host` preserved;
   - staging equivalents.
 - Firewall: allow 443 only from Cloudflare IP ranges (if not already), and use `CF-Connecting-IP` for the real IP.
@@ -911,7 +913,7 @@ PosBuzz buys SMS in bulk from **MiMSMS** with one master account and resells it 
 |---|---|---|
 | OTP, invoice and order updates (transactional) | `POST /SMS` with `transactionType: "T"` | **One recipient per call.** Bypasses DND. |
 | Campaign, same text to many | `POST /SMS` with `transactionType: "P"` or `/OneToMany` | Up to 1,000 numbers per call |
-| Campaign, personalised (name, code, link) | `POST /DSMS` | Up to 1,000 `{mobNumber, message}` per call |
+| Campaign, personalised (name, code, link) | `POST /DSMS` | Up to 1,000 `smsData` rows `{MobNumber, Message}` per call (`/OneToMany`: one `Message`, rows of `{MobNumber}`; both verified against the real API 2026-12-14) |
 | Delivery status | `POST /DlrApi` with `mobileNumber` + `trackingId` | Pull only, available about 5 min after sending. Polled with backoff for up to 48 h. |
 | Master balance | `POST /BalanceCheck` | Includes the balance expiry date. Monitored hourly. |
 
@@ -1188,7 +1190,7 @@ Each question shows my recommendation in brackets, so you can just answer "yes" 
 ### 27.1 Answers recorded
 | Topic | Answer | Effect on the plan |
 |---|---|---|
-| Storefront domain (Q1) | **`posbuzz.store`**, to be bought later | Shops get `<shop>.posbuzz.store`. The Cloudflare for SaaS CNAME target is `customers.posbuzz.store`. The invoice and short links default to `posbuzz.store/i/…` and `/c/…`. A separate short domain is optional later. |
+| Storefront domain (Q1) | **`posbuzz.com`** (production) and **`posbuzz.duckdns.org`** (staging), D-139; was `posbuzz.com` | Shops get `<shop>.posbuzz.com`. The Cloudflare for SaaS CNAME target is `customers.posbuzz.com`. The invoice and short links default to `posbuzz.com/i/…` and `/c/…`. A separate short domain is optional later. |
 | "Wallet system" (Q2) | **bKash / Nagad** as payment methods | No customer store-credit wallet in Release 1. |
 | Gateway order | **bKash and SSLCommerz first** | P3 builds the pipeline + bKash + SSLCommerz first. The rest follow (§13.6). |
 | Plans (Q3) | **Enterprise gets everything.** Plan features are dynamic, so they can be added to any plan later or to a new plan. | The seed gives the existing `Enterprise` plan every new feature (`online_store`, `messaging.sms`, `messaging.email`, `campaigns`, all limits unlimited). Super-admin adds features to other plans from the plan editor. No plan logic is hard-coded. |
@@ -1212,7 +1214,7 @@ Each question shows my recommendation in brackets, so you can just answer "yes" 
 | SSLCommerz | Recorded responses + mock session, validation and refund | SSLCommerz self-serve sandbox (test card and OTP) | Pilot merchant |
 | MiMSMS | Mock server for `/V2/SMS`, `/DSMS`, `/OneToMany`, `/DlrApi`, `/BalanceCheck`, including `sms_Count`, `error_Data`, the nested `success_Data` quirk, timeouts | Mock server (no account yet) | When the account exists |
 | Resend | `EmailProvider` fake + webhook fixtures | Mailpit, or a Resend free-tier test domain | Real domain at deploy |
-| Cloudflare for SaaS | Mock custom-hostname API (pending → active, failure states) | Mock | `posbuzz.store` at deploy |
+| Cloudflare for SaaS | Mock custom-hostname API (pending → active, failure states) | Mock | `posbuzz.com` at deploy |
 
 - **Contract tests** run every adapter against both its mock and (when credentials exist) its sandbox. The same test file is used, so mock drift is caught.
 - **Quality gates** are unchanged: test IDs, service-coverage, contracts, coverage ratchets, invariants, e2e journeys. A new e2e journey **J12** covers a web order and **J13** a campaign + invoice SMS, both against mocks.
@@ -1231,7 +1233,7 @@ Each question shows my recommendation in brackets, so you can just answer "yes" 
 | 8 | **Custom domains & full SEO** (against the Cloudflare mock) (**done, local only, D-097:** connect/check/primary/remove with plain-word states, super-admin switch-off, SEO & Google settings, LocalBusiness, preview link, storefront cache clearing, J28. **Not built:** SEO health score, keywords and Google tools tabs; the SSL-mode spike and nginx belong to Step 11) | 2–3 | — |
 | 9 | **Payments II:** aamarPay, ShurjoPay, PortWallet, EPS (**done on `feat/online-store`, local only, against mocks (D-099):** four adapters behind the same pipeline, settings forms from the required fields, a mock server each, ShurjoPay and EPS token cache, PortWallet pending refunds, J30. **Not built / unverified:** refunds for aamarPay, ShurjoPay and EPS (no verified refund API); EasyPayWay skipped (no docs); every gateway fact marked in D-099 as an assumption for the live pilot.) PayStation follows (D-103: built from its official documentation, checked by hand against its real sandbox; failed words, IPN and live unverified). Then Nagad when docs and an account exist. Walletmix if its docs exist. | 3–4, plus ~1–1.5 per gated gateway | — |
 | 10 | **Tracking & attribution** (Pixel, Conversions API, GA4, Sales by campaign; no Meta app) (**done, local only, D-098:** consent banner, Pixel and GA4 with consent only, UTM and click-id capture, server Purchase through the outbox with one stable event id, Connect Pixel & GA4 and Sales by campaign screens, J29. **Not built:** ad spend, ROAS, real Meta test) | 2 | — |
-| 11 | **Deploy:** buy `posbuzz.store`, Cloudflare zone + Cloudflare for SaaS + Origin CA, Redis + worker on the VPS (or a separate host), nginx, IP whitelisting at MiMSMS, bKash and Nagad, live tests with pilot merchants, load test (§20.5), staging → production (**Preparation done, local only, nothing run on a server:** the compose services, `deploy.sh` and the workflow jobs, off by default, the nginx files, env templates and the runbook in `docs/OPERATIONS.md` section 8; the purchases, DNS, certificates, IP registrations and pilots in that section are the owner's steps.) | 2–3 | — |
+| 11 | **Deploy:** domains decided (D-139), Cloudflare zone + Cloudflare for SaaS + Origin CA, Redis + worker on the VPS (or a separate host), nginx, IP whitelisting at MiMSMS, bKash and Nagad, live tests with pilot merchants, load test (§20.5), staging → production (**Preparation done, local only, nothing run on a server:** the compose services, `deploy.sh` and the workflow jobs, off by default, the nginx files, env templates and the runbook in `docs/OPERATIONS.md` section 8; the purchases, DNS, certificates, IP registrations and pilots in that section are the owner's steps.) | 2–3 | — |
 
 **Totals.** About **37–47 weeks** of single-developer time for everything. Branch assignment at confirmation adds about 1 week to Step 5, and the Meta reports removed save about 2 weeks. Steps 1–4 (about 10–13 weeks) already give existing shops two-step login, SMS credits and the digital invoice, even before the storefront is done.
 
@@ -1243,7 +1245,7 @@ Steps 1, 2 and 4 don't need any outside accounts. Step 3 is fully buildable agai
 |---|---|---|---|
 | Q6 | SMS overdraft | **Stop at zero.** No overdraft for any message. | Invoice, order-update and OTP SMS stop when the balance is 0, and the message log shows "Not sent: no balance". Low-balance alerts start at a configurable threshold (default ৳100). Two-step login codes go by **email**, so logins never depend on SMS credit. |
 | Q8 | Masking setup | Yes: documents are uploaded in PosBuzz and super-admin submits them. The fee is a dynamic price, default 0. | §22.3 as designed. |
-| Q9 | Email sender | Yes: `mail.posbuzz.store`, shop name as sender, shop's email as reply-to. | §21.1. |
+| Q9 | Email sender | Yes: `store@posbuzz.com` (D-139; was `mail.posbuzz.com`), shop name as sender, shop's email as reply-to. | §21.1. |
 | Q10a | Who switches two-step login | **Every user can turn their own on or off.** | A switch in each user's own Profile → Security, which needs the password plus a fresh email code to change. Admins can also set it for their staff (permission `users`). |
 | Q10b | Trust device for 30 days | Yes | §21.2. |
 | Q10c | Super-admins | Always on, no switch | §21.2. |
