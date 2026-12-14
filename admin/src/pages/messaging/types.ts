@@ -211,3 +211,39 @@ export interface ShopOption {
   company_name: string;
   email?: string | null;
 }
+
+// Staging "Message preview" (D-140): what the capture providers kept instead of sending. Typed here, like the rest of /admin/messaging/*.
+export interface CapturedSummary {
+  id: string;
+  channel: "SMS" | "EMAIL";
+  created_at: string;
+  recipient: string;
+  subject: string | null;
+  preview: string;
+  from_address: string | null;
+  kind: string | null;
+  purpose: string | null;
+  consumer_id: number | null;
+  consumer_name: string | null;
+  sms_segments: number | null;
+  sms_encoding: string | null;
+  length: number | null;
+  charged_poisha: number | null;
+}
+export interface CapturedList {
+  enabled: boolean;
+  sms_provider: string;
+  email_provider: string;
+  retention_days: number;
+  items: CapturedSummary[];
+  total: number;
+  page: number;
+  limit: number;
+}
+export interface CapturedDetail extends CapturedSummary {
+  body_text: string;
+  body_html: string | null;
+  reply_to: string | null;
+  stream: string | null;
+  headers: Record<string, string> | null;
+}

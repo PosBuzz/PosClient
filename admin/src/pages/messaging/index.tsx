@@ -3,6 +3,7 @@ import PageTitle from "../../components/PageTitle";
 import { setPageTitle } from "../../utils/setPageTitle";
 import ControlsTab from "./ControlsTab";
 import CreditTab from "./CreditTab";
+import PreviewTab from "./PreviewTab";
 import PricesTab from "./PricesTab";
 import ReviewTab from "./ReviewTab";
 import SendersTab from "./SendersTab";
@@ -26,6 +27,11 @@ export default function Messaging() {
           { key: "senders", label: "Sender IDs", children: <SendersTab /> },
           { key: "review", label: "Content review", children: <ReviewTab /> },
           { key: "controls", label: "Controls", children: <ControlsTab /> },
+          {
+            key: "preview",
+            label: "Message preview",
+            children: <PreviewTab />,
+          },
         ]}
       />
     </>

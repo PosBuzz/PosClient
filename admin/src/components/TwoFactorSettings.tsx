@@ -197,7 +197,8 @@ export default function TwoFactorSettings() {
             name="code"
             rules={[
               { required: true, message: "Please enter the 6-digit code." },
-              { pattern: /^\s*\d{6}\s*$/, message: "The code is 6 digits." },
+              // 6 digits in production; staging can set FIXED_OTP_CODE (4 to 8 digits, D-140), and the server checks the exact value
+              { pattern: /^\s*\d{4,8}\s*$/, message: "The code is 6 digits." },
             ]}
           >
             <Input

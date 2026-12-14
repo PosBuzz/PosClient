@@ -60,6 +60,9 @@ export const endpoints = {
   supportTicketMessages: (id: number) =>
     `/admin/support/tickets/${id}/messages`,
   messagingPrices: "/admin/messaging/prices",
+  messagingCaptured: "/admin/messaging/captured",
+  messagingCapturedStatus: "/admin/messaging/captured/status",
+  messagingCapturedOne: (id: string) => `/admin/messaging/captured/${id}`,
   messagingPrice: (route: string) => `/admin/messaging/prices/${route}`,
   messagingShopPrices: (shopId: number) =>
     `/admin/messaging/shops/${shopId}/prices`,

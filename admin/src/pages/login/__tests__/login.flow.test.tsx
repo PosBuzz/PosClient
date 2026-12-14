@@ -187,3 +187,29 @@ it("[AD-2FA-011] a wrong code shows the server message, keeps the code form, and
   await user.click(screen.getByRole("button", { name: "Back" }));
   expect(screen.getByLabelText("Password")).toBeVisible();
 });
+
+it("[AD-2FA-012] a staging code of 5 digits (FIXED_OTP_CODE, D-140) is sent to the server, while a 3-digit entry is stopped with the usual message", async () => {
+  server.use(
+    http.post(`${API}${endpoints.login}`, () =>
+      ok({ twoFactorRequired: true, challengeId: "ch-3" }),
+    ),
+  );
+  const verify = captureRequests("post", endpoints.twoFactorVerify, {
+    message: "Login successful",
+  });
+  const { user } = renderWithProviders(<Page />, {
+    user: null,
+    route: "/login",
+  });
+  await user.type(screen.getByLabelText("Email"), "admin@example.test");
+  await user.type(screen.getByLabelText("Password"), "x");
+  await user.click(screen.getByRole("button", { name: "Login" }));
+  await user.type(await screen.findByLabelText("Code"), "123");
+  await user.click(screen.getByRole("button", { name: "Verify" }));
+  expect(await screen.findByText("The code is 6 digits.")).toBeVisible();
+  expect(verify.calls).toHaveLength(0);
+  await user.type(screen.getByLabelText("Code"), "45");
+  await user.click(screen.getByRole("button", { name: "Verify" }));
+  await waitFor(() => expect(verify.calls).toHaveLength(1));
+  expect(verify.calls[0].body).toEqual({ challengeId: "ch-3", code: "12345" });
+});
