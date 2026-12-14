@@ -4154,5 +4154,6 @@ model CapturedMessage {
   @@index([created_at])
   @@index([recipient, created_at])
   @@index([provider_message_id])
+  @@index([consumer_id, created_at])
   @@map("captured_messages")
 }
