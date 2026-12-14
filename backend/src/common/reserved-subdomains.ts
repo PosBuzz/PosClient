@@ -3,7 +3,8 @@ import { BadRequestException } from '@nestjs/common';
 /**
  * The one list of names on our own domains that never resolve to a shop: the apps, the mail and sending hosts
  * (Resend uses `send` and `rsend`), the staging and portfolio sites, and the target shops' own domains point to
- * (`customers`). Host parsing (`SubdomainUtilService`) and the admin API (a shop's subdomain on create/update) both read
+ * (`customers`), and `storefront`, the parent name of every shop's website address (`<shop>.storefront.posbuzz.xyz`, D-141:
+ * `storefront.posbuzz.xyz` itself is the storefront apex, so no shop may take it). Host parsing (`SubdomainUtilService`) and the admin API (a shop's subdomain on create/update) both read
  * this list. `contracts/fixtures/reserved-subdomains.json` mirrors it for the consumer app and is checked by a test.
  */
 export const RESERVED_SUBDOMAINS: readonly string[] = [
@@ -17,6 +18,7 @@ export const RESERVED_SUBDOMAINS: readonly string[] = [
   'rsend',
   'staging',
   'customers',
+  'storefront',
 ];
 
 /** Trim and lowercase, the way a host label is compared */

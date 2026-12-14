@@ -23,6 +23,7 @@ export const RESERVED_SUBDOMAINS: readonly string[] = [
   "rsend",
   "staging",
   "customers",
+  "storefront",
 ];
 
 /**

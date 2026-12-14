@@ -230,7 +230,7 @@ export class ConfigService {
   get emailFrom(): string {
     return (
       this.configService.get<string>('EMAIL_FROM') ||
-      'PosBuzz <store@posbuzz.com>'
+      'PosBuzz <store@posbuzz.xyz>'
     );
   }
 

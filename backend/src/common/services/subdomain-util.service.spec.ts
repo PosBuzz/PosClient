@@ -23,6 +23,7 @@ describe('subdomain parsing', () => {
       'rsend',
       'staging',
       'customers',
+      'storefront',
     ]);
     for (const name of service.getExcludedSubdomains()) {
       expect(

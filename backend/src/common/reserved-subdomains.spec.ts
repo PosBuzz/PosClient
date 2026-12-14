@@ -26,7 +26,16 @@ describe('reserved subdomains', () => {
     ]);
   });
 
-  it.each(['api', 'API', '  Api  ', 'www\t', 'RSEND', 'customers'])(
+  it.each([
+    'api',
+    'API',
+    '  Api  ',
+    'www\t',
+    'RSEND',
+    'customers',
+    'storefront',
+    'Storefront',
+  ])(
     '[BE-RSV-002] {isReservedSubdomain} %j is reserved whatever its case or spaces',
     (name) => {
       expect(isReservedSubdomain(name)).toBe(true);

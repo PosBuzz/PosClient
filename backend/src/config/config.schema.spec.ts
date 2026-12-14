@@ -164,4 +164,14 @@ describe('ConfigService: staging getters (D-140)', () => {
     );
     expect(service({ SMS_PROVIDER: 'capture' }).smsProvider).toBe('capture');
   });
+
+  it('[BE-CAP-008] {ConfigService.emailFrom} (happy-path) the default sender is on posbuzz.xyz (D-141), in the schema default and in the service fallback, and EMAIL_FROM overrides both', () => {
+    expect(check({}).value).toMatchObject({
+      EMAIL_FROM: 'PosBuzz <store@posbuzz.xyz>',
+    });
+    expect(service({}).emailFrom).toBe('PosBuzz <store@posbuzz.xyz>');
+    expect(service({ EMAIL_FROM: 'Shop <hello@example.test>' }).emailFrom).toBe(
+      'Shop <hello@example.test>',
+    );
+  });
 });

@@ -105,7 +105,7 @@ export const configValidationSchema = Joi.object({
       otherwise: Joi.invalid('capture'),
     })
     .default('none'),
-  EMAIL_FROM: Joi.string().default('PosBuzz <store@posbuzz.com>'),
+  EMAIL_FROM: Joi.string().default('PosBuzz <store@posbuzz.xyz>'),
   EMAIL_REPLY_TO: Joi.string().allow('').optional(),
   RESEND_API_KEY: Joi.string().when('EMAIL_PROVIDER', {
     is: 'resend',
