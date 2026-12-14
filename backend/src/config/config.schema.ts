@@ -77,10 +77,34 @@ export const configValidationSchema = Joi.object({
   CLOUDINARY_API_KEY: Joi.string().optional(),
   CLOUDINARY_API_SECRET: Joi.string().optional(),
 
+  // Staging switch (D-140). True only on the staging server. It turns on the capture providers and FIXED_OTP_CODE, and it
+  // REFUSES to start with a real mail or SMS provider (EMAIL_PROVIDER resend or smtp, SMS_PROVIDER mimsms), so staging can never
+  // send a real message. Production never sets it; with it unset, `capture` and FIXED_OTP_CODE are refused instead.
+  STAGING_MODE: Joi.boolean().default(false),
+  // Staging only: every two-step login code is this value (4 to 8 digits) instead of a random one. Refused unless STAGING_MODE=true.
+  FIXED_OTP_CODE: Joi.when('STAGING_MODE', {
+    is: true,
+    then: Joi.string()
+      .pattern(/^\d{4,8}$/)
+      .allow('')
+      .optional(),
+    otherwise: Joi.string().valid('').optional(),
+  }),
+
   // Email (docs/online-store/PLAN.md section 21.1). EMAIL_PROVIDER=none (the default) keeps the API booting with no
   // mail at all: nothing is sent, and two-step login cannot be enforced. `resend` is the production adapter (needs
   // RESEND_API_KEY). `smtp` is for a local mail catcher such as Mailpit (SMTP_HOST/SMTP_PORT).
-  EMAIL_PROVIDER: Joi.string().valid('none', 'resend', 'smtp').default('none'),
+  // `capture` (staging only, D-140) sends nothing and stores each mail in `captured_messages` for the super-admin "Message
+  // preview" page. It needs STAGING_MODE=true, and STAGING_MODE=true refuses the real adapters, so a staging server can never
+  // send real mail and production can never capture it.
+  EMAIL_PROVIDER: Joi.string()
+    .valid('none', 'resend', 'smtp', 'capture')
+    .when('STAGING_MODE', {
+      is: true,
+      then: Joi.invalid('resend', 'smtp'),
+      otherwise: Joi.invalid('capture'),
+    })
+    .default('none'),
   EMAIL_FROM: Joi.string().default('PosBuzz <store@posbuzz.com>'),
   EMAIL_REPLY_TO: Joi.string().allow('').optional(),
   RESEND_API_KEY: Joi.string().when('EMAIL_PROVIDER', {
@@ -100,9 +124,16 @@ export const configValidationSchema = Joi.object({
   // touches the network; `none` (the default in production) sends nothing and shops are not charged; `mimsms` is the
   // real reseller account (needs MIMSMS_USERNAME and MIMSMS_API_KEY, and this server's IP whitelisted at MiMSMS).
   // `mock` is refused in production so credit is never taken for a message that goes nowhere.
+  // `capture` (staging only, D-140) is like `mock` for the shop (the message is charged and delivered as it would be) but
+  // keeps the text in `captured_messages` for the "Message preview" page, so it survives a restart. Needs STAGING_MODE=true.
   SMS_PROVIDER: Joi.string()
-    .valid('none', 'mock', 'mimsms')
+    .valid('none', 'mock', 'mimsms', 'capture')
     .when('NODE_ENV', { is: 'production', then: Joi.invalid('mock') })
+    .when('STAGING_MODE', {
+      is: true,
+      then: Joi.invalid('mimsms'),
+      otherwise: Joi.invalid('capture'),
+    })
     .default(process.env.NODE_ENV === 'production' ? 'none' : 'mock'),
   MIMSMS_BASE_URL: Joi.string().default('https://api.mimsms.com/api/V2'),
   MIMSMS_USERNAME: Joi.string().when('SMS_PROVIDER', {

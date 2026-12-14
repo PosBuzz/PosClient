@@ -1,8 +1,11 @@
 import { Module } from '@nestjs/common';
+import { CapturedMessageStore } from '../capture/captured-message.store';
 import { ConfigService } from '../config/config.service';
 import { OutboxWriterModule } from '../outbox/outbox-writer.module';
 import { PrismaModule } from '../prisma/prisma.module';
+import { PrismaService } from '../prisma/prisma.service';
 import { QueueModule } from '../queue/queue.module';
+import { CaptureSmsProvider } from './providers/capture-sms.provider';
 import { InMemorySmsProvider } from './providers/in-memory-sms.provider';
 import { MimsmsSmsProvider } from './providers/mimsms-sms.provider';
 import { SmsComplianceService } from './sms-compliance.service';
@@ -19,8 +22,11 @@ import { SmsPricingService } from './sms-pricing.service';
 import { SmsService } from './sms.service';
 import { SMS_PROVIDER, SmsProvider } from './sms.types';
 
-/** Chooses the provider from SMS_PROVIDER. `none` yields `null`, and SmsService then sends nothing and charges nothing. */
-export function createSmsProvider(config: ConfigService): SmsProvider | null {
+/** Chooses the provider from SMS_PROVIDER. `none` yields `null`, and SmsService then sends nothing and charges nothing. `capture` is staging only (D-140). */
+export function createSmsProvider(
+  config: ConfigService,
+  prisma: PrismaService,
+): SmsProvider | null {
   switch (config.smsProvider) {
     case 'mimsms':
       return new MimsmsSmsProvider({
@@ -31,6 +37,8 @@ export function createSmsProvider(config: ConfigService): SmsProvider | null {
       });
     case 'mock':
       return new InMemorySmsProvider();
+    case 'capture':
+      return new CaptureSmsProvider(new CapturedMessageStore(prisma));
     case 'none':
       return null;
   }
@@ -42,7 +50,7 @@ export function createSmsProvider(config: ConfigService): SmsProvider | null {
   providers: [
     {
       provide: SMS_PROVIDER,
-      inject: [ConfigService],
+      inject: [ConfigService, PrismaService],
       useFactory: createSmsProvider,
     },
     SmsPricingService,

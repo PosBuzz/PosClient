@@ -318,6 +318,7 @@ model Consumer {
   store_message_deliveries   StoreMessageDelivery[]
   email_opt_outs             EmailOptOut[]
   email_logs                 EmailLog[]
+  captured_messages          CapturedMessage[]
   message_daily_stats        MessageDailyStat[]
   deleted_by                 SuperAdmin?               @relation("ConsumerDeletedBy", fields: [deleted_by_id], references: [id], onDelete: SetNull)
   users                      User[]
@@ -4119,4 +4120,39 @@ model ConversionEvent {
 
   @@index([consumer_id, created_at])
   @@map("conversion_events")
+}
+
+/// What the staging "capture" providers would have sent (D-140): the full text of every SMS and email, kept so the super-admin
+/// "Message preview" page shows what production would send. Written only when SMS_PROVIDER or EMAIL_PROVIDER is `capture`
+/// (staging); rows older than 30 days are deleted, and a shop's rows go with the shop (cascade). `consumer_id` is set on email
+/// only (the mail's context); an SMS row is tied to its shop through the send log by `provider_message_id`.
+model CapturedMessage {
+  id                  BigInt   @id @default(autoincrement())
+  /// SMS or EMAIL
+  channel             String
+  recipient           String
+  subject             String?
+  body_text           String
+  body_html           String?
+  /// The SMS sender ID or the email From
+  from_address        String?
+  reply_to            String?
+  /// Email: what the mail is (`login-code`, ...). SMS: `T` (transactional) or `P` (promotional)
+  kind                String?
+  /// Email: `transactional` or `campaign`
+  stream              String?
+  consumer_id         Int?
+  /// The tracking id (SMS) or message id (email) handed back to the sender, which links the row to the send log
+  provider_message_id String?
+  sms_segments        Int?
+  sms_encoding        String?
+  headers             Json?
+  created_at          DateTime @default(now())
+
+  consumer Consumer? @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@index([created_at])
+  @@index([recipient, created_at])
+  @@index([provider_message_id])
+  @@map("captured_messages")
 }

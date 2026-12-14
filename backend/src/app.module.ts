@@ -5,6 +5,7 @@ import { CampaignsModule } from './campaigns/campaigns.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
+import { CaptureModule } from './capture/capture.module';
 import { CommonModule } from './common/common.module';
 import { EmailModule } from './email/email.module';
 import { InvoiceModule } from './invoice/invoice.module';
@@ -25,6 +26,7 @@ import { QueueModule } from './queue/queue.module';
     QueueModule,
     EmailModule,
     SmsModule,
+    CaptureModule,
     InvoiceModule,
     CampaignsModule,
     StoreModule,

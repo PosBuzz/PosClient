@@ -207,11 +207,24 @@ export class ConfigService {
   }
 
   /** `none` keeps the API running without sending any mail; see EMAIL_PROVIDER in config.schema.ts */
-  get emailProvider(): 'none' | 'resend' | 'smtp' {
+  get emailProvider(): 'none' | 'resend' | 'smtp' | 'capture' {
     return (
-      this.configService.get<'none' | 'resend' | 'smtp'>('EMAIL_PROVIDER') ??
-      'none'
+      this.configService.get<'none' | 'resend' | 'smtp' | 'capture'>(
+        'EMAIL_PROVIDER',
+      ) ?? 'none'
     );
+  }
+
+  /** True only on the staging server (D-140): capture providers and FIXED_OTP_CODE are allowed, real providers are refused */
+  get stagingMode(): boolean {
+    return this.configService.get<boolean>('STAGING_MODE') === true;
+  }
+
+  /** The one-time code every two-step login code is, on staging only (D-140); undefined everywhere else */
+  get fixedOtpCode(): string | undefined {
+    return this.stagingMode
+      ? this.configService.get<string>('FIXED_OTP_CODE') || undefined
+      : undefined;
   }
 
   get emailFrom(): string {
@@ -234,10 +247,11 @@ export class ConfigService {
   }
 
   /** `none` sends no SMS and charges nothing; `mock` is in-memory; `mimsms` is the real adapter. See SMS_PROVIDER in config.schema.ts */
-  get smsProvider(): 'none' | 'mock' | 'mimsms' {
+  get smsProvider(): 'none' | 'mock' | 'mimsms' | 'capture' {
     return (
-      this.configService.get<'none' | 'mock' | 'mimsms'>('SMS_PROVIDER') ??
-      'none'
+      this.configService.get<'none' | 'mock' | 'mimsms' | 'capture'>(
+        'SMS_PROVIDER',
+      ) ?? 'none'
     );
   }
 

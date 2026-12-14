@@ -728,6 +728,30 @@
     "consumerId": true
   },
   {
+    "service": "CaptureAdminService",
+    "method": "detail",
+    "file": "src/capture/capture-admin.service.ts",
+    "line": 80,
+    "throws": 2,
+    "consumerId": false
+  },
+  {
+    "service": "CaptureAdminService",
+    "method": "list",
+    "file": "src/capture/capture-admin.service.ts",
+    "line": 37,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "CaptureAdminService",
+    "method": "status",
+    "file": "src/capture/capture-admin.service.ts",
+    "line": 28,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
     "service": "CategoryService",
     "method": "create",
     "file": "src/consumer/category/services/category.service.ts",
@@ -779,7 +803,7 @@
     "service": "ConfigService",
     "method": "gatewayBaseUrl",
     "file": "src/config/config.service.ts",
-    "line": 372,
+    "line": 386,
     "throws": 0,
     "consumerId": false
   },
@@ -4867,7 +4891,7 @@
     "service": "TwoFactorService",
     "method": "audit",
     "file": "src/auth/two-factor/two-factor.service.ts",
-    "line": 603,
+    "line": 606,
     "throws": 0,
     "consumerId": true
   },
@@ -4875,7 +4899,7 @@
     "service": "TwoFactorService",
     "method": "confirmEmail",
     "file": "src/auth/two-factor/two-factor.service.ts",
-    "line": 405,
+    "line": 408,
     "throws": 0,
     "consumerId": false
   },
@@ -4883,7 +4907,7 @@
     "service": "TwoFactorService",
     "method": "consume",
     "file": "src/auth/two-factor/two-factor.service.ts",
-    "line": 347,
+    "line": 350,
     "throws": 2,
     "consumerId": false
   },
@@ -4907,7 +4931,7 @@
     "service": "TwoFactorService",
     "method": "resend",
     "file": "src/auth/two-factor/two-factor.service.ts",
-    "line": 259,
+    "line": 262,
     "throws": 5,
     "consumerId": false
   },
@@ -4915,7 +4939,7 @@
     "service": "TwoFactorService",
     "method": "resetSuperAdmin",
     "file": "src/auth/two-factor/two-factor.service.ts",
-    "line": 530,
+    "line": 533,
     "throws": 2,
     "consumerId": false
   },
@@ -4923,7 +4947,7 @@
     "service": "TwoFactorService",
     "method": "resetUser",
     "file": "src/auth/two-factor/two-factor.service.ts",
-    "line": 482,
+    "line": 485,
     "throws": 1,
     "consumerId": false
   },
@@ -4931,7 +4955,7 @@
     "service": "TwoFactorService",
     "method": "setForceAdmins",
     "file": "src/auth/two-factor/two-factor.service.ts",
-    "line": 569,
+    "line": 572,
     "throws": 0,
     "consumerId": false
   },
@@ -4939,7 +4963,7 @@
     "service": "TwoFactorService",
     "method": "setOwn",
     "file": "src/auth/two-factor/two-factor.service.ts",
-    "line": 428,
+    "line": 431,
     "throws": 3,
     "consumerId": false
   },
@@ -4947,7 +4971,7 @@
     "service": "TwoFactorService",
     "method": "startChallenge",
     "file": "src/auth/two-factor/two-factor.service.ts",
-    "line": 209,
+    "line": 212,
     "throws": 2,
     "consumerId": false
   },

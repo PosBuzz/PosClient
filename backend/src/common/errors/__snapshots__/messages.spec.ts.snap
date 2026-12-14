@@ -276,6 +276,7 @@ exports[`thrown client error messages [X-ERR-012] the full message list is revie
   "That is not a Bangladeshi mobile number.",
   "That is not a valid email address.",
   "That keyword is already on the list.",
+  "That message is not there any more.",
   "That number is already blocked.",
   "That number is not on the opt-out list.",
   "That payment gateway does not exist.",

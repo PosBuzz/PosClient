@@ -9,6 +9,7 @@
   "BranchService": "B",
   "BrandService": "B",
   "BusinessReportPdfService": "A",
+  "CaptureAdminService": "C",
   "CategoryService": "B",
   "ChangePasswordService": "A",
   "ConsumerDataImportService": "A",

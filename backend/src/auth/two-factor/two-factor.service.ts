@@ -154,6 +154,9 @@ export class TwoFactorService {
   }
 
   private newCode(): string {
+    // Staging only (D-140): the config refuses FIXED_OTP_CODE unless STAGING_MODE=true, and STAGING_MODE refuses real providers
+    const fixed = this.config.fixedOtpCode;
+    if (fixed) return fixed;
     return randomInt(0, 10 ** CODE_LENGTH)
       .toString()
       .padStart(CODE_LENGTH, '0');

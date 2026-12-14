@@ -371,6 +371,45 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/admin/messaging/captured",
+    "controller": "CaptureAdminController",
+    "handler": "list",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/messaging/captured/:id",
+    "controller": "CaptureAdminController",
+    "handler": "detail",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/messaging/captured/status",
+    "controller": "CaptureAdminController",
+    "handler": "status",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/admin/messaging/controls",
     "controller": "SmsAdminController",
     "handler": "getControls",
