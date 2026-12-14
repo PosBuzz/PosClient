@@ -458,6 +458,43 @@ describe('MimsmsSmsProvider', () => {
     });
   });
 
+  it('[BE-SMS-071] when MiMSMS gives no wording of its own the reason comes from error_Data, then the field errors, then the status (failure)', async () => {
+    const reasonFor = async (body: Record<string, unknown>) => {
+      const { provider: mim } = provider({ status: 200, body });
+      return mim.sendOne(request).then(
+        () => 'accepted',
+        (error: Error) => error.message,
+      );
+    };
+    // a generic "Failed" is not a reason: the row's own error is used
+    expect(
+      await reasonFor({
+        statusCode: '500',
+        responseResult: 'Failed',
+        error_Data: [{ res_Code: '500', error: 'Insufficient balance' }],
+      }),
+    ).toContain('Insufficient balance');
+    // no wording and no error row: the first field error
+    expect(
+      await reasonFor({
+        statusCode: '400',
+        errors: { SenderName: ['SenderName is required'] },
+      }),
+    ).toContain('SenderName is required');
+    // nothing but a status
+    expect(
+      await reasonFor({ statusCode: '500', status: 'Server busy' }),
+    ).toContain('Server busy');
+    // field errors that are all blank are no reason either: the status is used
+    expect(
+      await reasonFor({
+        statusCode: '400',
+        status: 'Bad request',
+        errors: { SenderName: [' '] },
+      }),
+    ).toContain('Bad request');
+  });
+
   it('[BE-SMS-045] HTTP 400 "SenderName is required" is a rejection that shows the field error (failure)', async () => {
     const { provider: mim } = provider({
       status: 400,
