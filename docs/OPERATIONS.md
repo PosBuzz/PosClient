@@ -156,7 +156,7 @@ Templates with no values: `deploy/env-templates/store.backend.env.example` and `
    webhook that points at `<PUBLIC_API_URL>/api/v1/webhooks/resend`), `EMAIL_FROM` (a verified
    Resend sender such as `PosBuzz <no-reply@mail.<website domain>>`, with its SPF, DKIM and DMARC records added in Cloudflare) and
    optionally `EMAIL_REPLY_TO`; `SMS_PROVIDER=mimsms`, `MIMSMS_USERNAME`, `MIMSMS_API_KEY` after MiMSMS has whitelisted the server's
-   outbound IP (D-085). Optional tuning, defaults are fine: `EMAIL_CAMPAIGN_MAX_PER_HOUR` (2000), `EMAIL_CAMPAIGN_BATCH` (50),
+   outbound IP (D-085; whether MiMSMS enforces the whitelist is not confirmed: the first real call worked from a non-server IP, so check with MiMSMS before relying on either answer). The sender name MiMSMS needs (`SenderName`, for example `QUIZ BOX BD`, spaces allowed) is not an env var: it is a sender ID that super-admin creates and assigns to a shop, and it must match a sender registered at MiMSMS exactly. Numbers go out as `8801XXXXXXXXX` (MiMSMS refuses `01XXXXXXXXX` with statusCode 206); `SmsService` normalises them. If you ever put a value with spaces in an env file, quote it. Optional tuning, defaults are fine: `EMAIL_CAMPAIGN_MAX_PER_HOUR` (2000), `EMAIL_CAMPAIGN_BATCH` (50),
    `SMS_PROVIDER_RATE_PER_SECOND`, `SMS_LOG_RETENTION_MONTHS` (13), `SMS_DEFAULT_SENDER_ID` (mock provider only), `OUTBOX_RELAY_*`,
    `WORKER_SHUTDOWN_TIMEOUT_MS`. Leave `TURNSTILE_SECRET_KEY` unset: the storefront has no widget yet (D-095) and a set key would
    reject every order. `SMTP_*` is for a local mail catcher only. Staging keeps both providers off (next paragraph).

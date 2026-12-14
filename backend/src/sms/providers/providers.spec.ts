@@ -39,6 +39,30 @@ const ok = (extra: object) => ({
   status: 200,
   body: { statusCode: '200', status: 'Success', trxnId: 'T1', ...extra },
 });
+/** What the real API returns on success: one error row that is empty (res_Code 200, no error text, no number) */
+const EMPTY_ERROR_ROW = {
+  res_Code: '200',
+  error: '',
+  failedNumbers: '',
+  errorParm: '',
+};
+/** A real success reply of POST /SMS, as captured from the live API */
+const REAL_SEND_OK = {
+  statusCode: '200',
+  status: 'Success',
+  trxnId: 'TRX1',
+  responseResult: 'SMS Send Successfully',
+  numberQty: '1',
+  success_Data: [
+    {
+      mobNumber: '8801701137886',
+      trackingId: 'TR9',
+      sms_Count: 1,
+      lang_Type: 'Text',
+    },
+  ],
+  error_Data: [EMPTY_ERROR_ROW],
+};
 const request = {
   senderId: 'PosBuzz',
   transactionType: 'T' as const,
@@ -52,23 +76,25 @@ describe('MimsmsSmsProvider', () => {
       ok({
         success_Data: [
           {
-            mobileNumber: '8801712345678',
+            mobNumber: '8801712345678',
             trackingId: 'TR1',
             sms_Count: 2,
             lang_Type: 'Unicode',
           },
         ],
+        error_Data: [EMPTY_ERROR_ROW],
       }),
     );
     const result = await mim.sendOne(request);
     expect(calls[0].url).toBe('https://api.test/api/V2/SMS');
     expect(calls[0].body).toEqual({
-      userName: 'user',
-      apiKey: 'key',
-      senderId: 'PosBuzz',
-      transactionType: 'T',
-      mobileNumber: '8801712345678',
-      message: 'hello',
+      UserName: 'user',
+      Apikey: 'key',
+      SenderName: 'PosBuzz',
+      TransactionType: 'T',
+      MobileNumber: '8801712345678',
+      CampaignId: 'null',
+      Message: 'hello',
     });
     expect(result).toEqual({
       trxnId: 'T1',
@@ -126,7 +152,8 @@ describe('MimsmsSmsProvider', () => {
       message: 'x',
     });
     expect(many.calls[0].url).toMatch(/\/OneToMany$/);
-    expect(many.calls[0].body.mobileNumber).toBe('8801712345678,8801812345678');
+    expect(many.calls[0].body.MobileNumber).toBe('8801712345678,8801812345678');
+    expect(many.calls[0].body.SenderName).toBe('PosBuzz');
     expect(result.rejected).toEqual([
       { to: '8801812345678', error: 'Blocked' },
     ]);
@@ -141,7 +168,8 @@ describe('MimsmsSmsProvider', () => {
       items: [{ to: '8801712345678', message: 'Hi Rina' }],
     });
     expect(dsms.calls[0].url).toMatch(/\/DSMS$/);
-    expect(dsms.calls[0].body.messageParameters).toEqual([
+    expect(dsms.calls[0].body.SenderName).toBe('PosBuzz');
+    expect(dsms.calls[0].body.MessageParameters).toEqual([
       { mobNumber: '8801712345678', message: 'Hi Rina' },
     ]);
   });
@@ -239,21 +267,129 @@ describe('MimsmsSmsProvider', () => {
     });
   });
 
-  it('[BE-SMS-038] balance reads taka into poisha and the expiry date; a body without a number fails', async () => {
-    const good = provider(
+  it('[BE-SMS-038] balance reads taka into poisha and the expiry date from the real data array; a body without a number fails', async () => {
+    const real = provider({
+      status: 200,
+      body: {
+        statusCode: '200',
+        status: 'Success',
+        trxnId: 'B1',
+        message: 'Success',
+        data: [{ balance: '42734.8', expair_Date: '22/02/2029' }],
+      },
+    });
+    const balance = await real.provider.balance();
+    expect(balance.balancePoisha).toBe(4_273_480);
+    // dd/mm/yyyy: the last day of validity, end of day in Dhaka (UTC+6)
+    expect(balance.expiresAt).toEqual(new Date('2029-02-22T17:59:59Z'));
+    expect(real.calls[0].url).toBe('https://api.test/api/V2/BalanceCheck');
+    expect(real.calls[0].body).toEqual({ UserName: 'user', Apikey: 'key' });
+    const flat = provider(
       ok({ balance: '1234.56', expiryDate: '2027-01-31T00:00:00Z' }),
     );
-    expect(await good.provider.balance()).toEqual({
+    expect(await flat.provider.balance()).toEqual({
       balancePoisha: 123_456,
       expiresAt: new Date('2027-01-31T00:00:00Z'),
     });
     const numeric = provider(ok({ responseResult: 10 }));
     expect((await numeric.provider.balance()).balancePoisha).toBe(1000);
     expect((await numeric.provider.balance()).expiresAt).toBeNull();
-    const badDate = provider(ok({ balance: 1, expiryDate: 'soon' }));
+    const badDate = provider(
+      ok({ data: [{ balance: 1, expair_Date: '31/02/2029' }] }),
+    );
     expect((await badDate.provider.balance()).expiresAt).toBeNull();
+    const soon = provider(ok({ balance: 1, expiryDate: 'soon' }));
+    expect((await soon.provider.balance()).expiresAt).toBeNull();
     const none = provider(ok({ responseResult: 'n/a' }));
     await expect(none.provider.balance()).rejects.toBeInstanceOf(SmsSendError);
+  });
+
+  it('[BE-SMS-043] the real success reply, with its empty error row, is one accepted message and no rejection (happy-path)', async () => {
+    const { provider: mim } = provider({ status: 200, body: REAL_SEND_OK });
+    expect(await mim.sendOne({ ...request, to: '8801701137886' })).toEqual({
+      trxnId: 'TRX1',
+      accepted: [
+        {
+          to: '8801701137886',
+          trackingId: 'TR9',
+          smsCount: 1,
+          langType: 'Text',
+        },
+      ],
+      rejected: [],
+    });
+  });
+
+  it('[BE-SMS-044] a refused national number (statusCode 206) is a rejection that names the reason (failure)', async () => {
+    const { provider: mim } = provider({
+      status: 200,
+      body: {
+        statusCode: '206',
+        status: 'Failed',
+        trxnId: 'TRX2',
+        responseResult: 'Invalid Mobile Number',
+        error_Data: [
+          {
+            res_Code: '206',
+            error: 'Invalid Mobile Number',
+            failedNumbers: '',
+            errorParm: '01701137886',
+          },
+        ],
+      },
+    });
+    await expect(
+      mim.sendOne({ ...request, to: '01701137886' }),
+    ).rejects.toMatchObject({
+      kind: 'rejected',
+      message: expect.stringContaining('Invalid Mobile Number') as string,
+    });
+  });
+
+  it('[BE-SMS-045] HTTP 400 "SenderName is required" is a rejection that shows the field error (failure)', async () => {
+    const { provider: mim } = provider({
+      status: 400,
+      body: {
+        title: 'One or more validation errors occurred.',
+        status: 400,
+        errors: { SenderName: ['SenderName is required'] },
+      },
+    });
+    await expect(mim.sendOne(request)).rejects.toMatchObject({
+      kind: 'rejected',
+      message: expect.stringContaining('SenderName is required') as string,
+    });
+  });
+
+  it('[BE-SMS-046] a partly refused batch (206 with some success_Data) keeps the accepted messages and lists the refused number (edge)', async () => {
+    const { provider: mim } = provider({
+      status: 200,
+      body: {
+        statusCode: '206',
+        trxnId: 'TRX3',
+        responseResult: 'Partially sent',
+        success_Data: [
+          { mobNumber: '8801712345678', trackingId: 'P1', sms_Count: 1 },
+        ],
+        error_Data: [
+          {
+            res_Code: '206',
+            error: 'Invalid Mobile Number',
+            errorParm: '8801212345678',
+          },
+        ],
+      },
+    });
+    const result = await mim.sendOneToMany({
+      senderId: 'PosBuzz',
+      transactionType: 'T',
+      to: ['8801712345678', '8801212345678'],
+      message: 'x',
+    });
+    expect(result.accepted.map((row) => row.to)).toEqual(['8801712345678']);
+    expect(result.rejected).toEqual([
+      { to: '8801212345678', error: 'Invalid Mobile Number' },
+    ]);
   });
 
   it('[BE-SMS-039] deliveryReport posts mobileNumber and trackingId to /DlrApi and maps the status', async () => {
@@ -263,8 +399,8 @@ describe('MimsmsSmsProvider', () => {
     ).toEqual({ state: 'DELIVERED', detail: 'Delivered' });
     expect(delivered.calls[0].url).toMatch(/\/DlrApi$/);
     expect(delivered.calls[0].body).toMatchObject({
-      mobileNumber: '8801712345678',
-      trackingId: 'TR1',
+      MobileNumber: '8801712345678',
+      TrackingId: 'TR1',
     });
     const flat = provider(ok({ responseResult: 'Pending' }));
     expect(

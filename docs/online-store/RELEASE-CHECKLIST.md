@@ -40,7 +40,7 @@ Templates: `deploy/env-templates/store.backend.env.example`, `store.stack.env.ex
 | `REDIS_ENABLED`, `REDIS_HOST`, `REDIS_PORT`, `REDIS_PREFIX` | `true`, `redis`, `6379`, `posbuzz` once `WORKER_ENABLED=true`; keep `false` while there is no worker |
 | `CF_HOSTNAMES_PROVIDER` | `none` (default). `cloudflare` only after 4.5, with `CF_API_TOKEN` (Custom Hostnames: Edit on the website zone only) and `CF_ZONE_ID`; optional `STORE_CNAME_TARGET` |
 | `EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET`, `EMAIL_FROM`, optional `EMAIL_REPLY_TO` | production only. `EMAIL_FROM` is a verified Resend sender (for example `PosBuzz <no-reply@mail.posbuzz.store>`) with SPF, DKIM, DMARC in Cloudflare. The Resend webhook points at `<PUBLIC_API_URL>/api/v1/webhooks/resend` |
-| `SMS_PROVIDER=mimsms`, `MIMSMS_USERNAME`, `MIMSMS_API_KEY` | production only, after MiMSMS whitelists the server's outbound IP (D-085) |
+| `SMS_PROVIDER=mimsms`, `MIMSMS_USERNAME`, `MIMSMS_API_KEY` | production only, after MiMSMS whitelists the server's outbound IP (D-085; enforcement not confirmed, the first real call worked from another IP). The sender name is a sender ID in the app (super-admin), not an env var, and must match one registered at MiMSMS exactly, spaces included |
 | `EMAIL_CAMPAIGN_MAX_PER_HOUR` (2000), `EMAIL_CAMPAIGN_BATCH` (50), `SMS_PROVIDER_RATE_PER_SECOND`, `SMS_LOG_RETENTION_MONTHS` (13), `OUTBOX_RELAY_*`, `WORKER_SHUTDOWN_TIMEOUT_MS` | optional; defaults are fine |
 | `TURNSTILE_SECRET_KEY` | **leave unset** (the storefront has no widget; a set key rejects every order) |
 | `META_GRAPH_URL` | leave unset |

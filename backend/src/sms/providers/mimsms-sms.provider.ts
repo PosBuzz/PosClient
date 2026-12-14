@@ -84,8 +84,12 @@ function rows(value: unknown, depth = 0): Json[] {
  * - another 4xx, or an application error in the body (`statusCode` not 200): `rejected`, nothing was sent;
  * - a timeout, a connection reset after sending, or a 5xx: `unknown`, because the message may have been accepted.
  *
- * The exact field names are taken from the plan's description of the API and kept in this one file, with tolerant parsing,
- * so the first call against a real account can adjust them without touching any caller.
+ * Field names are kept in this one file, with tolerant parsing (the API mixes casing and spellings, and .NET binds
+ * request names case-insensitively). Verified against the real API: POST /SMS (`SenderName`, `TransactionType`,
+ * `MobileNumber`, `CampaignId`, `Message`, credentials `UserName` and `Apikey`) and /BalanceCheck (`data[0].balance`,
+ * `data[0].expair_Date`). NOT yet verified against the real API: /OneToMany, /DSMS and /DlrApi (the public docs do not
+ * list their fields; the V2 release note says OneToMany takes a structured `smsData` array, which we do not send yet).
+ * Phone numbers must be `8801XXXXXXXXX`: the national `01XXXXXXXXX` form is refused with statusCode 206.
  */
 export class MimsmsSmsProvider implements SmsProvider {
   readonly name = 'mimsms';
@@ -99,10 +103,11 @@ export class MimsmsSmsProvider implements SmsProvider {
 
   sendOne(request: SmsSendRequest): Promise<SmsBatchResult> {
     return this.sendBatch('/SMS', {
-      senderId: request.senderId,
-      transactionType: request.transactionType,
-      mobileNumber: request.to,
-      message: request.message,
+      SenderName: request.senderId,
+      TransactionType: request.transactionType,
+      MobileNumber: request.to,
+      CampaignId: NO_CAMPAIGN,
+      Message: request.message,
     });
   }
 
@@ -114,10 +119,11 @@ export class MimsmsSmsProvider implements SmsProvider {
   }): Promise<SmsBatchResult> {
     this.assertBatch(request.to.length);
     return this.sendBatch('/OneToMany', {
-      senderId: request.senderId,
-      transactionType: request.transactionType,
-      mobileNumber: request.to.join(','),
-      message: request.message,
+      SenderName: request.senderId,
+      TransactionType: request.transactionType,
+      MobileNumber: request.to.join(','),
+      CampaignId: NO_CAMPAIGN,
+      Message: request.message,
     });
   }
 
@@ -128,9 +134,10 @@ export class MimsmsSmsProvider implements SmsProvider {
   }): Promise<SmsBatchResult> {
     this.assertBatch(request.items.length);
     return this.sendBatch('/DSMS', {
-      senderId: request.senderId,
-      transactionType: request.transactionType,
-      messageParameters: request.items.map((item) => ({
+      SenderName: request.senderId,
+      TransactionType: request.transactionType,
+      CampaignId: NO_CAMPAIGN,
+      MessageParameters: request.items.map((item) => ({
         mobNumber: item.to,
         message: item.message,
       })),
@@ -139,7 +146,9 @@ export class MimsmsSmsProvider implements SmsProvider {
 
   async balance(): Promise<SmsBalance> {
     const body = await this.call('/BalanceCheck', {});
-    const raw = pick(body, 'balance', 'responseResult');
+    // Real reply: { data: [{ balance: "42734.8", expair_Date: "22/02/2029" }] } (the field really is spelled `expair_Date`)
+    const row = rows(pick(body, 'data'))[0] ?? body;
+    const raw = pick(row, 'balance') ?? pick(body, 'balance', 'responseResult');
     const taka = typeof raw === 'number' ? raw : Number.parseFloat(String(raw));
     if (!Number.isFinite(taka)) {
       throw new SmsSendError(
@@ -147,11 +156,12 @@ export class MimsmsSmsProvider implements SmsProvider {
         'rejected',
       );
     }
-    const expiry = text(pick(body, 'expiryDate', 'expireDate', 'expiry'));
-    const parsed = expiry ? new Date(expiry) : null;
+    const expiry = text(
+      pick(row, 'expair_Date', 'expiry_Date', 'expiryDate', 'expireDate'),
+    );
     return {
       balancePoisha: Math.round(taka * 100),
-      expiresAt: parsed && !Number.isNaN(parsed.getTime()) ? parsed : null,
+      expiresAt: parseExpiry(expiry),
     };
   }
 
@@ -160,8 +170,8 @@ export class MimsmsSmsProvider implements SmsProvider {
     trackingId: string,
   ): Promise<SmsDeliveryReport> {
     const body = await this.call('/DlrApi', {
-      mobileNumber: to,
-      trackingId,
+      MobileNumber: to,
+      TrackingId: trackingId,
     });
     // The body's own `status` says the call worked; the delivery status is inside the row, or in `responseResult`
     const first = rows(pick(body, 'success_Data', 'data'))[0];
@@ -204,7 +214,18 @@ export class MimsmsSmsProvider implements SmsProvider {
     const rejected: SmsRejectedRecipient[] = rows(
       pick(body, 'error_Data'),
     ).flatMap((row) => {
-      const to = text(pick(row, 'mobileNumber', 'mobNumber', 'mobile'));
+      // A successful call still carries one EMPTY error row (res_Code 200, error "", no number): that is not a rejection.
+      // A refused number is named in `errorParm` (or `failedNumbers`).
+      const to = text(
+        pick(
+          row,
+          'mobileNumber',
+          'mobNumber',
+          'mobile',
+          'errorParm',
+          'failedNumbers',
+        ),
+      );
       return to
         ? [
             {
@@ -236,8 +257,8 @@ export class MimsmsSmsProvider implements SmsProvider {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          userName: this.options.userName,
-          apiKey: this.options.apiKey,
+          UserName: this.options.userName,
+          Apikey: this.options.apiKey,
           ...payload,
         }),
         signal: controller.signal,
@@ -269,10 +290,11 @@ export class MimsmsSmsProvider implements SmsProvider {
     }
     const code = text(pick(body, 'statusCode', 'status_Code'));
     const failed = status >= 400 || (code !== null && code !== '200');
-    if (failed) {
-      const reason =
-        text(pick(body, 'responseResult', 'message', 'status')) ??
-        `HTTP ${status}`;
+    // A partly accepted batch (some numbers sent, some refused) must not be thrown away: the accepted ones are billed
+    const partlyAccepted =
+      status < 400 && hasAcceptedRow(pick(body, 'success_Data'));
+    if (failed && !partlyAccepted) {
+      const reason = failureReason(body) ?? `HTTP ${status}`;
       throw new SmsSendError(
         `MiMSMS refused the request: ${reason}`,
         'rejected',
@@ -280,6 +302,54 @@ export class MimsmsSmsProvider implements SmsProvider {
     }
     return body;
   }
+}
+
+/** `CampaignId` is only meaningful for promotional campaigns; the working call sends the string "null" */
+const NO_CAMPAIGN = 'null';
+
+function hasAcceptedRow(value: unknown): boolean {
+  return rows(value).some((row) =>
+    text(pick(row, 'mobileNumber', 'mobNumber', 'mobile')),
+  );
+}
+
+/** Why MiMSMS refused: its own words, or the first field error of an ASP.NET validation reply (`errors: { SenderName: [..] }`) */
+function failureReason(body: Json): string | null {
+  const own = text(pick(body, 'responseResult', 'message', 'title'));
+  if (own && !/^(failed?|error)$/i.test(own)) {
+    const detail = fieldErrors(body);
+    return detail && !own.includes(detail) ? `${own} (${detail})` : own;
+  }
+  const errorRow = rows(pick(body, 'error_Data'))
+    .map((row) => text(pick(row, 'error')))
+    .find((value) => value !== null);
+  return errorRow ?? fieldErrors(body) ?? text(pick(body, 'status'));
+}
+
+function fieldErrors(body: Json): string | null {
+  const errors = pick(body, 'errors');
+  if (!isObject(errors)) return null;
+  const first = Object.values(errors)
+    .flat()
+    .find((value) => typeof value === 'string' && value.trim());
+  return typeof first === 'string' ? first.trim() : null;
+}
+
+/** MiMSMS writes the balance expiry as dd/mm/yyyy; the balance lasts through that day, Dhaka time (UTC+6) */
+function parseExpiry(value: string | null): Date | null {
+  if (!value) return null;
+  const dmy = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(value);
+  if (dmy) {
+    const [day, month, year] = [Number(dmy[1]), Number(dmy[2]), Number(dmy[3])];
+    const date = new Date(Date.UTC(year, month - 1, day, 17, 59, 59));
+    const real =
+      date.getUTCFullYear() === year &&
+      date.getUTCMonth() === month - 1 &&
+      date.getUTCDate() === day;
+    return real ? date : null;
+  }
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
 function networkError(error: unknown, timedOut: boolean): SmsSendError {
