@@ -16,6 +16,7 @@ import { errorStack } from '../../../common/utils/error.util';
 import { isClientError } from '../../../common/errors/client-error';
 import { FeatureService } from '../../../common/features/feature.service';
 import { enforceEntitlements } from '../../../common/features/entitlements';
+import { assertSubdomainNotReserved } from '../../../common/reserved-subdomains';
 
 @Injectable()
 export class ConsumerService {
@@ -28,6 +29,8 @@ export class ConsumerService {
   ) {}
 
   async create(data: CreateConsumerDto) {
+    // A reserved name (api, www, ...) never resolves to a shop, so it is refused here instead of creating a shop nobody can reach
+    assertSubdomainNotReserved(data.subdomain);
     try {
       const { password, email, name, ...consumerData } = data;
 
@@ -150,6 +153,8 @@ export class ConsumerService {
   }
 
   async update(consumerId: number, data: UpdateConsumerDto) {
+    // Only a rename can hit the list; an update that leaves the subdomain out is not checked
+    assertSubdomainNotReserved(data.subdomain);
     try {
       const { password, plan_id, name, ...consumerData } = data;
 
@@ -375,6 +380,7 @@ export class ConsumerService {
   }
 
   async checkSubdomain(value: string) {
+    assertSubdomainNotReserved(value);
     try {
       const exists = await this.prisma.consumer.findUnique({
         where: { subdomain: value },

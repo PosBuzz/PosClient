@@ -189,7 +189,7 @@ sudo certbot certificates                               # both listed, expiry ab
 sudo posbuzz-duckdns-cert renew-test                    # renewal rehearsal; the certbot timer then renews by itself
 systemctl list-timers | grep certbot
 ```
-The script sets the TXT record through the DuckDNS update API, waits `DUCKDNS_PROPAGATION_SECONDS` (default 40), and clears it. It needs `DUCKDNS_TOKEN`
+The script sets the TXT record through the DuckDNS update API, waits `DUCKDNS_PROPAGATION_SECONDS` (default 90: DuckDNS TXT records have a 60 second TTL and the two certificates are issued one right after the other on the same name), and clears it. Issue the two lineages one after the other with the default wait; a failure with `Incorrect TXT record ... found at _acme-challenge...` means the previous token was still cached, so wait longer (raise `DUCKDNS_PROPAGATION_SECONDS`). It needs `DUCKDNS_TOKEN`
 only; a renewal reads the same file, and every issue or renewal ends with `nginx -t && systemctl reload nginx` (the deploy hook, saved in
 `/etc/letsencrypt/renewal/*.conf`). Two certificates, not one, because DuckDNS keeps a single TXT value per name. If the first validation is refused, wait a minute and retry
 (DNS caches); `sudo journalctl -u certbot` and `/var/log/letsencrypt/letsencrypt.log` show why.
@@ -238,7 +238,7 @@ curl -sI https://www.posbuzz.com/ | head -3                               # unch
 dig +short MX posbuzz.com; dig +short TXT posbuzz.com; dig +short CNAME send.posbuzz.com   # unchanged
 ```
 A name that has its own record (`www`, `send`, the Resend names, `_dmarc`) is **not** caught by `*`. Names the owner has not given a record but that must never be a shop
-(`api`, `admin`, `app`, `portfolio`, `mail`, `rsend`, `staging`, `customers`) would reach the storefront and get its 404; they are also refused as shop names by the backend.
+(`api`, `admin`, `app`, `portfolio`, `mail`, `rsend`, `staging`, `customers`) would reach the storefront and get its 404; they are also refused as shop names by the backend. A shop created before that rule may still carry one; list them (read-only, nothing is renamed) with `DATABASE_URL=... npm run report:reserved-subdomains` in `backend/`.
 
 **Cloudflare settings for `posbuzz.com`** (dashboard, zone `posbuzz.com`):
 - SSL/TLS -> Overview: encryption mode **Full** (the origin certificate above is accepted by Full; **Full (strict)** also works with an Origin CA certificate and is preferred once it is installed).
@@ -254,7 +254,7 @@ A name that has its own record (`www`, `send`, the Resend names, `_dmarc`) is **
 4. Restore the first backup if something else broke: `sudo rm -r /etc/nginx && sudo cp -a /root/nginx-backup-<date> /etc/nginx && sudo nginx -t && sudo systemctl reload nginx`.
 
 Checked on the development machine only: `nginx -t` (docker `nginx:stable`, stub certificates, together with `posbuzz.conf`) and the certificate script against a stub `curl`
-and `certbot`. **Not tried against the real DuckDNS, Let's Encrypt or Cloudflare.**
+and `certbot`. The script was also run end to end from a Mac with certbot against Let's Encrypt staging and the real DuckDNS API (both lineages issued, 2026-12-14; the wildcard failed at a 40 second wait and issued at 90). **Not tried against Let's Encrypt production or Cloudflare, and not run on the VPS.**
 
 ### 8.5 Custom domains (only when wanted)
 Cloudflare for SaaS on the website zone: a fallback origin record, a `customers.` CNAME target, a token limited to "Custom

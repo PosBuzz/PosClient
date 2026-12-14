@@ -1,5 +1,6 @@
 import { isIP } from 'node:net';
 import { Injectable, Logger } from '@nestjs/common';
+import { RESERVED_SUBDOMAINS } from '../reserved-subdomains';
 
 /**
  * Centralized utility service for subdomain extraction and parsing
@@ -8,22 +9,7 @@ import { Injectable, Logger } from '@nestjs/common';
 @Injectable()
 export class SubdomainUtilService {
   private readonly logger = new Logger(SubdomainUtilService.name);
-  /**
-   * Names on our own domains that are never a shop: the apps, the mail and sending hosts (Resend uses `send` and `rsend`),
-   * the staging and portfolio sites, and the target shops' own domains point to (`customers`).
-   */
-  private readonly excludedSubdomains = [
-    'www',
-    'api',
-    'admin',
-    'app',
-    'portfolio',
-    'mail',
-    'send',
-    'rsend',
-    'staging',
-    'customers',
-  ];
+  private readonly excludedSubdomains: readonly string[] = RESERVED_SUBDOMAINS;
 
   /**
    * Extract subdomain from a full URL or hostname

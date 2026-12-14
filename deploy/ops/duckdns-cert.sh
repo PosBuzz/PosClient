@@ -20,7 +20,11 @@ set -euo pipefail
 SUB="${DUCKDNS_SUBDOMAIN:-posbuzz}"          # the DuckDNS name: <SUB>.duckdns.org
 ENV_FILE="${DUCKDNS_ENV_FILE:-/opt/posbuzz-staging/env/duckdns.env}"
 API="${DUCKDNS_API:-https://www.duckdns.org/update}"
-WAIT="${DUCKDNS_PROPAGATION_SECONDS:-40}"    # how long to wait after setting the TXT record
+# How long to wait after setting the TXT record. DuckDNS serves TXT with a 60 second TTL, and the apex and wildcard
+# certificates are issued back to back on the same name (_acme-challenge.posbuzz.duckdns.org): with less than the TTL
+# the resolver still returns the previous token and Let's Encrypt fails with "Incorrect TXT record ... found". 40 failed
+# for the second certificate in a real run; 90 worked.
+WAIT="${DUCKDNS_PROPAGATION_SECONDS:-90}"
 SELF="$(readlink -f "${BASH_SOURCE[0]}")"
 
 load_token() {

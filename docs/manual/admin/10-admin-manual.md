@@ -344,7 +344,7 @@ If the plan is still in use the server refuses and shows the reason in a red mes
 | Business Category | No | |
 | Phone | No | |
 | Address | No | |
-| Subdomain | Yes | Letters and numbers for the shop's web address. The panel checks it while you type. If it is used, you see **Subdomain is already taken**. If the check cannot run you see **Failed to validate subdomain**. Subdomains of deleted shops stay reserved. |
+| Subdomain | Yes | Letters and numbers for the shop's web address. The panel checks it while you type. If it is used, you see **Subdomain is already taken**. If the name is one PosBuzz keeps for itself you see, for example, **api is reserved for PosBuzz and cannot be used as a store address. Choose another.** (capitals and spaces around the name do not matter). The reserved names are `www`, `api`, `admin`, `app`, `portfolio`, `mail`, `send`, `rsend`, `staging` and `customers`. If the check cannot run you see **Failed to validate subdomain**. Subdomains of deleted shops stay taken. |
 | Plan | Yes | Choose from the plan list. |
 | Max Branches | Yes | A whole number, at least 1. Starts at 1. |
 | Owner Name | Yes | Name of the shop's first user. |
@@ -808,7 +808,7 @@ For the *Icon* fields use the name of a free icon from the lucide icon set (for 
 
 ## Shop domains
 
-**What it is.** A list of every web address that a shop has connected as its own (for example `www.myshop.com`). The free PosBuzz address (`rahim.posbuzz.xyz`) is never listed here. You use this screen to see which addresses work and to switch one off if you have to. Shops cannot connect their own address unless the **Custom domains** feature is on for their plan or for that shop (see *Plans*), so the list is empty until then and reads **No shop has connected an address**.
+**What it is.** A list of every web address that a shop has connected as its own (for example `www.myshop.com`). The free PosBuzz address (`rahim.posbuzz.xyz`) is never listed here. A shop's free address cannot use a reserved name (`www`, `api`, `admin`, `app`, `portfolio`, `mail`, `send`, `rsend`, `staging`, `customers`); the Consumers screen refuses it when the shop is added or renamed. You use this screen to see which addresses work and to switch one off if you have to. Shops cannot connect their own address unless the **Custom domains** feature is on for their plan or for that shop (see *Plans*), so the list is empty until then and reads **No shop has connected an address**.
 
 **Where to find it.** Menu > **Shop domains** (page title **Shop domains**). Needs the *show_consumers* permission. The **Switch off** and **Switch on** buttons need *modify_consumers*; without it you can look but the buttons are not shown.
 

@@ -1,4 +1,6 @@
-import { UnauthorizedException } from '@nestjs/common';
+import { execFileSync } from 'node:child_process';
+import { resolve } from 'node:path';
+import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { describePrismaError } from '../../prisma-client-exception/prisma-error-messages';
 import { getPrisma, disconnect } from '../helpers/db';
@@ -177,6 +179,121 @@ describe('super-admin flows', () => {
       });
       expect(await consumers.checkSubdomain('freeshop')).toEqual({
         available: true,
+      });
+    });
+
+    it('[BE-ADM-090] {ConsumerService.create} {ConsumerService.update} {ConsumerService.checkSubdomain} a reserved store address is refused with a plain 400 on create, rename and availability check, whatever its case or spaces; a free name still works and a taken name keeps its own failure', async () => {
+      const consumers = boot.get(ConsumerService);
+      const dto = (subdomain: string, email: string) =>
+        ({
+          company_name: 'Reserved Test',
+          name: 'Owner',
+          subdomain,
+          plan_id: w.tenant.plan.id,
+          email,
+          password: TEST_PASSWORD,
+        }) as any;
+      const before = await db.consumer.count();
+      for (const [i, name] of [
+        'api',
+        'API',
+        '  Www ',
+        'rsend',
+        'customers',
+      ].entries()) {
+        const error: any = await failure(
+          consumers.create(dto(name, `reserved${i}@x.test`)),
+        );
+        expect(error).toBeInstanceOf(BadRequestException);
+        expect(error.getResponse()).toMatchObject({
+          statusCode: 400,
+          message: `${name.trim().toLowerCase()} is reserved for PosBuzz and cannot be used as a store address. Choose another.`,
+        });
+      }
+      // nothing was written: no shop, no admin user
+      expect(await db.consumer.count()).toBe(before);
+      expect(
+        await db.user.count({ where: { email: { startsWith: 'reserved' } } }),
+      ).toBe(0);
+
+      const check: any = await failure(consumers.checkSubdomain(' Admin'));
+      expect(check).toBeInstanceOf(BadRequestException);
+      expect(check.getResponse().message).toContain('admin is reserved');
+
+      // a rename to a reserved name is refused and the shop keeps its address
+      const original = w.tenant.consumer.subdomain;
+      for (const name of ['app', ' STAGING ']) {
+        const error: any = await failure(
+          consumers.update(cid(), { subdomain: name }),
+        );
+        expect(error).toBeInstanceOf(BadRequestException);
+        expect(error.getResponse().message).toContain(
+          'is reserved for PosBuzz',
+        );
+      }
+      expect(
+        (await db.consumer.findUniqueOrThrow({ where: { id: cid() } }))
+          .subdomain,
+      ).toBe(original);
+
+      // an update that leaves the subdomain out, and one that renames to a free name, still work
+      await consumers.update(cid(), { company_name: 'Renamed Co' });
+      await consumers.update(cid(), { subdomain: 'freshname' });
+      expect(
+        (await db.consumer.findUniqueOrThrow({ where: { id: cid() } }))
+          .subdomain,
+      ).toBe('freshname');
+      expect(await consumers.checkSubdomain('apis')).toEqual({
+        available: true,
+      });
+
+      // a valid new shop is created; the same address again fails for its own reason, not the reserved message
+      await consumers.create(dto('okshop', 'ok@okshop.test'));
+      const taken: any = await failure(
+        consumers.create(dto('okshop', 'ok2@okshop.test')),
+      );
+      expect(taken).toBeTruthy();
+      expect(String(taken.message ?? '')).not.toContain('reserved');
+      expect(await consumers.checkSubdomain('okshop')).toEqual({
+        available: false,
+      });
+    });
+
+    it('[BE-ADM-091] the reserved-address report lists shops already on a reserved name (case and spaces ignored, deleted ones marked), changes nothing, and says so when none are left', async () => {
+      const run = (...args: string[]) =>
+        execFileSync(
+          'node',
+          ['scripts/report-reserved-subdomains.mjs', ...args],
+          {
+            cwd: resolve(__dirname, '../..'),
+            encoding: 'utf8',
+            env: { ...process.env, DATABASE_URL: process.env.DATABASE_URL! },
+          },
+        );
+      expect(run()).toContain('No shop uses a reserved subdomain.');
+      // a shop that predates the rule: planted straight in the database, as the API would refuse it now
+      await db.consumer.update({
+        where: { id: cid() },
+        data: { subdomain: ' Api ' },
+      });
+      const text = run();
+      expect(text).toContain('1 shop(s) use a reserved subdomain');
+      expect(text).toContain(`shop ${cid()} (`);
+      const json = JSON.parse(run('--json'));
+      expect(json).toEqual([
+        expect.objectContaining({
+          consumer_id: cid(),
+          subdomain: ' Api ',
+          deleted: false,
+        }),
+      ]);
+      expect(
+        (await db.consumer.findUniqueOrThrow({ where: { id: cid() } }))
+          .subdomain,
+      ).toBe(' Api ');
+      await db.consumer.update({
+        where: { id: cid() },
+        data: { subdomain: w.tenant.consumer.subdomain },
       });
     });
 

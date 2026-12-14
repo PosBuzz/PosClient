@@ -843,7 +843,7 @@
     "service": "ConsumerService",
     "method": "checkSubdomain",
     "file": "src/admin/consumer/services/consumer.service.ts",
-    "line": 377,
+    "line": 382,
     "throws": 1,
     "consumerId": false
   },
@@ -851,7 +851,7 @@
     "service": "ConsumerService",
     "method": "create",
     "file": "src/admin/consumer/services/consumer.service.ts",
-    "line": 30,
+    "line": 31,
     "throws": 1,
     "consumerId": false
   },
@@ -859,7 +859,7 @@
     "service": "ConsumerService",
     "method": "findAll",
     "file": "src/admin/consumer/services/consumer.service.ts",
-    "line": 227,
+    "line": 232,
     "throws": 1,
     "consumerId": false
   },
@@ -867,7 +867,7 @@
     "service": "ConsumerService",
     "method": "restore",
     "file": "src/admin/consumer/services/consumer.service.ts",
-    "line": 347,
+    "line": 352,
     "throws": 2,
     "consumerId": false
   },
@@ -875,7 +875,7 @@
     "service": "ConsumerService",
     "method": "softDelete",
     "file": "src/admin/consumer/services/consumer.service.ts",
-    "line": 313,
+    "line": 318,
     "throws": 2,
     "consumerId": false
   },
@@ -883,7 +883,7 @@
     "service": "ConsumerService",
     "method": "update",
     "file": "src/admin/consumer/services/consumer.service.ts",
-    "line": 152,
+    "line": 155,
     "throws": 2,
     "consumerId": true
   },
@@ -4691,7 +4691,7 @@
     "service": "SubdomainUtilService",
     "method": "extractSubdomainFromHost",
     "file": "src/common/services/subdomain-util.service.ts",
-    "line": 68,
+    "line": 54,
     "throws": 0,
     "consumerId": false
   },
@@ -4699,7 +4699,7 @@
     "service": "SubdomainUtilService",
     "method": "extractSubdomainFromRequest",
     "file": "src/common/services/subdomain-util.service.ts",
-    "line": 115,
+    "line": 101,
     "throws": 0,
     "consumerId": false
   },
@@ -4707,7 +4707,7 @@
     "service": "SubdomainUtilService",
     "method": "extractSubdomainFromUrl",
     "file": "src/common/services/subdomain-util.service.ts",
-    "line": 35,
+    "line": 21,
     "throws": 0,
     "consumerId": false
   },
@@ -4715,7 +4715,7 @@
     "service": "SubdomainUtilService",
     "method": "getExcludedSubdomains",
     "file": "src/common/services/subdomain-util.service.ts",
-    "line": 160,
+    "line": 146,
     "throws": 0,
     "consumerId": false
   },
@@ -4723,7 +4723,7 @@
     "service": "SubdomainUtilService",
     "method": "isExcludedSubdomain",
     "file": "src/common/services/subdomain-util.service.ts",
-    "line": 151,
+    "line": 137,
     "throws": 0,
     "consumerId": false
   },
