@@ -15,6 +15,14 @@ case "$ENVIRONMENT" in
 esac
 
 cd "$ROOT"
+
+# Staging-only settings (D-140) must never reach production. The backend refuses to start with them anyway; this stops the
+# deploy before anything is pulled or restarted. Matches STAGING_MODE=true, a FIXED_OTP_CODE with a value, and the capture providers.
+if [[ "$ENVIRONMENT" == production ]] && grep -qE '^(STAGING_MODE="?true|FIXED_OTP_CODE="?[0-9]|(SMS|EMAIL)_PROVIDER="?capture)' ./env/backend.env 2>/dev/null; then
+  echo "refusing to deploy production: env/backend.env has a staging-only setting (STAGING_MODE, FIXED_OTP_CODE or a capture provider)" >&2
+  exit 3
+fi
+
 COMPOSE=(docker compose -p "$PROJECT" --env-file ./env/stack.env -f docker-compose.prod.yml)
 SERVICES=(backend admin consumer portfolio)
 LAST_GOOD_FILE=./last-good-tag
