@@ -7,7 +7,7 @@
       "label": "Online Store"
     },
     {
-      "description": "Connect the shop’s own website address to the Online Store. Off for every plan until the owner decides otherwise (D-136); switch it on for one plan or one shop when it is wanted.",
+      "description": "Connect the shop’s own website address to the Online Store. The Enterprise plan has it (D-143); add it to another plan or give it to one shop as an override when it is wanted.",
       "group": "Online Store",
       "key": "online_store.custom_domains",
       "label": "Custom domains",
