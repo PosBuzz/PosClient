@@ -1911,16 +1911,25 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
     const shop = await payShop();
     await turnOn(shop, 'sslcommerz');
     const order = await paidAndOut(shop, 'sslcommerz');
-    const results = await Promise.allSettled(
-      [1, 2, 3].map(() =>
-        refunds.refundOrder({
-          consumerId: shop.id,
-          saleId: order.sale.id,
-          amount: 500,
-          actor: shop.actor,
-        }),
-      ),
-    );
+    // The gateway takes a moment to answer, as a real one does. Without it the answer to the second refund (refused, so FAILED and no
+    // longer counted) could land before the third refund is checked, and the third would pass the check too: the money is still safe
+    // (the gateway refuses it) but the outcome would depend on how fast this machine is.
+    ssl.state.refundDelayMs = 1500;
+    let results: PromiseSettledResult<unknown>[];
+    try {
+      results = await Promise.allSettled(
+        [1, 2, 3].map(() =>
+          refunds.refundOrder({
+            consumerId: shop.id,
+            saleId: order.sale.id,
+            amount: 500,
+            actor: shop.actor,
+          }),
+        ),
+      );
+    } finally {
+      ssl.state.refundDelayMs = 0;
+    }
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(2);
     expect(results.filter((r) => r.status === 'rejected')).toHaveLength(1);
     // One refund is under way at the gateway; the other asked at the same moment was refused
