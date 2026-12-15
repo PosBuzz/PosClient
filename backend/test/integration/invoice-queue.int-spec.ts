@@ -6,7 +6,13 @@ import { createTestApp } from '../helpers/app';
 import { disconnect, getPrisma } from '../helpers/db';
 import { newWorld, World } from '../helpers/domain';
 import { findViolations } from '../helpers/invariants';
-import { TestRedis, startTestRedis, until } from '../helpers/redis';
+import {
+  TestRedis,
+  jobSnapshot,
+  queueSnapshot,
+  startTestRedis,
+  until,
+} from '../helpers/redis';
 import { InMemorySmsProvider } from '../../src/sms/providers/in-memory-sms.provider';
 import { SMS_PROVIDER } from '../../src/sms/sms.types';
 
@@ -89,6 +95,64 @@ describe('digital invoice through the outbox, the queues and the worker (real Po
     return w.sell([{ variant, qty: 1 }], { customer_id: customer.id });
   };
 
+  /**
+   * Where a sale's invoice stopped, for a timeout in this file: the outbox event, the SMS row, the invoice link, what the mock
+   * provider was asked to send, and the jobs in each queue. Only read when a wait times out; rows are cut down to the fields
+   * that say how far the work got (state, attempts, error, times).
+   */
+  const stoppedAt =
+    (saleId: number, key: string, started: number) => async () => {
+      const event = await db.outboxEvent.findUnique({
+        where: { idempotency_key: `sale.created:${saleId}` },
+      });
+      const sms = await db.smsMessage.findUnique({
+        where: { idempotency_key: key },
+      });
+      const link = await db.invoiceLink.findUnique({
+        where: { sale_id: saleId },
+      });
+      return {
+        seconds_since_the_sale: (Date.now() - started) / 1000,
+        outbox_event: event && {
+          status: event.status,
+          attempts: event.attempts,
+          last_error: event.last_error,
+          created_at: event.created_at,
+          available_at: event.available_at,
+          published_at: event.published_at,
+        },
+        sms_message: sms && {
+          status: sms.status,
+          attempts: sms.attempts,
+          error: sms.error,
+          charged_poisha: sms.charged_poisha,
+          created_at: sms.created_at,
+          sent_at: sms.sent_at,
+        },
+        invoice_link_created: link !== null,
+        provider_calls: provider.sent.length,
+        queues: await queueSnapshot(probe, prefix),
+        jobs: await jobSnapshot(probe, prefix),
+        outbox_events: (
+          await db.outboxEvent.findMany({ orderBy: { id: 'asc' } })
+        ).map((e) => ({
+          id: e.id,
+          consumer_id: e.consumer_id,
+          event_type: e.event_type,
+          status: e.status,
+          key: e.idempotency_key,
+        })),
+        sms_credit: await db.creditBalance.findMany({
+          where: { channel: 'SMS' },
+          select: { consumer_id: true, balance_poisha: true },
+        }),
+        feature_rows: (await db.planFeature.findMany()).map(
+          (f) => `${f.plan_id}:${f.feature_key}`,
+        ),
+        this_shop: w.tenant.consumer.id,
+      };
+    };
+
   it('[BE-INV-130] a sale with a phone gets its invoice SMS within seconds, exactly once, charged once', async () => {
     const credit = api.moduleRef.get(m.SmsCreditService, { strict: false });
     await credit.credit({
@@ -105,6 +169,8 @@ describe('digital invoice through the outbox, the queues and the worker (real Po
         (await db.smsMessage.findUnique({ where: { idempotency_key: key } }))
           ?.status === 'SENT',
       'the invoice SMS to be sent',
+      15_000,
+      stoppedAt(sale.id, key, started),
     );
     expect(Date.now() - started).toBeLessThan(10_000);
     expect(provider.sent).toHaveLength(1);
