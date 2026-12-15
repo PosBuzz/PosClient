@@ -1,6 +1,6 @@
 # D-141 domain cutover runbook
 
-Staging was executed and verified on 2026-12-15; its snapshot is `/root/staging-domain-20261215T074826Z`. Production is prepared for its normal main CI/CD deployment and has not been restarted. The commands below are an operational reference, not instructions to repeat the staging migration. Resolve the 23 legacy dual-flagged production sales with the owner before releasing the new rules. Keep DuckDNS DNS/certificates and its temporary redirects until the local training videos are complete.
+Staging was executed and verified on 2026-12-15; its snapshot is `/root/staging-domain-20261215T074826Z`. Production is prepared for its normal main CI/CD deployment and has not been restarted. The commands below are an operational reference, not instructions to repeat the staging migration. The owner chose to leave the 23 legacy dual-flagged sales unchanged and hold production release for review. Do not merge into main or dispatch a production deployment until that review is resolved. Keep DuckDNS DNS/certificates and its temporary redirects until the local training videos are complete.
 The domain-move branch is local only; deploy code through the normal pipeline before relying on its new default. Never manually replace production app images.
 
 ## Observed staging inventory, 2026-12-15 Asia/Dhaka

@@ -10,7 +10,7 @@ Staging cutover is complete. Keep the temporary DuckDNS redirects, certificates 
 - Staging new address and `12345`/Message preview verified; temporary staging demo accounts removed.
 - Resend xyz verification and both wildcard renewal rehearsals passed; lint and typecheck passed.
 - Production next-deploy store settings and repository rollout switch prepared; no production restart or deploy performed. Live messages remain disabled.
-- **Before production release:** resolve the owner's classification of 23 existing dual-flagged sales (14 delivered, 8 pending, 1 cancelled). Do not silently clear either flag.
+- **Production release is on hold by owner decision:** leave the 23 rows unchanged pending review. Before release, resolve the owner's classification of 23 existing dual-flagged sales (14 delivered, 8 pending, 1 cancelled). Do not silently clear either flag.
 - No public website migration from posbuzz.com is needed; existing nginx stubs and registration were retained.
 
 ## 0. Decide and buy
