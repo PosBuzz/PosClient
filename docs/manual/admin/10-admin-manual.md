@@ -14,7 +14,7 @@ The Admin Panel is the control room for the PosBuzz team. It is used to:
 
 It is not the app that shops use at the till. That app has its own manual, the *Shop App Manual*.
 
-In this manual a **consumer** means one shop account. A shop's **subdomain** is the first part of its web address. For example, the subdomain `rahim` gives the shop the address `rahim.posbuzz.xyz`.
+In this manual a **consumer** means one shop account. A shop's **subdomain** is the first part of its web address. For example, the subdomain `rahim` gives the shop the address `rahim.posbuzz.xyz` for its shop app, and `rahim.storefront.posbuzz.xyz` for its Online Store website (its free address).
 
 ### Who can see what
 
@@ -194,7 +194,7 @@ The **Features** box of the plan has one switch per feature. Turn on only what t
 | Group | Feature | What it does | Limit box |
 |---|---|---|---|
 | Online Store | **Online Store** | The shop can run its own website. Without it the Online Store menu is hidden and every other Online Store feature does nothing. | None. |
-| Online Store | **Custom domains** | The shop can connect its own web address. Not offered at launch: no plan has it by default, and the shop sees no Domain tab and cannot add an address until you switch it on for a plan or give it to one shop as an override. | **Domains**. Blank means unlimited. |
+| Online Store | **Custom domains** | The shop can connect its own web address. The **Enterprise** plan has it. Any other plan, or one shop, gets it when you switch it on (plan editor, or an override on the shop); without it the shop sees no Domain tab and cannot add an address. Connecting an address also needs the environment to be set up for it (Cloudflare for SaaS); until then the Domain tab says custom domains are not available yet. | **Domains**. Blank means unlimited (the most any shop can have is 5). |
 | Online Store | **Online Store products** | Products that can be published on the website. | **Products**. Blank means unlimited. The shop sees *Your plan allows N products on the website* and cannot publish more. |
 | Online Store | **Online payment gateways** | The payment gateways the website can use at checkout. Without it the shop can still take bKash and Nagad send money. | **Gateways**. Blank means all. |
 | Messaging | **SMS messaging** | The shop can send SMS. The **Messaging** menu in the Shop App is shown only for plans that have this. | None. |
@@ -808,7 +808,7 @@ For the *Icon* fields use the name of a free icon from the lucide icon set (for 
 
 ## Shop domains
 
-**What it is.** A list of every web address that a shop has connected as its own (for example `www.myshop.com`). The free PosBuzz address (`rahim.posbuzz.xyz`) is never listed here. A shop's free address cannot use a reserved name (`www`, `api`, `admin`, `app`, `portfolio`, `mail`, `send`, `rsend`, `staging`, `customers`); the Consumers screen refuses it when the shop is added or renamed. You use this screen to see which addresses work and to switch one off if you have to. Shops cannot connect their own address unless the **Custom domains** feature is on for their plan or for that shop (see *Plans*), so the list is empty until then and reads **No shop has connected an address**.
+**What it is.** A list of every web address that a shop has connected as its own (for example `www.myshop.com`). The free PosBuzz address (`rahim.storefront.posbuzz.xyz`) is never listed here. A shop's free address cannot use a reserved name (`www`, `api`, `admin`, `app`, `portfolio`, `mail`, `send`, `rsend`, `staging`, `customers`); the Consumers screen refuses it when the shop is added or renamed. You use this screen to see which addresses work and to switch one off if you have to. Shops cannot connect their own address unless the **Custom domains** feature is on for their plan or for that shop (see *Plans*), so the list is empty until then and reads **No shop has connected an address**.
 
 **Where to find it.** Menu > **Shop domains** (page title **Shop domains**). Needs the *show_consumers* permission. The **Switch off** and **Switch on** buttons need *modify_consumers*; without it you can look but the buttons are not shown.
 

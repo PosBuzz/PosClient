@@ -22,7 +22,7 @@ Do these steps in order the first time. Each step names the screen where you do 
 8. **Decide which messages customers get.** Go to **Online Store > Settings > Order messages**. All four switches start off. See "Order messages" in Part 7.
 9. **Publish the website.** On **Online Store > Settings**, press **Publish website** under **Website status**. Until you do, visitors cannot see your shop.
 10. **Place a test order.** Open your website, order one product with cash on delivery, then find it in **Sales > Online Orders** (it has a **Website** tag). Move it through its statuses and cancel it when you are done.
-11. **Optional.** Set up **SEO & Google**, and connect the Meta Pixel and Google Analytics (**Tracking & Attribution**). Your website uses your free PosBuzz address (shown in **Online Store > Settings**). Connecting your own web address is not offered at the moment.
+11. **Optional.** Set up **SEO & Google**, and connect the Meta Pixel and Google Analytics (**Tracking & Attribution**). Your website uses your free PosBuzz address (shown in **Online Store > Settings**; it looks like `yourshop.storefront.posbuzz.xyz`). If your plan includes it, you can connect your own web address in **Online Store > Settings > Domain** (see *SEO & Google, Domain and Tracking* below).
 
 > **Good to know:** a gateway can be set to **Sandbox** (testing, no real money) or **Live**. Test with Sandbox first. Switch to Live only when you have your Live keys.
 
@@ -130,7 +130,33 @@ A bar under the title tells you the state: *You have changes that are not saved.
 ### SEO & Google, Domain and Tracking
 
 - **Online Store > SEO & Google.** Choose whether search engines may show your shop (**Let Google find my website**), whether to share your shop's address and phone with Google, paste the Google Search Console verification code, and copy your site map. Anyone with View Online Store can read it. **Edit SEO & Google** is needed to change it.
-- **Online Store > Settings > Domain.** Connecting your own web address is **off for every plan at the moment** (it is not part of the launch), so you will not see the **Domain** tab, and the server refuses to add an address. Your free address is the one your customers use. If PosBuzz switches the feature on for your plan or your shop, the **Domain** tab appears: you type your address, add the records it shows at the place you bought the address, press **Check now** until it is **Live**, and your free address then sends visitors to it. Your plan limits how many own addresses you can have.
+- **Online Store > Settings > Domain.** Your free address (for example `yourshop.storefront.posbuzz.xyz`) always works and stays yours. If your plan includes **Custom domains** (the Enterprise plan does), the **Domain** tab lets you connect a web address you own, such as `www.myshop.com`. Without the feature you do not see the tab. Your plan limits how many own addresses you can have. The steps are below.
+
+#### Connect your own web address
+
+You need a domain you have already bought. We suggest `www.myshop.com`: most registrars cannot point a bare domain such as `myshop.com` to us, so forward the bare domain to the `www` one where you bought it (if your DNS is on Cloudflare the bare domain works too).
+
+1. Open **Online Store > Settings > Domain**, type your address in **Your website address** and press **Connect**. You see *Address added. Now add the DNS records shown below.*
+2. The card for your address shows its state, **Waiting for DNS**, and **all the records to add**, together. They are, in this order:
+   - a **CNAME** record that sends visitors to your PosBuzz website (name: your address, value: the target shown);
+   - a **TXT** record that shows the domain is yours (name starting `_cf-custom-hostname`);
+   - two **TXT** records, both named `_acme-challenge…`, that let PosBuzz make the security (https) certificate for your address. Add both.
+3. Sign in where you bought the domain (your registrar), open its DNS settings and add every record **exactly as shown**. In the Host or Name box some registrars want only the part before your domain. **If your domain uses Cloudflare for its DNS, set the CNAME record to "DNS only" (the grey cloud, not the orange one).**
+4. Save, then come back. The page checks by itself, or press **Check now**. It can take a few minutes, and up to a day at some registrars.
+5. The state changes to **Checking** ("Your address is connected. Add any record below you have not added yet, including the certificate record…"). Keep every record in place: the list does not shrink while you wait. The security certificate is usually ready about five minutes after the certificate records are found.
+6. When the state is **Live**, your website answers at your address. It becomes your **Main address**, and your free address sends visitors to it.
+
+| State | What it means |
+|---|---|
+| **Waiting for DNS** | We cannot see your records yet. Add the records shown at your registrar. |
+| **Checking** | Your address is connected. Add any record you have not added yet, including the certificate records. The site goes live a few minutes after we find them all. |
+| **Live** | The address works. |
+| **Needs attention** | The address is not working. The card says why (for example the certificate could not be made in time). Remove the address and add it again. |
+
+Other buttons on the card: **Make main address** (only for a Live address; choose which address your visitors are sent to, your free address can be main again), **Check now**, and **Remove** (the address stops answering and visitors use your free address; you can delete the DNS records afterwards). PosBuzz staff can also switch an address off; you then see *This address was switched off by PosBuzz. Please contact support.*
+
+> **Good to know:** a name that belongs to PosBuzz (ending `posbuzz.com`, `posbuzz.xyz` or `posbuzz.cloud`) cannot be connected: you see *This address belongs to PosBuzz. Type the website address you own.* Names of shared hosting services cannot be connected either.
+
 - **Online Store > Tracking & Attribution.** Needs the **Marketing & Ads** permission. **Sales by campaign** shows what your advertising brought in. **Connect Pixel & GA4** connects the Meta Pixel and Google Analytics. Visitors are asked first; nothing loads and no purchase is reported unless the visitor presses **Accept** on your website.
 
 #### Connect Pixel & GA4 (the Tracking fields)
