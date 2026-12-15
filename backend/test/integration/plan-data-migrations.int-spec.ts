@@ -686,4 +686,39 @@ describe('data migrations of the plan features work (real database, seeded like 
     await run(db, folder);
     expect(await has(enterprise.plan.id)).toBe(false);
   });
+  it('[BE-MIG-018] the Enterprise custom domains migration (D-143) gives the feature to the Enterprise plan only, keeps a limit an operator set, and is idempotent', async () => {
+    const { enterprise, gold } = await productionLikeShops();
+    const folder = '20270101100000_custom_domains_enterprise_on';
+    const key = 'online_store.custom_domains';
+    const rowsOf = (planId: number) =>
+      db.planFeature.findMany({ where: { plan_id: planId, feature_key: key } });
+    const others = await db.planFeature.count({
+      where: { plan_id: enterprise.plan.id, feature_key: { not: key } },
+    });
+    await run(db, folder);
+    const first = await rowsOf(enterprise.plan.id);
+    expect(first).toHaveLength(1);
+    expect(first[0].limit_value).toBeNull();
+    // another plan is not touched, and nothing else on Enterprise changed
+    expect(await rowsOf(gold.plan.id)).toHaveLength(0);
+    expect(
+      await db.planFeature.count({
+        where: { plan_id: enterprise.plan.id, feature_key: { not: key } },
+      }),
+    ).toBe(others);
+    // running it again changes nothing, and a limit an operator set stays
+    await db.planFeature.update({
+      where: { id: first[0].id },
+      data: { limit_value: 2 },
+    });
+    await run(db, folder);
+    const again = await rowsOf(enterprise.plan.id);
+    expect(again).toHaveLength(1);
+    expect(again[0].limit_value).toBe(2);
+    // the D-136 migration still takes it off when it is run (it is history; the order of the folders is what counts)
+    await run(db, '20261230110000_custom_domains_off_by_default');
+    expect(await rowsOf(enterprise.plan.id)).toHaveLength(0);
+    await run(db, folder);
+    expect(await rowsOf(enterprise.plan.id)).toHaveLength(1);
+  });
 });

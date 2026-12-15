@@ -255,7 +255,7 @@ describe("Online Store domain tab", () => {
   });
 });
 
-describe("Online Store domain tab is off by default (D-136)", () => {
+describe("Online Store domain tab needs the plan feature", () => {
   it("[CO-OS-079] without the custom domains feature there is no Domain tab, and ?tab=domain shows the Store tab and asks for no addresses", async () => {
     get(endpoints.storeSettings, settings);
     let asked = 0;

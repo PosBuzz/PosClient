@@ -67,7 +67,7 @@ const toForm = (s: StoreSettings): SettingsForm => ({
 export default function OnlineStoreSettings() {
   const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
-  // Own web addresses are not offered at launch (D-136): without the plan feature the Domain tab is not shown at all
+  // Own web addresses are a plan feature (Enterprise has it, D-143): without it the Domain tab is not shown at all
   const { hasFeature } = usePlanFeatures();
   const domainsOn = hasFeature(PlanFeatures.onlineStoreCustomDomains);
   const tab = params.get("tab") === "domain" && domainsOn ? "domain" : "store";

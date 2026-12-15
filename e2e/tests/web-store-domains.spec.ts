@@ -25,7 +25,13 @@ test('[E2E-J28] own web address: connect, go Live, redirect, SEO settings, previ
   const shopId = (Array.isArray(consumers) ? consumers : consumers.data).find((c: any) => c.subdomain === 'consumer1').id as number;
   const settings = await api.get('/consumer/store/settings');
   if (settings.store.status !== 'LIVE') await api.post('/consumer/store/publish', {});
-  // D-136: own addresses are off for every plan by default: no Domain tab in the POS, and the server refuses to add one
+  // D-143: the Enterprise plan has own addresses (the seeded shop is on it). A run that stopped half way may have left an override
+  for (const o of (await adminApi.get(`/admin/consumers/${shopId}/feature-overrides`)).overrides) {
+    if (o.feature_key === 'online_store.custom_domains') await adminApi.delete(`/admin/consumers/${shopId}/feature-overrides/online_store.custom_domains`);
+  }
+  await expect.poll(async () => (await api.get('/consumer/store/domains')).plan_allows).toBe(true);
+  // The super-admin takes the feature away from this shop only (an override): no Domain tab in the POS, and the server refuses to add one
+  await adminApi.put(`/admin/consumers/${shopId}/feature-overrides/online_store.custom_domains`, { enabled: false });
   await expect.poll(async () => (await api.get('/consumer/store/domains')).plan_allows).toBe(false);
   await page.goto(`${CONSUMER}/online-store/settings?tab=domain`);
   await expect(page.getByRole('tab', { name: 'Store' })).toBeVisible();
@@ -36,8 +42,8 @@ test('[E2E-J28] own web address: connect, go Live, redirect, SEO settings, previ
   expect(refused.status()).toBe(403);
   expect((await refused.json()).message).toContain("Your plan doesn't include custom domains");
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/pos-domain-tab-hidden-desktop.png`, fullPage: true });
-  // The super-admin switches the feature on for this shop only (an override, removed again after the journey)
-  await adminApi.put(`/admin/consumers/${shopId}/feature-overrides/online_store.custom_domains`, { enabled: true });
+  // Taking the override away gives the shop its plan's feature back
+  await adminApi.delete(`/admin/consumers/${shopId}/feature-overrides/online_store.custom_domains`);
   await expect.poll(async () => (await api.get('/consumer/store/domains')).plan_allows).toBe(true);
 
   // A run that stopped half way must not leave this one without room
@@ -171,7 +177,7 @@ test('[E2E-J28] own web address: connect, go Live, redirect, SEO settings, previ
   await shopper.close();
 });
 
-// Whatever happened, the seeded shop does not keep the override: the next journeys see the default (feature off)
+// Whatever happened, the seeded shop does not keep the override: the next journeys see the plan's default (custom domains on for Enterprise)
 test.afterEach(async ({ adminApi }) => {
   const consumers = await adminApi.get('/admin/consumers?search=consumer1');
   const shop = (Array.isArray(consumers) ? consumers : consumers.data).find((c: any) => c.subdomain === 'consumer1');
