@@ -1,6 +1,7 @@
 // Refreshes test/ci/integration-durations.json from a Jest JSON report (`jest --json --outputFile=<file>`), so the CI shards
-// stay balanced as suites change. Suites in the report replace their old time; suites not in the report keep theirs (a shard's
-// report holds only its own suites, so run it for each shard or for the whole set). Times are seconds with one decimal.
+// stay balanced as suites change. A suite's new measurement is averaged with its old time (the same suite varies by a factor of
+// two between runs, so one run must not decide), a suite with no old time takes the measurement, and suites not in the report
+// keep theirs (a shard's report holds only its own suites, so run it for each shard or for the whole set). Seconds, one decimal.
 //   TZ=UTC npm run test:int -- --json --outputFile=/tmp/int.json && node test/ci/refresh-durations.mjs /tmp/int.json
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
@@ -23,7 +24,11 @@ for (const report of reports) {
     const key = relative(backend, suite.name).split('\\').join('/');
     if (!key.startsWith('test/integration/')) continue;
     const seconds = Math.max(0.1, (suite.endTime - suite.startTime) / 1000);
-    doc.files[key] = Math.round(seconds * 10) / 10;
+    const before = doc.files[key];
+    doc.files[key] =
+      Math.round(
+        (before === undefined ? seconds : (before + seconds) / 2) * 10,
+      ) / 10;
     updated += 1;
   }
 }
