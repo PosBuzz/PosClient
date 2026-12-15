@@ -76,6 +76,25 @@ async function call(
   return response.body;
 }
 
+/** The pause before starting a payment a second time, in milliseconds (none in tests) */
+const START_RETRY_PAUSE_MS = process.env.NODE_ENV === 'test' ? 0 : 600;
+
+/**
+ * Starting a payment is safe to ask twice: nothing is charged until the customer pays on the page, and the attempt keeps the
+ * checkout address of the answer it got. ShurjoPay's sandbox now and then answers with a page that is not JSON or with a
+ * server error; seen on staging as a customer's retry within seconds failing with "an answer we could not read". One more
+ * try after a short pause hides it. Only a failure that asking again can fix is repeated; a refusal never is.
+ */
+async function startedTwice<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (!(error instanceof GatewayError) || !error.retryable) throw error;
+    await new Promise((resolve) => setTimeout(resolve, START_RETRY_PAUSE_MS));
+    return run();
+  }
+}
+
 /** The answer of the verification API is a list; ours is the first record */
 function firstRecord(
   body: Record<string, unknown>,
@@ -154,24 +173,26 @@ export const shurjopayAdapter: PaymentGatewayAdapter = {
         'ShurjoPay cannot take this amount. Please choose another payment method.',
       );
     }
-    const body = await call(ctx, '/secret-pay', ({ storeId, token }) => ({
-      prefix: ctx.credentials.prefix ?? '',
-      token,
-      store_id: storeId,
-      return_url: input.returnUrl,
-      cancel_url: input.returnUrl,
-      amount: input.amount,
-      order_id: input.attemptId,
-      currency: 'BDT',
-      customer_name: input.customer.name,
-      customer_address: input.customer.address,
-      customer_phone: input.customer.phone,
-      customer_city: input.customer.district || 'Dhaka',
-      customer_email: input.customer.email ?? 'noreply@posbuzz.xyz',
-      // Required by ShurjoPay and not collected at checkout: fixed values (listed for the pilot)
-      customer_post_code: PLACEHOLDER_POST_CODE,
-      client_ip: input.clientIp ?? PLACEHOLDER_IP,
-    }));
+    const body = await startedTwice(() =>
+      call(ctx, '/secret-pay', ({ storeId, token }) => ({
+        prefix: ctx.credentials.prefix ?? '',
+        token,
+        store_id: storeId,
+        return_url: input.returnUrl,
+        cancel_url: input.returnUrl,
+        amount: input.amount,
+        order_id: input.attemptId,
+        currency: 'BDT',
+        customer_name: input.customer.name,
+        customer_address: input.customer.address,
+        customer_phone: input.customer.phone,
+        customer_city: input.customer.district || 'Dhaka',
+        customer_email: input.customer.email ?? 'noreply@posbuzz.xyz',
+        // Required by ShurjoPay and not collected at checkout: fixed values (listed for the pilot)
+        customer_post_code: PLACEHOLDER_POST_CODE,
+        client_ip: input.clientIp ?? PLACEHOLDER_IP,
+      })),
+    );
     if (!str(body.checkout_url) || !str(body.sp_order_id)) {
       throw new GatewayError('ShurjoPay did not accept the request.');
     }
