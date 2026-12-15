@@ -210,6 +210,7 @@ export function dnsInstructions(
     steps: [
       'Sign in where you bought your domain (your registrar) and open its DNS settings.',
       'Add each record below exactly as shown. In the "Host" or "Name" box, some registrars want only the part before your domain.',
+      'If your domain uses Cloudflare for its DNS, set the CNAME record to "DNS only" (the grey cloud, not the orange one).',
       'Save, then come back. This page checks by itself. It can take a few minutes, and up to a day at some registrars.',
     ],
     note: apex

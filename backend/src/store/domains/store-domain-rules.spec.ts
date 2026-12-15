@@ -3,7 +3,12 @@ import {
   dnsInstructions,
   isApexDomain,
 } from './store-domain-rules';
-import { recheckAfterMs } from './store-domain-sync.service';
+import { CustomHostname } from './cloudflare-hostnames';
+import {
+  fromStored,
+  recheckAfterMs,
+  toStored,
+} from './store-domain-sync.service';
 
 const OPTIONS = {
   baseDomain: 'posbuzz.com',
@@ -103,5 +108,79 @@ describe('custom hostname rules', () => {
     expect(recheckAfterMs('CHECKING', 20 * 60_000)).toBe(5 * 60_000);
     expect(recheckAfterMs('NEEDS_ATTENTION', 0)).toBe(30 * 60_000);
     expect(recheckAfterMs('LIVE', 0)).toBe(60 * 60_000);
+  });
+
+  it('[BE-DOMR-007] the stored records keep the ownership and certificate records Cloudflare stops sending, so the shop never loses a line it is still adding', () => {
+    const first: CustomHostname = {
+      id: '1',
+      hostname: 'www.a.com',
+      status: 'pending',
+      ssl: {
+        status: 'pending_validation',
+        txt_records: [{ name: '_acme-challenge.www.a.com', value: 'v2' }],
+        errors: [],
+      },
+      ownership: { name: '_cf-custom-hostname.www.a.com', value: 'v1' },
+      errors: [],
+    };
+    // Cloudflare accepted the CNAME: it no longer sends the ownership record
+    const accepted: CustomHostname = {
+      ...first,
+      status: 'active',
+      ownership: null,
+    };
+    const stored = toStored(accepted, fromStored(toStored(first) as never));
+    expect(stored.ownership).toEqual({
+      name: '_cf-custom-hostname.www.a.com',
+      value: 'v1',
+    });
+    expect(stored.ssl_txt_records).toEqual([
+      { name: '_acme-challenge.www.a.com', value: 'v2' },
+    ]);
+    // An empty list of certificate records (a read that came too early) does not wipe the ones already shown
+    const early: CustomHostname = {
+      ...first,
+      ssl: { ...first.ssl, txt_records: [] },
+    };
+    expect(
+      toStored(early, fromStored(toStored(first) as never)).ssl_txt_records,
+    ).toEqual([{ name: '_acme-challenge.www.a.com', value: 'v2' }]);
+    // Nothing stored before, nothing sent now: nothing invented
+    expect(
+      toStored({
+        ...first,
+        ownership: null,
+        ssl: { ...first.ssl, txt_records: [] },
+      }),
+    ).toMatchObject({ ownership: null, ssl_txt_records: [] });
+    // New values from Cloudflare win over the stored ones
+    const renewed = toStored(
+      {
+        ...first,
+        ssl: { ...first.ssl, txt_records: [{ name: 'n', value: 'new' }] },
+      },
+      fromStored(toStored(first) as never),
+    );
+    expect(renewed.ssl_txt_records).toEqual([{ name: 'n', value: 'new' }]);
+  });
+
+  it('[BE-DOMR-008] while waiting for the certificate the instructions still list all three records: the CNAME, the ownership TXT and the certificate TXT', () => {
+    const verification = {
+      ownership: { name: '_cf-custom-hostname.www.a.com', value: 'v1' },
+      ssl_txt_records: [{ name: '_acme-challenge.www.a.com', value: 'v2' }],
+      errors: [],
+    };
+    const list = dnsInstructions(
+      'www.a.com',
+      'customers.posbuzz.com',
+      fromStored(verification),
+    );
+    expect(list.records.map((r) => [r.type, r.name])).toEqual([
+      ['CNAME', 'www.a.com'],
+      ['TXT', '_cf-custom-hostname.www.a.com'],
+      ['TXT', '_acme-challenge.www.a.com'],
+    ]);
+    // Owners whose DNS is on Cloudflare are told to keep the CNAME on "DNS only"
+    expect(list.steps.join(' ')).toMatch(/Cloudflare.*DNS only/);
   });
 });

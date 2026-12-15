@@ -37,6 +37,13 @@ import {
 export const MAX_CUSTOM_DOMAINS = 5;
 /** New addresses a shop may add in an hour, counting the ones it removed again */
 export const MAX_DOMAIN_ADDS_PER_HOUR = 5;
+/**
+ * Cloudflare answers a new hostname with the ownership record only; the certificate records follow about a second later
+ * (measured against the real API, 2026-12-15). Adding waits for them with these pauses, in milliseconds, so the shop sees
+ * every record to add on the first screen. Zero pauses in tests.
+ */
+export const CERT_RECORDS_WAITS_MS: readonly number[] =
+  process.env.NODE_ENV === 'test' ? [0, 0, 0] : [1000, 1500, 2500];
 export const DOMAIN_STATUS_TEXT: Record<StoreDomain['status'], string> = {
   WAITING_DNS: 'Waiting for DNS',
   CHECKING: 'Checking',
@@ -196,6 +203,7 @@ export class StoreDomainsService {
     } catch (error) {
       throw this.cloudflareFailure(error);
     }
+    created = await this.withCertificateRecords(cloudflare, created);
     const state = stateOf(created);
     let row: StoreDomain;
     try {
@@ -233,6 +241,33 @@ export class StoreDomainsService {
       throw error;
     }
     return { ...(await this.list(consumerId)), added_id: row.id };
+  }
+
+  /**
+   * A new hostname comes back with the ownership record but no certificate records. Reads it again after a short pause (at most
+   * three times) so the first screen lists every record. A failed read is not an error here: the poller fills the rest in.
+   */
+  private async withCertificateRecords(
+    cloudflare: CloudflareHostnamesPort,
+    created: CustomHostname,
+  ): Promise<CustomHostname> {
+    let latest = created;
+    if (latest.ssl.status === 'active') return latest;
+    for (const pause of CERT_RECORDS_WAITS_MS) {
+      if (latest.ssl.txt_records.length > 0) break;
+      await new Promise((resolve) => setTimeout(resolve, pause));
+      try {
+        const read = await cloudflare.get(created.id);
+        if (!read) break;
+        latest = {
+          ...read,
+          ownership: read.ownership ?? latest.ownership,
+        };
+      } catch {
+        break;
+      }
+    }
+    return latest;
   }
 
   private alreadyConnected() {

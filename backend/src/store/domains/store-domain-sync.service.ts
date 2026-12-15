@@ -39,9 +39,19 @@ export interface StoredVerification {
   errors: string[];
 }
 
-export const toStored = (h: CustomHostname): StoredVerification => ({
-  ownership: h.ownership,
-  ssl_txt_records: h.ssl.txt_records,
+/**
+ * What the shop is shown about a hostname. Cloudflare stops sending the ownership record once it has accepted it and drops the
+ * certificate records once the certificate is active; the shop must keep seeing every record until the address is Live, so an
+ * empty answer keeps what was stored before (`previous`) and the list never loses a line the shop is still adding.
+ */
+export const toStored = (
+  h: CustomHostname,
+  previous?: CustomHostname | null,
+): StoredVerification => ({
+  ownership: h.ownership ?? previous?.ownership ?? null,
+  ssl_txt_records: h.ssl.txt_records.length
+    ? h.ssl.txt_records
+    : (previous?.ssl.txt_records ?? []),
   errors: [...h.errors, ...h.ssl.errors],
 });
 
@@ -145,7 +155,10 @@ export class StoreDomainSyncService {
           status: state.status,
           ssl_status: found?.ssl.status ?? row.ssl_status,
           verification: found
-            ? (toStored(found) as unknown as Prisma.InputJsonValue)
+            ? (toStored(
+                found,
+                fromStored(row.verification),
+              ) as unknown as Prisma.InputJsonValue)
             : undefined,
           failure_reason: state.reason,
           last_checked_at: now,
