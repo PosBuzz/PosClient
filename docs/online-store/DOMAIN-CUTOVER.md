@@ -1,6 +1,6 @@
 # D-141 domain cutover runbook
 
-Staging was executed and verified on 2026-12-15; its snapshot is `/root/staging-domain-20261215T074826Z`. Production is prepared for its normal main CI/CD deployment and has not been restarted. The commands below are an operational reference, not instructions to repeat the staging migration. The owner chose to leave the 23 legacy dual-flagged sales unchanged and hold production release for review. Do not merge into main or dispatch a production deployment until that review is resolved. Keep DuckDNS DNS/certificates and its temporary redirects until the local training videos are complete.
+Staging was executed and verified on 2026-12-15; its snapshot is `/root/staging-domain-20261215T074826Z`. Production is prepared for its normal main CI/CD deployment and has not been restarted. The commands below are an operational reference, not instructions to repeat the staging migration. The owner chose to leave the 23 legacy dual-flagged sales unchanged and hold production release for review. Do not merge into main or dispatch a production deployment until that review is resolved. The owner declined DuckDNS compatibility; its staging routes, redirects, certificate renewals and installed helper have been retired.
 The domain-move branch is local only; deploy code through the normal pipeline before relying on its new default. Never manually replace production app images.
 
 ## Observed staging inventory, 2026-12-15 Asia/Dhaka
@@ -81,7 +81,7 @@ posbuzz-ctl status
 ```
 Read the current compose image variables before executing: if the rendered backend/worker/storefront images differ from the stopped containers, stop and use the current image tags explicitly. Never change staging capture providers or FIXED_OTP_CODE while changing domains. Health-check API, publish a test change, and check both desktop and phone before retiring old names.
 
-## 3. Verify then retire old staging routing after the videos
+## 3. Verify and retire old staging routing (completed)
 ```sh
 curl -f https://api.posbuzz.cloud/api/v1/health
 curl -f https://consumer1.storefront.posbuzz.cloud/ -o /dev/null
@@ -92,7 +92,7 @@ curl -f https://admin.posbuzz.cloud/login -o /dev/null
 ```
 Check canonical/OG URLs and navigation point to the new store origin; check invoice and short-link redirects keep their API origin and tokens; place and cancel a sandbox order; inspect captured messages (no real sends). Confirm DB hostname mapping and SQL remaining counts. Removing old names breaks previously distributed storefront links; the owner should announce it or retain a deliberate redirect policy before retirement.
 
-Only after the local training videos are complete, remove the temporary redirects and the section from `# ---- REMOVE AT CUTOVER (staging, old)` up to `# ---- NEW (D-141) production` in `/etc/nginx/sites-enabled/posbuzz-store` using `sudoedit`, keeping both new blocks and old production blocks. Then:
+At cutover, remove the temporary redirects and the section from `# ---- REMOVE AT CUTOVER (staging, old)` up to `# ---- NEW (D-141) production` in `/etc/nginx/sites-enabled/posbuzz-store` using `sudoedit`, keeping both new blocks and old production blocks. Then:
 ```sh
 nginx -t && systemctl reload nginx
 # Confirm no active nginx reference before deleting these two lineages.

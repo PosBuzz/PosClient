@@ -138,7 +138,7 @@ Production free addresses are `<shop>.storefront.posbuzz.xyz`; staging uses `<sh
 Both subtrees use Cloudflare **DNS only** (grey cloud), with our own Let's Encrypt wildcard certificates from DNS-01.
 Universal SSL covers one label below the zone, so its free edge certificate does not cover these shop addresses.
 The POS, admin, API and portfolio hosts retain their existing DNS and nginx routing. No domain purchase is needed.
-Staging has switched to the new base (2026-12-15). DuckDNS certificates/DNS stay until the local training videos are complete; the old shop hosts temporarily redirect with HTTP 302, preserving path/query. Old production `*.posbuzz.com` blocks remain for the rollback window.
+Staging has switched to the new base (2026-12-15). DuckDNS staging routes, redirects and unused renewal lineages have been retired at the owner's request; no legacy-address compatibility is offered. Old production `*.posbuzz.com` blocks remain for the rollback window.
 Check room with `free -m`: each stack can use up to about 1.7 GB (redis 384 MB, worker 768 MB, storefront 512 MB).
 
 ### 8.3 Secrets and settings (on the server; never in git)
@@ -169,7 +169,7 @@ Templates with no values: `deploy/env-templates/store.backend.env.example` and `
 ### 8.4 DNS, certificate, nginx: additive preparation (D-141)
 Do staging first. Do not change `STORE_BASE_DOMAIN`, hostname rows, `EMAIL_FROM`, existing DNS records, or containers here.
 Files: `deploy/nginx/posbuzz-store.conf`, `deploy/nginx/cloudflare-real-ip.conf`, `deploy/ops/cloudflare-wildcard-cert.sh`.
-The old store blocks are marked **REMOVE AT CUTOVER**. Keep their certificates and the DuckDNS helper until then.
+The old store blocks are marked **REMOVE AT CUTOVER**. Keep the old production certificate until production cutover; the DuckDNS staging integration has already been retired.
 
 1. Back up nginx and check it before any change:
    ```sh

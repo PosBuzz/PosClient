@@ -4,7 +4,7 @@ Do it on **staging first, completely**, then production. Staging has been deploy
 [`docs/OPERATIONS.md`](../OPERATIONS.md) section 8, [`deploy/README.md`](../../deploy/README.md), decisions in [`docs/SYSTEM.md`](../SYSTEM.md) (D-110 to D-132).
 Domains (D-141): production **`<shop>.storefront.posbuzz.xyz`**, staging **`<shop>.storefront.posbuzz.cloud`**.
 Cloudflare records are **DNS only**; Let's Encrypt wildcard certificates use Cloudflare DNS-01. OPERATIONS 8.4 covers additive preparation.
-Staging cutover is complete. Keep the temporary DuckDNS redirects, certificates and DNS until the local training videos are complete. Production awaits its normal main pipeline; old production routes remain for rollback.
+Staging cutover is complete. DuckDNS staging compatibility was retired at the owner's request; the new address is the only supported staging storefront origin. Production awaits its normal main pipeline; old production routes remain for rollback.
 
 ## Current rollout status (2026-12-15)
 - Staging new address and `12345`/Message preview verified; temporary staging demo accounts removed.
@@ -67,7 +67,7 @@ After editing an env file recreate the container (`restart` does not read it; co
 1. [ ] Scoped DNS token (`Zone:DNS:Edit` + `Zone:Read`, only posbuzz.xyz and posbuzz.cloud) at `/etc/posbuzz/cloudflare.ini`, root:root 600; directory 700.
 2. [ ] Issue `posbuzz-storefront-cloud` and `posbuzz-storefront-xyz` with `deploy/ops/cloudflare-wildcard-cert.sh`; rehearsal `renew-test all`; certbot timer active.
 3. [ ] DNS-only `A storefront` + `A *.storefront` in both zones -> `195.35.45.101`, TTL 300. Existing wildcard and mail records unchanged.
-4. [ ] Back up nginx; install the additive store config; `nginx -t` then graceful reload. Probe new and old hosts per OPERATIONS 8.4. Old blocks and certs remain.
+4. [ ] Back up nginx; install the additive store config; `nginx -t` then graceful reload. Probe new and old hosts per OPERATIONS 8.4. Old production blocks/certificates remain; DuckDNS staging blocks are retired.
 5. [ ] Copy `deploy/ops/health-check.sh` and `deploy/ops/posbuzz-ctl.sh` to `/usr/local/sbin/` if needed.
 6. [ ] Resend `posbuzz.xyz` verified with all its returned DNS records, plus monitor-only DMARC. Do not switch the server sender during preparation.
 7. [ ] Separate cutover: snapshot, inspect hostname/URL rows, migrate free addresses, change base domain, recreate services, clear caches, verify, then retire old store blocks and DuckDNS lineages/token. Keep the shared certbot timer and posbuzz.com apex/www public-site blocks.
