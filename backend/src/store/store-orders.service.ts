@@ -36,6 +36,12 @@ export const PHONE_INVALID =
 export const PROMO_INVALID = 'That promo code is not valid.';
 export const ORDER_NOT_FOUND =
   'We could not find that order. Check the number and phone.';
+/**
+ * The same refusal for "pay again", which only asks for the phone (the order number comes from the payment page): it says which
+ * phone to type. Still one answer for every miss, so it tells nobody whether the order exists.
+ */
+export const PAY_ORDER_NOT_FOUND =
+  'We could not find that order. Type the same mobile number you gave when you placed it.';
 export const PAYMENT_UNAVAILABLE =
   'That payment method is not available. Please choose another.';
 export const PAYMENT_REF_USED =
@@ -299,7 +305,7 @@ export class StoreOrdersService {
     const number = dto.order.trim().toUpperCase();
     const international = normalizeBdMobile(dto.phone);
     if (!WEB_NUMBER.test(number) || !international) {
-      throw new NotFoundException(ORDER_NOT_FOUND);
+      throw new NotFoundException(PAY_ORDER_NOT_FOUND);
     }
     const found = await this.prisma.sale.findFirst({
       where: {
@@ -313,7 +319,7 @@ export class StoreOrdersService {
       },
       select: { id: true },
     });
-    if (!found) throw new NotFoundException(ORDER_NOT_FOUND);
+    if (!found) throw new NotFoundException(PAY_ORDER_NOT_FOUND);
     const started = await this.payments.start({
       consumerId: shop.consumerId,
       saleId: found.id,

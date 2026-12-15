@@ -21,6 +21,7 @@ import {
 } from '../../src/store/payments/payment-pipeline.service';
 import { PaymentRefundService } from '../../src/store/payments/payment-refund.service';
 import { signStoreHost } from '../../src/store/store-host';
+import { PAY_ORDER_NOT_FOUND } from '../../src/store/store-orders.service';
 import { StoreService } from '../../src/store/store.service';
 import { purchaseEventId } from '../../src/store/tracking/purchase-event';
 import { startBkashMock } from '../payment-mocks/bkash-mock';
@@ -791,6 +792,8 @@ describe('online store payments (real Postgres, gateway mocks)', () => {
       gateway: 'sslcommerz',
     });
     expect(wrongPhone.status).toBe(404);
+    // It names which phone to type, and is the same answer for an unknown order
+    expect(wrongPhone.body.message).toBe(PAY_ORDER_NOT_FOUND);
     await expect(
       pipeline.start({
         consumerId: shop.id,
