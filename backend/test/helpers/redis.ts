@@ -124,6 +124,8 @@ export async function jobSnapshot(
     attempts: number;
     returned: unknown;
     failed: string | null;
+    processed_at: string | null;
+    finished_at: string | null;
   }>
 > {
   const out = [];
@@ -140,15 +142,24 @@ export async function jobSnapshot(
     if (key.includes(':repeat:') || (await redis.type(key)) !== 'hash') {
       continue;
     }
-    const [name, data, returnvalue, failedReason, attemptsMade] =
-      await redis.hmget(
-        key,
-        'name',
-        'data',
-        'returnvalue',
-        'failedReason',
-        'attemptsMade',
-      );
+    const [
+      name,
+      data,
+      returnvalue,
+      failedReason,
+      attemptsMade,
+      processedOn,
+      finishedOn,
+    ] = await redis.hmget(
+      key,
+      'name',
+      'data',
+      'returnvalue',
+      'failedReason',
+      'attemptsMade',
+      'processedOn',
+      'finishedOn',
+    );
     if (!name) continue;
     let parsed: { event_type?: string; consumer_id?: number } = {};
     try {
@@ -170,6 +181,12 @@ export async function jobSnapshot(
       attempts: Number(attemptsMade ?? 0),
       returned,
       failed: failedReason || null,
+      processed_at: processedOn
+        ? new Date(Number(processedOn)).toISOString()
+        : null,
+      finished_at: finishedOn
+        ? new Date(Number(finishedOn)).toISOString()
+        : null,
     });
     if (out.length >= limit) break;
   }
