@@ -105,3 +105,73 @@ export async function queueSnapshot(
   }
   return out;
 }
+
+/**
+ * The jobs under `prefix` one by one: queue, id, event type, shop, attempts, what the processor answered and why a failed one
+ * failed. Used by diagnostics when a queue count alone does not say what happened to an event (a job that finished with
+ * `{skipped: ...}` looks the same as one that sent). At most `limit` jobs, in queue order.
+ */
+export async function jobSnapshot(
+  redis: IORedis,
+  prefix: string,
+  limit = 30,
+): Promise<
+  Array<{
+    queue: string;
+    id: string;
+    event?: string;
+    consumer_id?: number;
+    attempts: number;
+    returned: unknown;
+    failed: string | null;
+  }>
+> {
+  const out = [];
+  const keys = (await redis.keys(`${prefix}:bull:*`)).sort();
+  for (const key of keys) {
+    const rest = key.slice(`${prefix}:bull:`.length);
+    const cut = rest.lastIndexOf(':');
+    if (cut < 0) continue;
+    const queue = rest.slice(0, cut);
+    const id = decodeURIComponent(rest.slice(cut + 1));
+    if (['meta', 'stalled-check', 'limiter', 'id', 'events'].includes(id)) {
+      continue;
+    }
+    if (key.includes(':repeat:') || (await redis.type(key)) !== 'hash') {
+      continue;
+    }
+    const [name, data, returnvalue, failedReason, attemptsMade] =
+      await redis.hmget(
+        key,
+        'name',
+        'data',
+        'returnvalue',
+        'failedReason',
+        'attemptsMade',
+      );
+    if (!name) continue;
+    let parsed: { event_type?: string; consumer_id?: number } = {};
+    try {
+      parsed = data ? JSON.parse(data) : {};
+    } catch {
+      parsed = {};
+    }
+    let returned: unknown = returnvalue;
+    try {
+      returned = returnvalue ? JSON.parse(returnvalue) : null;
+    } catch {
+      returned = returnvalue;
+    }
+    out.push({
+      queue,
+      id,
+      event: parsed.event_type,
+      consumer_id: parsed.consumer_id,
+      attempts: Number(attemptsMade ?? 0),
+      returned,
+      failed: failedReason || null,
+    });
+    if (out.length >= limit) break;
+  }
+  return out;
+}

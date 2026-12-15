@@ -1,5 +1,5 @@
 import type IORedis from 'ioredis';
-import { queueSnapshot, until } from '../helpers/redis';
+import { jobSnapshot, queueSnapshot, until } from '../helpers/redis';
 
 // `until` is the wait the queue and worker integration specs use. A timeout on a busy CI runner used to say only that it timed
 // out; with a `diagnose` callback it also says where the work stopped. These tests keep that from rotting.
@@ -81,5 +81,54 @@ describe('the integration wait helper and its diagnostics', () => {
       sms: { wait: 2, active: 1, delayed: 4 },
       invoice: { failed: 1, completed: 7 },
     });
+  });
+
+  it('[BE-HELP-006] the job snapshot lists each job with its event, shop, answer and failure, and skips queue bookkeeping', async () => {
+    const hashes: Record<string, Record<string, string>> = {
+      'p:bull:automation.evaluate:sale.created%3A2': {
+        name: 'sale.created',
+        data: JSON.stringify({ event_type: 'sale.created', consumer_id: 1 }),
+        returnvalue: JSON.stringify({ skipped: 'no_balance_default_off' }),
+        attemptsMade: '1',
+      },
+      'p:bull:sms.transactional:7': {
+        name: 'send',
+        data: 'not json',
+        failedReason: 'provider down',
+        attemptsMade: '3',
+      },
+      'p:bull:automation.evaluate:meta': { name: 'ignored' },
+      'p:bull:automation.evaluate:repeat:abc': { name: 'ignored' },
+      'p:bull:automation.evaluate:wait': {},
+    };
+    const redis = {
+      keys: async () => [
+        ...Object.keys(hashes),
+        'p:bull:automation.evaluate:id',
+      ],
+      type: async (key: string) => (key.endsWith(':wait') ? 'list' : 'hash'),
+      hmget: async (key: string, ...fields: string[]) =>
+        fields.map((f) => hashes[key][f] ?? null),
+    } as unknown as IORedis;
+    expect(await jobSnapshot(redis, 'p')).toEqual([
+      {
+        queue: 'automation.evaluate',
+        id: 'sale.created:2',
+        event: 'sale.created',
+        consumer_id: 1,
+        attempts: 1,
+        returned: { skipped: 'no_balance_default_off' },
+        failed: null,
+      },
+      {
+        queue: 'sms.transactional',
+        id: '7',
+        event: undefined,
+        consumer_id: undefined,
+        attempts: 3,
+        returned: null,
+        failed: 'provider down',
+      },
+    ]);
   });
 });

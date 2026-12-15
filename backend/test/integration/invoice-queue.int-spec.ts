@@ -8,6 +8,7 @@ import { newWorld, World } from '../helpers/domain';
 import { findViolations } from '../helpers/invariants';
 import {
   TestRedis,
+  jobSnapshot,
   queueSnapshot,
   startTestRedis,
   until,
@@ -131,9 +132,24 @@ describe('digital invoice through the outbox, the queues and the worker (real Po
         invoice_link_created: link !== null,
         provider_calls: provider.sent.length,
         queues: await queueSnapshot(probe, prefix),
-        pending_outbox_events: await db.outboxEvent.count({
-          where: { status: 'PENDING' },
+        jobs: await jobSnapshot(probe, prefix),
+        outbox_events: (
+          await db.outboxEvent.findMany({ orderBy: { id: 'asc' } })
+        ).map((e) => ({
+          id: e.id,
+          consumer_id: e.consumer_id,
+          event_type: e.event_type,
+          status: e.status,
+          key: e.idempotency_key,
+        })),
+        sms_credit: await db.creditBalance.findMany({
+          where: { channel: 'SMS' },
+          select: { consumer_id: true, balance_poisha: true },
         }),
+        feature_rows: (await db.planFeature.findMany()).map(
+          (f) => `${f.plan_id}:${f.feature_key}`,
+        ),
+        this_shop: w.tenant.consumer.id,
       };
     };
 
