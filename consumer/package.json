@@ -16,6 +16,8 @@
     "test": "TZ=UTC vitest run",
     "test:watch": "TZ=UTC vitest",
     "test:cov": "TZ=UTC vitest run --coverage",
+    "test:shard": "TZ=UTC vitest run --coverage --reporter=blob --reporter=default",
+    "test:merge": "TZ=UTC vitest --merge-reports --coverage",
     "test:mutation": "node scripts/mutation.mjs"
   },
   "dependencies": {

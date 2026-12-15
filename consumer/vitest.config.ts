@@ -4,11 +4,16 @@ import react from "@vitejs/plugin-react-swc";
 // Dates in tests are written in UTC; pin it so bare `vitest` matches `npm test`
 process.env.TZ = "UTC";
 
+// A shard sees a part of the tests, so its coverage is partial: the thresholds are checked when the shards are merged
+// (`vitest --merge-reports --coverage`), never on one shard (CI runs the tests in shards).
+const partialRun = process.argv.some((arg) => arg.startsWith("--shard"));
+
 export default defineConfig({
   plugins: [react()],
   test: {
     environment: "jsdom",
-    maxWorkers: process.env.CI ? 1 : 2,
+    // Two files at a time everywhere (CI used one; its runners have more than one core and the tests are written for two)
+    maxWorkers: 2,
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
     include: ["src/**/*.test.{ts,tsx}"],
@@ -18,7 +23,9 @@ export default defineConfig({
     testTimeout: 15000,
     coverage: {
       provider: "v8",
-      thresholds: {
+      thresholds: partialRun
+        ? undefined
+        : {
         lines: 50,
         "src/pages/returns/**": { lines: 70 },
         "src/pages/partial-payments/**": { lines: 70 },

@@ -183,7 +183,8 @@
     "roots": [
       "<rootDir>/src",
       "<rootDir>/prisma-client-exception",
-      "<rootDir>/test/service-coverage"
+      "<rootDir>/test/service-coverage",
+      "<rootDir>/test/ci"
     ],
     "coverageThreshold": {
       "./src/consumer/promotions/promotion-math.ts": {

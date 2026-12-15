@@ -272,8 +272,16 @@ jobs:
       - run: npx prisma generate
       - run: npm run test:infra -- --ci
 
-  consumer-tests:
-    name: Consumer tests
+  # The consumer tests take about 15 minutes in one piece and the Full-stack E2E job waits for them, so they run in three
+  # shards (about a third of the files each) and a fourth job merges the shards' results and coverage. The coverage
+  # thresholds and the ratchet are checked on the merged result only (a shard sees part of the tests); the merged totals
+  # equal an unsplit run exactly (checked on 2026-12-16: 7643/10705 lines either way).
+  consumer-test-shards:
+    name: Consumer tests (shard ${{ matrix.shard }}/3)
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -289,7 +297,37 @@ jobs:
       - name: Lockfiles stay unchanged
         working-directory: .
         run: git diff --exit-code HEAD -- backend/package-lock.json consumer/package-lock.json admin/package-lock.json storefront/package-lock.json
-      - run: npm run test:cov
+      - name: Tests with coverage (shard ${{ matrix.shard }}/3)
+        run: npm run test:shard -- --shard=${{ matrix.shard }}/3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: consumer-blob-${{ matrix.shard }}
+          path: consumer/.vitest/blob
+          retention-days: 1
+          if-no-files-found: error
+
+  consumer-tests:
+    name: Consumer tests
+    needs: consumer-test-shards
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: consumer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: consumer/package-lock.json
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: consumer-blob-*
+          merge-multiple: true
+          path: consumer/.vitest/blob
+      - name: Merge the shards (results, coverage and its thresholds)
+        run: npm run test:merge
       - name: Coverage ratchet
         working-directory: .
         run: node scripts/coverage-ratchet.mjs --app consumer
@@ -504,6 +542,7 @@ jobs:
           key: stryker-consumer-${{ matrix.target }}-${{ github.head_ref || github.ref_name }}-${{ github.sha }}
           restore-keys: |
             stryker-consumer-${{ matrix.target }}-${{ github.head_ref || github.ref_name }}-
+            stryker-consumer-${{ matrix.target }}-staging-
             stryker-consumer-${{ matrix.target }}-main-
       - if: steps.changes.outputs.mutation == 'true'
         run: node --test scripts/mutation-cache.test.mjs && npm run test:mutation -- ${{ matrix.target }}
@@ -558,6 +597,10 @@ jobs:
         if: steps.changes.outputs.mutation == 'true'
         working-directory: .
         run: git diff --exit-code HEAD -- backend/package-lock.json consumer/package-lock.json admin/package-lock.json storefront/package-lock.json
+      # A pull request's own branch has no cache the first time, and the caches live on `staging` (every push there saves one), so
+      # `staging` is a fallback before `main`; without it a PR run starts cold, which takes about 2 hours. A pull request may
+      # restore caches saved on its base branch. Stryker's incremental mode checks every mutant against the file contents, so
+      # a cache from another branch is safe to start from.
       - id: stryker-cache
         if: steps.changes.outputs.mutation == 'true'
         uses: actions/cache/restore@v4
@@ -566,6 +609,7 @@ jobs:
           key: stryker-backend-${{ github.head_ref || github.ref_name }}-${{ github.sha }}
           restore-keys: |
             stryker-backend-${{ github.head_ref || github.ref_name }}-
+            stryker-backend-staging-
             stryker-backend-main-
       - if: steps.changes.outputs.mutation == 'true'
         run: npx prisma generate
@@ -591,7 +635,7 @@ jobs:
   all-green:
     name: All checks
     if: always()
-    needs: [static, build, docker-build, dependency-audit, dependency-review, guardrail-tests, backend-unit, backend-integration, backend-checks, backend-optional-infra, consumer-tests, admin-tests, storefront-tests, contracts, e2e, secret-scan, tests-required, consumer-mutation, backend-mutation-unit]
+    needs: [static, build, docker-build, dependency-audit, dependency-review, guardrail-tests, backend-unit, backend-integration, backend-checks, backend-optional-infra, consumer-test-shards, consumer-tests, admin-tests, storefront-tests, contracts, e2e, secret-scan, tests-required, consumer-mutation, backend-mutation-unit]
     runs-on: ubuntu-latest
     steps:
       - name: Require successful mandatory jobs
