@@ -191,7 +191,8 @@ test('[E2E-J16] a user who may only view consumers sees the Features drawer read
 test('[E2E-J17] shop logo, brand logo and product image upload with a backend signature to the shop folder', async ({ consumerPage: page, db }) => {
   const cloudinary = await mockCloudinary(page);
   const signatures: string[] = [];
-  page.on('request', (r) => { if (r.url().endsWith('/consumer/uploads/signature')) signatures.push(r.postData() ?? ''); });
+  // Count signatures that were granted: the app silently repeats a request once after a 403 (CSRF recovery), which is the same action
+  page.on('response', (r) => { if (r.url().endsWith('/consumer/uploads/signature') && r.ok()) signatures.push(r.request().postData() ?? ''); });
   const [shop] = await db.rows(`SELECT id FROM consumers WHERE subdomain='consumer1'`);
   const folder = (purpose: string) => `consumers/${shop.id}/${purpose}`;
   const upload = async (area: ReturnType<Page['locator']>, name = 'logo.png', mimeType = 'image/png') => {
@@ -238,7 +239,8 @@ test('[E2E-J17] shop logo, brand logo and product image upload with a backend si
 test('[E2E-J18] an oversized or disallowed image is refused before any upload, and a Cloudinary refusal is shown', async ({ consumerPage: page }) => {
   const cloudinary = await mockCloudinary(page);
   const signatures: string[] = [];
-  page.on('request', (r) => { if (r.url().endsWith('/consumer/uploads/signature')) signatures.push(r.url()); });
+  // Count signatures that were granted: the app silently repeats a request once after a 403 (CSRF recovery), which is the same action
+  page.on('response', (r) => { if (r.url().endsWith('/consumer/uploads/signature') && r.ok()) signatures.push(r.url()); });
   await page.goto(`${CONSUMER}/profile`);
   const logo = page.locator('.ant-form-item').filter({ hasText: 'Company Logo' });
   const input = logo.locator('input[type=file]');
