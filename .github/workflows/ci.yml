@@ -542,6 +542,7 @@ jobs:
           key: stryker-consumer-${{ matrix.target }}-${{ github.head_ref || github.ref_name }}-${{ github.sha }}
           restore-keys: |
             stryker-consumer-${{ matrix.target }}-${{ github.head_ref || github.ref_name }}-
+            stryker-consumer-${{ matrix.target }}-staging-
             stryker-consumer-${{ matrix.target }}-main-
       - if: steps.changes.outputs.mutation == 'true'
         run: node --test scripts/mutation-cache.test.mjs && npm run test:mutation -- ${{ matrix.target }}
@@ -596,6 +597,10 @@ jobs:
         if: steps.changes.outputs.mutation == 'true'
         working-directory: .
         run: git diff --exit-code HEAD -- backend/package-lock.json consumer/package-lock.json admin/package-lock.json storefront/package-lock.json
+      # A pull request's own branch has no cache the first time, and the caches live on `staging` (every push there saves one), so
+      # `staging` is a fallback before `main`; without it a PR run starts cold, which takes about 2 hours. A pull request may
+      # restore caches saved on its base branch. Stryker's incremental mode checks every mutant against the file contents, so
+      # a cache from another branch is safe to start from.
       - id: stryker-cache
         if: steps.changes.outputs.mutation == 'true'
         uses: actions/cache/restore@v4
@@ -604,6 +609,7 @@ jobs:
           key: stryker-backend-${{ github.head_ref || github.ref_name }}-${{ github.sha }}
           restore-keys: |
             stryker-backend-${{ github.head_ref || github.ref_name }}-
+            stryker-backend-staging-
             stryker-backend-main-
       - if: steps.changes.outputs.mutation == 'true'
         run: npx prisma generate
