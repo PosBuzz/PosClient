@@ -138,7 +138,7 @@ Production free addresses are `<shop>.storefront.posbuzz.xyz`; staging uses `<sh
 Both subtrees use Cloudflare **DNS only** (grey cloud), with our own Let's Encrypt wildcard certificates from DNS-01.
 Universal SSL covers one label below the zone, so its free edge certificate does not cover these shop addresses.
 The POS, admin, API and portfolio hosts retain their existing DNS and nginx routing. No domain purchase is needed.
-Staging has switched to the new base (2026-12-15). DuckDNS staging routes, redirects and unused renewal lineages have been retired at the owner's request; no legacy-address compatibility is offered. Old production `*.posbuzz.com` blocks remain for the rollback window.
+Staging has switched to the new base (2026-12-15). DuckDNS staging routes, redirects and unused renewal lineages have been retired at the owner's request; no legacy-address compatibility is offered. Old production `*.posbuzz.com` blocks remain for the rollback window (the `*.posbuzz.com` DNS wildcard was removed on 2026-12-15; `posbuzz.com` and `www` now host the portfolio site).
 Check room with `free -m`: each stack can use up to about 1.7 GB (redis 384 MB, worker 768 MB, storefront 512 MB).
 
 ### 8.3 Secrets and settings (on the server; never in git)
