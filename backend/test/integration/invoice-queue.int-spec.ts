@@ -31,6 +31,7 @@ describe('digital invoice through the outbox, the queues and the worker (real Po
   type Mods = {
     SmsCreditService: typeof import('../../src/sms/sms-credit.service').SmsCreditService;
     SalesService: typeof import('../../src/consumer/sales/services/sales.service').SalesService;
+    InvoiceDispatchService: typeof import('../../src/invoice/invoice-dispatch.service').InvoiceDispatchService;
   };
   let m: Mods;
 
@@ -47,6 +48,7 @@ describe('digital invoice through the outbox, the queues and the worker (real Po
     m = {
       ...(await import('../../src/sms/sms-credit.service')),
       ...(await import('../../src/consumer/sales/services/sales.service')),
+      ...(await import('../../src/invoice/invoice-dispatch.service')),
     };
     const { WorkerModule } = await import('../../src/worker/worker.module');
     probe = new IORedis({ host: redis.host, port: redis.port });
@@ -150,6 +152,26 @@ describe('digital invoice through the outbox, the queues and the worker (real Po
           (f) => `${f.plan_id}:${f.feature_key}`,
         ),
         this_shop: w.tenant.consumer.id,
+        sale_created_at: (
+          await db.sale.findUnique({
+            where: { id: saleId },
+            select: { created_at: true },
+          })
+        )?.created_at,
+        credit_ledger: (
+          await db.creditLedger.findMany({ orderBy: { id: 'asc' } })
+        ).map((l) => ({
+          consumer_id: l.consumer_id,
+          kind: l.kind,
+          delta_poisha: l.delta_poisha,
+          created_at: l.created_at,
+        })),
+        // The decision again, now that everything is settled: sent means the first decision ran before the credit was
+        // visible to it; skipped again means the state or the settings are what they are
+        decided_again: await api.moduleRef
+          .get(m.InvoiceDispatchService, { strict: false })
+          .onSaleCreated(w.tenant.consumer.id, saleId)
+          .catch((error: Error) => `threw: ${error.message}`),
       };
     };
 

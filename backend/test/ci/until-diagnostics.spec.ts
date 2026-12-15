@@ -90,6 +90,8 @@ describe('the integration wait helper and its diagnostics', () => {
         data: JSON.stringify({ event_type: 'sale.created', consumer_id: 1 }),
         returnvalue: JSON.stringify({ skipped: 'no_balance_default_off' }),
         attemptsMade: '1',
+        processedOn: '1797371045122',
+        finishedOn: '1797371045130',
       },
       'p:bull:sms.transactional:7': {
         name: 'send',
@@ -119,6 +121,8 @@ describe('the integration wait helper and its diagnostics', () => {
         attempts: 1,
         returned: { skipped: 'no_balance_default_off' },
         failed: null,
+        processed_at: '2026-12-15T21:44:05.122Z',
+        finished_at: '2026-12-15T21:44:05.130Z',
       },
       {
         queue: 'sms.transactional',
@@ -128,6 +132,8 @@ describe('the integration wait helper and its diagnostics', () => {
         attempts: 3,
         returned: null,
         failed: 'provider down',
+        processed_at: null,
+        finished_at: null,
       },
     ]);
   });
