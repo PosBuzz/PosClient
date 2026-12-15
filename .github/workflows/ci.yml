@@ -272,8 +272,16 @@ jobs:
       - run: npx prisma generate
       - run: npm run test:infra -- --ci
 
-  consumer-tests:
-    name: Consumer tests
+  # The consumer tests take about 15 minutes in one piece and the Full-stack E2E job waits for them, so they run in three
+  # shards (about a third of the files each) and a fourth job merges the shards' results and coverage. The coverage
+  # thresholds and the ratchet are checked on the merged result only (a shard sees part of the tests); the merged totals
+  # equal an unsplit run exactly (checked on 2026-12-16: 7643/10705 lines either way).
+  consumer-test-shards:
+    name: Consumer tests (shard ${{ matrix.shard }}/3)
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -289,7 +297,37 @@ jobs:
       - name: Lockfiles stay unchanged
         working-directory: .
         run: git diff --exit-code HEAD -- backend/package-lock.json consumer/package-lock.json admin/package-lock.json storefront/package-lock.json
-      - run: npm run test:cov
+      - name: Tests with coverage (shard ${{ matrix.shard }}/3)
+        run: npm run test:shard -- --shard=${{ matrix.shard }}/3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: consumer-blob-${{ matrix.shard }}
+          path: consumer/.vitest/blob
+          retention-days: 1
+          if-no-files-found: error
+
+  consumer-tests:
+    name: Consumer tests
+    needs: consumer-test-shards
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: consumer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: consumer/package-lock.json
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: consumer-blob-*
+          merge-multiple: true
+          path: consumer/.vitest/blob
+      - name: Merge the shards (results, coverage and its thresholds)
+        run: npm run test:merge
       - name: Coverage ratchet
         working-directory: .
         run: node scripts/coverage-ratchet.mjs --app consumer
@@ -591,7 +629,7 @@ jobs:
   all-green:
     name: All checks
     if: always()
-    needs: [static, build, docker-build, dependency-audit, dependency-review, guardrail-tests, backend-unit, backend-integration, backend-checks, backend-optional-infra, consumer-tests, admin-tests, storefront-tests, contracts, e2e, secret-scan, tests-required, consumer-mutation, backend-mutation-unit]
+    needs: [static, build, docker-build, dependency-audit, dependency-review, guardrail-tests, backend-unit, backend-integration, backend-checks, backend-optional-infra, consumer-test-shards, consumer-tests, admin-tests, storefront-tests, contracts, e2e, secret-scan, tests-required, consumer-mutation, backend-mutation-unit]
     runs-on: ubuntu-latest
     steps:
       - name: Require successful mandatory jobs

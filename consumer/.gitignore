@@ -29,3 +29,6 @@ coverage/
 reports/
 
 .stryker-tmp/
+
+# Vitest blob reports (CI shards)
+.vitest/
