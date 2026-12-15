@@ -14,5 +14,6 @@
   "globalTeardown": "<rootDir>/test/setup/global-teardown.ts",
   "setupFiles": ["<rootDir>/test/setup/load-test-env.ts"],
   "maxWorkers": 1,
+  "testSequencer": "<rootDir>/test/ci/duration-sequencer.js",
   "testTimeout": 60000
 }
