@@ -113,7 +113,7 @@ Nothing here touches the VPS: Redis and the background worker (D-082 in `SYSTEM.
 
 ## 8. Online Store: first rollout and the owner's tasks (Step 11)
 Staging is running the Online Store with message capture (D-140). The new D-141 DNS, TLS and nginx preparation is additive;
-existing store addresses and live sender settings remain until cutover. Complete and verify **staging first**, then production.
+the staging free address has been switched, while production awaits its normal main pipeline. Live messaging remains disabled on production. Complete and verify **staging first**, then production.
 File-level detail: [`deploy/README.md`](../deploy/README.md) ("Online Store services").
 
 ### 8.1 Before the Online Store code reaches an environment at all
@@ -138,7 +138,7 @@ Production free addresses are `<shop>.storefront.posbuzz.xyz`; staging uses `<sh
 Both subtrees use Cloudflare **DNS only** (grey cloud), with our own Let's Encrypt wildcard certificates from DNS-01.
 Universal SSL covers one label below the zone, so its free edge certificate does not cover these shop addresses.
 The POS, admin, API and portfolio hosts retain their existing DNS and nginx routing. No domain purchase is needed.
-Old `*.posbuzz.com`, `posbuzz.duckdns.org` and its wildcard stay in place until a separately executed cutover.
+Staging has switched to the new base (2026-12-15). DuckDNS certificates/DNS stay until the local training videos are complete; the old shop hosts temporarily redirect with HTTP 302, preserving path/query. Old production `*.posbuzz.com` blocks remain for the rollback window.
 Check room with `free -m`: each stack can use up to about 1.7 GB (redis 384 MB, worker 768 MB, storefront 512 MB).
 
 ### 8.3 Secrets and settings (on the server; never in git)

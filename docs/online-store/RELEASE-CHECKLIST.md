@@ -4,7 +4,14 @@ Do it on **staging first, completely**, then production. Staging has been deploy
 [`docs/OPERATIONS.md`](../OPERATIONS.md) section 8, [`deploy/README.md`](../../deploy/README.md), decisions in [`docs/SYSTEM.md`](../SYSTEM.md) (D-110 to D-132).
 Domains (D-141): production **`<shop>.storefront.posbuzz.xyz`**, staging **`<shop>.storefront.posbuzz.cloud`**.
 Cloudflare records are **DNS only**; Let's Encrypt wildcard certificates use Cloudflare DNS-01. OPERATIONS 8.4 covers additive preparation.
-Old `*.posbuzz.com` and DuckDNS names stay until the separate cutover; do not change existing env settings or hostname rows during preparation.
+Staging cutover is complete. Keep the temporary DuckDNS redirects, certificates and DNS until the local training videos are complete. Production awaits its normal main pipeline; old production routes remain for rollback.
+
+## Current rollout status (2026-12-15)
+- Staging new address and `12345`/Message preview verified; temporary staging demo accounts removed.
+- Resend xyz verification and both wildcard renewal rehearsals passed; lint and typecheck passed.
+- Production next-deploy store settings and repository rollout switch prepared; no production restart or deploy performed. Live messages remain disabled.
+- **Before production release:** resolve the owner's classification of 23 existing dual-flagged sales (14 delivered, 8 pending, 1 cancelled). Do not silently clear either flag.
+- No public website migration from posbuzz.com is needed; existing nginx stubs and registration were retained.
 
 ## 0. Decide and buy
 - [x] Domains decided (D-141): `*.storefront.posbuzz.xyz` and `*.storefront.posbuzz.cloud`; no purchase needed.
