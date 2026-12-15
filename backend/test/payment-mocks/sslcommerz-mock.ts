@@ -59,6 +59,8 @@ export async function startSslcommerzMock(options: SslMockOptions = {}) {
     calls: [] as string[],
     /** Answer the next N validation / query calls with a server error (gateway down) */
     failNext: 0,
+    /** Wait this long before answering a refund request, like a real gateway (tests that start refunds at the same moment use it) */
+    refundDelayMs: 0,
   };
 
   const authOk = (q: URLSearchParams | Record<string, string>) => {
@@ -216,6 +218,11 @@ export async function startSslcommerzMock(options: SslMockOptions = {}) {
         });
       }
       if (q.get('bank_tran_id')) {
+        if (state.refundDelayMs > 0) {
+          await new Promise((resolve) =>
+            setTimeout(resolve, state.refundDelayMs),
+          );
+        }
         const s = [...sessions.values()].find(
           (x) => x.bank_tran_id === q.get('bank_tran_id'),
         );
