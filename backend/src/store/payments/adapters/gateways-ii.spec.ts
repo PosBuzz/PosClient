@@ -375,6 +375,63 @@ describe('ShurjoPay adapter against its mock', () => {
     expect((error as GatewayError).retryable).toBe(true);
   });
 
+  it('[BE-SPAY-237] shurjopayAdapter.initiatePayment (failure) a start that ShurjoPay answers badly once is asked again and goes through; two bad answers in a row are a retryable error after exactly one more try; a refusal is never repeated', async () => {
+    const base = ctx();
+    const unreadable = () =>
+      new GatewayError(
+        'The payment gateway gave an answer we could not read.',
+        true,
+      );
+    /** The real calls to the mock, except that the first `bad` calls of `secret-pay` fail like the answer seen on staging */
+    const scripted = (bad: number) => {
+      const calls = { token: 0, secretPay: 0 };
+      const http: GatewayContext['http'] = {
+        request: (call) => {
+          if (call.url.endsWith('/get_token')) calls.token += 1;
+          if (call.url.endsWith('/secret-pay')) {
+            calls.secretPay += 1;
+            if (calls.secretPay <= bad) return Promise.reject(unreadable());
+          }
+          return base.http.request(call);
+        },
+      };
+      return { ctx: { ...base, http }, calls };
+    };
+    // One bad answer, then a good one: the customer never sees the first
+    const once = scripted(1);
+    const started = await shurjopayAdapter.initiatePayment(
+      once.ctx,
+      input(attemptId(50)),
+    );
+    expect(started.redirectUrl).toBeTruthy();
+    expect(started.gatewayRef).toMatch(new RegExp(`^${mock.creds.prefix}`));
+    expect(once.calls.secretPay).toBe(2);
+    // Two bad answers in a row: the plain retryable error, after exactly one more try
+    const twice = scripted(2);
+    const failed = await shurjopayAdapter
+      .initiatePayment(twice.ctx, input(attemptId(51)))
+      .catch((e: unknown) => e);
+    expect(failed).toBeInstanceOf(GatewayError);
+    expect((failed as GatewayError).retryable).toBe(true);
+    expect(twice.calls.secretPay).toBe(2);
+    // A refusal (wrong login) is not something asking again can fix: the login is tried once
+    const refusal = scripted(0);
+    const refused = await shurjopayAdapter
+      .initiatePayment(
+        {
+          ...refusal.ctx,
+          credentials: { ...creds(), password: 'wrong-password' },
+          tokens: memoryTokens(),
+        },
+        input(attemptId(52)),
+      )
+      .catch((e: unknown) => e);
+    expect(refused).toBeInstanceOf(GatewayError);
+    expect((refused as GatewayError).retryable).toBe(false);
+    expect(refusal.calls.token).toBe(1);
+    expect(refusal.calls.secretPay).toBe(0);
+  });
+
   it('[BE-SPAY-236] shurjopayAdapter.handleCallback (happy-path) the return names only the gateway order id and decides nothing; its IPN address is given to ShurjoPay support and there is no refund call', () => {
     expect(shurjopayAdapter.handleCallback({ order_id: 'NOK1' })).toEqual({
       gatewayRef: 'NOK1',

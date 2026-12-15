@@ -43,6 +43,8 @@ export class MockCloudflareState {
   readonly calls: { method: 'create' | 'get' | 'remove'; arg: string }[] = [];
   /** The next call fails this way, once */
   failNext?: CloudflareError;
+  /** The next read (`get`) fails this way, once; creates and removes are not touched */
+  failNextGet?: CloudflareError;
 
   /** Forget everything (tests call this between cases) */
   reset() {
@@ -50,6 +52,7 @@ export class MockCloudflareState {
     this.scripted.clear();
     this.calls.length = 0;
     this.failNext = undefined;
+    this.failNextGet = undefined;
     this.counter = 0;
   }
 
@@ -77,7 +80,9 @@ export class MockCloudflareState {
   }
 
   private view(entry: Entry): CustomHostname {
-    const n = entry.reads;
+    // As at the real API: a new hostname has the ownership record only (`reads` is 0 until the first read). The first read
+    // brings the certificate records and does not move the scripted timeline on, so the scripts count reads after it.
+    const n = Math.max(0, entry.reads - 1);
     let status: CfHostnameStatus = 'pending';
     let ssl: CfSslStatus = 'pending_validation';
     let errors: string[] = [];
@@ -113,6 +118,7 @@ export class MockCloudflareState {
         }
         break;
     }
+    if (entry.reads === 0 && ssl === 'pending_validation') ssl = 'initializing';
     const digest = createHash('sha256').update(entry.hostname).digest('hex');
     return {
       id: entry.id,
@@ -121,7 +127,7 @@ export class MockCloudflareState {
       ssl: {
         status: ssl,
         txt_records:
-          ssl === 'active'
+          ssl === 'active' || entry.reads === 0
             ? []
             : [
                 {
@@ -168,6 +174,9 @@ export class MockCloudflareState {
 
   get(id: string): CustomHostname | null {
     this.calls.push({ method: 'get', arg: id });
+    const readError = this.failNextGet;
+    this.failNextGet = undefined;
+    if (readError) throw readError;
     this.maybeFail();
     const entry = this.entries.get(id);
     if (!entry) return null;

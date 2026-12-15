@@ -349,7 +349,7 @@ async function main() {
     }),
   );
 
-  // Plan features: Enterprise gets every feature except the ones that are off by default (custom domains, D-136),
+  // Plan features: Enterprise gets every feature except the ones that are off by default (none now; custom domains are in, D-143),
   // unlimited (null limits). Other plans get none; the super-admin adds features to a plan from the plan editor, so no
   // plan logic is hard-coded.
   await Promise.all(

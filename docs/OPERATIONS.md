@@ -227,12 +227,17 @@ The old store blocks are marked **REMOVE AT CUTOVER**. Keep the old production c
 if necessary. Keep old lineages, the old Origin CA certificate, old DNS and hostname rows. Delete a new certificate only after no nginx
 block refers to it. Do not remove the shared certbot timer. Cutover (data, env, cache and eventual retirement of old names) is a separate operation.
 
-### 8.5 Custom domains (only when wanted)
-Custom domains remain off at launch (D-136). DNS-only free addresses do not enable Cloudflare for SaaS. When this is offered, choose and test its separate origin and TLS configuration first.
-Cloudflare for SaaS on the website zone: a fallback origin record, a `customers.` CNAME target, a token limited to "Custom
-Hostnames: Edit" on that zone; then `CF_HOSTNAMES_PROVIDER=cloudflare`, `CF_API_TOKEN`, `CF_ZONE_ID`. **Try one real domain on
-staging first**: whether Full (strict) accepts the origin certificate for custom hostnames has never been tested (PLAN 4.3).
-Until then leave `CF_HOSTNAMES_PROVIDER=none`.
+### 8.5 Custom domains (Enterprise has them, D-143; the infrastructure is per environment)
+The Enterprise plan has the feature everywhere (D-143), but an environment only accepts an address once it has the pieces below.
+**Staging has them all and was tested with a real domain on 2026-12-15; production does not yet, and the plan change must not ship before it does** (the POS would show a Domain tab that says "not available yet").
+Per environment (staging: zone `posbuzz.cloud`, production: zone `posbuzz.xyz`):
+1. Cloudflare dashboard, that zone: SSL/TLS -> Custom Hostnames -> enable Cloudflare for SaaS (the account may ask for a payment method; the API refuses with "No quota has been allocated" until then).
+2. DNS (proxied): an `A fallback.<zone>` record to the VPS and a CNAME `customers.<STORE_BASE_DOMAIN>` -> `fallback.<zone>` (the POS shows `customers.<STORE_BASE_DOMAIN>` as the CNAME target; `STORE_CNAME_TARGET` overrides it). Then set the fallback origin: `PUT /zones/<zone id>/custom_hostnames/fallback_origin {"origin":"fallback.<zone>"}` (it reads `initializing`, then `active` within a few seconds).
+3. A token limited to that zone with "SSL and Certificates: Write" (shown as Custom Hostnames: Edit). Check that it lists custom hostnames on its zone and is refused on another zone.
+4. `env/backend.env` (the worker reads the same file): `CF_HOSTNAMES_PROVIDER=cloudflare`, `CF_API_TOKEN`, `CF_ZONE_ID`; keep a backup; recreate `backend` and `worker` with the running image tags (the worker runs the poller `store.domains-poll` every minute).
+5. nginx: **no catch-all exists, on purpose** (an open catch-all would serve store content for any name pointed at the server). A custom hostname arrives through Cloudflare with `Host` set to the shop's name, so each one needs its own `server` block (exact `server_name`, `listen 443 ssl http2`, the storefront certificate, the same proxy to the storefront as `*.storefront.<zone>`), `nginx -t`, reload. Cloudflare reached the origin with Full (strict) using the existing wildcard certificate, so no per-shop certificate is needed. Until a block exists the name shows the POS app, not the shop. A decision is open on automating this (a catch-all that answers only hostnames the backend knows).
+What a shop adds at its DNS (the POS lists them, all at once since D-142): a CNAME to the target (DNS only if its DNS is on Cloudflare), the ownership TXT `_cf-custom-hostname.<name>` and the two certificate TXTs `_acme-challenge.<name>` (or Cloudflare's DCV delegation CNAME). The certificate is active about 4 to 5 minutes after the certificate records are found; **Check now** speeds the POS up. The address becomes the main one when it goes Live and the free address then redirects to it.
+Test with a real domain you control that is not a PosBuzz domain (`posbuzz.com`, `.xyz`, `.cloud` and the DuckDNS name are refused by design); remove the hostname in the POS, then its DNS records.
 
 ### 8.6 Switch it on
 1. The deploy script and compose file reach the server with the next deploy by themselves. The health check and `posbuzz-ctl`

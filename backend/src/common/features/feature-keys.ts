@@ -42,7 +42,7 @@ export const FEATURES: readonly FeatureDefinition[] = [
     key: FEATURE_KEYS.onlineStoreCustomDomains,
     label: 'Custom domains',
     description:
-      'Connect the shop’s own website address to the Online Store. Off for every plan until the owner decides otherwise (D-136); switch it on for one plan or one shop when it is wanted.',
+      'Connect the shop’s own website address to the Online Store. The Enterprise plan has it (D-143); add it to another plan or give it to one shop as an override when it is wanted.',
     group: 'Online Store',
     limitLabel: 'Domains (blank = unlimited)',
   },
@@ -110,12 +110,11 @@ export const ALL_FEATURE_KEYS: readonly FeatureKey[] = FEATURES.map(
 );
 
 /**
- * Features that no plan gets by default, not even Enterprise (D-136: custom domains are not offered at launch). The seed
- * leaves them out of the Enterprise plan; a super-admin can still add one to a plan or give it to one shop as an override.
+ * Features that no plan gets by default, not even Enterprise. None at the moment: custom domains were in this list while they
+ * were not offered (D-136) and are back in the Enterprise plan (D-143). The list stays so a feature can be held back again
+ * without touching the seed; a super-admin can add one to a plan or give it to one shop as an override either way.
  */
-export const OFF_BY_DEFAULT_FEATURE_KEYS: readonly FeatureKey[] = [
-  FEATURE_KEYS.onlineStoreCustomDomains,
-];
+export const OFF_BY_DEFAULT_FEATURE_KEYS: readonly FeatureKey[] = [];
 
 /** What the seeded Enterprise plan holds: every feature except the ones that are off by default */
 export const DEFAULT_ENTERPRISE_FEATURE_KEYS: readonly FeatureKey[] =

@@ -115,6 +115,47 @@ describe("Online Store domain tab", () => {
     ).toBeInTheDocument();
   });
 
+  it("[CO-OS-081] while the address is Checking, all three records are listed and the message asks for the certificate record too", async () => {
+    get(endpoints.storeSettings, settings);
+    const checking = domain({
+      status: "CHECKING",
+      status_text: "Checking",
+      instructions: {
+        records: [
+          {
+            purpose: "Sends visitors to your PosBuzz website",
+            type: "CNAME",
+            name: "www.rupkotha.com",
+            value: "customers.posbuzz.com",
+          },
+          {
+            purpose: "Shows that the domain is yours",
+            type: "TXT",
+            name: "_cf-custom-hostname.www.rupkotha.com",
+            value: "ownership-value",
+          },
+          {
+            purpose: "Lets us make the security (https) certificate",
+            type: "TXT",
+            name: "_acme-challenge.www.rupkotha.com",
+            value: "certificate-value",
+          },
+        ],
+        steps: ["Sign in where you bought your domain."],
+        note: null,
+      },
+    });
+    get(endpoints.storeDomains, domains({ domains: [free, checking] }));
+    openDomainTab();
+    const shown = await card("www.rupkotha.com");
+    expect(shown.getByText("Checking")).toBeInTheDocument();
+    expect(shown.getByText(/including the certificate record/)).toBeVisible();
+    expect(shown.queryByText(/Your records are found/)).not.toBeInTheDocument();
+    expect(shown.getByText("customers.posbuzz.com")).toBeInTheDocument();
+    expect(shown.getByText("ownership-value")).toBeInTheDocument();
+    expect(shown.getByText("certificate-value")).toBeInTheDocument();
+  });
+
   it("[CO-OS-071] checks and makes main an address, and shows a refusal in the server's words", async () => {
     get(endpoints.storeSettings, settings);
     get(
@@ -214,7 +255,7 @@ describe("Online Store domain tab", () => {
   });
 });
 
-describe("Online Store domain tab is off by default (D-136)", () => {
+describe("Online Store domain tab needs the plan feature", () => {
   it("[CO-OS-079] without the custom domains feature there is no Domain tab, and ?tab=domain shows the Store tab and asks for no addresses", async () => {
     get(endpoints.storeSettings, settings);
     let asked = 0;

@@ -3,7 +3,10 @@ import * as request from 'supertest';
 import { ConsumerService } from '../../src/admin/consumer/services/consumer.service';
 import { FEATURE_CACHE } from '../../src/common/features/feature-cache';
 import { ConfigService } from '../../src/config/config.service';
-import { CLOUDFLARE_HOSTNAMES } from '../../src/store/domains/cloudflare-hostnames';
+import {
+  CLOUDFLARE_HOSTNAMES,
+  CloudflareError,
+} from '../../src/store/domains/cloudflare-hostnames';
 import { InMemoryCloudflareHostnames } from '../../src/store/domains/cloudflare-hostnames.mock';
 import {
   CLAIM_EXPIRES_MS,
@@ -145,9 +148,14 @@ describe('custom domains and SEO settings (real Postgres, mock Cloudflare)', () 
       name: 'www.rupkotha.com',
       value: 'customers.localhost',
     });
-    expect(
-      records.filter((r: { type: string }) => r.type === 'TXT'),
-    ).toHaveLength(2);
+    // All three records are on the first screen: the CNAME, the ownership TXT and the certificate TXT
+    expect(records.map((r: { type: string }) => r.type)).toEqual([
+      'CNAME',
+      'TXT',
+      'TXT',
+    ]);
+    expect(records[1].name).toBe('_cf-custom-hostname.www.rupkotha.com');
+    expect(records[2].name).toBe('_acme-challenge.www.rupkotha.com');
     expect(added.instructions.steps.length).toBeGreaterThan(1);
     expect(res.body.cname_target).toBe('customers.localhost');
     expect(
@@ -186,6 +194,65 @@ describe('custom domains and SEO settings (real Postgres, mock Cloudflare)', () 
       is_primary_host: false,
     });
     expect((await rowOf(free)).is_primary).toBe(false);
+  });
+
+  it('[BE-DOM-112] {StoreDomainSyncService.pollDue} {StoreDomainsService.list} (happy-path) the three records stay on the screen while the address goes Waiting -> Checking, even after Cloudflare stops sending the ownership record, and go away once it is Live', async () => {
+    const tenant = await shop();
+    const s = await staff(tenant);
+    await s.post('/consumer/store/domains', { hostname: 'www.rupkotha.com' });
+    const shown = async () => {
+      const res = await s.get('/consumer/store/domains');
+      const row = res.body.domains.find(
+        (d: { kind: string }) => d.kind === 'CUSTOM',
+      );
+      return {
+        status: row.status,
+        records: row.instructions?.records?.map(
+          (r: { type: string; name: string }) => `${r.type} ${r.name}`,
+        ),
+      };
+    };
+    const all = [
+      'CNAME www.rupkotha.com',
+      'TXT _cf-custom-hostname.www.rupkotha.com',
+      'TXT _acme-challenge.www.rupkotha.com',
+    ];
+    expect(await shown()).toEqual({ status: 'WAITING_DNS', records: all });
+    await poll(1);
+    expect(await shown()).toEqual({ status: 'WAITING_DNS', records: all });
+    // Cloudflare has accepted the CNAME: its answer no longer carries the ownership record
+    await poll(1, 61_000);
+    expect(await shown()).toEqual({ status: 'CHECKING', records: all });
+    await poll(1, 122_000);
+    expect(await shown()).toEqual({ status: 'LIVE', records: undefined });
+  });
+
+  it('[BE-DOM-113] {StoreDomainsService.add} (failure) when the second read at Cloudflare fails right after the create, the address is still added with the ownership record, and the next poll brings the certificate record', async () => {
+    const tenant = await shop();
+    const s = await staff(tenant);
+    cf.state.failNextGet = new CloudflareError('busy', 'rate_limit', true);
+    const res = await s.post('/consumer/store/domains', {
+      hostname: 'www.rupkotha.com',
+    });
+    expect(res.status).toBe(201);
+    const rows = () =>
+      s
+        .get('/consumer/store/domains')
+        .then(
+          (r) =>
+            r.body.domains.find((d: { kind: string }) => d.kind === 'CUSTOM')
+              .instructions.records as { type: string; name: string }[],
+        );
+    expect((await rows()).map((r) => r.name)).toEqual([
+      'www.rupkotha.com',
+      '_cf-custom-hostname.www.rupkotha.com',
+    ]);
+    await poll(1);
+    expect((await rows()).map((r) => r.name)).toEqual([
+      'www.rupkotha.com',
+      '_cf-custom-hostname.www.rupkotha.com',
+      '_acme-challenge.www.rupkotha.com',
+    ]);
   });
 
   it('[BE-DOM-102] {StoreDomainsService.add} (failure) a plan without custom domains, a plan limit and a missing permission refuse; so does a plan that lost the feature later', async () => {

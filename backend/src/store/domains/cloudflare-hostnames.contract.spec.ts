@@ -59,15 +59,19 @@ describe.each(doors)('custom hostname contract: %s', (_name, open) => {
     await door.stop();
   });
 
-  it('[BE-CFH-001] a new hostname is pending with an ownership record and a certificate record, and two reads later it is active', async () => {
+  it('[BE-CFH-001] a new hostname is pending with an ownership record only, the first read brings the certificate record, and three more reads later it is active', async () => {
     const made = await door.port.create('www.shop.com');
     expect(made.hostname).toBe('www.shop.com');
     expect(made.id).toBeTruthy();
     expect(stateOf(made).status).toBe('WAITING_DNS');
     expect(made.ownership?.name).toBe('_cf-custom-hostname.www.shop.com');
-    expect(made.ssl.txt_records).toEqual([
+    // As at the real API: no certificate record in the answer to the create
+    expect(made.ssl.txt_records).toEqual([]);
+    const first = (await door.port.get(made.id))!;
+    expect(first.ssl.txt_records).toEqual([
       { name: '_acme-challenge.www.shop.com', value: expect.any(String) },
     ]);
+    expect(first.ownership?.name).toBe('_cf-custom-hostname.www.shop.com');
     const seen: string[] = [];
     let last: CustomHostname | null = null;
     for (let i = 0; i < 3; i += 1) {

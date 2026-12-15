@@ -34,7 +34,7 @@ const MEANING: Record<DomainStatus, string> = {
   WAITING_DNS:
     "We cannot see your DNS records yet. Add the records below at the place you bought the domain.",
   CHECKING:
-    "Your records are found. We are checking them and making the security certificate.",
+    "Your address is connected. Add any record below you have not added yet, including the certificate record. The site goes live a few minutes after we find them all.",
   LIVE: "This address works.",
   NEEDS_ATTENTION: "This address is not working.",
 };
