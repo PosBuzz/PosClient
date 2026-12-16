@@ -42,7 +42,7 @@ Owner's steps in order: `docs/OPERATIONS.md` section 8. None of it has run on th
   job turns that red. A storefront that does not build does not stop the other apps either.
 - **Staging refresh:** stops the staging worker, empties its queues and starts it again, unless staging has a live SMS or email
   provider.
-- **nginx (D-141):** `nginx/posbuzz-store.conf`, installed by hand (OPERATIONS 8.4). Production free addresses are
+- **nginx (D-141, D-145):** `nginx/posbuzz-store.conf` plus the snippets `nginx/posbuzz-known-lookup.conf` and `nginx/posbuzz-known-proxy.conf` (custom-domain catch-all), installed by hand (OPERATIONS 8.4, 8.5). Production free addresses are
   `*.storefront.posbuzz.xyz`, staging `*.storefront.posbuzz.cloud`, both Cloudflare **DNS only** with our own Let's Encrypt certificates.
   Old proxied `*.posbuzz.com` and DuckDNS blocks remain, marked REMOVE AT CUTOVER. POS hosts and the public posbuzz.com site retain their routing.
 - **Certificates:** `ops/cloudflare-wildcard-cert.sh`, installed as `/usr/local/sbin/posbuzz-cloudflare-cert`. Scoped Zone:DNS:Edit + Zone:Read token,
