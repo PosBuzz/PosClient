@@ -1,6 +1,7 @@
 import { DeleteOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  Alert,
   Button,
   Card,
   Col,
@@ -31,7 +32,7 @@ interface Lead {
   type: "CONTACT" | "DEMO";
   status: LeadStatus;
   name: string;
-  email: string;
+  email?: string | null;
   phone?: string | null;
   business_name?: string | null;
   industry?: string | null;
@@ -70,14 +71,23 @@ export default function Leads() {
     ...(search ? { search } : {}),
   });
 
-  const { data: leads = [], isLoading } = useQuery<Lead[]>({
+  const {
+    data: leads = [],
+    isLoading,
+    error: listError,
+  } = useQuery<Lead[]>({
     queryKey: ["portfolio-leads", query.toString()],
     queryFn: () => get(`${endpoints.portfolioLeads}?${query}`),
+    // New callback requests must be seen without a manual reload.
+    staleTime: 0,
+    refetchInterval: 60_000,
   });
 
   const { data: stats } = useQuery({
     queryKey: ["portfolio-lead-stats"],
     queryFn: () => get(endpoints.portfolioLeadStats),
+    staleTime: 0,
+    refetchInterval: 60_000,
   });
 
   const invalidate = () => {
@@ -159,12 +169,21 @@ export default function Leads() {
         </Col>
         <Col xs={24} md={8}>
           <Input.Search
-            placeholder="Search name, email or business"
+            placeholder="Search name, phone, email or business"
             allowClear
             onSearch={setSearch}
           />
         </Col>
       </Row>
+
+      {listError && (
+        <Alert
+          type="error"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message={getErrorMessage(listError, "Could not load the leads")}
+        />
+      )}
 
       <Table
         rowKey="id"
@@ -195,7 +214,21 @@ export default function Leads() {
               </Button>
             ),
           },
-          { title: "Email", dataIndex: "email" },
+          {
+            title: "Phone",
+            dataIndex: "phone",
+            render: (value?: string | null) =>
+              value ? (
+                <a href={`tel:${value.replace(/[^\d+]/g, "")}`}>{value}</a>
+              ) : (
+                "—"
+              ),
+          },
+          {
+            title: "Email",
+            dataIndex: "email",
+            render: (value?: string | null) => value || "—",
+          },
           {
             title: "Business",
             dataIndex: "business_name",
@@ -256,10 +289,20 @@ export default function Leads() {
                 </Tag>
               </Descriptions.Item>
               <Descriptions.Item label="Email">
-                <a href={`mailto:${selected.email}`}>{selected.email}</a>
+                {selected.email ? (
+                  <a href={`mailto:${selected.email}`}>{selected.email}</a>
+                ) : (
+                  "—"
+                )}
               </Descriptions.Item>
               <Descriptions.Item label="Phone">
-                {selected.phone || "—"}
+                {selected.phone ? (
+                  <a href={`tel:${selected.phone.replace(/[^\d+]/g, "")}`}>
+                    {selected.phone}
+                  </a>
+                ) : (
+                  "—"
+                )}
               </Descriptions.Item>
               <Descriptions.Item label="Business">
                 {selected.business_name || "—"}

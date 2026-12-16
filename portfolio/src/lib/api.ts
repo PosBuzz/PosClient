@@ -1,26 +1,11 @@
-import {
-  CORE_FEATURES,
-  DEMO_PRODUCTS,
-  FAQ_ITEMS,
-  FaqItem,
-  FeatureItem,
-  PRICING_PLANS,
-  PricingPlan,
-  SITE_CONFIG,
-  SOLUTIONS,
-  SolutionItem,
-  TESTIMONIALS,
-  Testimonial,
-  DemoProduct,
-  SiteConfig,
-} from "./constants";
+import { SITE_CONFIG, SiteConfig } from "./constants";
 
 /**
- * Content for the marketing site comes from the PosBuzz backend CMS
- * (`/api/v1/public/portfolio/content`), managed by super admins. The constants
- * in `constants.ts` are the build-time fallback: if the API is unreachable or a
- * collection is empty, the site still renders its last known-good copy rather
- * than going blank.
+ * Site settings (address, phone, email, URL) come from the PosBuzz backend CMS
+ * (`/api/v1/public/portfolio/content`), managed by super admins. Page copy is
+ * reviewed and kept in `constants.ts`, so unreviewed CMS text can never put an
+ * unsupported claim back on the site. If the API is unreachable, the bundled
+ * settings are used.
  */
 
 // Local dev default matches the backend's own PORT=8000; deployments set
@@ -36,139 +21,38 @@ const REVALIDATE_SECONDS = Number(process.env.CMS_REVALIDATE_SECONDS || 300);
 
 export interface PortfolioContent {
   site: SiteConfig;
-  solutions: SolutionItem[];
-  features: FeatureItem[];
-  pricingPlans: PricingPlan[];
-  faqs: FaqItem[];
-  testimonials: Testimonial[];
-  demoProducts: DemoProduct[];
 }
 
 interface ApiSettings {
-  site_name: string;
-  title: string;
-  description: string;
-  url: string;
-  og_image: string;
-  author: string;
-  contact_email: string;
-  sales_email: string;
-  phone: string;
+  site_name?: string;
+  title?: string;
+  description?: string;
+  keywords?: string[];
+  og_image?: string;
+  author?: string;
+  url?: string;
+  contact_email?: string;
+  phone?: string;
   address?: string | null;
-  keywords: string[];
 }
 
 interface ApiContent {
   settings: ApiSettings | null;
-  solutions: Record<string, never>[];
-  features: Record<string, never>[];
-  pricing_plans: Record<string, never>[];
-  faqs: Record<string, never>[];
-  testimonials: Record<string, never>[];
-  demo_products: Record<string, never>[];
 }
 
-const FALLBACK: PortfolioContent = {
-  site: SITE_CONFIG,
-  solutions: SOLUTIONS,
-  features: CORE_FEATURES,
-  pricingPlans: PRICING_PLANS,
-  faqs: FAQ_ITEMS,
-  testimonials: TESTIMONIALS,
-  demoProducts: DEMO_PRODUCTS,
-};
-
-const num = (value: unknown) => Number(value ?? 0);
-
-/* eslint-disable @typescript-eslint/no-explicit-any */
-
-const mapSettings = (settings: ApiSettings | null): SiteConfig =>
-  settings
-    ? {
-        name: settings.site_name,
-        title: settings.title,
-        description: settings.description,
-        url: settings.url,
-        ogImage: settings.og_image,
-        author: settings.author,
-        contactEmail: settings.contact_email,
-        salesEmail: settings.sales_email,
-        phone: settings.phone,
-        address: settings.address || undefined,
-        keywords: settings.keywords || [],
-      }
-    : SITE_CONFIG;
-
-const mapSolution = (row: any): SolutionItem => ({
-  id: row.slug,
-  title: row.title,
-  subtitle: row.subtitle,
-  iconName: row.icon_name,
-  badge: row.badge,
-  description: row.description,
-  features: row.features || [],
-  benefits: row.benefits || [],
-  metrics: { label: row.metric_label, value: row.metric_value },
-  imagePlaceholder: row.image_key,
+const mapSettings = (settings: ApiSettings | null): SiteConfig => ({
+  ...SITE_CONFIG,
+  ...(settings?.site_name ? { name: settings.site_name } : {}),
+  ...(settings?.title ? { title: settings.title } : {}),
+  ...(settings?.description ? { description: settings.description } : {}),
+  ...(settings?.keywords?.length ? { keywords: settings.keywords } : {}),
+  ...(settings?.og_image ? { ogImage: settings.og_image } : {}),
+  ...(settings?.author ? { author: settings.author } : {}),
+  ...(settings?.url ? { url: settings.url } : {}),
+  ...(settings?.contact_email ? { contactEmail: settings.contact_email } : {}),
+  ...(settings?.phone ? { phone: settings.phone } : {}),
+  ...(settings?.address ? { address: settings.address } : {}),
 });
-
-const mapFeature = (row: any): FeatureItem => ({
-  id: row.slug,
-  category: row.category,
-  title: row.title,
-  tagline: row.tagline,
-  description: row.description,
-  highlights: row.highlights || [],
-  icon: row.icon,
-  badge: row.badge || undefined,
-});
-
-const mapPlan = (row: any): PricingPlan => ({
-  id: row.slug,
-  name: row.name,
-  badge: row.badge || undefined,
-  description: row.description,
-  priceMonthly: num(row.price_monthly),
-  priceAnnualMonthly: num(row.price_annual_monthly),
-  popular: !!row.is_popular,
-  features: row.features || [],
-  notIncluded: row.not_included || [],
-  cta: row.cta,
-});
-
-const mapFaq = (row: any): FaqItem => ({
-  question: row.question,
-  answer: row.answer,
-  aeoSummary: row.aeo_summary,
-  category: row.category,
-});
-
-const mapTestimonial = (row: any): Testimonial => ({
-  quote: row.quote,
-  author: row.author,
-  role: row.role,
-  company: row.company,
-  rating: num(row.rating),
-  metrics: row.metrics || "",
-});
-
-const mapDemoProduct = (row: any): DemoProduct => ({
-  id: row.id,
-  name: row.name,
-  sku: row.sku,
-  price: num(row.price),
-  wholesalePrice: num(row.wholesale_price),
-  category: row.category,
-  image: row.image,
-  tax: num(row.tax),
-  serial: row.serial || null,
-});
-
-/* eslint-enable @typescript-eslint/no-explicit-any */
-
-/** Empty collections fall back so an accidentally emptied table never blanks a page. */
-const orFallback = <T,>(mapped: T[], fallback: T[]) =>
-  mapped.length ? mapped : fallback;
 
 export async function getPortfolioContent(): Promise<PortfolioContent> {
   try {
@@ -181,42 +65,18 @@ export async function getPortfolioContent(): Promise<PortfolioContent> {
     }
 
     const data = (await response.json()) as ApiContent;
-
-    return {
-      site: mapSettings(data.settings),
-      solutions: orFallback(
-        (data.solutions || []).map(mapSolution),
-        FALLBACK.solutions,
-      ),
-      features: orFallback(
-        (data.features || []).map(mapFeature),
-        FALLBACK.features,
-      ),
-      pricingPlans: orFallback(
-        (data.pricing_plans || []).map(mapPlan),
-        FALLBACK.pricingPlans,
-      ),
-      faqs: orFallback((data.faqs || []).map(mapFaq), FALLBACK.faqs),
-      testimonials: orFallback(
-        (data.testimonials || []).map(mapTestimonial),
-        FALLBACK.testimonials,
-      ),
-      demoProducts: orFallback(
-        (data.demo_products || []).map(mapDemoProduct),
-        FALLBACK.demoProducts,
-      ),
-    };
+    return { site: mapSettings(data.settings) };
   } catch (error) {
-    console.error("[portfolio] CMS fetch failed, serving bundled content:", error);
-    return FALLBACK;
+    console.error("[portfolio] CMS fetch failed, serving bundled settings:", error);
+    return { site: SITE_CONFIG };
   }
 }
 
 export interface LeadPayload {
   type: "CONTACT" | "DEMO";
   name: string;
-  email: string;
-  phone?: string;
+  phone: string;
+  email?: string;
   business_name?: string;
   industry?: string;
   locations?: string;
@@ -225,17 +85,38 @@ export interface LeadPayload {
   company_website?: string;
 }
 
+export class LeadError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 /** Server-side only: called by the /api/leads route handler. */
-export async function submitLead(payload: LeadPayload) {
+export async function submitLead(payload: LeadPayload, clientIp?: string) {
   const response = await fetch(`${API_BASE_URL}/public/portfolio/leads`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      ...(clientIp ? { "X-Forwarded-For": clientIp } : {}),
+    },
     body: JSON.stringify(payload),
     cache: "no-store",
   });
 
   if (!response.ok) {
-    throw new Error(`Lead submission failed with ${response.status}`);
+    let message = `Lead submission failed with ${response.status}`;
+    try {
+      const body = (await response.json()) as { message?: string | string[] };
+      if (body?.message) {
+        message = Array.isArray(body.message) ? body.message.join(", ") : body.message;
+      }
+    } catch {
+      /* keep the default message */
+    }
+    throw new LeadError(response.status, message);
   }
 
   return response.json();

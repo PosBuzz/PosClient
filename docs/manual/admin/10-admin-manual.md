@@ -627,9 +627,9 @@ What happens next: you see **Saved Successfully**, the list refreshes and the sh
 ![Portfolio on a phone](images/admin/portfolio-m.png)
 *Portfolio Site on a phone.*
 
-The top right has a **Publish now** button. Edits to content go live automatically. Use **Publish now** to force the website to refresh straight away. You see **Site refreshed - edits are live now** when it works, or a warning, **Could not reach the site; it will pick up the changes on its next refresh**, if the website could not be reached. The button is greyed out when no publish link has been set up, and its hint then reads "Publish hook is not configured; the site refreshes on its own schedule."
+The top right has a **Publish now** button. Edits to the site settings go live automatically. Use **Publish now** to force the website to refresh straight away. You see **Site refreshed - edits are live now** when it works, or a warning, **Could not reach the site; it will pick up the changes on its next refresh**, if the website could not be reached. The button is greyed out when no publish link has been set up, and its hint then reads "Publish hook is not configured; the site refreshes on its own schedule."
 
-There are eight tabs: **Leads**, **Site Settings**, **Pricing Plans**, **Features**, **Solutions**, **FAQs**, **Testimonials** and **POS Simulator**.
+There are two tabs: **Leads** and **Site Settings**. The page text of the website (features, shop types, questions and answers) is part of the website itself and is not edited here.
 
 ### Leads
 
@@ -663,17 +663,17 @@ There are eight tabs: **Leads**, **Site Settings**, **Pricing Plans**, **Feature
 ![Delete lead](images/admin/portfolio-lead-delete-confirm-d.png)
 *Delete this lead? asks Cancel or OK.*
 
-Leads are messages and demo requests from the website's forms.
+Leads are callback and demo requests from the website's form. The form asks for a name and a phone number; the email, shop type and other boxes are optional, so some leads have no email. The list refreshes by itself every minute, and the **Portfolio Site** menu item shows a small number badge with the count of NEW leads. If an email service is set up, the **Sales email** from Site Settings also gets an email for every new request. A repeat request from the same phone number within 24 hours is kept, and its Internal notes start with "Repeat request".
 
 - **Summary cards:** New leads, Last 7 days, Won, All leads.
-- **Filters:** **All statuses**, **All types** (Contact form or Demo request) and a search box (name, email or business).
-- **Table:** Received (date and time), Name (click it to open the lead), Email, Business, Type (CONTACT or DEMO), Status (a drop-down you can change right in the row) and a bin icon.
+- **Filters:** **All statuses**, **All types** (Contact form or Demo request) and a search box (name, phone, email or business).
+- **Table:** Received (date and time), Name (click it to open the lead), Phone (click it to call from a phone), Email (a dash when none was given), Business, Type (CONTACT or DEMO), Status (a drop-down you can change right in the row) and a bin icon.
 
 **Lead statuses**, in the usual order: **NEW**, **CONTACTED**, **QUALIFIED**, **WON**, **LOST**.
 
 How to work a lead:
 
-1. Click the lead's name. A panel opens with the type, email (click to write an email), phone, business, industry, outlets, source page, received time and the visitor's message.
+1. Click the lead's name. A panel opens with the type, email (click to write an email), phone (click to call), business, industry, outlets, source page, received time and the visitor's message.
 2. Type your own comments in **Internal notes** (up to 4000 characters) and click **Save notes**. You see **Lead updated**. Visitors never see these notes.
 3. Change the status with the drop-down in the table row. You see **Lead updated**.
 4. To remove a lead, click the bin and confirm **Delete this lead?**. You see **Lead deleted**.
@@ -695,116 +695,6 @@ The website's name, address and contact details, and the text search engines sho
 | SEO / AEO | Meta title, Meta description, Keywords | Title and description are required. Type each keyword and press Enter. |
 
 Click **Save site settings**. You see **Site settings saved**. If nothing has been saved before, a blue notice says "No site settings saved yet" and that the website is showing its built-in text. Saving takes over from that text. If loading fails, a red box offers **Retry**.
-
-### Content tabs (Pricing Plans, Features, Solutions, FAQs, Testimonials, POS Simulator)
-
-All six work the same way. Each shows a table of entries with a **Published** column (**Live** or **Hidden**), an **Order** column, and edit and delete icons.
-
-![Pricing Plans tab](images/admin/portfolio-pricing-d.png)
-*A content tab (Pricing Plans).*
-
-How to add an entry:
-
-1. Click the **Add ...** button above the table (the label changes by tab: Add Plan, Add Feature, Add Solution, Add FAQ, Add Testimonial, Add Demo Product).
-2. Fill in the form in the panel.
-3. Leave **Published** switched on to show it on the website, or switch it off to keep it hidden.
-4. Use **Sort order** to place it (lower numbers come first; new entries go to the end).
-5. Click the **Save ...** button at the bottom of the panel. You see, for example, **Plan saved**.
-
-![Pricing add errors](images/admin/portfolio-pricing-add-errors-d.png)
-*Required boxes flagged.*
-
-![Pricing edit](images/admin/portfolio-pricing-edit-d.png)
-*Editing a plan shows its lists, Sort order and Published.*
-
-![Add Plan panel on the Pricing Plans tab](images/admin/portfolio-pricing-add-d.png)
-*Adding a pricing plan to the website.*
-
-To edit, click the pencil. To delete, click the bin and confirm (for example **Delete this plan?**, with **Cancel** and **OK**); you see, for example, **Plan deleted**. If a list cannot load, a red box offers **Retry**. Fields that take several entries ("list" fields) accept one entry per line: type it and press Enter.
-
-![Features](images/admin/portfolio-features-d.png)
-*Features tab.*
-
-![Add Feature](images/admin/portfolio-features-add-d.png)
-*Add Feature.*
-
-![Feature errors](images/admin/portfolio-features-add-errors-d.png)
-*Add Feature, validation.*
-
-![Edit Feature](images/admin/portfolio-features-edit-d.png)
-*Edit Feature.*
-
-![Solutions](images/admin/portfolio-solutions-d.png)
-*Solutions tab.*
-
-![Add Solution](images/admin/portfolio-solutions-add-d.png)
-*Add Solution.*
-
-![Solution errors](images/admin/portfolio-solutions-add-errors-d.png)
-*Add Solution, validation.*
-
-![Edit Solution](images/admin/portfolio-solutions-edit-d.png)
-*Edit Solution.*
-
-![FAQs](images/admin/portfolio-faqs-d.png)
-*FAQs tab.*
-
-![Add FAQ](images/admin/portfolio-faqs-add-d.png)
-*Add FAQ.*
-
-![FAQ errors](images/admin/portfolio-faqs-add-errors-d.png)
-*Add FAQ, validation.*
-
-![FAQ filled](images/admin/portfolio-faqs-add-filled-d.png)
-*Add FAQ filled in.*
-
-![FAQ saved](images/admin/portfolio-faqs-saved-d.png)
-*FAQ saved appears and the entry joins the list.*
-
-![FAQ delete](images/admin/portfolio-faqs-delete-confirm-d.png)
-*Delete this faq? asks Cancel or OK.*
-
-![Edit FAQ](images/admin/portfolio-faqs-edit-d.png)
-*Edit FAQ.*
-
-![Testimonials](images/admin/portfolio-testimonials-d.png)
-*Testimonials tab.*
-
-![Add Testimonial](images/admin/portfolio-testimonials-add-d.png)
-*Add Testimonial.*
-
-![Testimonial errors](images/admin/portfolio-testimonials-add-errors-d.png)
-*Add Testimonial, validation.*
-
-![Edit Testimonial](images/admin/portfolio-testimonials-edit-d.png)
-*Edit Testimonial.*
-
-![POS Simulator](images/admin/portfolio-simulator-d.png)
-*POS Simulator tab.*
-
-![Add Demo Product](images/admin/portfolio-simulator-add-d.png)
-*Add Demo Product.*
-
-![Demo product errors](images/admin/portfolio-simulator-add-errors-d.png)
-*Add Demo Product, validation.*
-
-![Edit Demo Product](images/admin/portfolio-simulator-edit-d.png)
-*Edit Demo Product.*
-
-The fields in each tab:
-
-| Tab | Fields (required unless marked optional) |
-|---|---|
-| Pricing Plans | Slug, Plan name, Badge (optional), Description, Monthly price, Annual price (per month), Highlight as most popular (switch), Included features (list), Not included (list), Call to action |
-| Features | Slug, Category (one of: pos, inventory, multi-branch, loyalty, quotation-orders, hardware), Title, Tagline, Description, Highlights (list), Icon, Badge (optional) |
-| Solutions | Slug (a stable id such as retail-apparel), Title, Subtitle, Icon, Badge, Description, Features (list), Benefits (list), Metric label, Metric value, Image key |
-| FAQs | Question, Answer, AEO summary (one-sentence answer for answer engines), Category |
-| Testimonials | Quote, Author, Role, Company, Rating (1 to 5), Metric badge (optional) |
-| POS Simulator | Product name, SKU, Retail price, Wholesale price, Category, Emoji (shown as the tile in the live demo), Tax rate (a fraction: 0.05 means 5%), Serial / batch (optional) |
-
-For the *Icon* fields use the name of a free icon from the lucide icon set (for example *Zap* or *ShoppingBag*). The *Slug* is a short fixed id: lower case, words joined with dashes, never changed once the website uses it.
-
-> **Good to know:** the price columns in the Pricing Plans tab show a dollar sign (`$`) even though PosBuzz is billed in taka. The sign comes from the website's design. If prices on the website should read in another currency, check with the development team.
 
 ## Shop domains
 

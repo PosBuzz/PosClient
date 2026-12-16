@@ -7,14 +7,20 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  Matches,
   MaxLength,
 } from 'class-validator';
 
 export class CreatePortfolioLeadDto {
   @IsEnum(PortfolioLeadType) type: PortfolioLeadType;
   @IsString() @IsNotEmpty() @MaxLength(120) name: string;
-  @IsEmail() @MaxLength(200) email: string;
-  @IsOptional() @IsString() @MaxLength(60) phone?: string;
+  @IsOptional() @IsEmail() @MaxLength(200) email?: string;
+  // A number to call back: digits with an optional leading +, spaces, dashes and brackets (7 to 15 digits).
+  @IsString()
+  @MaxLength(60)
+  @Matches(/^\+?[\d\s\-()]{7,25}$/, { message: 'Enter a valid phone number' })
+  @Matches(/^(?:\D*\d){7,15}\D*$/, { message: 'Enter a valid phone number' })
+  phone: string;
   @IsOptional() @IsString() @MaxLength(200) business_name?: string;
   @IsOptional() @IsString() @MaxLength(60) industry?: string;
   @IsOptional() @IsString() @MaxLength(20) locations?: string;

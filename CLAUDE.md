@@ -67,7 +67,7 @@ on 2026-10-16; the full text is in git history (`git show 840c2b3:docs/testing/<
   nightly-only (D-068): `STRYKER_ROTATION=d/7` picks a seventh of the files per night plus `STRYKER_CHANGED_FILES`, split by `STRYKER_SHARD=i/12` with Stryker's
   incremental cache restored per rotation day and shard (D-069) (`npm run test:mutation:shard`); `scripts/mutation-tier-gate.mjs --baseline backend/test/service-coverage/mutation-baseline.json`
   is the ratchet gate (strict floors without `--baseline`). The domain Jest run uses integration + unit specs, never e2e specs (KI-105).
-- Consumer / admin: `npm test`, `npm run typecheck`, `npm run lint:check`. Consumer mutation: `npm run test:mutation -- <src file>` (one target per run).
+- Consumer / admin: `npm test`, `npm run typecheck`, `npm run lint:check`. Portfolio (marketing site): `npm run lint:check`, `npm run typecheck`, `npm run build` (no unit tests). Consumer mutation: `npm run test:mutation -- <src file>` (one target per run).
 - Test titles start with a stable ID (`[BE-SALE-004]`, `[CO-CALC-012]`, `[AD-AUTH-002]`, `[X-ERR-010]`, `[E2E-J1]`), never reused. Tests set `TZ` explicitly.
 - Errors: non-2xx JSON from `/api/v1/**` is `{statusCode, message, error}` with a readable `message` (see `docs/SYSTEM.md` section 4); the client turns errors into
   text only through `getErrorMessage` in `consumer|admin/src/utils/api-error.ts`.

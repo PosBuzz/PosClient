@@ -2345,105 +2345,9 @@
   },
   {
     "service": "PortfolioContentService",
-    "method": "createDemoProduct",
-    "file": "src/portfolio/services/portfolio-content.service.ts",
-    "line": 216,
-    "throws": 0,
-    "consumerId": false
-  },
-  {
-    "service": "PortfolioContentService",
-    "method": "createFaq",
-    "file": "src/portfolio/services/portfolio-content.service.ts",
-    "line": 173,
-    "throws": 0,
-    "consumerId": false
-  },
-  {
-    "service": "PortfolioContentService",
-    "method": "createFeature",
-    "file": "src/portfolio/services/portfolio-content.service.ts",
-    "line": 126,
-    "throws": 0,
-    "consumerId": false
-  },
-  {
-    "service": "PortfolioContentService",
-    "method": "createPricingPlan",
-    "file": "src/portfolio/services/portfolio-content.service.ts",
-    "line": 148,
-    "throws": 0,
-    "consumerId": false
-  },
-  {
-    "service": "PortfolioContentService",
-    "method": "createSolution",
-    "file": "src/portfolio/services/portfolio-content.service.ts",
-    "line": 104,
-    "throws": 0,
-    "consumerId": false
-  },
-  {
-    "service": "PortfolioContentService",
-    "method": "createTestimonial",
-    "file": "src/portfolio/services/portfolio-content.service.ts",
-    "line": 191,
-    "throws": 0,
-    "consumerId": false
-  },
-  {
-    "service": "PortfolioContentService",
     "method": "getSettings",
     "file": "src/portfolio/services/portfolio-content.service.ts",
-    "line": 85,
-    "throws": 0,
-    "consumerId": false
-  },
-  {
-    "service": "PortfolioContentService",
-    "method": "listDemoProducts",
-    "file": "src/portfolio/services/portfolio-content.service.ts",
-    "line": 213,
-    "throws": 0,
-    "consumerId": false
-  },
-  {
-    "service": "PortfolioContentService",
-    "method": "listFaqs",
-    "file": "src/portfolio/services/portfolio-content.service.ts",
-    "line": 170,
-    "throws": 0,
-    "consumerId": false
-  },
-  {
-    "service": "PortfolioContentService",
-    "method": "listFeatures",
-    "file": "src/portfolio/services/portfolio-content.service.ts",
-    "line": 123,
-    "throws": 0,
-    "consumerId": false
-  },
-  {
-    "service": "PortfolioContentService",
-    "method": "listPricingPlans",
-    "file": "src/portfolio/services/portfolio-content.service.ts",
-    "line": 145,
-    "throws": 0,
-    "consumerId": false
-  },
-  {
-    "service": "PortfolioContentService",
-    "method": "listSolutions",
-    "file": "src/portfolio/services/portfolio-content.service.ts",
-    "line": 101,
-    "throws": 0,
-    "consumerId": false
-  },
-  {
-    "service": "PortfolioContentService",
-    "method": "listTestimonials",
-    "file": "src/portfolio/services/portfolio-content.service.ts",
-    "line": 188,
+    "line": 23,
     "throws": 0,
     "consumerId": false
   },
@@ -2451,135 +2355,7 @@
     "service": "PortfolioContentService",
     "method": "publicContent",
     "file": "src/portfolio/services/portfolio-content.service.ts",
-    "line": 34,
-    "throws": 0,
-    "consumerId": false
-  },
-  {
-    "service": "PortfolioContentService",
-    "method": "publicDemoProducts",
-    "file": "src/portfolio/services/portfolio-content.service.ts",
-    "line": 79,
-    "throws": 0,
-    "consumerId": false
-  },
-  {
-    "service": "PortfolioContentService",
-    "method": "publicFaqs",
-    "file": "src/portfolio/services/portfolio-content.service.ts",
-    "line": 73,
-    "throws": 0,
-    "consumerId": false
-  },
-  {
-    "service": "PortfolioContentService",
-    "method": "publicFeatures",
-    "file": "src/portfolio/services/portfolio-content.service.ts",
-    "line": 67,
-    "throws": 0,
-    "consumerId": false
-  },
-  {
-    "service": "PortfolioContentService",
-    "method": "publicPricingPlans",
-    "file": "src/portfolio/services/portfolio-content.service.ts",
-    "line": 70,
-    "throws": 0,
-    "consumerId": false
-  },
-  {
-    "service": "PortfolioContentService",
-    "method": "publicSolutions",
-    "file": "src/portfolio/services/portfolio-content.service.ts",
-    "line": 64,
-    "throws": 0,
-    "consumerId": false
-  },
-  {
-    "service": "PortfolioContentService",
-    "method": "publicTestimonials",
-    "file": "src/portfolio/services/portfolio-content.service.ts",
-    "line": 76,
-    "throws": 0,
-    "consumerId": false
-  },
-  {
-    "service": "PortfolioContentService",
-    "method": "removeDemoProduct",
-    "file": "src/portfolio/services/portfolio-content.service.ts",
-    "line": 228,
-    "throws": 0,
-    "consumerId": false
-  },
-  {
-    "service": "PortfolioContentService",
-    "method": "removeFaq",
-    "file": "src/portfolio/services/portfolio-content.service.ts",
-    "line": 180,
-    "throws": 0,
-    "consumerId": false
-  },
-  {
-    "service": "PortfolioContentService",
-    "method": "removeFeature",
-    "file": "src/portfolio/services/portfolio-content.service.ts",
-    "line": 135,
-    "throws": 0,
-    "consumerId": false
-  },
-  {
-    "service": "PortfolioContentService",
-    "method": "removePricingPlan",
-    "file": "src/portfolio/services/portfolio-content.service.ts",
-    "line": 160,
-    "throws": 0,
-    "consumerId": false
-  },
-  {
-    "service": "PortfolioContentService",
-    "method": "removeSolution",
-    "file": "src/portfolio/services/portfolio-content.service.ts",
-    "line": 113,
-    "throws": 0,
-    "consumerId": false
-  },
-  {
-    "service": "PortfolioContentService",
-    "method": "removeTestimonial",
-    "file": "src/portfolio/services/portfolio-content.service.ts",
-    "line": 203,
-    "throws": 0,
-    "consumerId": false
-  },
-  {
-    "service": "PortfolioContentService",
-    "method": "updateDemoProduct",
-    "file": "src/portfolio/services/portfolio-content.service.ts",
-    "line": 219,
-    "throws": 0,
-    "consumerId": false
-  },
-  {
-    "service": "PortfolioContentService",
-    "method": "updateFaq",
-    "file": "src/portfolio/services/portfolio-content.service.ts",
-    "line": 176,
-    "throws": 0,
-    "consumerId": false
-  },
-  {
-    "service": "PortfolioContentService",
-    "method": "updateFeature",
-    "file": "src/portfolio/services/portfolio-content.service.ts",
-    "line": 129,
-    "throws": 0,
-    "consumerId": false
-  },
-  {
-    "service": "PortfolioContentService",
-    "method": "updatePricingPlan",
-    "file": "src/portfolio/services/portfolio-content.service.ts",
-    "line": 151,
+    "line": 17,
     "throws": 0,
     "consumerId": false
   },
@@ -2587,23 +2363,7 @@
     "service": "PortfolioContentService",
     "method": "updateSettings",
     "file": "src/portfolio/services/portfolio-content.service.ts",
-    "line": 91,
-    "throws": 0,
-    "consumerId": false
-  },
-  {
-    "service": "PortfolioContentService",
-    "method": "updateSolution",
-    "file": "src/portfolio/services/portfolio-content.service.ts",
-    "line": 107,
-    "throws": 0,
-    "consumerId": false
-  },
-  {
-    "service": "PortfolioContentService",
-    "method": "updateTestimonial",
-    "file": "src/portfolio/services/portfolio-content.service.ts",
-    "line": 194,
+    "line": 29,
     "throws": 0,
     "consumerId": false
   },
@@ -2611,7 +2371,7 @@
     "service": "PortfolioLeadService",
     "method": "create",
     "file": "src/portfolio/services/portfolio-lead.service.ts",
-    "line": 16,
+    "line": 25,
     "throws": 0,
     "consumerId": false
   },
@@ -2619,7 +2379,7 @@
     "service": "PortfolioLeadService",
     "method": "findAll",
     "file": "src/portfolio/services/portfolio-lead.service.ts",
-    "line": 40,
+    "line": 105,
     "throws": 0,
     "consumerId": false
   },
@@ -2627,7 +2387,7 @@
     "service": "PortfolioLeadService",
     "method": "remove",
     "file": "src/portfolio/services/portfolio-lead.service.ts",
-    "line": 104,
+    "line": 170,
     "throws": 1,
     "consumerId": false
   },
@@ -2635,7 +2395,7 @@
     "service": "PortfolioLeadService",
     "method": "stats",
     "file": "src/portfolio/services/portfolio-lead.service.ts",
-    "line": 65,
+    "line": 131,
     "throws": 0,
     "consumerId": false
   },
@@ -2643,7 +2403,7 @@
     "service": "PortfolioLeadService",
     "method": "update",
     "file": "src/portfolio/services/portfolio-lead.service.ts",
-    "line": 88,
+    "line": 154,
     "throws": 1,
     "consumerId": false
   },
