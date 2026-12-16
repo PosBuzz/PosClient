@@ -194,7 +194,6 @@ exports[`thrown client error messages [X-ERR-012] the full message list is revie
   "Payout not found",
   "Pending delivery not found",
   "Please sign in again.",
-  "Portfolio record not found",
   "Price of variant {value} has changed (now {value}). Refresh the product list and try again.",
   "Product '{value}' has a variant with a missing unit relationship",
   "Product limit exceeded: {value} allows {value}, destination has {value}, and this import needs {value} more",
