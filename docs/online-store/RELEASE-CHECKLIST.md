@@ -16,7 +16,7 @@ Staging cutover is complete. DuckDNS staging compatibility was retired at the ow
 ## 0. Decide and buy
 - [x] Domains decided (D-141): `*.storefront.posbuzz.xyz` and `*.storefront.posbuzz.cloud`; no purchase needed.
 - [ ] `free -m` on the server: each enabled stack adds up to about 1.7 GB (redis 384 MB, worker 768 MB, storefront 512 MB limits).
-- [x] Decided (D-143 reverses D-136; D-137): the **Enterprise plan has custom domains** (production needs the infrastructure first: item 8 of the preparation list and OPERATIONS 8.5), and there are **no email top-up packs** and no email price at launch.
+- [x] Decided (D-143 reverses D-136; D-137): the **Enterprise plan has custom domains** (production infrastructure set up 2026-12-16, see item 8 and OPERATIONS 8.5), and there are **no email top-up packs** and no email price at launch.
 - [ ] Set **Campaign emails per month** on every plan that has Email messaging (plan editor, feature "Monthly email allowance"). A plan with the feature on and the number blank is unlimited. **Decided 2026-12-14 (D-139):** small plan **500**, middle plan **2,000**, large plan **10,000** campaign emails a month, **Enterprise unlimited (blank)**. These are limits, not prices; set them in the plan editor at release (no code or migration does it).
 
 ## 1. BEFORE the merge into staging / main (the migrations run when the new backend starts)
@@ -71,7 +71,7 @@ After editing an env file recreate the container (`restart` does not read it; co
 5. [ ] Copy `deploy/ops/health-check.sh` and `deploy/ops/posbuzz-ctl.sh` to `/usr/local/sbin/` if needed.
 6. [ ] Resend `posbuzz.xyz` verified with all its returned DNS records, plus monitor-only DMARC. Do not switch the server sender during preparation.
 7. [ ] Separate cutover: snapshot, inspect hostname/URL rows, migrate free addresses, change base domain, recreate services, clear caches, verify, then retire old store blocks and DuckDNS lineages/token. Keep the shared certbot timer and posbuzz.com apex/www public-site blocks.
-8. [ ] Custom domains for Enterprise (D-143): staging was tested with a real domain on 2026-12-15. **Before the plan change ships to production**: Cloudflare for SaaS on the `posbuzz.xyz` zone, the fallback origin and `customers.storefront.posbuzz.xyz`, a scoped token, `CF_*` in production `backend.env`, and the nginx routing for custom hostnames (OPERATIONS 8.5). Without them an Enterprise shop sees a Domain tab that cannot add an address.
+8. [x] Custom domains for Enterprise (D-143, D-145): staging tested with a real domain on 2026-12-15. Production: Cloudflare for SaaS on `posbuzz.xyz`, fallback origin `fallback.posbuzz.xyz`, `customers.storefront.posbuzz.xyz`, a zone-limited token and `CF_*` in production `backend.env` are done (2026-12-16). **Still to do once the release with `/public/store-host/known` is on both stacks:** install the catch-all (OPERATIONS 8.5 step 5), then connect one real domain end to end (Check now, Live, open it).
 
 ## 5. Gateways, SMS, email (with each shop that owns a merchant account)
 - [ ] SSLCommerz: ask them to register the **server's outbound IP** (`curl -4 https://ifconfig.me` on the server) for the shop's store ID (refunds are refused otherwise). bKash may ask the same.

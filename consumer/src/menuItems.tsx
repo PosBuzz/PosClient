@@ -202,7 +202,7 @@ export const MENU_ITEMS: MenuItem[] = [
         permissions: [Permissions.sales],
       },
       {
-        label: <span title="Pending Deliveries">Pending Deliveries</span>,
+        label: <span title="Delivery Later">Delivery Later</span>,
         key: "/pending-deliveries",
         permissions: [Permissions.sales],
       },

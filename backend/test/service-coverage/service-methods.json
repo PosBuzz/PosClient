@@ -4563,7 +4563,15 @@
     "service": "StorePublicService",
     "method": "config",
     "file": "src/store/store-public.service.ts",
-    "line": 175,
+    "line": 197,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "StorePublicService",
+    "method": "isKnownCustomHost",
+    "file": "src/store/store-public.service.ts",
+    "line": 34,
     "throws": 0,
     "consumerId": false
   },
@@ -4571,7 +4579,7 @@
     "service": "StorePublicService",
     "method": "resolve",
     "file": "src/store/store-public.service.ts",
-    "line": 35,
+    "line": 57,
     "throws": 1,
     "consumerId": false
   },
@@ -4579,7 +4587,7 @@
     "service": "StorePublicService",
     "method": "site",
     "file": "src/store/store-public.service.ts",
-    "line": 157,
+    "line": 179,
     "throws": 0,
     "consumerId": false
   },

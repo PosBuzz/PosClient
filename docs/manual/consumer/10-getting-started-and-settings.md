@@ -142,7 +142,7 @@ The full menu is:
 | Dashboard | Dashboard |
 | Products | Add Product, View Products, Sales Stats, Product Audit, Categories, Brands, Tags, Units, Barcode Printing |
 | Inventory | Add Inventory, View Inventory, Add Transfer, Inventory Transfer, Add Adjustment, Inventory Adjustment, Stock Overview, Expiring Items, Low Stock, Vendors, Purchase Payments |
-| Sales | New Sale, View Sales, New Quotation, View Quotations, Create Return, View Returns, Disc. & Promo, Due Payments, Online Orders, Delivery Partners, Pending Deliveries, Sales Target, User Sales Stats |
+| Sales | New Sale, View Sales, New Quotation, View Quotations, Create Return, View Returns, Disc. & Promo, Due Payments, Online Orders, Delivery Partners, Delivery Later, Sales Target, User Sales Stats |
 | Operational Costs | (single item) |
 | Business Report | (single item) |
 | Customers | Customers, Reward Points |
@@ -183,7 +183,7 @@ A role is a list of permissions. A menu item or page appears when you have any o
 | Inventory Transfer | Inventory > Add Transfer and Inventory Transfer. |
 | Inventory Adjustment | Inventory > Add Adjustment and Inventory Adjustment. |
 | Vendors | Inventory > Vendors. |
-| Sales | Sales > New Sale, View Sales, Create Return, View Returns, Disc. & Promo, Due Payments, Online Orders, Delivery Partners and Pending Deliveries. Settings > Rewards and POS Layout. The full-screen POS (Express Sale). Three shortcut cards on the Dashboard. |
+| Sales | Sales > New Sale, View Sales, Create Return, View Returns, Disc. & Promo, Due Payments, Online Orders, Delivery Partners and Delivery Later. Settings > Rewards and POS Layout. The full-screen POS (Express Sale). Three shortcut cards on the Dashboard. |
 | Quotations | Sales > New Quotation and View Quotations. |
 | Customers | Customers > Customers and Reward Points. |
 | Receipt & Printer Settings | Settings > Printer Settings. |

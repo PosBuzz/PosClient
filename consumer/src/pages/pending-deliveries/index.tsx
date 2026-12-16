@@ -72,13 +72,13 @@ export default function PendingDeliveries() {
 
   return (
     <>
-      {setPageTitle("Pending Deliveries")}
+      {setPageTitle("Delivery Later")}
       <PageTitle
-        title="Pending Deliveries"
+        title="Delivery Later"
         breadcrumbs={[
           { title: "Home", href: "/" },
           { title: "Sales", href: "/sales" },
-          { title: "Pending Deliveries" },
+          { title: "Delivery Later" },
         ]}
       />
       <Card style={{ marginBottom: 16 }}>

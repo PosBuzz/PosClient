@@ -550,6 +550,61 @@ describe('custom domains and SEO settings (real Postgres, mock Cloudflare)', () 
     expect(make.status).toBe(403);
   });
 
+  it('[BE-DOM-125] {StorePublicService.isKnownCustomHost} (happy-path) (failure) the web server is told "yes" (204, empty) only for a Live custom address that is not switched off, and the same 404 for everything else', async () => {
+    const tenant = await shop();
+    const s = await staff(tenant);
+    const known = (h?: string) =>
+      request(app.getHttpServer())
+        .get(
+          `/api/v1/public/store-host/known${h === undefined ? '' : `?host=${h}`}`,
+        )
+        .set('Host', 'localhost');
+    await s.post('/consumer/store/domains', { hostname: 'www.rupkotha.com' });
+
+    // Added but not Live yet: nobody serves it
+    expect((await known('www.rupkotha.com')).status).toBe(404);
+    await poll(3, 0, 61_000);
+    expect((await rowOf('www.rupkotha.com')).status).toBe('LIVE');
+
+    const yes = await known('www.rupkotha.com');
+    expect(yes.status).toBe(204);
+    expect(yes.text).toBe('');
+    // Spelled the way a browser and nginx send it
+    expect((await known('WWW.Rupkotha.COM:443')).status).toBe(204);
+    expect((await known('www.rupkotha.com.')).status).toBe(204);
+
+    // Not ours, not a hostname, nothing asked, and the free address (it has its own server block)
+    for (const h of [
+      'other.rupkotha.com',
+      host(tenant),
+      '195.35.45.101',
+      'a/b',
+      '',
+    ]) {
+      expect((await known(h)).status).toBe(404);
+    }
+    expect((await known()).status).toBe(404);
+
+    // Switched off by a super-admin: it stops answering, and answers again when resumed
+    await db.storeDomain.update({
+      where: { hostname: 'www.rupkotha.com' },
+      data: { suspended_at: new Date(), is_primary: false },
+    });
+    expect((await known('www.rupkotha.com')).status).toBe(404);
+    await db.storeDomain.update({
+      where: { hostname: 'www.rupkotha.com' },
+      data: { suspended_at: null },
+    });
+    expect((await known('www.rupkotha.com')).status).toBe(204);
+
+    // The shop was deleted
+    await db.consumer.update({
+      where: { id: tenant.consumer.id },
+      data: { deleted_at: new Date() },
+    });
+    expect((await known('www.rupkotha.com')).status).toBe(404);
+  });
+
   it('[BE-DOM-111] {StoreDomainsService.list} {StoreDomainsService.add} {StoreDomainsService.makePrimary} {StoreDomainsService.remove} (cross-tenant) a shop sees and changes only its own addresses', async () => {
     const mine = await shop();
     const other = await shop();

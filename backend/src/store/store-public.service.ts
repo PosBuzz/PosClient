@@ -26,6 +26,28 @@ export class StorePublicService {
   ) {}
 
   /**
+   * Whether a host is a shop's own address that is really ours to serve: a custom domain that is Live, not switched off by
+   * a super-admin, of a shop that still exists. This is the question the web server asks before it lets an unknown name
+   * through to the storefront (deploy/nginx/posbuzz-store.conf), so it must be at least as strict as `resolve`. The free
+   * addresses are not asked about: they have their own server blocks.
+   */
+  async isKnownCustomHost(rawHost: string): Promise<boolean> {
+    const host = normalizeHost(rawHost);
+    if (!host) return false;
+    const domain = await this.prisma.storeDomain.findFirst({
+      where: {
+        hostname: host,
+        kind: 'CUSTOM',
+        status: 'LIVE',
+        suspended_at: null,
+        consumer: { deleted_at: null, store: { isNot: null } },
+      },
+      select: { id: true },
+    });
+    return domain !== null;
+  }
+
+  /**
    * The shop behind a host: its id, the host the shop wants visitors on (the primary one), the store status and, only while
    * the store is LIVE, the published version. A shop whose plan lost the feature reads SUSPENDED at once, before any
    * background sweep ran. An unknown host, a deleted shop or a shop with no store is the same 404, and so is a custom

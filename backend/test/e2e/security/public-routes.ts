@@ -51,6 +51,8 @@ export const PUBLIC_ROUTES: Record<string, string> = {
     'gateway IPN: the unguessable per-shop webhook token names the shop; nothing in the body is believed, the gateway is asked (rate limited, D-096)',
   'GET /api/v1/public/pay/:gateway/:token/ipn':
     'gateway IPN by GET (same rules as the POST)',
+  'GET /api/v1/public/store-host/known':
+    'The web server asks whether a name is a Live custom shop address before it serves it (nginx cannot sign); 204 or 404 with an empty body, reveals only what opening the site shows',
   'GET /api/v1/public/store/config':
     'storefront server only: the HMAC-signed host headers are the credential (StoreSignatureGuard, D-088)',
   'GET /api/v1/public/store/resolve':
