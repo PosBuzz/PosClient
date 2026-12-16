@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [backend, consumer, admin, storefront]
+        app: [backend, consumer, admin, portfolio, storefront]
     defaults:
       run:
         working-directory: ${{ matrix.app }}
@@ -31,7 +31,7 @@ jobs:
       - run: npm ci
       - name: Lockfiles stay unchanged
         working-directory: .
-        run: git diff --exit-code HEAD -- backend/package-lock.json consumer/package-lock.json admin/package-lock.json storefront/package-lock.json
+        run: git diff --exit-code HEAD -- backend/package-lock.json consumer/package-lock.json admin/package-lock.json portfolio/package-lock.json storefront/package-lock.json
       - if: matrix.app == 'backend'
         run: npx prisma generate
       - run: npm run lint:check

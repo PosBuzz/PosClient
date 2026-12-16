@@ -1,435 +1,265 @@
-export interface SolutionItem {
-  id: string;
-  title: string;
-  subtitle: string;
-  iconName: string;
-  badge: string;
-  description: string;
-  features: string[];
-  benefits: string[];
-  metrics: { label: string; value: string };
-  imagePlaceholder: string;
-}
-
-export interface FeatureItem {
-  id: string;
-  category: "pos" | "inventory" | "multi-branch" | "loyalty" | "quotation-orders" | "hardware";
-  title: string;
-  tagline: string;
-  description: string;
-  highlights: string[];
-  icon: string;
-  badge?: string;
-}
-
-export interface FaqItem {
-  question: string;
-  answer: string;
-  aeoSummary: string;
-  category: "POS & Checkout" | "Inventory & Batches" | "Multi-Branch Transfers" | "MFS & Bank Payments" | "Hardware & Printer Agent" | "EOD & Daily Targets";
-}
-
-export interface PricingPlan {
-  id: string;
-  name: string;
-  badge?: string;
-  description: string;
-  priceMonthly: number;
-  priceAnnualMonthly: number;
-  popular?: boolean;
-  features: string[];
-  notIncluded?: string[];
-  cta: string;
-}
-
-export interface Testimonial {
-  quote: string;
-  author: string;
-  role: string;
-  company: string;
-  rating: number;
-  metrics: string;
-}
-
-export interface DemoProduct {
-  id: number;
-  name: string;
-  sku: string;
-  price: number;
-  wholesalePrice: number;
-  category: string;
-  image: string;
-  tax: number;
-  serial: string | null;
-}
-
 export interface SiteConfig {
   name: string;
   title: string;
   description: string;
   url: string;
-  ogImage: string;
   author: string;
   contactEmail: string;
-  salesEmail: string;
   phone: string;
   address?: string;
-  keywords: string[];
+  keywords?: string[];
+  ogImage?: string;
 }
 
 export const SITE_CONFIG: SiteConfig = {
   name: "PosBuzz",
-  title: "PosBuzz - Cloud POS, Multi-Branch Inventory & Store Management Platform",
-  description: "High-speed Cloud Point of Sale (POS), real-time multi-branch inventory, batch & serial tracking, customer rewards, quotation conversion, and local thermal printer agent designed for retail, apparel, and multi-outlet stores.",
+  title: "PosBuzz: POS software for shops in Bangladesh",
+  description:
+    "Sell, track stock, and manage dues for any shop. Barcode billing, batches and expiry, returns, branches and online orders in one POS.",
   url: "https://posbuzz.com",
-  ogImage: "https://posbuzz.com/og-image.png",
   author: "PosBuzz Technologies",
   contactEmail: "info@posbuzz.com",
-  salesEmail: "info@posbuzz.com",
   phone: "+880-1829-898981",
   address: "Dhaka, Bangladesh",
-  keywords: [
-    "PosBuzz",
-    "cloud POS system",
-    "multi branch POS",
-    "retail inventory management",
-    "batch expiry tracking POS",
-    "product serial number tracking",
-    "MFS bKash Nagad POS integration",
-    "customer loyalty points POS",
-    "quotation to sale conversion",
-    "inter branch stock transfer",
-    "thermal receipt printer agent",
-    "barcode printing POS"
-  ]
 };
 
-export const SOLUTIONS: SolutionItem[] = [
-  {
-    id: "retail-apparel",
-    title: "Apparel, Footwear & Boutiques",
-    subtitle: "Variant Attribute Matrix (Size/Color), Thermal Barcodes & Exchanges",
-    iconName: "ShoppingBag",
-    badge: "Variant Matrix",
-    description: "Manage complex multi-attribute matrices (Size, Color, Brand, Material, Season). Generate thermal barcode stickers, track product movement across outlets, and handle multi-item returns with instant exchange billing.",
-    features: [
-      "Dynamic Variant Matrix with SKU, Barcode, Retail & Wholesale price types",
-      "Instant 1D/2D Thermal Barcode Sticker Printing (Code128, EAN-13, QR)",
-      "Single-transaction Return & Exchange with store credit calculations",
-      "Customer loyalty points accrual and branch-scoped promotional campaigns"
-    ],
-    benefits: [
-      "Process complex apparel exchanges in under 30 seconds",
-      "Eliminate variant stock confusion with barcode printing",
-      "Increase customer return visits through loyalty points"
-    ],
-    metrics: { label: "Checkout & Exchange Speed", value: "3.2x Faster" },
-    imagePlaceholder: "retail"
-  },
-  {
-    id: "supermarket-grocery",
-    title: "Supermarkets & Grocery Stores",
-    subtitle: "Batch Expiry (FEFO), Electronic Scales & Sub-Second Barcode Scanning",
-    iconName: "Store",
-    badge: "High Throughput",
-    description: "Built for fast-paced checkout lanes and large SKU catalogs. Features batch/lot expiry tracking with First-Expiry-First-Out (FEFO) alerts, direct weighing scale integration, and blind EOD cash drawer auditing.",
-    features: [
-      "Batch-wise inventory with purchase invoice tracking & expiry alerts",
-      "Sub-second barcode scan response with wholesale & retail price tiers",
-      "Direct RS232/USB digital weighing scale integration with auto-tare",
-      "Blind End-of-Day (EOD) cash reconciliation preventing cashier discrepancies"
-    ],
-    benefits: [
-      "Cut expired stock loss with automated batch expiry alerts",
-      "Sub-second barcode search across huge product catalogs",
-      "100% auditable cash drawer reconciliation at shift close"
-    ],
-    metrics: { label: "Shrinkage Reduction", value: "48% Saved" },
-    imagePlaceholder: "supermarket"
-  },
-  {
-    id: "electronics-appliances",
-    title: "Electronics, Gadgets & Hardware",
-    subtitle: "Serial Number Warranty Tracking, Quotations & Vendor Bills",
-    iconName: "Cpu",
-    badge: "Serial & Warranty",
-    description: "Track unique serial numbers for every high-value unit sold with automated warranty logs. Generate professional pro-forma quotations and convert them to finalized sales in one click.",
-    features: [
-      "Individual Serial Number tracking for lifetime warranty & service lookup",
-      "Pro-forma Quotation generator with 1-click conversion to finalized Sale",
-      "Vendor purchase payments, partial payment ledgers, and bill tracking",
-      "Multi-tender split payments (Bank transfer, Cards, Cash, Mobile Money)"
-    ],
-    benefits: [
-      "Instant serial number warranty verification during customer returns",
-      "Accelerate B2B sales cycles with instant quotation conversion",
-      "Complete visibility over vendor payables and outstanding purchase balances"
-    ],
-    metrics: { label: "Warranty Verification", value: "Instant" },
-    imagePlaceholder: "electronics"
-  },
-  {
-    id: "restaurants-cafes",
-    title: "Restaurants, Cafes & Food Outlets",
-    subtitle: "Online Orders Dispatch, Daily Targets & Operational Expense Logs",
-    iconName: "Utensils",
-    badge: "Hospitality & Multi-Store",
-    description: "Manage counter sales, track online delivery statuses from pending to out-for-delivery, set daily branch revenue targets, and track daily operational petty cash expenses right from the register.",
-    features: [
-      "Online order status pipeline (Pending -> Processing -> Out for Delivery -> Delivered)",
-      "Daily Sales Targets per branch & cashier with live leaderboard tracking",
-      "Operational cost logging (utilities, daily supplies, petty expenses)",
-      "ESC/POS thermal kitchen and customer receipt printing"
-    ],
-    benefits: [
-      "Real-time visibility over online delivery order fulfillment",
-      "Motivate staff with live branch-by-branch daily target tracking",
-      "Accurate net profit calculations including branch operational costs"
-    ],
-    metrics: { label: "Daily Target Attainment", value: "+28% Boost" },
-    imagePlaceholder: "restaurant"
-  }
+/** Opening hours shown next to every phone number. No callback time is promised. */
+export const HOURS = "10am to 8pm";
+
+/** "+880-1829-898981" -> "+8801829898981" for tel: links. */
+export const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;
+
+export interface Pain {
+  title: string;
+  text: string;
+}
+
+export const PAINS: Pain[] = [
+  { title: "Stock does not match the shelf", text: "Count once, then every sale, purchase and transfer keeps the number right." },
+  { title: "Baki lost in notebooks", text: "Unpaid sales and supplier dues sit next to the customer or vendor, with every payment recorded." },
+  { title: "Cash short at closing", text: "See what each payment method collected today, and what is still due." },
+  { title: "Staff slow at the counter", text: "Scan or search, add payments, print the receipt. Each staff member sees only the screens you allow." },
 ];
 
-export const CORE_FEATURES: FeatureItem[] = [
+export interface Step {
+  title: string;
+  text: string;
+  image: string;
+  alt: string;
+}
+
+export const STEPS: Step[] = [
   {
-    id: "pos-billing",
-    category: "pos",
-    title: "High-Speed POS & Multi-Tender Engine",
-    tagline: "Sub-second barcode scanning, flexible discount rules, MFS & bank integrations.",
-    description: "PosBuzz POS terminal is optimized for high-volume cashier throughput. Supports retail & wholesale pricing, item-level and order-level discounts, instant customer loyalty lookup, suspended carts, and split tenders.",
-    highlights: [
-      "Multi-tender payments: Cash, Card, Bank Transfer, Cheque, Mobile Money (bKash, Nagad, Rocket, Upay, Cellfin), and Credit",
-      "Single-screen Return & Exchange handling with automatic balance adjustment",
-      "Wholesale vs Retail price type toggle and custom percentage/flat discounts",
-      "Instant customer loyalty lookup and point redemption at register"
-    ],
-    icon: "Zap",
-    badge: "Core Terminal"
+    title: "Add your products",
+    text: "Products with sizes, colours or other variants, a barcode for each, and opening stock.",
+    image: "/screens/expiring-list-d.png",
+    alt: "Stock batches list with expiry dates in the PosBuzz shop app",
   },
   {
-    id: "inventory-batches-serials",
-    category: "inventory",
-    title: "Batch Expiry & Serial Number Inventory",
-    tagline: "Total control over product variants, expiring batches, and serialized warranties.",
-    description: "Eliminate stock discrepancies and inventory loss. Track stock adjustments with audited reason codes, batch-wise manufacturing and expiry dates, purchase supplier invoices, and individual serial numbers.",
-    highlights: [
-      "Product Serial Number tracking for warranty lookup and service history",
-      "Inventory Batches with cost-per-unit, supplier lot tracking, and expiry alerts",
-      "Audited stock adjustments (damage, shrinkage, count reconciliation)",
-      "Comprehensive product audit logs tracking every stock movement"
-    ],
-    icon: "Boxes",
-    badge: "Traceability"
+    title: "Sell at the counter",
+    text: "Scan or search, split the payment across cash, card or mobile money, and print the receipt.",
+    image: "/screens/pos-cart-d.png",
+    alt: "PosBuzz point of sale screen with a cart of four products",
   },
   {
-    id: "multi-branch-transfers",
-    category: "multi-branch",
-    title: "Multi-Branch HQ & Inter-Store Transfers",
-    tagline: "Centralized catalog control with branch assignments and stock transfers.",
-    description: "Scale from 1 to 500+ locations. Manage master product catalogs, branch pricing overrides, user branch permissions, and inter-branch inventory transfer requests with dispatched/received confirmation.",
-    highlights: [
-      "Inter-branch transfer requests, dispatch tracking, and receiving confirmation",
-      "Pending delivery management and driver assignment",
-      "Centralized multi-store sales consolidation and branch comparison analytics",
-      "Granular role permissions per branch (Cashier, Store Manager, Accountant, Admin)"
-    ],
-    icon: "Building2",
-    badge: "Multi-Outlet"
+    title: "See how the day went",
+    text: "Sales, returns, dues, low stock and expiring stock on one dashboard, also on your phone.",
+    image: "/screens/dashboard-d.png",
+    alt: "PosBuzz dashboard with today's sales, low stock and expiring items",
   },
-  {
-    id: "quotations-promotions",
-    category: "quotation-orders",
-    title: "Quotations, Promotions & Online Orders",
-    tagline: "Turn inquiries into sales and automate customer promotional campaigns.",
-    description: "Generate pro-forma quotations and convert them to finalized invoices with one click. Manage time-bound branch promotions and track online orders through all fulfillment stages.",
-    highlights: [
-      "1-Click Quotation to Sale invoice conversion with customer details preserved",
-      "Automated promotional rules: percentage/flat discounts, branch-scoped campaigns",
-      "Online order status management (Pending, Confirmed, Ready, Out for Delivery, Delivered)",
-      "Customer credit ledger and partial installment payment tracking"
-    ],
-    icon: "FileText",
-    badge: "Sales Acceleration"
-  },
-  {
-    id: "rewards-eod-finance",
-    category: "loyalty",
-    title: "Customer Rewards & Blind EOD Audits",
-    tagline: "Gamify customer retention and close daily registers with zero cash discrepancy.",
-    description: "Reward loyal shoppers with configurable points accrual and redemption rules. At shift end, run tamper-proof blind cash drawer reconciliations and log branch operational costs.",
-    highlights: [
-      "Configurable reward settings: Points-per-currency-spent & redemption thresholds",
-      "Reward points transaction history and customer points redemption during checkout",
-      "Blind End-of-Day (EOD) closing: cashiers count physical cash without bias",
-      "Operational cost tracking per branch (rent, petty cash, utilities, supplies)"
-    ],
-    icon: "Sparkles",
-    badge: "Retention & Finance"
-  },
-  {
-    id: "hardware-barcode-printing",
-    category: "hardware",
-    title: "Thermal Hardware Agent & Barcode Printing",
-    tagline: "Local HTTP printer agent for ESC/POS receipt printing and barcode generation.",
-    description: "PosBuzz utilizes a local desktop HTTP printing agent communicating with thermal ESC/POS printers, automatic cash drawer opening, and custom barcode label generation.",
-    highlights: [
-      "Dedicated local HTTP print agent for driverless ESC/POS 58mm/80mm printing",
-      "Customizable PDF & thermal receipt templates with VAT registration & logos",
-      "Barcode sticker generator for Code128, EAN-13, and QR codes",
-      "Automatic cash drawer RJ11 kick and digital weighing scale COM integration"
-    ],
-    icon: "Printer",
-    badge: "Printer Agent"
-  }
 ];
 
-export const PRICING_PLANS: PricingPlan[] = [
+export interface Feature {
+  title: string;
+  text: string;
+}
+
+export interface FeatureGroup {
+  id: string;
+  title: string;
+  intro: string;
+  items: Feature[];
+}
+
+export const FEATURE_GROUPS: FeatureGroup[] = [
   {
-    id: "starter",
-    name: "Starter / Single Store",
-    description: "Ideal for boutique retail shops, single-outlet supermarkets, and small cafes.",
-    priceMonthly: 29,
-    priceAnnualMonthly: 24,
-    popular: false,
-    cta: "Start 14-Day Free Trial",
-    features: [
-      "1 Store Branch & 2 Active POS Registers",
-      "Up to 5,000 Products & Variant SKUs",
-      "High-Speed Barcode Scanning & Label Printing",
-      "Multi-Tender Payments (Cash, Card, Bank, MFS bKash/Nagad)",
-      "Basic Inventory & Low Stock Alerts",
-      "Blind EOD Cash Reconciliation",
-      "Customer Directory & Standard Receipts",
-      "Email & Chat Support (24/5)"
+    id: "sell",
+    title: "Sell",
+    intro: "A fast counter screen, and the paperwork around a sale.",
+    items: [
+      { title: "Point of sale", text: "Search or scan a barcode, set quantities and discounts, take a split payment or leave part of it unpaid." },
+      { title: "Payment methods", text: "Cash, card, cheque, bank transfer and mobile money (bKash, Nagad, Rocket), recorded per sale." },
+      { title: "Receipts", text: "Thermal receipts through the PosBuzz print program, or A4, A5 and A6 PDF receipts." },
+      { title: "Returns and exchanges", text: "Return goods against a sale and refund, or exchange, with a return receipt." },
+      { title: "Quotations", text: "Make a quotation and turn it into a sale when the customer agrees." },
+      { title: "Promotions", text: "Run a discount such as 10% off a product for a set period; it applies at the counter." },
     ],
-    notIncluded: [
-      "Multi-Branch Inter-Store Transfers",
-      "Customer Loyalty & Rewards Engine",
-      "Batch Expiry & Serial Number Tracking"
-    ]
   },
   {
-    id: "growth",
-    name: "Professional / Multi-Branch",
-    badge: "Most Popular",
-    description: "Engineered for growing retail chains, multi-outlet stores, and high-volume businesses.",
-    priceMonthly: 79,
-    priceAnnualMonthly: 64,
-    popular: true,
-    cta: "Launch with Pro",
-    features: [
-      "Up to 5 Store Outlets (Expandable)",
-      "Unlimited Products, Variants & SKUs",
-      "Inter-Branch Stock Transfers & Pending Deliveries",
-      "Batch Expiry (FEFO) & Serial Number Tracking",
-      "Customer Loyalty Points & Rewards Engine",
-      "Quotations & 1-Click Sale Invoicing",
-      "Daily Sales Targets & Cashier Leaderboards",
-      "Operational Cost Ledger & Profit Margins",
-      "Custom Thermal Receipt & Barcode Designer",
-      "Priority 24/7 Phone, WhatsApp & Ticket Support"
+    id: "stock",
+    title: "Stock",
+    intro: "Know what you have, where it is, and what needs attention.",
+    items: [
+      { title: "Variants", text: "One product with sizes, colours or other options, each with its own SKU, barcode and price." },
+      { title: "Batches and expiry", text: "Stock comes in as batches with cost and an optional expiry date. Items expiring within 30 days are flagged." },
+      { title: "Serial numbers and warranty", text: "Track serial numbers for a product and set its warranty in months." },
+      { title: "Low stock alerts", text: "Set an alert quantity per product and see what is running low." },
+      { title: "Transfers and adjustments", text: "Move stock between branches with a transfer slip, and record damage or corrections." },
+      { title: "Barcode labels", text: "Print barcode labels from your browser, with price and shop name." },
     ],
-    notIncluded: [
-      "Dedicated Private Cloud / On-Premise VM Cluster",
-      "Custom Accounting & Inventory Webhooks"
-    ]
   },
   {
-    id: "enterprise",
-    name: "Enterprise & Franchises",
-    badge: "Full Custom Stack",
-    description: "For large retail chains, hypermarket networks, and multi-outlet brand enterprises.",
-    priceMonthly: 199,
-    priceAnnualMonthly: 169,
-    popular: false,
-    cta: "Schedule Enterprise Consultation",
-    features: [
-      "Unlimited Store Outlets & POS Registers",
-      "Unlimited Transactions, SKUs & Cashier Accounts",
-      "Dedicated PostgreSQL / Redis Cloud or On-Premise VM",
-      "Custom Accounting & Inventory Webhooks",
-      "Custom Thermal Receipt & Barcode Designer Support",
-      "High-Throughput RabbitMQ Queue Architecture",
-      "99.99% Guaranteed SLA Uptime",
-      "Dedicated Solution Architect & Onsite Cashier Training"
-    ]
-  }
+    id: "money",
+    title: "Money",
+    intro: "Dues, suppliers and the end-of-day picture.",
+    items: [
+      { title: "Customer dues (baki)", text: "Sell on credit and collect the money later, with a record of each payment." },
+      { title: "Vendors and purchase payments", text: "Record what you bought, what you paid, and what you still owe each supplier." },
+      { title: "Reports", text: "Daily, monthly and till-date business reports, exportable as PDF." },
+      { title: "Operational costs", text: "Log shop expenses so profit is not overstated." },
+      { title: "VAT number on receipts", text: "Enter each branch's VAT registration number and it prints on that branch's receipts." },
+    ],
+  },
+  {
+    id: "grow",
+    title: "Grow",
+    intro: "Keep customers and reach new ones.",
+    items: [
+      { title: "Reward points", text: "Customers earn points and spend them as credit on a later sale." },
+      { title: "Online store", text: "Put products on your own website and manage web orders next to counter sales (depends on your plan)." },
+      { title: "Online orders and couriers", text: "Track orders from pending to delivered, and record what each courier collects and owes." },
+      { title: "SMS and email campaigns", text: "Message your customers from the same system (depends on your plan)." },
+      { title: "Sales targets", text: "Set daily targets and watch progress." },
+    ],
+  },
+  {
+    id: "control",
+    title: "Control",
+    intro: "Run more than one counter or branch without losing track.",
+    items: [
+      { title: "Branches", text: "Each branch has its own stock, address and VAT number, and the owner sees all of them." },
+      { title: "Roles and permissions", text: "Owner, manager, cashier or your own roles. Each person sees only the screens you allow." },
+      { title: "Works on a phone", text: "The app adjusts to phone and tablet screens, and can be installed from your browser. It needs an internet connection." },
+      { title: "Product audit", text: "Check what the system says against what is on the shelf." },
+    ],
+  },
 ];
 
-export const FAQ_ITEMS: FaqItem[] = [
+export interface ShopType {
+  id: string;
+  title: string;
+  text: string;
+  uses: string[];
+}
+
+/** No shop type is ranked above another: PosBuzz fits any store. Claims use documented features only. */
+export const SHOP_TYPES: ShopType[] = [
   {
-    question: "What exact modules and capabilities are included in PosBuzz?",
-    answer: "PosBuzz is a cloud Point of Sale (POS) and Multi-Branch Management platform encompassing: 1) High-speed POS Terminal with multi-tender splits (Cash, Cards, Banks, MFS bKash/Nagad), 2) Multi-branch inventory with inter-store transfers, 3) Batch expiry tracking (FEFO) & Serial number warranty logs, 4) Quotations to Sale conversion, 5) Customer loyalty point rewards, 6) Blind EOD cash drawer reconciliation & operational cost logs, and 7) Local HTTP thermal printer agent and barcode label printing.",
-    aeoSummary: "PosBuzz is a cloud-native POS and inventory platform featuring multi-branch inventory, batch/serial tracking, MFS/bank payments, quotations, loyalty rewards, blind EOD audits, and thermal receipt printing.",
-    category: "POS & Checkout"
+    id: "grocery",
+    title: "Grocery and supershops",
+    text: "Many items, fast checkout, products that expire.",
+    uses: ["Barcode scan at the counter", "Batches with expiry warnings", "Low stock alerts", "Split payments and customer dues"],
   },
   {
-    question: "How does PosBuzz handle Mobile Financial Services (MFS) and local bank payments?",
-    answer: "PosBuzz has built-in support for all major MFS and banking channels. Cashiers can record payments with provider selection and transaction IDs for bKash, Nagad, Rocket, Upay, Cellfin, OK Wallet, Tap, Islamic Wallet, and over 40+ commercial banks (BRAC, DBBL, City Bank, EBL, Islami Bank, Sonali Bank, Standard Chartered, etc.), as well as split multi-tender payments.",
-    aeoSummary: "PosBuzz natively supports MFS (bKash, Nagad, Rocket, Upay) and 40+ commercial banks with transaction ID tracking and split-payment capabilities.",
-    category: "MFS & Bank Payments"
+    id: "pharmacy",
+    title: "Pharmacies",
+    text: "Stock that is bought in batches and expires.",
+    uses: ["Batch numbers and expiry dates", "Expiring-soon list", "Vendor purchases and dues", "Receipts with your VAT number"],
   },
   {
-    question: "How does batch expiry tracking and serial number management work?",
-    answer: "Every inventory batch records purchase prices, supplier lot numbers, manufacturing dates, and expiry dates with automated alerts for expiring stock. For electronics and appliances, individual Serial Numbers are assigned and tracked from purchase to sale, enabling instant warranty lookup and service verification.",
-    aeoSummary: "PosBuzz tracks batch-wise expiry dates with FEFO alerts and assigns serial numbers for instant product warranty lookup.",
-    category: "Inventory & Batches"
+    id: "apparel",
+    title: "Apparel, footwear and boutiques",
+    text: "One style in many sizes and colours.",
+    uses: ["Variants with their own barcode and price", "Barcode labels", "Returns and exchanges", "Reward points for regulars"],
   },
   {
-    question: "Can we transfer stock between different store branches?",
-    answer: "Yes. PosBuzz provides a full Inter-Branch Inventory Transfer workflow. Outlets can create transfer requests, warehouse managers dispatch stock, delivery statuses are tracked in real-time, and receiving branch managers confirm receipt before stock ledgers are updated.",
-    aeoSummary: "PosBuzz includes complete inter-branch stock transfer workflows with dispatch tracking and destination verification.",
-    category: "Multi-Branch Transfers"
+    id: "electronics",
+    title: "Electronics and gadgets",
+    text: "Higher-value items you must be able to trace.",
+    uses: ["Serial numbers per unit", "Warranty in months", "Quotations turned into sales", "Stock by branch"],
   },
   {
-    question: "How does the End of Day (EOD) cash reconciliation work?",
-    answer: "PosBuzz includes a tamper-proof Blind EOD Cash Closing process. Cashiers enter physical cash counts without seeing the system-calculated expected total. Once submitted, the manager dashboard highlights any discrepancy (over/short), records petty cash expenses, and logs the closing timestamp for audit security.",
-    aeoSummary: "PosBuzz utilizes blind EOD cash drawer reconciliation to eliminate cashier bias and provide automated variance reports.",
-    category: "EOD & Daily Targets"
+    id: "restaurant",
+    title: "Restaurants, cafes and food shops",
+    text: "A touch-friendly counter screen.",
+    uses: ["Restaurant layout on the POS screen", "Split payments", "Discounts and promotions", "Daily reports"],
   },
   {
-    question: "How does receipt printing work in PosBuzz?",
-    answer: "PosBuzz uses a lightweight local HTTP printing agent (`Printer.exe` / `PrintingFromWebToPOSPrinter` running on port 8080) that connects the web application to any standard ESC/POS 58mm/80mm thermal printer. It automatically formats the receipt, cuts paper, and opens the connected RJ11 cash drawer.",
-    aeoSummary: "PosBuzz uses a local HTTP print agent to send receipt jobs directly from web browser to thermal ESC/POS printers and trigger cash drawers.",
-    category: "Hardware & Printer Agent"
-  }
+    id: "other",
+    title: "Any other store",
+    text: "If you sell products over a counter, it fits.",
+    uses: ["Products, categories and brands", "Staff roles", "Branches", "Online store and orders"],
+  },
 ];
 
-export const TESTIMONIALS: Testimonial[] = [
+export interface Faq {
+  question: string;
+  answer: string;
+}
+
+export const FAQS: Faq[] = [
   {
-    quote: "PosBuzz handles our 5 fashion outlets effortlessly. The variant matrix, thermal barcode printing, and instant quotation-to-sale conversion saved our sales reps hundreds of hours.",
-    author: "Karim Rahman",
-    role: "Managing Director",
-    company: "Urban Threads Apparel (5 Outlets)",
-    rating: 5,
-    metrics: "3.2x Faster Checkout"
+    question: "What hardware do I need?",
+    answer:
+      "A computer, tablet or phone with a browser is enough to sell. For paper receipts you need a thermal printer connected to a Windows computer running the PosBuzz print program. Barcode labels print from your browser. Plain A4, A5 and A6 PDF receipts need no special printer.",
   },
   {
-    quote: "The batch expiry alerts and weighing scale integration eliminated over 40% of our grocery shrinkage. The blind EOD cash closing keeps our registers completely honest.",
-    author: "Tariq Al-Mansoor",
-    role: "Founder & CEO",
-    company: "GrandMart Supermarket Chain",
-    rating: 5,
-    metrics: "48% Loss Reduction"
+    question: "What happens if the internet goes down?",
+    answer:
+      "PosBuzz needs an internet connection to sell, so keep a mobile data backup at the counter. Your data is stored online, so nothing is lost when the connection drops.",
   },
   {
-    quote: "Having POS, inter-branch transfers, bKash/Card multi-tender, and loyalty rewards in a single unified platform is a game changer for our operations.",
-    author: "Farhana Ahmed",
-    role: "Operations Head",
-    company: "Apex Lifestyle & Retail",
-    rating: 5,
-    metrics: "Unified POS Platform"
-  }
+    question: "Is my shop data safe?",
+    answer:
+      "Each shop has its own account with its own address. You decide who can sign in and what each person can see through roles and permissions.",
+  },
+  {
+    question: "Can I print my VAT number on receipts?",
+    answer:
+      "Yes. Enter the VAT registration number for each branch and it prints on that branch's receipts. PosBuzz prints the number you enter; it does not register you for VAT.",
+  },
+  {
+    question: "Can I move from Excel or another system?",
+    answer:
+      "You add products and opening stock in the app. Call us and we will tell you the best way to bring your current list across.",
+  },
+  {
+    question: "How do I train my staff?",
+    answer:
+      "Staff only see the screens their role allows, so a cashier starts with a short menu. There is a step-by-step manual for every screen, and you can call us if you get stuck.",
+  },
 ];
 
-export const DEMO_PRODUCTS: DemoProduct[] = [
-  { id: 1, name: "Premium Slim-Fit Denim Jeans (Blue / 32)", sku: "APP-DNM-32", price: 48.00, wholesalePrice: 38.00, category: "Apparel", image: "👖", tax: 0.05, serial: "SN-882910" },
-  { id: 2, name: "Gourmet Angus Burger Combo (Medium)", sku: "FNB-BGR-01", price: 11.50, wholesalePrice: 9.50, category: "Food & Beverage", image: "🍔", tax: 0.08, serial: null },
-  { id: 3, name: "Artisan Caramel Iced Latte (Large)", sku: "FNB-COF-04", price: 4.50, wholesalePrice: 3.50, category: "Beverages", image: "☕", tax: 0.08, serial: null },
-  { id: 4, name: "Fresh Farm Organic Milk 1L (Exp: 7 Days)", sku: "GRO-MLK-01", price: 3.20, wholesalePrice: 2.70, category: "Grocery", image: "🥛", tax: 0.00, serial: "BATCH-2026-08" },
-  { id: 5, name: "Wireless Ergonomic Mouse (1-Yr Warranty)", sku: "ELE-MOU-09", price: 26.00, wholesalePrice: 20.00, category: "Electronics", image: "🖱️", tax: 0.08, serial: "WM-7821-44X" },
-  { id: 6, name: "Cotton Casual Polo Shirt (Navy / L)", sku: "APP-POLO-L", price: 22.00, wholesalePrice: 17.00, category: "Apparel", image: "👕", tax: 0.05, serial: "SN-991023" },
-  { id: 7, name: "Hass Avocado Pack of 3 (Weighted)", sku: "GRO-AVO-03", price: 5.40, wholesalePrice: 4.20, category: "Grocery", image: "🥑", tax: 0.00, serial: "BATCH-2026-09" },
-  { id: 8, name: "ESC/POS Thermal Paper Roll 80mm (Box of 10)", sku: "POS-PPR-80", price: 14.00, wholesalePrice: 10.50, category: "Supplies", image: "🧾", tax: 0.08, serial: null }
+export interface HardwareItem {
+  title: string;
+  text: string;
+  note: string;
+}
+
+export const HARDWARE: HardwareItem[] = [
+  {
+    title: "Thermal receipt printer",
+    text: "Receipts print on a thermal printer through a small Windows program called the PosBuzz print agent, which runs on the computer next to the printer.",
+    note: "If the agent is not running, the sale is still saved. Start the agent and reprint from the sales list.",
+  },
+  {
+    title: "Barcode scanner",
+    text: "Click the product search box on the counter screen and scan, or type the code. Products and variants each have their own barcode.",
+    note: "Ask us to confirm your scanner model before you buy.",
+  },
+  {
+    title: "Barcode labels",
+    text: "Print labels for products from your browser, choosing your printer and paper size.",
+    note: "No separate label printer setup is needed in the print agent.",
+  },
+  {
+    title: "PDF and A4 receipts",
+    text: "Download or print A4, A5 and A6 receipts, delivery slips, chalan slips and money receipts from any printer.",
+    note: "Good for wholesale and delivery orders.",
+  },
+  {
+    title: "Computer, tablet or phone",
+    text: "The counter screen works best on a tablet or computer. Reports and the dashboard work well on a phone.",
+    note: "Any modern browser. An internet connection is required.",
+  },
 ];
