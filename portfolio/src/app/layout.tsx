@@ -43,7 +43,13 @@ export async function generateMetadata(): Promise<Metadata> {
       images: [site.ogImage || "/og-image.png"],
     },
     manifest: "/manifest.json",
-    icons: { icon: "/favicon.ico", apple: "/apple-touch-icon.png" },
+    icons: {
+      icon: [
+        { url: "/favicon.ico", sizes: "any" },
+        { url: "/icon-192.png", type: "image/png", sizes: "192x192" },
+      ],
+      apple: "/apple-touch-icon.png",
+    },
   };
 }
 

@@ -104,7 +104,7 @@ export default async function HomePage() {
                   width={1280}
                   height={800}
                   sizes="(min-width: 768px) 33vw, 100vw"
-                  className="mt-4 rounded-lg border border-line"
+                  className="mt-4 aspect-[8/5] w-full rounded-lg border border-line object-cover object-top"
                 />
               </li>
             ))}
