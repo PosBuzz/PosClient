@@ -235,6 +235,7 @@ function Dashboard() {
                       "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
                     border: "none",
                     borderRadius: "16px",
+                    height: "100%",
                     color: "white",
                   }}
                   bodyStyle={{ padding: "32px 24px" }}
@@ -260,6 +261,7 @@ function Dashboard() {
                       "linear-gradient(135deg, #f093fb 0%, #f5576c 100%)",
                     border: "none",
                     borderRadius: "16px",
+                    height: "100%",
                     color: "white",
                   }}
                   bodyStyle={{ padding: "32px 24px" }}
@@ -285,6 +287,7 @@ function Dashboard() {
                       "linear-gradient(135deg, #fa709a 0%, #fee140 100%)",
                     border: "none",
                     borderRadius: "16px",
+                    height: "100%",
                     color: "white",
                   }}
                   bodyStyle={{ padding: "32px 24px" }}
@@ -313,6 +316,7 @@ function Dashboard() {
                     "linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)",
                   border: "none",
                   borderRadius: "16px",
+                  height: "100%",
                   color: "white",
                 }}
                 bodyStyle={{ padding: "32px 24px" }}

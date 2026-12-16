@@ -24,13 +24,7 @@ export const PUBLIC_ROUTES: Record<string, string> = {
   'GET /api/v1/public/subdomain/validate':
     'login page checks the tenant subdomain exists',
   'GET /api/v1/public/portfolio/content': 'marketing site content',
-  'GET /api/v1/public/portfolio/demo-products': 'marketing site content',
-  'GET /api/v1/public/portfolio/faqs': 'marketing site content',
-  'GET /api/v1/public/portfolio/features': 'marketing site content',
-  'GET /api/v1/public/portfolio/pricing-plans': 'marketing site content',
   'GET /api/v1/public/portfolio/settings': 'marketing site content',
-  'GET /api/v1/public/portfolio/solutions': 'marketing site content',
-  'GET /api/v1/public/portfolio/testimonials': 'marketing site content',
   'GET /i/:token':
     'public invoice page (PLAN 24): the unguessable 24-character token is the key, noindex, rate limited per IP (ThrottlerGuard), every refusal is the same 404',
   'GET /i/:token/pdf':
