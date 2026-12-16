@@ -7,14 +7,28 @@ import {
   MessageOutlined,
   UserOutlined,
 } from "@ant-design/icons";
-import { Menu } from "antd";
+import { useQuery } from "@tanstack/react-query";
+import { Badge, Menu } from "antd";
 import React, { useEffect, useState } from "react";
 import { GrUserAdmin } from "react-icons/gr";
 import { MdSubscriptions } from "react-icons/md";
 import { useLocation, useNavigate } from "react-router-dom";
+import { get } from "./api/http";
+import { endpoints } from "./api/endpoints";
 import { AdminPermission } from "./constants/adminPermissions";
 import useDarkMode from "./hooks/useDarkMode";
 import { useAuthStore } from "./stores/authStore";
+
+/** Count of new website requests, so a callback request is noticed without opening the leads page. */
+const NewLeadsBadge: React.FC = () => {
+  const { data } = useQuery<{ new?: number }>({
+    queryKey: ["portfolio-lead-stats"],
+    queryFn: () => get(endpoints.portfolioLeadStats),
+    staleTime: 0,
+    refetchInterval: 60_000,
+  });
+  return <Badge count={data?.new ?? 0} size="small" offset={[8, 0]} />;
+};
 
 const SideBar: React.FC = () => {
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
@@ -82,7 +96,14 @@ const SideBar: React.FC = () => {
     {
       key: "/portfolio",
       icon: <GlobalOutlined />,
-      label: <span title="Portfolio Site & Leads">Portfolio Site</span>,
+      label: (
+        <span title="Portfolio Site & Leads">
+          Portfolio Site
+          {user?.permissions?.includes(AdminPermission.portfolio) && (
+            <NewLeadsBadge />
+          )}
+        </span>
+      ),
       permissions: [AdminPermission.portfolio],
     },
     {

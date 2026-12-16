@@ -25,39 +25,9 @@ export class PublicPortfolioController {
     return this.content.getSettings();
   }
 
-  @Get('solutions')
-  solutions() {
-    return this.content.publicSolutions();
-  }
-
-  @Get('features')
-  features() {
-    return this.content.publicFeatures();
-  }
-
-  @Get('pricing-plans')
-  pricingPlans() {
-    return this.content.publicPricingPlans();
-  }
-
-  @Get('faqs')
-  faqs() {
-    return this.content.publicFaqs();
-  }
-
-  @Get('testimonials')
-  testimonials() {
-    return this.content.publicTestimonials();
-  }
-
-  @Get('demo-products')
-  demoProducts() {
-    return this.content.publicDemoProducts();
-  }
-
   @Post('leads')
   @UseGuards(ThrottlerGuard)
-  @Throttle({ default: { limit: 10, ttl: 3600 * 1000 } })
+  @Throttle({ default: { limit: 30, ttl: 3600 * 1000 } })
   createLead(@Body() dto: CreatePortfolioLeadDto) {
     return this.leads.create(dto);
   }

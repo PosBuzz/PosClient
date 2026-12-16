@@ -1,5 +1,8 @@
 import { NotFoundException } from '@nestjs/common';
+import { validate } from 'class-validator';
+import { plainToInstance } from 'class-transformer';
 import { PortfolioLeadType } from '@prisma/client';
+import { CreatePortfolioLeadDto } from '../../src/portfolio/dto/portfolio-lead.dto';
 import { PortfolioLeadService } from '../../src/portfolio/services/portfolio-lead.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { getPrisma, resetDb, disconnect } from '../helpers/db';
@@ -127,5 +130,96 @@ describe('portfolio lead persistence', () => {
       expect(error.message).toBe('Lead not found');
       expect(await db.portfolioLead.count()).toBe(0);
     }
+  });
+
+  it('[BE-LEAD-104] {PortfolioLeadService.create} saves a callback request with no email, flags a repeat from the same number and finds it by phone', async () => {
+    const callback = {
+      type: PortfolioLeadType.DEMO,
+      name: 'Rafi',
+      phone: ' 01711-000000 ',
+      industry: 'Pharmacy',
+    };
+    await service.create(callback);
+    await service.create({ ...callback, phone: '+8801711000000' });
+    const rows = await db.portfolioLead.findMany({ orderBy: { id: 'asc' } });
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({
+      email: null,
+      phone: '01711-000000',
+      notes: null,
+    });
+    expect(rows[1].notes).toBe(
+      'Repeat request: 1 earlier in the last 24 hours.',
+    );
+    expect(
+      (await service.findAll({ search: '01711-000000' })).map((r) => r.id),
+    ).toEqual([rows[0].id]);
+  });
+
+  it('[BE-LEAD-105] {PortfolioLeadService.create} emails the sales address about a new request and still saves the lead when the alert fails', async () => {
+    await db.portfolioSetting.create({
+      data: {
+        id: 1,
+        site_name: 'PosBuzz',
+        title: 't',
+        description: 'd',
+        url: 'https://example.test',
+        og_image: 'o',
+        author: 'a',
+        contact_email: 'c@example.test',
+        sales_email: 'sales@example.test',
+        phone: '1',
+        keywords: [],
+      },
+    });
+    const send = jest.fn().mockResolvedValue({ status: 'queued' });
+    const alerting = new PortfolioLeadService(
+      db as unknown as PrismaService,
+      {
+        send,
+      } as never,
+    );
+    await alerting.create({
+      type: PortfolioLeadType.DEMO,
+      name: 'Nadia <b>',
+      phone: '01811000000',
+    });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0][0]).toMatchObject({
+      to: 'sales@example.test',
+      kind: 'portfolio-lead',
+    });
+    expect(send.mock.calls[0][0].html).not.toContain('<b>');
+
+    const failing = new PortfolioLeadService(
+      db as unknown as PrismaService,
+      {
+        send: jest.fn().mockRejectedValue(new Error('mail down')),
+      } as never,
+    );
+    expect(
+      await failing.create({
+        type: PortfolioLeadType.DEMO,
+        name: 'Karim',
+        phone: '01911000000',
+      }),
+    ).toEqual({ success: true });
+    expect(await db.portfolioLead.count()).toBe(2);
+  });
+
+  it('[BE-LEAD-106] {CreatePortfolioLeadDto} requires a phone number in a valid format and makes the email optional', async () => {
+    const errorsFor = async (body: object) =>
+      (await validate(plainToInstance(CreatePortfolioLeadDto, body))).map(
+        (e) => e.property,
+      );
+    const base = { type: 'DEMO', name: 'Ali' };
+    expect(await errorsFor({ ...base, phone: '01711-000000' })).toEqual([]);
+    expect(await errorsFor({ ...base, phone: '+880 1711 000000' })).toEqual([]);
+    expect(await errorsFor(base)).toEqual(['phone']);
+    expect(await errorsFor({ ...base, phone: 'bad' })).toEqual(['phone']);
+    expect(await errorsFor({ ...base, phone: '12345' })).toEqual(['phone']);
+    expect(
+      await errorsFor({ ...base, phone: '01711000000', email: 'not-an-email' }),
+    ).toEqual(['email']);
   });
 });
