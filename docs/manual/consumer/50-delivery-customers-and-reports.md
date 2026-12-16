@@ -25,7 +25,7 @@ Menu: **Sales** > **Online Orders**. You need the **Sales** permission.
 
 Orders placed on your shop's own website (Online Store) also appear here, with a **Website** tag and a number starting with **W-**. Part 6 explains them: stock holds, payments, **Payment unconfirmed**, blocking a number and cancelling a paid order. A person without **View web orders** sees only the orders staff entered by hand.
 
-An order appears here when the cashier ticks **This is an Online Order** on **Sales** > **New Sale** before completing the sale. A different tick box on that screen, **Deliver products later (reserve inventory)**, sends the sale to **Pending Deliveries** instead (see that section).
+An order appears here when the cashier ticks **This is an Online Order** on **Sales** > **New Sale** before completing the sale. A different tick box on that screen, **Deliver products later (reserve inventory)**, sends the sale to **Delivery Later** instead (see that section).
 
 ### What you see
 
@@ -485,9 +485,11 @@ With orders ticked, a banner reads "Covers N order(s). They add up to (amount)."
 
 ---
 
-## Pending Deliveries
+## Delivery Later
 
-*Page title: **Pending Deliveries**. Menu name: **Pending Deliveries**.*
+*Page title: **Delivery Later**. Menu name: **Delivery Later**.*
+
+> **Delivery Later is not the same as Online Orders.** A sale is one or the other, never both. **Delivery Later** is for a customer who paid now and will collect the goods later (no courier, only Pending, Delivered or Cancelled). **Online Orders** is for parcels you send, with a courier, cash to collect and the statuses up to Out for Delivery. An order you gave to a courier is in **Online Orders**, not here.
 
 ### What it is
 
@@ -495,15 +497,15 @@ A list of sales where the customer paid now (fully or in part) but will take the
 
 ### Where to find it
 
-Menu: **Sales** > **Pending Deliveries**. You need the **Sales** permission.
+Menu: **Sales** > **Delivery Later**. You need the **Sales** permission.
 
 A sale comes here when the cashier ticks **Deliver products later (reserve inventory)** on **Sales** > **New Sale** before completing the sale.
 
 ### What you see
 
-![Pending Deliveries](images/consumer/pending-deliveries-list-d.png)
+![Delivery Later](images/consumer/pending-deliveries-list-d.png)
 
-*Pending Deliveries with three sales waiting. Each row has View, Chalan, Delivered and Cancel.*
+*Delivery Later with three sales waiting. Each row has View, Chalan, Delivered and Cancel.*
 
 - A search box with the hint "Sale number or customer", and a magnifier button. Press Enter or click the magnifier to search. A small x clears it.
 - A status list with **Pending** (chosen at the start), **Delivered** and **Cancelled**.
@@ -524,7 +526,7 @@ The page shows up to 100 rows and has no page buttons.
 
 ### How to deliver the goods
 
-1. Go to **Sales** > **Pending Deliveries**. The list shows pending sales.
+1. Go to **Sales** > **Delivery Later**. The list shows pending sales.
 2. Find the sale. Use the search box if needed.
 3. If you want a printed challan for the customer to sign, click **Chalan**.
 4. Click **Delivered**.

@@ -426,7 +426,7 @@ Left menu: **Sales**, then **New Sale**. Permission needed: **sales**. It also o
 | **Payment Methods** | No | Tap **Add Payment Method**. Each row has the method (Cash, Card, Cheque, Bank Transfer, Mobile Money, MFS, Credit, Exchange), a provider list where needed, an amount (shows 0.00), **Reference**, and a delete button. |
 | **Notes** | No | Placeholder "Optional notes about this sale". |
 | **This is an Online Order** | No | Tick it to make the sale an online order. Its status is PENDING and it appears in **Online Orders**. |
-| **Deliver products later (reserve inventory)** | No | Tick it to hold the stock now and deliver later from **Pending Deliveries**. |
+| **Deliver products later (reserve inventory)** | No | Tick it to hold the stock now and deliver later from **Delivery Later**. |
 | Summary | | **Subtotal**, **Tax**, **Promo Discount**, **Average Discount**, **Special Discount** (only if above 0), **Shipping**, **Total**, **Due** (if unpaid) and **Change**. |
 | **Cancel** | | Goes to the **Sales** list without saving. |
 | **Create Sale** | | Saves the sale. |
