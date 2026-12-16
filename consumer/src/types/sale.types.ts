@@ -168,6 +168,22 @@ export interface Sale {
   cod_fee?: number | string;
   partner_settlement_id?: number | null;
   online_order_status?: OnlineOrderStatus | string | null;
+  /** Web and POS online orders in a shop with an Online branch hold their stock until Out for delivery */
+  stock_mode?: "LEGACY_DEDUCTED" | "HOLD_THEN_DEDUCT";
+  stock_state?: "HELD" | "OUT" | "NONE" | null;
+  /** Present on orders placed on the web storefront; where to deliver and how it was paid */
+  online_order_meta?: {
+    source: string;
+    payment_method: string;
+    ship_address: string | null;
+    ship_area: "INSIDE_DHAKA" | "OUTSIDE_DHAKA" | null;
+    ship_district: string | null;
+    ship_note: string | null;
+  } | null;
+  /** Set when a Pending order's stock hold ran out ("Hold expired"); confirming it holds the stock again */
+  hold_expired_at?: string | null;
+  /** Online Orders list: a claimed online payment the gateway never confirmed, on an order still unpaid */
+  payment_unconfirmed?: boolean;
   is_delivery_later?: boolean;
   delivery_status?: "PENDING" | "DELIVERED" | "CANCELLED" | null;
   delivered_at?: string | null;
@@ -484,6 +500,9 @@ export interface ProductSalesStats {
   average_unit_price: number;
   quantity_returned: number;
   refund_amount: number;
+  /** Units and value of online orders cancelled in the period */
+  quantity_cancelled?: number;
+  cancelled_amount?: number;
   net_amount: number;
 }
 
@@ -519,6 +538,11 @@ export interface EODSummary {
   real_money_collected?: number;
   period_sales_collected?: number;
   due_collected?: number;
+  /** Money taken for online orders not counted as sales (not confirmed yet, or cancelled) */
+  advance_collected?: number;
+  /** Confirmed online orders cancelled in the period, taken off like returns */
+  cancelled_orders_count?: number;
+  cancelled_orders_amount?: number;
   total_due?: number;
   due_sales_count?: number;
   cash_sales: number;
@@ -550,6 +574,12 @@ export interface EODSummary {
   net_sale_amount: number;
   cash_refunds: number;
   digital_refunds?: number;
+  /** Refunded to the gateway on cancelled web orders and confirmed in the period: off net money collected, not off net sale */
+  cancel_refunds?: number;
+  cancel_refunds_count?: number;
+  /** Asked for in the period, not yet confirmed by the gateway: a note, never subtracted */
+  pending_cancel_refunds?: number;
+  pending_cancel_refunds_count?: number;
   net_cash_sales: number;
   net_money_collected?: number;
   net_operating_result: number;
@@ -566,6 +596,7 @@ export interface EODReportResponse {
   delivery_partners?: DeliveryPartnerReportRow[];
   payment_method_breakdown: PaymentMethodBreakdown[];
   return_payment_breakdown: PaymentMethodBreakdown[];
+  cancel_refund_breakdown?: PaymentMethodBreakdown[];
   product_sales: ProductSalesStats[];
   hourly_sales: {
     hour: number;
@@ -592,6 +623,14 @@ export interface DashboardAnalyticsSummary {
   weekly_collected?: number;
   weekly_due?: number;
   weekly_transactions: number;
+  weekly_cancelled_total?: number;
+  today_cancelled_total?: number;
+  weekly_return_cash_refunds?: number;
+  weekly_cancel_refunds?: number;
+  weekly_pending_cancel_refunds?: number;
+  today_return_cash_refunds?: number;
+  today_cancel_refunds?: number;
+  today_pending_cancel_refunds?: number;
   weekly_returns_total: number;
   weekly_refunds_total?: number;
   weekly_exchanges_total?: number;
@@ -614,6 +653,7 @@ export interface DashboardSalesTrendPoint {
   total_amount: number;
   returns_count: number;
   returns_amount: number;
+  cancelled_amount?: number;
   net_amount: number;
 }
 
@@ -654,6 +694,7 @@ export interface DashboardAnalyticsResponse {
   weekly_sales_trend: DashboardSalesTrendPoint[];
   payment_method_breakdown: DashboardPaymentBreakdownPoint[];
   return_payment_breakdown: DashboardReturnPaymentBreakdownPoint[];
+  cancel_refund_breakdown?: DashboardPaymentBreakdownPoint[];
   top_products: DashboardTopProductPoint[];
   low_stock: {
     total_critical_items: number;
@@ -682,4 +723,36 @@ export interface SaleResponsePayment extends Omit<
   amount: number | string;
   reference?: string | null;
   payment_type?: PaymentType | null;
+}
+
+/** What cancelling a website order would do (D-120) */
+export interface CancelPreview {
+  is_web: boolean;
+  already_cancelled: boolean;
+  received_amount: number;
+  gateway: {
+    gateway: string;
+    label: string;
+    amount_left: number;
+    can_refund: boolean;
+  } | null;
+  other_amount: number;
+  points_to_return: number;
+  can_refund_permission: boolean;
+  needs_choice: boolean;
+}
+
+/** What a cancel did with the money and the points */
+export interface CancelResult {
+  choice: "REFUND_TO_GATEWAY" | "NO_REFUND" | null;
+  received_amount: number;
+  refund: {
+    id: number | null;
+    status: string;
+    amount: number;
+    gateway: string | null;
+    message: string | null;
+  } | null;
+  other_amount: number;
+  points_returned: number;
 }

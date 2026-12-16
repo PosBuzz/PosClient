@@ -14,6 +14,15 @@ import { UpdateRoleDto } from '../dtos/update-role.dto';
 import { UpdateUserDto } from '../dtos/update-user.dto';
 import { errorStack } from '../../../common/utils/error.util';
 import { isClientError } from '../../../common/errors/client-error';
+import {
+  loadAllowedPermissionIds,
+  loadEffectiveFeatures,
+} from '../../../common/features/entitlements';
+import { shopRequirements } from '../../../common/features/permission-dependencies';
+import {
+  actionsOf,
+  assertRequirementsMet,
+} from '../../../common/features/permission-requirements';
 
 /** Password and refresh-token hashes must never leave the server. */
 function withoutSecrets<
@@ -28,24 +37,43 @@ export class UsersService {
   private readonly logger = new Logger(UsersService.name);
   constructor(private prisma: PrismaService) {}
 
-  async permissionOptions(plan_id: number) {
+  /**
+   * Permissions this shop can give to a role, for the role editor: those its plan includes (plus add-ons from
+   * overrides) whose required feature the shop has. `label` stays the raw action for older clients; `title`,
+   * `module` and `description` drive the grouped, readable editor.
+   */
+  async permissionOptions(consumer_id: number) {
     try {
-      const permissions = await this.prisma.planPermission.findMany({
-        where: { plan_id },
-        include: {
-          permission: true,
-        },
+      const features = await loadEffectiveFeatures(this.prisma, consumer_id);
+      const allowedIds = await loadAllowedPermissionIds(
+        this.prisma,
+        consumer_id,
+        features,
+      );
+      const permissions = await this.prisma.permission.findMany({
+        where: { id: { in: allowedIds } },
+        orderBy: { id: 'asc' },
       });
 
-      return permissions.map((p) => {
-        return { label: p.permission.action, value: p.permission.id };
-      });
+      return permissions.map((p) => ({
+        label: p.action,
+        value: p.id,
+        action: p.action,
+        module: p.module,
+        title: p.label ?? p.action,
+        description: p.description,
+        feature_key: p.feature_key,
+        alt_feature_keys: p.alt_feature_keys,
+        // what the permission needs and why (D-130); the role maker flags a missing one. Of the plan features it
+        // needs, only the ones this shop lacks are listed (the shop cannot add one; the role maker says so).
+        requires: shopRequirements(p.action, features),
+      }));
     } catch (error) {
       if (isClientError(error)) {
         throw error;
       }
       this.logger.error(
-        `Error fetching permission options for plan ${plan_id}`,
+        `Error fetching permission options for consumer ${consumer_id}`,
         errorStack(error),
       );
       throw new HttpException(
@@ -59,12 +87,13 @@ export class UsersService {
     roleId: number | undefined,
     consumerId: number,
   ) {
-    if (roleId === undefined || roleId === null) return;
+    if (roleId === undefined || roleId === null) return undefined;
     const role = await this.prisma.role.findFirst({
       where: { id: roleId, consumer_id: consumerId },
-      select: { id: true },
+      select: { id: true, is_admin: true },
     });
     if (!role) throw new NotFoundException('Role not found');
+    return role;
   }
 
   /** Branch ids sent by the client must be this shop's branches. */
@@ -80,21 +109,24 @@ export class UsersService {
     if (found !== ids.length) throw new NotFoundException('Branch not found');
   }
 
-  /** A role may only grant what the shop's plan includes. */
+  /**
+   * A role may only grant what the shop is entitled to: what its plan includes, limited to permissions whose
+   * feature the plan (or an override) has.
+   */
   private async assertWithinPlan(
     permissionIds: number[] | undefined,
     consumerId: number,
   ) {
     const ids = [...new Set(permissionIds ?? [])];
     if (!ids.length) return;
-    const consumer = await this.prisma.consumer.findUnique({
-      where: { id: consumerId },
-      select: { plan_id: true },
-    });
-    const allowed = await this.prisma.planPermission.count({
-      where: { plan_id: consumer?.plan_id, permission_id: { in: ids } },
-    });
-    if (allowed !== ids.length) {
+    const allowed = new Set(
+      await loadAllowedPermissionIds(
+        this.prisma,
+        consumerId,
+        await loadEffectiveFeatures(this.prisma, consumerId),
+      ),
+    );
+    if (!ids.every((id) => allowed.has(id))) {
       throw new BadRequestException(
         'One or more permissions are not included in your plan',
       );
@@ -164,9 +196,24 @@ export class UsersService {
       );
     }
   }
+  /** The permissions a role holds must come with what they need, and the shop's features must cover them (D-130) */
+  private async assertRequirements(
+    permissionIds: number[] | undefined,
+    consumerId: number,
+  ) {
+    if (permissionIds === undefined) return;
+    const ids = [...new Set(permissionIds)];
+    assertRequirementsMet(
+      await actionsOf(this.prisma, ids),
+      (await loadEffectiveFeatures(this.prisma, consumerId)).keys(),
+      'role',
+    );
+  }
+
   async createRole(dto: CreateRoleDto, consumer_id: number) {
     try {
       await this.assertWithinPlan(dto.permission_ids, consumer_id);
+      await this.assertRequirements(dto.permission_ids, consumer_id);
       const result = await this.prisma.role.create({
         data: {
           consumer_id,
@@ -267,7 +314,7 @@ export class UsersService {
   }
   async createUser(dto: CreateUserDto, consumer_id: number) {
     try {
-      await this.assertRoleOwned(dto.role_id, consumer_id);
+      const ownedRole = await this.assertRoleOwned(dto.role_id, consumer_id);
       await this.assertBranchesOwned(dto.branch_ids, consumer_id);
       const hashedPassword = await bcryptjs.hash(dto.password, 10);
 
@@ -280,6 +327,8 @@ export class UsersService {
             name: dto.name,
             password: hashedPassword,
             role_id: dto.role_id,
+            // Two-step login is on by default for Admin roles and off for others (PLAN 21.2)
+            two_factor_enabled: ownedRole?.is_admin === true,
           },
           include: {
             role: true,
@@ -352,8 +401,12 @@ export class UsersService {
   }
   async updateRole(id: number, dto: UpdateRoleDto, consumer_id: number) {
     try {
-      await this.assertRoleOwned(id, consumer_id);
+      const owned = await this.assertRoleOwned(id, consumer_id);
       await this.assertWithinPlan(dto.permission_ids, consumer_id);
+      // An Admin role is exempt: it holds everything the plan gives
+      if (!owned?.is_admin) {
+        await this.assertRequirements(dto.permission_ids, consumer_id);
+      }
       const updatedRole = await this.prisma.role.update({
         where: { id },
         data: {
@@ -398,7 +451,7 @@ export class UsersService {
     try {
       const target = await this.prisma.user.findFirst({
         where: { id, consumer_id },
-        select: { id: true },
+        select: { id: true, email: true },
       });
       if (!target) throw new NotFoundException('User not found');
       await this.assertRoleOwned(dto.role_id, consumer_id);
@@ -414,6 +467,11 @@ export class UsersService {
           where: { id },
           data: {
             email: dto.email,
+            // A new address has not proved it can receive mail
+            ...(dto.email !== undefined &&
+            dto.email.toLowerCase() !== target.email.toLowerCase()
+              ? { email_confirmed_at: null }
+              : {}),
             name: dto.name,
             password: hashedPassword,
             role_id: dto.role_id,

@@ -26,8 +26,9 @@ const receipt: AgentReceiptData = {
 
 describe("printing agent client", () => {
   beforeEach(() => {
-    for (const method of ["log", "error"] as const)
-      {vi.spyOn(console, method).mockImplementation(() => {});}
+    for (const method of ["log", "error"] as const) {
+      vi.spyOn(console, method).mockImplementation(() => {});
+    }
   });
   afterEach(() => vi.useRealTimers());
 

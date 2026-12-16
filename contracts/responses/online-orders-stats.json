@@ -2,10 +2,11 @@
   "by_status": {
     "pending": {
       "count": 1,
-      "total": 250
+      "total": 230
     }
   },
   "today": {
+    "cancelled": 0,
     "count": 0,
     "net_total": 0,
     "refund": 0,

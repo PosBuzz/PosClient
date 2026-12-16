@@ -73,5 +73,35 @@
     "id": "X-SUBD-015",
     "host": "[::1]:3000",
     "expected": null
+  },
+  {
+    "id": "X-SUBD-016",
+    "host": "portfolio.example.com",
+    "expected": null
+  },
+  {
+    "id": "X-SUBD-017",
+    "host": "mail.example.com",
+    "expected": null
+  },
+  {
+    "id": "X-SUBD-018",
+    "host": "send.example.com",
+    "expected": null
+  },
+  {
+    "id": "X-SUBD-019",
+    "host": "rsend.example.com",
+    "expected": null
+  },
+  {
+    "id": "X-SUBD-020",
+    "host": "staging.example.com",
+    "expected": null
+  },
+  {
+    "id": "X-SUBD-021",
+    "host": "customers.example.com",
+    "expected": null
   }
 ]

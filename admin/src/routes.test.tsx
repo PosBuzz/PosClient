@@ -9,7 +9,9 @@ import { renderWithProviders } from "./test/render";
 it("[AD-ROUTE-001] the app root requires auth and business pages retain permission gates", () => {
   const root = routes.find((route) => route.path === "/")!;
   expect(root.element.type).toBe(RequireAuth);
-  expect(root.children!.find((route) => route.path === "manuals")).toBeDefined();
+  expect(
+    root.children!.find((route) => route.path === "manuals"),
+  ).toBeDefined();
   expect(routes.find((route) => route.path === "/manuals")).toBeUndefined();
   const permissions = root
     .children!.filter((route) => !route.index && route.path !== "manuals")
@@ -23,8 +25,11 @@ it("[AD-ROUTE-001] the app root requires auth and business pages retain permissi
     ["plans", "plans"],
     ["billings", "billing"],
     ["portfolio", "portfolio"],
+    ["domains", "show_consumers"],
+    ["messaging", "messaging"],
     ["support", "support"],
     ["roles", "users"],
+    ["security", "security"],
     ["users", "users"],
     ["backup&restore", "backup&restore"],
     ["account&security", "profile"],

@@ -1556,6 +1556,17 @@ export class ReceiptPdfService {
         }) + 8;
     }
 
+    // --- Optional: pin the thank-you block to the bottom of the page ---
+    if (s.footer.pinThankYouToBottom) {
+      const blockHeight =
+        (s.footer.showThankYou ? 10 + s.fontSizes.subtitle + 4 : 0) +
+        (s.footer.showPrintDate ? s.fontSizes.small + 3 : 0) +
+        (s.fontSizes.small + 3);
+      const limit = doc.page.height - s.page.margins.bottom;
+      y = this.ensureSpace(doc, y, blockHeight + 6, s);
+      y = Math.max(y, limit - blockHeight - 6);
+    }
+
     // --- Thank you ---
     if (s.footer.showThankYou) {
       y = this.ensureSpace(doc, y, 30, s);

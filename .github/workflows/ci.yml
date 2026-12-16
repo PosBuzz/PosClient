@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [backend, consumer, admin]
+        app: [backend, consumer, admin, storefront]
     defaults:
       run:
         working-directory: ${{ matrix.app }}
@@ -31,7 +31,7 @@ jobs:
       - run: npm ci
       - name: Lockfiles stay unchanged
         working-directory: .
-        run: git diff --exit-code HEAD -- backend/package-lock.json consumer/package-lock.json admin/package-lock.json
+        run: git diff --exit-code HEAD -- backend/package-lock.json consumer/package-lock.json admin/package-lock.json storefront/package-lock.json
       - if: matrix.app == 'backend'
         run: npx prisma generate
       - run: npm run lint:check
@@ -43,7 +43,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [backend, consumer, admin, portfolio]
+        app: [backend, consumer, admin, portfolio, storefront]
     defaults:
       run:
         working-directory: ${{ matrix.app }}
@@ -57,7 +57,7 @@ jobs:
       - run: npm ci
       - name: Lockfiles stay unchanged
         working-directory: .
-        run: git diff --exit-code HEAD -- backend/package-lock.json consumer/package-lock.json admin/package-lock.json
+        run: git diff --exit-code HEAD -- backend/package-lock.json consumer/package-lock.json admin/package-lock.json storefront/package-lock.json
       - name: Audit production dependencies with scoped exceptions
         run: |
           set +e
@@ -73,7 +73,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [backend, consumer, admin]
+        app: [backend, consumer, admin, storefront]
     defaults:
       run:
         working-directory: ${{ matrix.app }}
@@ -89,12 +89,14 @@ jobs:
       - run: npm ci
       - name: Lockfiles stay unchanged
         working-directory: .
-        run: git diff --exit-code HEAD -- backend/package-lock.json consumer/package-lock.json admin/package-lock.json
+        run: git diff --exit-code HEAD -- backend/package-lock.json consumer/package-lock.json admin/package-lock.json storefront/package-lock.json
       - name: Block new high or critical dependency findings
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          git show "$PR_BASE_SHA:${{ matrix.app }}/package-lock.json" > "$RUNNER_TEMP/base-lock.json"
+          # An app that is new in this PR (the storefront) has no lockfile on the base: every package counts as new then
+          git show "$PR_BASE_SHA:${{ matrix.app }}/package-lock.json" > "$RUNNER_TEMP/base-lock.json" 2>/dev/null \
+            || echo '{"lockfileVersion":3,"packages":{}}' > "$RUNNER_TEMP/base-lock.json"
           set +e
           npm audit --json > "$RUNNER_TEMP/audit.json"
           audit_status=$?
@@ -122,7 +124,7 @@ jobs:
       - run: npm ci
       - name: Lockfiles stay unchanged
         working-directory: .
-        run: git diff --exit-code HEAD -- backend/package-lock.json consumer/package-lock.json admin/package-lock.json
+        run: git diff --exit-code HEAD -- backend/package-lock.json consumer/package-lock.json admin/package-lock.json storefront/package-lock.json
       - name: No masked client errors
         working-directory: .
         run: node --test scripts/check-masked-errors.test.mjs && node scripts/check-masked-errors.mjs
@@ -140,7 +142,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [backend, consumer, admin]
+        app: [backend, consumer, admin, storefront]
     defaults:
       run:
         working-directory: ${{ matrix.app }}
@@ -154,7 +156,7 @@ jobs:
       - run: npm ci
       - name: Lockfiles stay unchanged
         working-directory: .
-        run: git diff --exit-code HEAD -- backend/package-lock.json consumer/package-lock.json admin/package-lock.json
+        run: git diff --exit-code HEAD -- backend/package-lock.json consumer/package-lock.json admin/package-lock.json storefront/package-lock.json
       - if: matrix.app == 'backend'
         run: npx prisma generate
       - run: npm run build
@@ -175,18 +177,26 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [backend, consumer, admin]
+        app: [backend, consumer, admin, storefront]
     steps:
       - uses: actions/checkout@v4
       - run: |
           if [ "${{ matrix.app }}" = "backend" ]; then
             docker build -t posbuzz-backend:ci backend
+          elif [ "${{ matrix.app }}" = "storefront" ]; then
+            docker build -t posbuzz-storefront:ci storefront
           else
             docker build -f ${{ matrix.app }}/Dockerfile -t posbuzz-${{ matrix.app }}:ci .
           fi
 
+  # Three parallel jobs, each a fresh Jest process: one process for all suites grew to the 4 GB heap limit
+  # (the invoice queue test timed out, then the process died), and one after another took over 20 minutes.
   backend-integration:
-    name: Backend integration + e2e
+    name: Backend integration (shard ${{ matrix.shard }}/3)
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -204,9 +214,35 @@ jobs:
       - run: npm ci
       - name: Lockfiles stay unchanged
         working-directory: .
-        run: git diff --exit-code HEAD -- backend/package-lock.json consumer/package-lock.json admin/package-lock.json
+        run: git diff --exit-code HEAD -- backend/package-lock.json consumer/package-lock.json admin/package-lock.json storefront/package-lock.json
       - run: npx prisma generate
-      - run: npm run test:int -- --ci
+      - name: Integration tests
+        run: npm run test:int -- --ci --shard=${{ matrix.shard }}/3
+      - name: Contract files were not rewritten by the tests
+        working-directory: .
+        run: git diff --exit-code -- contracts/
+
+  backend-checks:
+    name: Backend e2e, time zones, migration guard
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The destructive-migration guard compares against origin/main
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - name: Lockfiles stay unchanged
+        working-directory: .
+        run: git diff --exit-code HEAD -- backend/package-lock.json consumer/package-lock.json admin/package-lock.json storefront/package-lock.json
+      - run: npx prisma generate
       - name: Destructive migration guard
         run: node ../scripts/check-destructive-migrations.mjs
       - name: Report reconciliation in the business time zone (Asia/Dhaka)
@@ -232,12 +268,20 @@ jobs:
       - run: npm ci
       - name: Lockfiles stay unchanged
         working-directory: .
-        run: git diff --exit-code HEAD -- backend/package-lock.json consumer/package-lock.json admin/package-lock.json
+        run: git diff --exit-code HEAD -- backend/package-lock.json consumer/package-lock.json admin/package-lock.json storefront/package-lock.json
       - run: npx prisma generate
       - run: npm run test:infra -- --ci
 
-  consumer-tests:
-    name: Consumer tests
+  # The consumer tests take about 15 minutes in one piece and the Full-stack E2E job waits for them, so they run in three
+  # shards (about a third of the files each) and a fourth job merges the shards' results and coverage. The coverage
+  # thresholds and the ratchet are checked on the merged result only (a shard sees part of the tests); the merged totals
+  # equal an unsplit run exactly (checked on 2026-12-16: 7643/10705 lines either way).
+  consumer-test-shards:
+    name: Consumer tests (shard ${{ matrix.shard }}/3)
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -252,8 +296,38 @@ jobs:
       - run: npm ci
       - name: Lockfiles stay unchanged
         working-directory: .
-        run: git diff --exit-code HEAD -- backend/package-lock.json consumer/package-lock.json admin/package-lock.json
-      - run: npm run test:cov
+        run: git diff --exit-code HEAD -- backend/package-lock.json consumer/package-lock.json admin/package-lock.json storefront/package-lock.json
+      - name: Tests with coverage (shard ${{ matrix.shard }}/3)
+        run: npm run test:shard -- --shard=${{ matrix.shard }}/3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: consumer-blob-${{ matrix.shard }}
+          path: consumer/.vitest/blob
+          retention-days: 1
+          if-no-files-found: error
+
+  consumer-tests:
+    name: Consumer tests
+    needs: consumer-test-shards
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: consumer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: consumer/package-lock.json
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: consumer-blob-*
+          merge-multiple: true
+          path: consumer/.vitest/blob
+      - name: Merge the shards (results, coverage and its thresholds)
+        run: npm run test:merge
       - name: Coverage ratchet
         working-directory: .
         run: node scripts/coverage-ratchet.mjs --app consumer
@@ -274,11 +348,33 @@ jobs:
       - run: npm ci
       - name: Lockfiles stay unchanged
         working-directory: .
-        run: git diff --exit-code HEAD -- backend/package-lock.json consumer/package-lock.json admin/package-lock.json
+        run: git diff --exit-code HEAD -- backend/package-lock.json consumer/package-lock.json admin/package-lock.json storefront/package-lock.json
       - run: npm run test:cov
       - name: Coverage ratchet
         working-directory: .
         run: node scripts/coverage-ratchet.mjs --app admin
+
+  storefront-tests:
+    name: Storefront tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: storefront
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: storefront/package-lock.json
+      - run: npm ci
+      - name: Lockfiles stay unchanged
+        working-directory: .
+        run: git diff --exit-code HEAD -- storefront/package-lock.json
+      - run: npm run test:cov
+      - name: Coverage ratchet
+        working-directory: .
+        run: node scripts/coverage-ratchet.mjs --app storefront
 
   contracts:
     name: Cross-layer contracts (static)
@@ -364,7 +460,7 @@ jobs:
           LABELS: ${{ toJson(github.event.pull_request.labels.*.name) }}
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |
-          src=$(git diff --name-only "$BASE_SHA"...HEAD | grep -E '^(backend/src|backend/prisma|consumer/src|admin/src)/' | grep -vE '\.(spec|test|int-spec|e2e-spec)\.tsx?$' || true)
+          src=$(git diff --name-only "$BASE_SHA"...HEAD | grep -E '^(backend/src|backend/prisma|consumer/src|admin/src|storefront/src)/' | grep -vE '\.(spec|test|int-spec|e2e-spec)\.tsx?$' || true)
           tests=$(git diff --name-only "$BASE_SHA"...HEAD | grep -E '(\.spec\.ts|\.test\.tsx?|int-spec\.ts|e2e-spec\.ts|^contracts/|^e2e/)' || true)
           if [ -n "$src" ] && [ -z "$tests" ]; then
             if echo "$LABELS" | grep -q no-tests-needed && echo "$PR_BODY" | grep -q "No tests because:"; then
@@ -436,7 +532,7 @@ jobs:
       - name: Lockfiles stay unchanged
         if: steps.changes.outputs.mutation == 'true'
         working-directory: .
-        run: git diff --exit-code HEAD -- backend/package-lock.json consumer/package-lock.json admin/package-lock.json
+        run: git diff --exit-code HEAD -- backend/package-lock.json consumer/package-lock.json admin/package-lock.json storefront/package-lock.json
       - if: steps.changes.outputs.mutation == 'true'
         uses: actions/cache@v4
         with:
@@ -446,6 +542,7 @@ jobs:
           key: stryker-consumer-${{ matrix.target }}-${{ github.head_ref || github.ref_name }}-${{ github.sha }}
           restore-keys: |
             stryker-consumer-${{ matrix.target }}-${{ github.head_ref || github.ref_name }}-
+            stryker-consumer-${{ matrix.target }}-staging-
             stryker-consumer-${{ matrix.target }}-main-
       - if: steps.changes.outputs.mutation == 'true'
         run: node --test scripts/mutation-cache.test.mjs && npm run test:mutation -- ${{ matrix.target }}
@@ -462,7 +559,8 @@ jobs:
   backend-mutation-unit:
     name: Backend mutation (unit)
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # A cold run takes about 2 hours; the cache below is saved only when the job finishes, so it must not be cut off
+    timeout-minutes: 180
     permissions:
       contents: read
       pull-requests: read
@@ -498,14 +596,20 @@ jobs:
       - name: Lockfiles stay unchanged
         if: steps.changes.outputs.mutation == 'true'
         working-directory: .
-        run: git diff --exit-code HEAD -- backend/package-lock.json consumer/package-lock.json admin/package-lock.json
-      - if: steps.changes.outputs.mutation == 'true'
-        uses: actions/cache@v4
+        run: git diff --exit-code HEAD -- backend/package-lock.json consumer/package-lock.json admin/package-lock.json storefront/package-lock.json
+      # A pull request's own branch has no cache the first time, and the caches live on `staging` (every push there saves one), so
+      # `staging` is a fallback before `main`; without it a PR run starts cold, which takes about 2 hours. A pull request may
+      # restore caches saved on its base branch. Stryker's incremental mode checks every mutant against the file contents, so
+      # a cache from another branch is safe to start from.
+      - id: stryker-cache
+        if: steps.changes.outputs.mutation == 'true'
+        uses: actions/cache/restore@v4
         with:
           path: backend/reports/stryker/unit-incremental.json
           key: stryker-backend-${{ github.head_ref || github.ref_name }}-${{ github.sha }}
           restore-keys: |
             stryker-backend-${{ github.head_ref || github.ref_name }}-
+            stryker-backend-staging-
             stryker-backend-main-
       - if: steps.changes.outputs.mutation == 'true'
         run: npx prisma generate
@@ -514,6 +618,13 @@ jobs:
         env:
           TZ: UTC
           NODE_OPTIONS: --max-old-space-size=3072
+      # Saved even when the score check fails (actions/cache alone saves only after a fully green job), so the next run
+      # starts from what this one already tested
+      - if: always() && steps.changes.outputs.mutation == 'true' && hashFiles('backend/reports/stryker/unit-incremental.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: backend/reports/stryker/unit-incremental.json
+          key: stryker-backend-${{ github.head_ref || github.ref_name }}-${{ github.sha }}
       - if: always() && steps.changes.outputs.mutation == 'true'
         uses: actions/upload-artifact@v4
         with:
@@ -524,7 +635,7 @@ jobs:
   all-green:
     name: All checks
     if: always()
-    needs: [static, build, docker-build, dependency-audit, dependency-review, guardrail-tests, backend-unit, backend-integration, backend-optional-infra, consumer-tests, admin-tests, contracts, e2e, secret-scan, tests-required, consumer-mutation, backend-mutation-unit]
+    needs: [static, build, docker-build, dependency-audit, dependency-review, guardrail-tests, backend-unit, backend-integration, backend-checks, backend-optional-infra, consumer-test-shards, consumer-tests, admin-tests, storefront-tests, contracts, e2e, secret-scan, tests-required, consumer-mutation, backend-mutation-unit]
     runs-on: ubuntu-latest
     steps:
       - name: Require successful mandatory jobs

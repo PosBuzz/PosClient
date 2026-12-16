@@ -146,7 +146,7 @@ export class ConsumerDataImportService {
       : 50;
     return this.prisma.consumerDataImport.findMany({
       take: safeLimit,
-      orderBy: { created_at: 'desc' },
+      orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
       include: {
         source: { select: { id: true, company_name: true, subdomain: true } },
         target: { select: { id: true, company_name: true, subdomain: true } },
@@ -320,9 +320,11 @@ export class ConsumerDataImportService {
         where: { id: targetId },
         select: { max_branch: true },
       });
-      if (targetBranches.length + newCount > targetConsumer.max_branch) {
+      // The Online Store's branch is free (it never counts against the limit)
+      const countedBranches = targetBranches.filter((row) => !row.is_online);
+      if (countedBranches.length + newCount > targetConsumer.max_branch) {
         throw new BadRequestException(
-          `Branch limit exceeded: destination allows ${targetConsumer.max_branch}, has ${targetBranches.length}, and this import needs ${newCount} more`,
+          `Branch limit exceeded: destination allows ${targetConsumer.max_branch}, has ${countedBranches.length}, and this import needs ${newCount} more`,
         );
       }
 
@@ -853,9 +855,17 @@ export class ConsumerDataImportService {
         if (strategy === ConsumerImportDuplicateStrategy.UPDATE) {
           const previousName = target.name;
           const previousCode = target.code;
+          // A product on the target's website keeps its category when the source has none (INV-14W)
+          const keepCategory =
+            productData.category_id === null &&
+            (await tx.productWeb.count({
+              where: { product_id: target.id, is_published: true },
+            })) > 0;
           target = await tx.product.update({
             where: { id: target.id },
-            data: productData,
+            data: keepCategory
+              ? { ...productData, category_id: undefined }
+              : productData,
           });
           if (targetByName.get(previousName)?.id === target.id) {
             targetByName.delete(previousName);

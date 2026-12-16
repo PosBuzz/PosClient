@@ -107,3 +107,53 @@ export const auditOf = (db: PrismaClient, batchId: number) =>
     where: { batch_id: batchId },
     orderBy: { id: 'asc' },
   });
+
+/**
+ * Sets a batch's reserved quantity to `qty` the way production does: a pending delivery-later sale holds those units
+ * (INV-18 checks that every reserved unit has an open order behind it). Use it instead of writing reserved_quantity.
+ */
+export async function plantReservation(
+  db: PrismaClient,
+  batchId: number,
+  qty: number,
+): Promise<void> {
+  const batch = await db.inventoryBatch.findUniqueOrThrow({
+    where: { id: batchId },
+    include: { variant: { include: { product: true } } },
+  });
+  const consumerId = batch.variant.product.consumer_id;
+  const user = await db.user.findFirstOrThrow({
+    where: { consumer_id: consumerId },
+  });
+  await db.inventoryBatch.update({
+    where: { id: batchId },
+    data: { reserved_quantity: qty },
+  });
+  if (qty === 0) return;
+  const sale = await db.sale.create({
+    data: {
+      sale_number: `HOLD-${batchId}-${Date.now()}-${Math.floor(Math.random() * 1e6)}`,
+      consumer_id: consumerId,
+      branch_id: batch.branch_id,
+      user_id: user.id,
+      subtotal: 0,
+      total_amount: 0,
+      is_delivery_later: true,
+      delivery_status: 'PENDING',
+      payment_status: 'due',
+    },
+  });
+  const item = await db.saleItem.create({
+    data: {
+      sale_id: sale.id,
+      variant_id: batch.variant_id,
+      batch_id: batchId,
+      quantity: qty,
+      unit_price: 0,
+      line_total: 0,
+    },
+  });
+  await db.saleItemBatch.create({
+    data: { sale_item_id: item.id, batch_id: batchId, quantity: qty },
+  });
+}

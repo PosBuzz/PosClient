@@ -86,7 +86,15 @@ export function configureApp(
   // error shape (before this, the cors library turned it into an unexplained 500).
   app.use((req: Request, res: Response, next: NextFunction) => {
     const origin = req.headers.origin;
-    if (origin && !isOriginAllowed(origin, configService.corsOrigins)) {
+    // The unsubscribe button of a campaign message is a form posted from the short-link page itself, so its Origin is the short
+    // link's own host, which is on no allow-list. It carries no cookie and the token in the path is the only credential.
+    const shortLinkForm =
+      /^\/api\/v1\/public\/c\/[0-9A-Za-z]+\/unsubscribe$/.test(req.path);
+    if (
+      origin &&
+      !shortLinkForm &&
+      !isOriginAllowed(origin, configService.corsOrigins)
+    ) {
       logger.warn(`CORS: Origin ${origin} not allowed`);
       res.status(403).json({
         statusCode: 403,
@@ -139,8 +147,9 @@ export function configureApp(
       return token;
     };
 
-    // Exclude public endpoints from CSRF protection
-    const publicPaths = ['/api/v1/public'];
+    // Exclude public endpoints from CSRF protection. Provider webhooks are called by a server without cookies; each
+    // one proves itself with a signed body instead (see src/email/email.controller.ts).
+    const publicPaths = ['/api/v1/public', '/api/v1/webhooks'];
     const isPublicPath = publicPaths.some((path) => req.path.startsWith(path));
 
     if (isPublicPath || SAFE_METHODS.has(req.method)) {
@@ -176,7 +185,10 @@ export function configureApp(
   );
 
   // Set API prefix
-  app.setGlobalPrefix('api/v1');
+  // The public invoice page lives at `/i/<token>`, outside the API prefix (PLAN 24, Step 4): the address in the SMS stays short
+  app.setGlobalPrefix('api/v1', {
+    exclude: ['i/:token', 'i/:token/pdf', 'c/:token'],
+  });
 
   // Enable shutdown hooks
   app.enableShutdownHooks();

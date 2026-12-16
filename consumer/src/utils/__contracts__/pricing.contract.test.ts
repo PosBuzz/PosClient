@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { calculateTaxAndTotal } from "../sale-item.utils";
-import { getSubdomain } from "../subdomain";
+import { getSubdomain, RESERVED_SUBDOMAINS } from "../subdomain";
 import { vi } from "vitest";
 
 // Shared with backend/src/consumer/sales/utils/sale-pricing.util.contract.spec.ts
@@ -52,5 +52,13 @@ describe("shared subdomain fixtures", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe("shared reserved subdomain list", () => {
+  it("[X-SUBD-100] the consumer list is the contract list", () => {
+    expect([...RESERVED_SUBDOMAINS].sort()).toEqual(
+      [...fixture<string[]>("reserved-subdomains.json")].sort(),
+    );
   });
 });

@@ -31,18 +31,33 @@ export class DashboardAnalyticsDto {
 export interface DashboardSummary {
   // Gross figures — sale rows are never rewritten when a return happens
   weekly_total_sale: number;
+  /** Money collected net of refunds: taken off are Returns cash/digital refunds (`weekly_return_cash_refunds`) and gateway refunds of cancelled web orders (`weekly_cancel_refunds`), as End of Day's net money collected does */
   weekly_collected?: number;
+  /** Cash and digital money paid back for Returns dated that week; already taken off `weekly_collected` */
+  weekly_return_cash_refunds: number;
   weekly_due?: number;
   weekly_transactions: number;
+  /** Confirmed online orders cancelled in the window (D-091) */
+  weekly_cancelled_total?: number;
+  /** Refunded to the gateway on cancelled web orders and confirmed that week; already taken off `weekly_collected` (D-134) */
+  weekly_cancel_refunds: number;
+  /** Requested that week and not yet confirmed by the gateway: a note, never subtracted */
+  weekly_pending_cancel_refunds: number;
   weekly_returns_total: number;
   weekly_refunds_total?: number;
   weekly_exchanges_total?: number;
   weekly_returns_count: number;
   weekly_net_sale: number;
   today_total_sale: number;
+  /** Money collected net of refunds, see `weekly_collected` */
   today_collected?: number;
+  /** Cash and digital money paid back for Returns dated today; already taken off `today_collected` */
+  today_return_cash_refunds: number;
   today_due?: number;
   today_transactions: number;
+  today_cancelled_total?: number;
+  today_cancel_refunds: number;
+  today_pending_cancel_refunds: number;
   today_returns_total: number;
   today_refunds_total?: number;
   today_exchanges_total?: number;
@@ -56,6 +71,7 @@ export interface SalesTrendPoint {
   total_amount: number;
   returns_count: number;
   returns_amount: number;
+  cancelled_amount?: number;
   net_amount: number;
 }
 
@@ -106,6 +122,8 @@ export interface DashboardAnalyticsResponse {
   weekly_sales_trend: SalesTrendPoint[];
   payment_method_breakdown: PaymentBreakdownPoint[];
   return_payment_breakdown: ReturnPaymentBreakdownPoint[];
+  /** Cancelled web orders refunded to the gateway in the payment period, by method (the received lines stay gross) */
+  cancel_refund_breakdown: PaymentBreakdownPoint[];
   top_products: TopProductPoint[];
   low_stock: {
     total_critical_items: number;

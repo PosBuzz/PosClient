@@ -228,7 +228,7 @@ export class InventoryAdjustmentService {
           },
           skip,
           take: limit,
-          orderBy: { created_at: 'desc' },
+          orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
         }),
         this.prisma.inventoryAdjustment.count({ where: whereClause }),
       ]);

@@ -198,9 +198,11 @@ export class BusinessReportPdfService {
           report.summary.real_money_collected ??
             report.summary.cash_sales + (report.summary.digital_sales || 0),
         ),
-        sub: report.summary.partner_payouts_received
-          ? `Incl. ${this.money(report.summary.partner_payouts_received)} delivery partner payouts`
-          : 'Cash & digital bank inflow',
+        sub: report.summary.cancel_refunds
+          ? `Net ${this.money(report.summary.net_money_collected)} after refunds`
+          : report.summary.partner_payouts_received
+            ? `Incl. ${this.money(report.summary.partner_payouts_received)} delivery partner payouts`
+            : 'Cash & digital bank inflow',
         color: '#059669',
       },
       {
@@ -221,7 +223,9 @@ export class BusinessReportPdfService {
       {
         label: 'NET SALES',
         value: this.money(report.summary.net_sale_amount),
-        sub: 'Product sales less returned product value',
+        sub: report.summary.cancelled_orders_amount
+          ? 'Less returns and cancelled online orders'
+          : 'Product sales less returned product value',
         color: '#2563eb',
       },
       {
@@ -265,7 +269,9 @@ export class BusinessReportPdfService {
       {
         label: 'NET OPERATING RESULT',
         value: this.money(report.summary.net_operating_result),
-        sub: 'After returns & expenses; before product costs',
+        sub: report.summary.cancelled_orders_amount
+          ? 'After returns, cancellations & expenses'
+          : 'After returns & expenses; before product costs',
         color: report.summary.net_operating_result >= 0 ? '#059669' : '#dc2626',
       },
       {
@@ -390,6 +396,12 @@ export class BusinessReportPdfService {
         ],
       );
     }
+    if (s.advance_collected) {
+      rows.push([
+        'Money received for online orders not counted as sales',
+        this.money(s.advance_collected),
+      ]);
+    }
     if (s.delivery_partner_collected) {
       rows.push([
         'Customers paid delivery partners (still with them until paid over)',
@@ -457,7 +469,10 @@ export class BusinessReportPdfService {
     if (
       !report.return_payment_breakdown?.length &&
       !report.summary.total_refund &&
-      !report.summary.due_reduced
+      !report.summary.due_reduced &&
+      !report.summary.cancelled_orders_count &&
+      !report.summary.cancel_refunds &&
+      !report.summary.pending_cancel_refunds
     ) {
       return;
     }
@@ -474,6 +489,27 @@ export class BusinessReportPdfService {
         'Due cancelled (no money paid out)',
         '-',
         this.money(report.summary.due_reduced),
+      ]);
+    }
+    if (report.summary.cancel_refunds) {
+      rows.push([
+        'Refunded to the gateway on cancelled web orders (off money collected)',
+        String(report.summary.cancel_refunds_count ?? 0),
+        this.money(report.summary.cancel_refunds),
+      ]);
+    }
+    if (report.summary.pending_cancel_refunds) {
+      rows.push([
+        'Gateway refunds still pending (not subtracted yet)',
+        String(report.summary.pending_cancel_refunds_count ?? 0),
+        this.money(report.summary.pending_cancel_refunds),
+      ]);
+    }
+    if (report.summary.cancelled_orders_count) {
+      rows.push([
+        'Online orders cancelled after confirmation',
+        String(report.summary.cancelled_orders_count),
+        this.money(report.summary.cancelled_orders_amount || 0),
       ]);
     }
     this.table(
@@ -513,15 +549,18 @@ export class BusinessReportPdfService {
     if (!report.product_sales?.length) return;
 
     this.section(doc, 'TOP PRODUCT SALES BREAKDOWN');
-    const rows = report.product_sales
-      .slice(0, 15)
-      .map((product) => [
+    const rows = report.product_sales.slice(0, 15).map((product) => {
+      // Handed back: returned, or on an online order cancelled in the period
+      const back =
+        product.quantity_returned + (product.quantity_cancelled ?? 0);
+      return [
         product.product_name,
         product.variant_name,
         String(product.quantity_sold),
-        product.quantity_returned ? String(product.quantity_returned) : '-',
+        back ? String(back) : '-',
         this.money(product.net_amount),
-      ]);
+      ];
+    });
 
     this.table(
       doc,
@@ -606,7 +645,7 @@ export class BusinessReportPdfService {
     doc.y = startY + boxHeight + 16;
 
     // Verification & Sign-off Line
-    this.ensure(doc, 45);
+    this.ensure(doc, 30);
     const signY = doc.y;
     const signColWidth = this.width / 3;
 
@@ -789,6 +828,7 @@ export class BusinessReportPdfService {
     if (upper === 'CREDIT') return 'Reward Points / Store Credit';
     if (upper === 'EXCHANGE') return 'Product Exchange';
     if (upper === 'DELIVERY_PARTNER') return 'Collected by Delivery Partner';
+    if (upper === 'ONLINE_GATEWAY') return 'Online payment (gateway)';
     if (upper === 'MFS' || upper === 'MOBILE_MONEY') {
       return 'MFS (bKash / Nagad)';
     }

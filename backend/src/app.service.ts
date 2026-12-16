@@ -2,6 +2,7 @@ import { Injectable, Optional } from '@nestjs/common';
 import { PrismaService } from './prisma/prisma.service';
 import { RedisCacheService } from 'nest-cache-redis';
 import { errorMessage } from './common/utils/error.util';
+import { QueueHealthService } from './queue/queue-health.service';
 
 @Injectable()
 export class AppService {
@@ -9,6 +10,7 @@ export class AppService {
     private readonly prisma: PrismaService,
     // Absent when REDIS_ENABLED is off
     @Optional() private readonly cache?: RedisCacheService,
+    @Optional() private readonly queueHealth?: QueueHealthService,
   ) {}
 
   getHello(): string {
@@ -27,6 +29,11 @@ export class AppService {
         },
         redis: {
           status: 'unknown',
+        },
+        // Queue backend and worker (Step 1d): words and counts only, since this endpoint is public
+        queue: {
+          status: 'disabled',
+          workers: 0,
         },
       },
     };
@@ -55,6 +62,14 @@ export class AppService {
         connections: 0,
       };
       health.status = 'degraded';
+    }
+
+    // Check the queue backend (optional infrastructure, off with REDIS_ENABLED=false)
+    if (this.queueHealth) {
+      health.services.queue = await this.queueHealth.check();
+      if (health.services.queue.status === 'unhealthy') {
+        health.status = 'degraded';
+      }
     }
 
     // Check Redis (optional infrastructure)

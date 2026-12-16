@@ -26,11 +26,7 @@ it("[CO-SMOKE-roles] renders empty and populated roles and creates a role with a
   await screen.findByText("Cashier");
   await user.click(screen.getByRole("button", { name: /Add New/ }));
   await user.type(await screen.findByLabelText("Name"), "Stock keeper");
-  await user.click(screen.getByLabelText("Permissions"));
-  await user.type(screen.getByLabelText("Permissions"), "inventory_batches");
-  const options = await screen.findAllByText("Inventory");
-  const option = options.find((node) => node.closest(".ant-select-dropdown"))!;
-  await user.click(option);
+  await user.click(await screen.findByRole("checkbox", { name: "Inventory" }));
   await user.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() => expect(captured.calls).toHaveLength(1));
   expect(captured.calls[0].body).toMatchObject({

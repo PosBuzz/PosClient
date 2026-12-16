@@ -11,10 +11,18 @@ export function setupSales() {
       'updateMany',
       'findFirst',
       'findUnique',
+      'findUniqueOrThrow',
       'count',
     ),
     saleItem: mk('create', 'createMany', 'update', 'findMany'),
     saleItemBatch: mk('create'),
+    saleRevenuePeriod: mk(
+      'findMany',
+      'findFirst',
+      'create',
+      'update',
+      'delete',
+    ),
     salePayment: mk('create', 'createMany', 'findMany', 'deleteMany'),
     inventoryBatch: mk('findFirst', 'findMany', 'update', 'findUnique'),
     inventoryAuditLog: mk('create', 'createMany'),
@@ -25,6 +33,8 @@ export function setupSales() {
     user: mk('findFirst'),
     promotion: mk('findFirst'),
     pendingDelivery: mk('create', 'update', 'findFirst'),
+    promoCodeRedemption: mk('findUnique', 'delete'),
+    promoCode: mk('updateMany'),
     return: mk('count', 'findMany'),
     $executeRaw: jest.fn(),
     $queryRaw: jest.fn(),
@@ -79,6 +89,10 @@ export function setupSales() {
     'getSettings',
     'expireIfDue',
   );
+  // No online orders of the Online Store unless a test says so
+  prisma.saleRevenuePeriod.findMany.mockResolvedValue([]);
+  // The status sync of an online order sees a sale that counts when saved unless a test says otherwise
+  tx.sale.findUniqueOrThrow.mockResolvedValue({});
   rewards.getSettings.mockResolvedValue({
     allow_partial_redemption: true,
     earn_on_sale_only: true,
@@ -90,6 +104,13 @@ export function setupSales() {
   prisma.deliveryPartnerSettlement.groupBy.mockResolvedValue([]);
   prisma.deliveryPartnerTransaction.groupBy.mockResolvedValue([]);
   prisma.deliveryPartner.findMany.mockResolvedValue([]);
-  const service = new SalesService(prisma, rewards, {} as any, promotions);
-  return { prisma, tx, rewards, promotions, service };
+  const outbox: any = mk('record');
+  const service = new SalesService(
+    prisma,
+    rewards,
+    {} as any,
+    promotions,
+    outbox,
+  );
+  return { prisma, tx, rewards, promotions, outbox, service };
 }

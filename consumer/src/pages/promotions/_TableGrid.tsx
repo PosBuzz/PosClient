@@ -16,8 +16,10 @@ const scopeColors: Record<string, string> = {
 
 export default function TableGrid({
   onClickEdit,
+  canManage = true,
 }: {
   onClickEdit: (record: any) => void;
+  canManage?: boolean;
 }) {
   const { messageApi } = useMessageStore();
   const queryClient = useQueryClient();
@@ -100,28 +102,32 @@ export default function TableGrid({
       key: "total_discount_given",
       render: (value: number) => <Money value={value} />,
     },
-    {
-      title: "Actions",
-      key: "actions",
-      render: (record: any) => (
-        <Space>
-          <Button onClick={() => onClickEdit(record)} type="link">
-            <EditOutlined />
-          </Button>
-          <Popconfirm
-            title="Delete this promotion?"
-            description="This action cannot be undone."
-            onConfirm={() => deleteMutation.mutate(record.id)}
-            okText="Yes"
-            cancelText="No"
-          >
-            <Button danger type="link" loading={deleteMutation.isPending}>
-              <DeleteOutlined />
-            </Button>
-          </Popconfirm>
-        </Space>
-      ),
-    },
+    ...(!canManage
+      ? []
+      : [
+          {
+            title: "Actions",
+            key: "actions",
+            render: (record: any) => (
+              <Space>
+                <Button onClick={() => onClickEdit(record)} type="link">
+                  <EditOutlined />
+                </Button>
+                <Popconfirm
+                  title="Delete this promotion?"
+                  description="This action cannot be undone."
+                  onConfirm={() => deleteMutation.mutate(record.id)}
+                  okText="Yes"
+                  cancelText="No"
+                >
+                  <Button danger type="link" loading={deleteMutation.isPending}>
+                    <DeleteOutlined />
+                  </Button>
+                </Popconfirm>
+              </Space>
+            ),
+          },
+        ]),
   ];
 
   if (isError) {

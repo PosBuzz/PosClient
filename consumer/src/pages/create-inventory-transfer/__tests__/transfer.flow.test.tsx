@@ -42,7 +42,8 @@ it("[CO-FLOW-INV-002] creates a transfer of a chosen source batch to the destina
   };
   await select("Select source branch", "Branch 1");
   await select("Select destination branch", "Branch 2");
-  const batch = source.data[0];
+  // Picked by id, as recorded: the list order is the API's own business
+  const batch = source.data.find((b: any) => b.id === 1);
   const row = (await screen.findByText(batch.batch_number)).closest("tr")!;
   await user.click(within(row).getByRole("button", { name: /Add/ }));
   await user.click(screen.getByRole("button", { name: /Create Transfer/ }));

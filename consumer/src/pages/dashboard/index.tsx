@@ -147,6 +147,8 @@ function Dashboard() {
         return "Product Exchange";
       case "DELIVERY_PARTNER":
         return "Collected by Delivery Partner";
+      case "ONLINE_GATEWAY":
+        return "Online payment (gateway)";
       case "CHEQUE":
         return "Cheque";
       case "BANK_TRANSFER":
@@ -188,6 +190,11 @@ function Dashboard() {
       amount: item.total_amount || 0,
     }));
   }, [data?.payment_method_breakdown]);
+
+  const cancelRefundTotal = (data?.cancel_refund_breakdown ?? []).reduce(
+    (sum, item) => sum + (item.total_amount || 0),
+    0,
+  );
 
   const ReturnPaymentMethodsData = useMemo(() => {
     if (!data?.return_payment_breakdown) return [];
@@ -369,11 +376,13 @@ function Dashboard() {
                     fontSize: "11px",
                     display: "flex",
                     justifyContent: "space-between",
+                    flexWrap: "wrap",
+                    columnGap: "8px",
                     color: isDarkMode ? "#94a3b8" : "#8c8c8c",
                   }}
                 >
                   <span>
-                    Collected:{" "}
+                    Collected (after refunds):{" "}
                     <span style={{ color: "#52c41a", fontWeight: 600 }}>
                       <Money
                         value={
@@ -393,6 +402,53 @@ function Dashboard() {
                     </span>
                   )}
                 </div>
+                {(data?.summary?.today_return_cash_refunds ?? 0) > 0 && (
+                  <div
+                    style={{
+                      marginTop: "4px",
+                      fontSize: "11px",
+                      color: isDarkMode ? "#94a3b8" : "#8c8c8c",
+                    }}
+                    title="Cash and digital money paid back to customers for returns today. Already taken off Collected."
+                  >
+                    Returns refunds paid back:{" "}
+                    <span style={{ color: "#cf1322", fontWeight: 600 }}>
+                      <Money
+                        value={data?.summary?.today_return_cash_refunds ?? 0}
+                      />
+                    </span>
+                  </div>
+                )}
+                {(data?.summary?.today_cancel_refunds ?? 0) > 0 && (
+                  <div
+                    style={{
+                      marginTop: "4px",
+                      fontSize: "11px",
+                      color: isDarkMode ? "#94a3b8" : "#8c8c8c",
+                    }}
+                    title="Refunded to the gateway on cancelled web orders and confirmed today. Already taken off Collected."
+                  >
+                    Cancelled-order refunds:{" "}
+                    <span style={{ color: "#cf1322", fontWeight: 600 }}>
+                      <Money value={data?.summary?.today_cancel_refunds ?? 0} />
+                    </span>
+                  </div>
+                )}
+                {(data?.summary?.today_pending_cancel_refunds ?? 0) > 0 && (
+                  <div
+                    style={{
+                      marginTop: "4px",
+                      fontSize: "11px",
+                      color: isDarkMode ? "#94a3b8" : "#8c8c8c",
+                    }}
+                    title="Asked for today and not yet confirmed by the gateway. Not subtracted until it is."
+                  >
+                    Pending refunds:{" "}
+                    <Money
+                      value={data?.summary?.today_pending_cancel_refunds ?? 0}
+                    />
+                  </div>
+                )}
               </Card>
             </Col>
 
@@ -503,7 +559,14 @@ function Dashboard() {
                     color: isDarkMode ? "#94a3b8" : "#8c8c8c",
                   }}
                 >
-                  Gross Sale - Refunds
+                  {data?.summary?.today_cancelled_total ? (
+                    <>
+                      Gross Sale - Refunds - Cancelled orders (
+                      <Money value={data.summary.today_cancelled_total} />)
+                    </>
+                  ) : (
+                    "Gross Sale - Refunds"
+                  )}
                 </div>
               </Card>
             </Col>
@@ -754,6 +817,20 @@ function Dashboard() {
                           </Tag>
                         </div>
                       ))}
+                      {cancelRefundTotal > 0 && (
+                        <div
+                          style={{
+                            marginTop: "8px",
+                            fontSize: "11px",
+                            color: isDarkMode ? "#94a3b8" : "#8c8c8c",
+                          }}
+                        >
+                          Refunded to the gateway on cancelled web orders:{" "}
+                          <span style={{ color: "#cf1322", fontWeight: 600 }}>
+                            <Money value={cancelRefundTotal} />
+                          </span>
+                        </div>
+                      )}
                     </div>
                   ) : (
                     <div

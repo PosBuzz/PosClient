@@ -25,6 +25,8 @@ import { ExportModule } from './export/export.module';
 import { ImportModule } from './import/import.module';
 import { OperationalCostsModule } from './operational-costs/operational-costs.module';
 import { SupportModule } from './support/support.module';
+import { ConsumerFeaturesModule } from './features/features.module';
+import { UploadsModule } from './uploads/uploads.module';
 
 @Module({
   imports: [
@@ -54,6 +56,8 @@ import { SupportModule } from './support/support.module';
     ReceiptModule,
     OperationalCostsModule,
     SupportModule,
+    ConsumerFeaturesModule,
+    UploadsModule,
   ],
 })
 export class ConsumerModule {}

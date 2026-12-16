@@ -1,0 +1,67 @@
+[
+  {
+    "description": "The shop can run its own web store.",
+    "group": "Online Store",
+    "key": "online_store",
+    "label": "Online Store"
+  },
+  {
+    "description": "Connect the shop’s own website address to the Online Store. The Enterprise plan has it (D-143); add it to another plan or give it to one shop as an override when it is wanted.",
+    "group": "Online Store",
+    "key": "online_store.custom_domains",
+    "label": "Custom domains",
+    "limitLabel": "Domains (blank = unlimited)"
+  },
+  {
+    "description": "Products that can be published on the Online Store.",
+    "group": "Online Store",
+    "key": "online_store.products",
+    "label": "Online Store products",
+    "limitLabel": "Products (blank = unlimited)"
+  },
+  {
+    "description": "Payment gateways the Online Store can use at checkout.",
+    "group": "Online Store",
+    "key": "online_store.payment_gateways",
+    "label": "Online payment gateways",
+    "limitLabel": "Gateways (blank = all)"
+  },
+  {
+    "description": "Send SMS to customers.",
+    "group": "Messaging",
+    "key": "messaging.sms",
+    "label": "SMS messaging"
+  },
+  {
+    "description": "Send email to customers.",
+    "group": "Messaging",
+    "key": "messaging.email",
+    "label": "Email messaging"
+  },
+  {
+    "description": "SMS credit added to the shop every month.",
+    "group": "Messaging",
+    "key": "messaging.monthly_free_credit",
+    "label": "Monthly free SMS credit",
+    "limitLabel": "Free SMS per month (blank = none set)"
+  },
+  {
+    "description": "Caps the campaign emails a shop sends in a calendar month (Asia/Dhaka). Switched off, or on with the number left blank, there is no limit.",
+    "group": "Messaging",
+    "key": "messaging.monthly_email_allowance",
+    "label": "Monthly email allowance",
+    "limitLabel": "Campaign emails per month (blank = unlimited)"
+  },
+  {
+    "description": "Campaigns and automations.",
+    "group": "Campaigns",
+    "key": "campaigns",
+    "label": "Campaigns"
+  },
+  {
+    "description": "Two-step login for the shop’s users.",
+    "group": "Security",
+    "key": "security.two_factor",
+    "label": "Two-step login"
+  }
+]

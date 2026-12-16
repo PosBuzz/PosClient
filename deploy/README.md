@@ -28,6 +28,29 @@ Re-deploy by hand: Actions -> Deploy -> Run workflow (pick the environment, opti
 - Host nginx (`deploy/nginx/posbuzz.conf` -> `/etc/nginx/sites-enabled/posbuzz`) routes by hostname to the ports in the table above; staging also sends `X-Robots-Tag: noindex`.
 - Certificates: `*.posbuzz.cloud` and `*.posbuzz.xyz` via certbot dns-cloudflare (`/root/.cloudflare*.ini`), auto-renewed.
 
+## Online Store services (off until switched on)
+Owner's steps in order: `docs/OPERATIONS.md` section 8. None of it has run on the server.
+
+- **Compose:** `redis`, `worker` (profile `store-worker`) and `storefront` (profile `storefront`) in `docker-compose.prod.yml`.
+  Redis has no published port and keeps an append-only file in the volume `<project>_redis_data`. The worker is the backend image
+  running `node dist/src/worker`; its health check is the heartbeat file. The storefront listens on 127.0.0.1:3003 (staging 4003).
+- **Switches:** `WORKER_ENABLED` and `STOREFRONT_ENABLED` in `env/stack.env`; `STOREFRONT_ENVIRONMENTS` (a GitHub Actions
+  variable) makes the workflow build the storefront image. Both are needed for the storefront.
+- **deploy.sh:** deploys and health-checks the existing apps first, exactly as before. Only then it updates the enabled store
+  services with `--no-deps`. On failure it returns them to `last-good-store-tag` (or removes the new storefront/worker when
+  there is none), leaves the apps alone, prints `STORE_DEPLOY=failed` and still exits 0; the workflow's **Check storefront**
+  job turns that red. A storefront that does not build does not stop the other apps either.
+- **Staging refresh:** stops the staging worker, empties its queues and starts it again, unless staging has a live SMS or email
+  provider.
+- **nginx (D-141):** `nginx/posbuzz-store.conf`, installed by hand (OPERATIONS 8.4). Production free addresses are
+  `*.storefront.posbuzz.xyz`, staging `*.storefront.posbuzz.cloud`, both Cloudflare **DNS only** with our own Let's Encrypt certificates.
+  Old proxied `*.posbuzz.com` and DuckDNS blocks remain, marked REMOVE AT CUTOVER. POS hosts and the public posbuzz.com site retain their routing.
+- **Certificates:** `ops/cloudflare-wildcard-cert.sh`, installed as `/usr/local/sbin/posbuzz-cloudflare-cert`. Scoped Zone:DNS:Edit + Zone:Read token,
+  restricted to posbuzz.xyz and posbuzz.cloud, stored only as root:root 600 `/etc/posbuzz/cloudflare.ini` (directory 700).
+  Lineages `posbuzz-storefront-cloud` and `posbuzz-storefront-xyz` cover each apex plus wildcard. The existing certbot timer renews them;
+  deploy hook `nginx -t && systemctl reload nginx`. Keep `ops/duckdns-cert.sh`, old lineages and token until the separate cutover.
+- **Env templates:** `env-templates/`.
+
 ## Access and recovery
 **Day-to-day operating guide: `docs/OPERATIONS.md`; on the server the helper `sudo posbuzz-ctl help` covers status, logs, restart, psql, snapshot, health, backup, drill.**
 
@@ -47,7 +70,7 @@ Handy: `sudo docker ps`, `sudo docker logs --tail 100 posbuzz-backend` (`posbuzz
 **If the admin key is lost:** Hostinger hPanel -> VPS -> Browser terminal (or add an SSH key / reset the root password there), log in as root, append a new public key to `/home/testadmin/.ssh/authorized_keys`. **If the whole VPS is lost:** a new Ubuntu VPS, restore the config backup, `docker volume create` the two Postgres volumes, restore the newest R2 backup into production (`age -d … | gunzip | psql`), add the `DEPLOY_*` secrets and the DNS records, then run Deploy for both branches.
 
 ## Env files in git
-No `.env.docker` or `.env.docker.example` files are tracked (removed 2026-10-15) and the root `docker-compose.yml` is gone. Secrets live only on the server. The public frontend build values (API URL, root admin email, Cloudinary cloud name and preset) are `ENV` lines in `admin/Dockerfile` and `consumer/Dockerfile`. Old values remain in git history; the JWT/CSRF/revalidate secrets were regenerated and the DB password rotated, so only the history copy is stale.
+No `.env.docker` or `.env.docker.example` files are tracked (removed 2026-10-15) and the root `docker-compose.yml` is gone. Secrets live only on the server. The public frontend build values (API URL, root admin email) are `ENV` lines in `admin/Dockerfile` and `consumer/Dockerfile`. Old values remain in git history; the JWT/CSRF/revalidate secrets were regenerated and the DB password rotated, so only the history copy is stale.
 
 ## Database backups, alerts and restore drills
 All run on the VPS as root from systemd timers; scripts live in `/usr/local/sbin/posbuzz-*` (source: `deploy/backup-db.sh`, `deploy/ops/`, units `deploy/backup-db.*`, `deploy/ops/*.service|timer`). Config and secrets are root-only in `/opt/posbuzz/env/` (`backup.env`: R2 keys, age public keys, backup ping URL; `health.env`: the two other ping URLs). Alerts go through Healthchecks.io (project "posbuzz": email now; add Telegram under Integrations and assign it to the three checks).
@@ -55,7 +78,7 @@ All run on the VPS as root from systemd timers; scripts live in `/usr/local/sbin
 | timer | when | what | Healthchecks check |
 |---|---|---|---|
 | `backup-db.timer` | nightly 02:30 Dhaka | `pg_dump` -> gzip -> `age` (owner key + server drill key) -> R2 `posbuzz/daily/`, 14 days kept | `posbuzz-db-backup` (cron `30 2 * * *`, grace 2 h) |
-| `health-check.timer` | every 5 min | disk < 80 %, memory < 85 %, all 10 containers healthy, docker/nginx/fail2ban running, certs > 14 days; pings only when all OK | `posbuzz-server-health` (period 5 min, grace 10 min) |
+| `health-check.timer` | every 5 min | disk < 80 %, memory < 85 %, all 10 containers healthy (plus the Online Store ones where switched on), docker/nginx/fail2ban running, certs > 14 days; pings only when all OK | `posbuzz-server-health` (period 5 min, grace 10 min) |
 | `restore-drill.timer` | 1st of the month 04:00 Dhaka | restores the newest backup into a throwaway no-network Postgres and compares tables / sales / users with live | `posbuzz-restore-drill` (cron `0 4 1 * *`, grace 6 h) |
 
 A missed ping (dead server, stuck job) alerts just like an explicit failure. Keys: the **owner's offline age key** is the recovery key (kept off the server); `/root/age-drill.key` lets the drill run unattended. Anyone who only reaches the R2 bucket still cannot read a backup. Manual restore: `rclone copyto R2:posbuzz/daily/<file> f.age; age -d -i key.txt f.age | gunzip | psql -U postgres -d <db>`. Run a drill on demand: `sudo /usr/local/sbin/posbuzz-restore-drill`. Backups made before 2026-10-15 17:46 UTC were encrypted to the owner key only.
@@ -68,6 +91,8 @@ A missed ping (dead server, stuck job) alerts just like an explicit failure. Key
 CI audits production dependencies of backend, consumer, admin and portfolio (high+ fails the build; the only exception list is `.github/audit-exceptions.json`). As of 2026-10-15 `npm audit` (including dev dependencies) reports 0 findings in all four apps: backend moved to Jest 30 (drops the vulnerable `braces`/`micromatch`), and `package.json` overrides pin `typed-rest-client`'s `qs` (Stryker) and the `js-yaml` used by `@istanbuljs/load-nyc-config` (Jest coverage; avoids `sprintf-js`, which has no patched release). Re-check those overrides when Stryker/Jest are next upgraded. On 2026-10-24 an override also lifts `multer` (pinned by `@nestjs/platform-express`, even in 12.x) to ^2.5.0 for GHSA-q7qp-rjg7-q26m; drop it once NestJS ships a patched pin. The same day `body-parser` 2.4.0 and portfolio `next` 15.5.28 were picked up by `npm audit fix`. The backend image is built from `npm ci --omit=dev` (prisma is a real dependency since the container runs `prisma migrate deploy`). GitHub Dependabot alerts are on (notifications only); version-update and security-update PRs are off.
 
 ## Not covered yet
-- Redis and RabbitMQ are not deployed (the backend treats both as optional and off by default).
+- Redis, the worker and the storefront are in the compose file but switched off everywhere; RabbitMQ is not deployed.
+- The Online Store services have not been run on the server: the compose file was checked with a newer Docker Compose than the
+  server may have, the deploy script against a stand-in `docker`, nginx in a container with test certificates.
 - `posbuzz.com` has no DNS A record (left as is by the owner); the smoke test probes `portfolio.posbuzz.cloud` instead.
 - Database rollback: the deploy rolls images back, not migrations.

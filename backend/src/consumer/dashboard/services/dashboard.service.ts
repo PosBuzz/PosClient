@@ -13,9 +13,20 @@ import {
   SalesTrendPoint,
 } from '../dto/dashboard-analytics.dto';
 import { InventoryService } from '../../inventory/services/inventory.service';
-import { businessTimeZone } from '../../../common/utils/business-time.util';
+import {
+  businessTimeZone,
+  toLocalDateString,
+} from '../../../common/utils/business-time.util';
 import { isClientError } from '../../../common/errors/client-error';
 
+import {
+  countedInPeriod,
+  countedWhenSavedIn,
+  orderMovement,
+  orderTotals,
+  totalsOf,
+} from '../../sales/revenue-queries';
+import { cancelRefundsIn, sumRefunds } from '../../sales/cancel-refunds';
 @Injectable()
 export class DashboardService {
   private readonly logger = new Logger(DashboardService.name);
@@ -140,15 +151,11 @@ export class DashboardService {
         return_date: { gte: todayStart, lte: todayEnd },
       };
 
-      const weeklyWhere = {
-        ...baseWhere,
-        sale_date: { gte: weekStart, lte: weekEnd },
-      };
-
-      const todayWhere = {
-        ...baseWhere,
-        sale_date: { gte: todayStart, lte: todayEnd },
-      };
+      // Online orders of the Online Store count from their confirmation and come off when cancelled (D-091)
+      const week = { gte: weekStart, lte: weekEnd };
+      const today = { gte: todayStart, lte: todayEnd };
+      const weeklyWhere = countedWhenSavedIn(baseWhere, week);
+      const todayWhere = countedWhenSavedIn(baseWhere, today);
 
       const expiringBatchWhere = {
         variant: { product: { consumer_id: consumerId } },
@@ -159,10 +166,12 @@ export class DashboardService {
 
       const topProductsWhere = {
         ...baseWhere,
-        sale_date: {
-          gte: topProductsDateRange.start,
-          lte: topProductsDateRange.end,
-        },
+        AND: [
+          countedInPeriod({
+            gte: topProductsDateRange.start,
+            lte: topProductsDateRange.end,
+          }),
+        ],
       };
 
       const rawSqlConditions = [
@@ -170,6 +179,7 @@ export class DashboardService {
         Prisma.sql`sale_type = 'sale'`,
         Prisma.sql`payment_status <> 'cancelled'`,
         Prisma.sql`deleted_at IS NULL`,
+        Prisma.sql`stock_mode = 'LEGACY_DEDUCTED'`,
         Prisma.sql`sale_date BETWEEN ${weekStart} AND ${weekEnd}`,
       ];
       if (query.branch_id) {
@@ -201,6 +211,13 @@ export class DashboardService {
         outOfStockCount,
         expiringBatches,
         totalExpiringCount,
+        weekOrders,
+        dayOrders,
+        weekCancelRefunds,
+        dayCancelRefunds,
+        paymentCancelRefunds,
+        weekReturnCash,
+        dayReturnCash,
       ] = await Promise.all([
         this.prisma.sale.aggregate({
           where: weeklyWhere,
@@ -270,7 +287,7 @@ export class DashboardService {
           },
           _sum: { amount: true },
           _count: { _all: true },
-          orderBy: { _sum: { amount: 'desc' } },
+          orderBy: [{ _sum: { amount: 'desc' } }, { payment_method: 'asc' }],
         }),
 
         this.prisma.returnPayment.groupBy({
@@ -287,14 +304,14 @@ export class DashboardService {
           },
           _sum: { amount: true },
           _count: { _all: true },
-          orderBy: { _sum: { amount: 'desc' } },
+          orderBy: [{ _sum: { amount: 'desc' } }, { payment_method: 'asc' }],
         }),
 
         this.prisma.saleItem.groupBy({
           by: ['variant_id'],
           where: { sale: topProductsWhere },
           _sum: { quantity: true, line_total: true },
-          orderBy: { _sum: { quantity: 'desc' } },
+          orderBy: [{ _sum: { quantity: 'desc' } }, { variant_id: 'asc' }],
           take: 5,
         }),
 
@@ -316,12 +333,46 @@ export class DashboardService {
             },
             branch: { select: { name: true } },
           },
-          orderBy: { expiry_date: 'asc' },
+          orderBy: [{ expiry_date: 'asc' }, { id: 'asc' }],
           take: 5,
         }),
 
         this.prisma.inventoryBatch.count({ where: expiringBatchWhere }),
+
+        orderMovement(this.prisma, baseWhere, week, {
+          total_amount: true,
+          received_amount: true,
+        }),
+        orderTotals(this.prisma, baseWhere, today),
+        // Refunds of cancelled web orders (D-134), on the day the gateway confirmed them
+        cancelRefundsIn(
+          this.prisma,
+          consumerId,
+          { gte: weekStart, lte: weekEnd },
+          query.branch_id,
+        ),
+        cancelRefundsIn(
+          this.prisma,
+          consumerId,
+          { gte: todayStart, lte: todayEnd },
+          query.branch_id,
+        ),
+        cancelRefundsIn(
+          this.prisma,
+          consumerId,
+          { gte: paymentDateRange.start, lte: paymentDateRange.end },
+          query.branch_id,
+        ),
+        // Money handed back for Returns (cash and digital), the same rows End of Day takes off its net money collected
+        this.returnCashRefunds(consumerId, weekStart, weekEnd, query.branch_id),
+        this.returnCashRefunds(
+          consumerId,
+          todayStart,
+          todayEnd,
+          query.branch_id,
+        ),
       ]);
+      const weekTotals = totalsOf(weekOrders, week);
 
       // variant enrichment for top products (single batched query)
       const variantIds = topProductsGrouped.map((item) => item.variant_id);
@@ -350,13 +401,6 @@ export class DashboardService {
         ]),
       );
 
-      const trendDates = Array.from(
-        new Set([
-          ...weeklySalesByDay.map((row) => row.date),
-          ...weeklyReturnsByDay.map((row) => row.date),
-        ]),
-      ).sort();
-
       const salesByDate = new Map(
         weeklySalesByDay.map((row) => [
           row.date,
@@ -366,6 +410,30 @@ export class DashboardService {
           },
         ]),
       );
+      for (const { confirmed_at, sale } of weekOrders.confirmed) {
+        const date = toLocalDateString(confirmed_at);
+        const day = salesByDate.get(date) ?? { count: 0, amount: 0 };
+        salesByDate.set(date, {
+          count: day.count + 1,
+          amount: day.amount + Number(sale.total_amount),
+        });
+      }
+      const cancelledByDate = new Map<string, number>();
+      for (const { reversed_at, sale } of weekOrders.cancelled) {
+        const date = toLocalDateString(reversed_at!);
+        cancelledByDate.set(
+          date,
+          (cancelledByDate.get(date) ?? 0) + Number(sale.total_amount),
+        );
+      }
+
+      const trendDates = Array.from(
+        new Set([
+          ...salesByDate.keys(),
+          ...cancelledByDate.keys(),
+          ...weeklyReturnsByDay.map((row) => row.date),
+        ]),
+      ).sort();
 
       const weeklySalesTrend: SalesTrendPoint[] = trendDates.map((date) => {
         const sales = salesByDate.get(date) ?? { count: 0, amount: 0 };
@@ -377,7 +445,9 @@ export class DashboardService {
           total_amount: sales.amount,
           returns_count: refunds.count,
           returns_amount: refunds.amount,
-          net_amount: sales.amount - refunds.amount,
+          cancelled_amount: cancelledByDate.get(date) ?? 0,
+          net_amount:
+            sales.amount - refunds.amount - (cancelledByDate.get(date) ?? 0),
         };
       });
 
@@ -393,6 +463,15 @@ export class DashboardService {
         };
       });
 
+      const cancelRefundBreakdown = paymentCancelRefunds.confirmed.length
+        ? [
+            {
+              payment_method: 'ONLINE_GATEWAY',
+              total_amount: sumRefunds(paymentCancelRefunds.confirmed),
+              transaction_count: paymentCancelRefunds.confirmed.length,
+            },
+          ]
+        : [];
       const paymentMethodBreakdown = paymentBreakdown.map((item) => ({
         payment_method: item.payment_method,
         total_amount: Number(item._sum.amount ?? 0),
@@ -435,12 +514,43 @@ export class DashboardService {
         })),
       };
 
-      const weeklyGross = Number(weeklyAgg._sum.total_amount ?? 0);
-      const todayGross = Number(todayAgg._sum.total_amount ?? 0);
-      const weeklyReceived = Number(weeklyAgg._sum.received_amount ?? 0);
-      const todayReceived = Number(todayAgg._sum.received_amount ?? 0);
-      const weeklyDue = Math.max(0, weeklyGross - weeklyReceived);
-      const todayDue = Math.max(0, todayGross - todayReceived);
+      const weeklySaved = Number(weeklyAgg._sum.total_amount ?? 0);
+      const todaySaved = Number(todayAgg._sum.total_amount ?? 0);
+      const weeklySavedPaid = Number(weeklyAgg._sum.received_amount ?? 0);
+      const todaySavedPaid = Number(todayAgg._sum.received_amount ?? 0);
+      const weeklyGross = weeklySaved + weekTotals.total;
+      const todayGross = todaySaved + dayOrders.total;
+      // A refund of a cancelled web order comes off the money collected, never off net sale (the cancellation already did).
+      // Only an order that was counted as a sale has its money in "collected"; one cancelled before Confirmed never had.
+      const weeklyCancelRefunds = sumRefunds(weekCancelRefunds.confirmed, true);
+      const todayCancelRefunds = sumRefunds(dayCancelRefunds.confirmed, true);
+      // Money handed back for Returns also comes off (same as End of Day). Returns refunds have a return of their own
+      // (return_id set), so they are never also counted as cancel refunds.
+      const weeklyReceived =
+        weeklySavedPaid +
+        weekTotals.received -
+        weeklyCancelRefunds -
+        weekReturnCash;
+      const todayReceived =
+        todaySavedPaid +
+        dayOrders.received -
+        todayCancelRefunds -
+        dayReturnCash;
+      // A cancelled order owes nothing
+      const weeklyDue = Math.max(
+        0,
+        weeklySaved +
+          weekTotals.openTotal -
+          weeklySavedPaid -
+          weekTotals.openReceived,
+      );
+      const todayDue = Math.max(
+        0,
+        todaySaved +
+          dayOrders.openTotal -
+          todaySavedPaid -
+          dayOrders.openReceived,
+      );
       const weeklyRefunds = Number(weeklyReturnAgg._sum.total_refund ?? 0);
       const todayRefunds = Number(todayReturnAgg._sum.total_refund ?? 0);
       const weeklyExchanges = Number(weeklyReturnAgg._sum.total_exchange ?? 0);
@@ -455,25 +565,35 @@ export class DashboardService {
           weekly_total_sale: weeklyGross,
           weekly_collected: weeklyReceived,
           weekly_due: weeklyDue,
-          weekly_transactions: weeklyAgg._count.id ?? 0,
+          weekly_transactions: (weeklyAgg._count.id ?? 0) + weekTotals.count,
+          weekly_cancelled_total: weekTotals.cancelledTotal,
+          weekly_return_cash_refunds: weekReturnCash,
+          weekly_cancel_refunds: weeklyCancelRefunds,
+          weekly_pending_cancel_refunds: sumRefunds(weekCancelRefunds.pending),
           weekly_returns_total: weeklyReturnsTotal,
           weekly_refunds_total: weeklyRefunds,
           weekly_exchanges_total: weeklyExchanges,
           weekly_returns_count: weeklyReturnAgg._count.id ?? 0,
-          weekly_net_sale: weeklyGross - weeklyRefunds,
+          weekly_net_sale:
+            weeklyGross - weeklyRefunds - weekTotals.cancelledTotal,
           today_total_sale: todayGross,
           today_collected: todayReceived,
           today_due: todayDue,
-          today_transactions: todayAgg._count.id ?? 0,
+          today_transactions: (todayAgg._count.id ?? 0) + dayOrders.count,
+          today_cancelled_total: dayOrders.cancelledTotal,
+          today_return_cash_refunds: dayReturnCash,
+          today_cancel_refunds: todayCancelRefunds,
+          today_pending_cancel_refunds: sumRefunds(dayCancelRefunds.pending),
           today_returns_total: todayReturnsTotal,
           today_refunds_total: todayRefunds,
           today_exchanges_total: todayExchanges,
           today_returns_count: todayReturnAgg._count.id ?? 0,
-          today_net_sale: todayGross - todayRefunds,
+          today_net_sale: todayGross - todayRefunds - dayOrders.cancelledTotal,
         },
         weekly_sales_trend: weeklySalesTrend,
         payment_method_breakdown: paymentMethodBreakdown,
         return_payment_breakdown: returnPaymentMethodBreakdown,
+        cancel_refund_breakdown: cancelRefundBreakdown,
         top_products: topProducts,
         low_stock: lowStock,
         expiring_items: expiringItems,
@@ -493,5 +613,30 @@ export class DashboardService {
         HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }
+  }
+
+  /**
+   * Money paid back to customers for Returns in a window: the cash and digital return payments of returns dated in it. Store
+   * credit, exchange value and the delivery-partner tender are not money leaving the till, so they stay out, exactly as in
+   * End of Day's `net_money_collected`.
+   */
+  private async returnCashRefunds(
+    consumerId: number,
+    from: Date,
+    to: Date,
+    branchId?: number,
+  ): Promise<number> {
+    const agg = await this.prisma.returnPayment.aggregate({
+      where: {
+        payment_method: { notIn: ['CREDIT', 'EXCHANGE', 'DELIVERY_PARTNER'] },
+        return_record: {
+          consumer_id: consumerId,
+          return_date: { gte: from, lte: to },
+          ...(branchId ? { branch_id: branchId } : {}),
+        },
+      },
+      _sum: { amount: true },
+    });
+    return Number(agg._sum.amount ?? 0);
   }
 }

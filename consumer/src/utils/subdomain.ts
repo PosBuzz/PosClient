@@ -8,7 +8,23 @@ import { isIPv4Host } from "./host.utils";
 import { get } from "../api/crud-api";
 import { endpoints } from "../api/endpoints";
 
-// Configure your API base URL
+/**
+ * Names on our own domains that are never a shop. A copy of the backend list (`RESERVED_SUBDOMAINS`); the contract
+ * test against `contracts/fixtures/reserved-subdomains.json` fails when the two drift apart.
+ */
+export const RESERVED_SUBDOMAINS: readonly string[] = [
+  "www",
+  "api",
+  "admin",
+  "app",
+  "portfolio",
+  "mail",
+  "send",
+  "rsend",
+  "staging",
+  "customers",
+  "storefront",
+];
 
 /**
  * Extract subdomain from current window location
@@ -39,7 +55,7 @@ export function getSubdomain(): string | null {
   // tenant.localhost -> ['tenant','localhost']
   if (parts.length === 2 && parts[1].toLowerCase() === "localhost") {
     const candidate = parts[0];
-    const excludedSubdomains = ["www", "api", "admin", "app"];
+    const excludedSubdomains = RESERVED_SUBDOMAINS;
     if (!candidate || excludedSubdomains.includes(candidate.toLowerCase())) {
       return null;
     }
@@ -55,7 +71,7 @@ export function getSubdomain(): string | null {
   const subdomain = parts[0];
 
   // Exclude system subdomains
-  const excludedSubdomains = ["www", "api", "admin", "app"];
+  const excludedSubdomains = RESERVED_SUBDOMAINS;
   if (excludedSubdomains.includes(subdomain.toLowerCase())) {
     return null;
   }

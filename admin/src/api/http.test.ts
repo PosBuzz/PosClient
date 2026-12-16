@@ -1,6 +1,6 @@
 import { http, HttpResponse } from "msw";
 import { expect, it, vi } from "vitest";
-import { get, post, patch, deleteApi } from "./http";
+import { get, post, patch, put, deleteApi } from "./http";
 import { endpoints } from "./endpoints";
 import { API, ok } from "../test/msw/api";
 import { server } from "../test/msw/server";
@@ -48,4 +48,23 @@ it("[AD-API-022] absolute downloads normalize missing prefixes and trailing slas
     );
   }
   vi.unstubAllEnvs();
+});
+
+it("[AD-API-023] put sends its body to the path and returns the response, like patch", async () => {
+  let received: unknown;
+  server.use(
+    http.put(
+      `${API}${endpoints.consumerFeatureOverride(1, "campaigns")}`,
+      async ({ request }) => {
+        received = await request.json();
+        return ok({ id: 7 });
+      },
+    ),
+  );
+  expect(
+    await put(endpoints.consumerFeatureOverride(1, "campaigns"), {
+      enabled: true,
+    }),
+  ).toMatchObject({ status: 200, data: { id: 7 } });
+  expect(received).toEqual({ enabled: true });
 });

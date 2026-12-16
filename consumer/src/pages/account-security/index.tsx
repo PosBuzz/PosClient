@@ -3,6 +3,7 @@ import { Button, Card, Form, Input, Space, Typography } from "antd";
 import { patch } from "../../api/crud-api";
 import { endpoints } from "../../api/endpoints";
 import PageTitle from "../../components/PageTitle";
+import TwoFactorSettings from "../../components/TwoFactorSettings";
 import { useAuthStore } from "../../stores/authStore";
 import { useMessageStore } from "../../stores/messageStore";
 import { setPageTitle } from "../../utils/setPageTitle";
@@ -63,6 +64,8 @@ function AccountSecurity() {
           </Text>
         </Space>
       </Card>
+
+      <TwoFactorSettings />
 
       <Card title="Change Password">
         <Form form={form} layout="vertical" onFinish={handlePasswordChange}>

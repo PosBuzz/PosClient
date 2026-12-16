@@ -15,6 +15,17 @@ const orderInclude = {
   user: idName,
   served_by: idName,
   payments: true,
+  // Web orders show where they go (D-095)
+  online_order_meta: {
+    select: {
+      source: true,
+      payment_method: true,
+      ship_address: true,
+      ship_area: true,
+      ship_district: true,
+      ship_note: true,
+    },
+  },
   items: {
     include: { variant: { include: { product: true, sale_unit: true } } },
   },
@@ -42,9 +53,23 @@ describe('SalesService online orders (unit)', () => {
       where,
       skip: 0,
       take: 20,
-      orderBy: { created_at: 'desc' },
-      include: orderInclude,
+      orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
+      // Only the list asks whether a claimed online payment was never confirmed (D-102)
+      include: {
+        ...orderInclude,
+        payment_attempts: {
+          where: {
+            status: 'EXPIRED',
+            failure_reason: null,
+            return_claimed_paid_at: { not: null },
+          },
+          select: { id: true },
+          take: 1,
+        },
+      },
     });
+    // An order with no such attempt is not flagged
+    expect(result.data).toEqual([{ id: 1, payment_unconfirmed: false }]);
     expect(prisma.sale.count).toHaveBeenCalledWith({ where });
     expect(result.meta).toEqual({
       total: 1,
@@ -80,7 +105,7 @@ describe('SalesService online orders (unit)', () => {
     expect(call).toMatchObject({
       skip: 20,
       take: 10,
-      orderBy: { total_amount: 'asc' },
+      orderBy: [{ total_amount: 'asc' }, { id: 'asc' }],
     });
     expect(call.where).toEqual({
       consumer_id: 5,
@@ -149,7 +174,14 @@ describe('SalesService online orders (unit)', () => {
       service.updateOnlineOrderStatus(1, dto, 5, 9),
     ).resolves.toEqual({ id: 1, online_order_status: 'READY' });
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
-    expect(apply).toHaveBeenCalledWith(expect.anything(), 1, 5, 9, dto);
+    expect(apply).toHaveBeenCalledWith(
+      expect.anything(),
+      1,
+      5,
+      9,
+      dto,
+      expect.anything(),
+    );
     expect(prisma.sale.findUniqueOrThrow).toHaveBeenCalledWith({
       where: { id: 1 },
       include: orderInclude,
@@ -223,7 +255,11 @@ describe('SalesService online orders (unit)', () => {
       _sum: { total_amount: true },
     });
     expect(prisma.sale.aggregate).toHaveBeenCalledWith({
-      where: { ...baseWhere, sale_date: { gte: todayStart } },
+      where: {
+        ...baseWhere,
+        stock_mode: 'LEGACY_DEDUCTED',
+        sale_date: { gte: todayStart },
+      },
       _count: true,
       _sum: { total_amount: true },
     });
@@ -241,7 +277,13 @@ describe('SalesService online orders (unit)', () => {
         delivered: { count: 3, total: 300 },
         pending: { count: 1, total: 20 },
       },
-      today: { count: 4, total: 320, refund: 45.5, net_total: 274.5 },
+      today: {
+        count: 4,
+        total: 320,
+        refund: 45.5,
+        cancelled: 0,
+        net_total: 274.5,
+      },
     });
     prisma.sale.aggregate.mockResolvedValue({ _count: 0, _sum: {} });
     prisma.return.aggregate.mockResolvedValue({ _sum: {} });
@@ -298,7 +340,7 @@ describe('SalesService pending deliveries (unit)', () => {
         },
         payments: true,
       },
-      orderBy: { created_at: 'desc' },
+      orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
       skip: 0,
       take: 20,
     });
@@ -497,6 +539,7 @@ describe('SalesService.getDailyTargetReport (unit)', () => {
           consumer_id: 5,
           sale_type: 'sale',
           deleted_at: null,
+          stock_mode: 'LEGACY_DEDUCTED',
           sale_date: day,
         },
       },

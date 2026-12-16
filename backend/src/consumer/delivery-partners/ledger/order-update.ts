@@ -1,5 +1,11 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import {
+  desiredStockState,
+  moveOnlineOrderStockById,
+} from '../../sales/online-order-stock';
+import { syncOrderRevenue } from '../../sales/online-order-revenue';
+import type { OutboxService } from '../../../outbox/outbox.service';
 import type { UpdateOnlineOrderStatusDto } from '../../sales/dto/update-online-order-status.dto';
 import {
   desiredPartnerPaymentCents,
@@ -23,6 +29,7 @@ export async function applyOnlineOrderUpdate(
   consumerId: number,
   userId: number | null,
   dto: UpdateOnlineOrderStatusDto,
+  outbox: OutboxService,
 ) {
   const locked = await tx.$queryRaw<{ id: number }[]>`
     SELECT "id" FROM "sales"
@@ -41,6 +48,9 @@ export async function applyOnlineOrderUpdate(
       is_online_order: true,
       deleted_at: true,
       online_order_status: true,
+      stock_mode: true,
+      stock_state: true,
+      hold_expired_at: true,
       delivery_partner: true,
       delivery_partner_id: true,
       cod_amount: true,
@@ -169,9 +179,34 @@ export async function applyOnlineOrderUpdate(
     );
   }
 
+  // A hold-then-deduct order moves its stock with its status (PLAN 27.9); a legacy order never does
+  let clearHoldExpired = false;
+  if (sale.stock_mode === 'HOLD_THEN_DEDUCT') {
+    // Leaving Pending (confirming, cancelling) ends the "Hold expired" state
+    clearHoldExpired =
+      dto.status !== 'PENDING' && sale.hold_expired_at !== null;
+    const target = desiredStockState(
+      dto.status,
+      dto.status === 'PENDING' ? sale.hold_expired_at : null,
+    );
+    if (target !== sale.stock_state) {
+      if (sale.stock_state === 'OUT' && sale._count.returns_as_original > 0) {
+        throw new BadRequestException(
+          'This order has returns against it, so its stock can no longer be put back by changing the status.',
+        );
+      }
+      await moveOnlineOrderStockById(tx, saleId, target, userId, {
+        // Read by staff on the product audit: "Out for delivery", not OUT_FOR_DELIVERY
+        reason: `status changed to ${dto.status[0]}${dto.status.slice(1).toLowerCase().replace(/_/g, ' ')}`,
+        refuseExpired: true,
+      });
+    }
+  }
+
   await tx.sale.update({
     where: { id: saleId },
     data: {
+      ...(clearHoldExpired ? { hold_expired_at: null } : {}),
       online_order_status: dto.status,
       delivery_partner: partnerName,
       delivery_partner_id: partnerId,
@@ -181,4 +216,20 @@ export async function applyOnlineOrderUpdate(
     },
   });
   await syncPartnerOrder(tx, saleId, userId);
+  // The customer's order-status message (PLAN 23.2) listens to this; the automation keeps one message per sale and status
+  if (sale.online_order_status !== dto.status) {
+    await outbox.record(tx, {
+      consumerId,
+      type: 'online_order.status_changed',
+      aggregateId: saleId,
+      payload: {
+        sale_id: saleId,
+        from_status: sale.online_order_status,
+        to_status: dto.status,
+      },
+      idempotencyKey: `online_order.status_changed:${saleId}:${dto.status}:${Date.now()}`,
+    });
+  }
+  // Counted from Confirmed: sales spells, reward points and the invoice event follow the status (D-091)
+  await syncOrderRevenue(tx, saleId, { userId, outbox });
 }

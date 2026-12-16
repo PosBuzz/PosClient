@@ -59,12 +59,31 @@ export default function _TableGrid({ model, onClickEdit }) {
         ),
     },
     {
+      title: "Features",
+      render: (record: any) =>
+        record.features?.length ? (
+          <>
+            {record.features.map((f: any) => (
+              <Tag color="purple" key={f.id}>
+                {f.feature_key}
+                {f.limit_value === null || f.limit_value === undefined
+                  ? ""
+                  : ` (${f.limit_value})`}
+              </Tag>
+            ))}
+          </>
+        ) : (
+          <Tag>None</Tag>
+        ),
+      key: "features",
+    },
+    {
       title: "Permissions",
       render: (record: any) => (
         <>
           {record.permissions?.map((p: any) => (
             <Tag color="blue" key={p.permission_id}>
-              {p.permission?.action}
+              {p.permission?.label || p.permission?.action}
             </Tag>
           ))}
         </>

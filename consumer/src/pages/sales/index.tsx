@@ -8,6 +8,7 @@ import {
   FileTextOutlined,
   DeleteOutlined,
   UndoOutlined,
+  MessageOutlined,
 } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -35,6 +36,11 @@ import saveAs from "file-saver";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { salesApi } from "../../api/sales-api";
+import { smsApi } from "../../api/sms-api";
+import { Permissions } from "../../constants/permissions";
+import { PlanFeatures } from "../../constants/planFeatures";
+import { usePlanFeatures } from "../../hooks/usePlanFeatures";
+import { describeResend } from "../../utils/invoice-resend";
 import { SALE_DOCUMENT_PRESETS } from "../../api/receipt-settings-api";
 import PageTitle from "../../components/PageTitle";
 import { queryKeys, queryStaleTimeMap } from "../../constants/queryKeys";
@@ -64,6 +70,27 @@ const SalesTable = () => {
     type: "success" | "error" | "info" = "info",
   ) => {
     messageApi?.[type](content);
+  };
+
+  const { hasFeature } = usePlanFeatures();
+  const canResendInvoice =
+    hasFeature(PlanFeatures.messagingSms) &&
+    !!user?.permissions?.includes(Permissions.messaging_send);
+
+  const handleResendInvoice = async (saleId: number) => {
+    try {
+      const result = await smsApi.resendInvoice(
+        saleId,
+        globalThis.crypto.randomUUID(),
+      );
+      const outcome = describeResend(result);
+      showMessage(outcome.text, outcome.ok ? "success" : "error");
+    } catch (error) {
+      showMessage(
+        getErrorMessage(error, "The invoice could not be sent."),
+        "error",
+      );
+    }
   };
 
   const queryClient = useQueryClient();
@@ -526,6 +553,16 @@ const SalesTable = () => {
               onClick={() => handleDownloadPdf(record.id!, record.sale_number)}
             />
           </Tooltip>
+          {canResendInvoice && !isDeletedTab ? (
+            <Tooltip title="Resend invoice by SMS or email">
+              <Button
+                type="text"
+                aria-label={`Resend invoice ${record.sale_number}`}
+                icon={<MessageOutlined />}
+                onClick={() => handleResendInvoice(record.id!)}
+              />
+            </Tooltip>
+          ) : null}
           <Tooltip title="Other Documents">
             <Dropdown
               trigger={["click"]}

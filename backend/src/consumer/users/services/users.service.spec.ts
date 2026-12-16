@@ -2,8 +2,22 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import * as bcryptjs from 'bcryptjs';
 import { expectGenericWrapping } from '../../../../test/helpers/error-wrapping';
 import { UsersService } from './users.service';
+import {
+  loadAllowedPermissionIds,
+  loadEffectiveFeatures,
+} from '../../../common/features/entitlements';
 
 jest.mock('bcryptjs', () => ({ hash: jest.fn(async () => 'HASHED') }));
+jest.mock('../../../common/features/entitlements', () => ({
+  loadEffectiveFeatures: jest.fn(),
+  loadAllowedPermissionIds: jest.fn(),
+}));
+const features = new Map([['online_store', {}]]) as any;
+/** What the shop is entitled to, as the entitlement helpers report it (they have their own tests) */
+const entitledTo = (...ids: number[]) => {
+  (loadEffectiveFeatures as jest.Mock).mockResolvedValue(features);
+  (loadAllowedPermissionIds as jest.Mock).mockResolvedValue(ids);
+};
 
 function setup() {
   const mk = (...names: string[]) =>
@@ -15,7 +29,7 @@ function setup() {
     branch: mk('findMany'),
   };
   const prisma: any = {
-    planPermission: mk('findMany', 'count'),
+    permission: mk('findMany'),
     role: mk(
       'findMany',
       'findFirst',
@@ -36,17 +50,54 @@ function setup() {
 describe('UsersService (unit)', () => {
   beforeEach(() => (bcryptjs.hash as jest.Mock).mockClear());
 
-  it('[BE-MUT-370] permissionOptions maps the plan permissions to label/value pairs', async () => {
+  it('[BE-MUT-370] permissionOptions lists what the shop is entitled to with group, title and description; label stays the action', async () => {
     const { prisma, service } = setup();
-    prisma.planPermission.findMany.mockResolvedValue([
-      { permission: { action: 'sales.create', id: 4 } },
+    entitledTo(4, 5);
+    prisma.permission.findMany.mockResolvedValue([
+      {
+        action: 'sales',
+        id: 4,
+        module: 'POS',
+        label: 'Sales',
+        description: 'Run the POS.',
+        feature_key: null,
+      },
+      {
+        action: 'online_store.view',
+        id: 5,
+        module: 'ONLINE_STORE',
+        label: null,
+        description: null,
+        feature_key: 'online_store',
+      },
     ]);
     await expect(service.permissionOptions(2)).resolves.toEqual([
-      { label: 'sales.create', value: 4 },
+      {
+        label: 'sales',
+        value: 4,
+        action: 'sales',
+        module: 'POS',
+        title: 'Sales',
+        description: 'Run the POS.',
+        feature_key: null,
+        requires: { permissions: [], features: [] },
+      },
+      {
+        label: 'online_store.view',
+        value: 5,
+        action: 'online_store.view',
+        module: 'ONLINE_STORE',
+        title: 'online_store.view',
+        description: null,
+        feature_key: 'online_store',
+        requires: { permissions: [], features: [] },
+      },
     ]);
-    expect(prisma.planPermission.findMany).toHaveBeenCalledWith({
-      where: { plan_id: 2 },
-      include: { permission: true },
+    expect(loadEffectiveFeatures).toHaveBeenCalledWith(prisma, 2);
+    expect(loadAllowedPermissionIds).toHaveBeenCalledWith(prisma, 2, features);
+    expect(prisma.permission.findMany).toHaveBeenCalledWith({
+      where: { id: { in: [4, 5] } },
+      orderBy: { id: 'asc' },
     });
   });
 
@@ -58,8 +109,11 @@ describe('UsersService (unit)', () => {
       where: { consumer_id: 5 },
       include: { permissions: { include: { permission: true } } },
     });
-    prisma.consumer.findUnique.mockResolvedValue({ plan_id: 9 });
-    prisma.planPermission.count.mockResolvedValue(2);
+    entitledTo(1, 2);
+    prisma.permission.findMany.mockResolvedValue([
+      { action: 'sales' },
+      { action: 'view_product' },
+    ]);
     prisma.role.create.mockResolvedValue({ id: 3 });
     await expect(
       service.createRole(
@@ -67,13 +121,7 @@ describe('UsersService (unit)', () => {
         5,
       ),
     ).resolves.toEqual({ id: 3 });
-    expect(prisma.consumer.findUnique).toHaveBeenCalledWith({
-      where: { id: 5 },
-      select: { plan_id: true },
-    });
-    expect(prisma.planPermission.count).toHaveBeenCalledWith({
-      where: { plan_id: 9, permission_id: { in: [1, 2] } },
-    });
+    expect(loadAllowedPermissionIds).toHaveBeenCalledWith(prisma, 5, features);
     expect(prisma.role.create).toHaveBeenCalledWith({
       data: {
         consumer_id: 5,
@@ -92,8 +140,7 @@ describe('UsersService (unit)', () => {
 
   it('[BE-MUT-372] a role with a permission outside the plan is a 400 and is not created; no permissions skips the plan lookup', async () => {
     const { prisma, service } = setup();
-    prisma.consumer.findUnique.mockResolvedValue({ plan_id: 9 });
-    prisma.planPermission.count.mockResolvedValue(1);
+    entitledTo(1);
     const error = await service
       .createRole({ name: 'X', permission_ids: [1, 2] } as any, 5)
       .catch((e) => e);
@@ -105,19 +152,18 @@ describe('UsersService (unit)', () => {
     const none = setup();
     none.prisma.role.create.mockResolvedValue({});
     await none.service.createRole({ name: 'X', permission_ids: [] }, 5);
-    expect(none.prisma.consumer.findUnique).not.toHaveBeenCalled();
+    (loadAllowedPermissionIds as jest.Mock).mockClear();
+    await none.service.createRole({ name: 'X', permission_ids: [] }, 5);
+    expect(loadAllowedPermissionIds).not.toHaveBeenCalled();
   });
 
-  it('[BE-MUT-373] a plan-less consumer cannot grant anything', async () => {
+  it('[BE-MUT-373] a plan-less consumer, or one entitled to nothing, cannot grant anything', async () => {
     const { prisma, service } = setup();
-    prisma.consumer.findUnique.mockResolvedValue(null);
-    prisma.planPermission.count.mockResolvedValue(0);
+    entitledTo();
     await expect(
       service.createRole({ name: 'X', permission_ids: [1] } as any, 5),
     ).rejects.toBeInstanceOf(BadRequestException);
-    expect(prisma.planPermission.count).toHaveBeenCalledWith({
-      where: { plan_id: undefined, permission_id: { in: [1] } },
-    });
+    expect(prisma.role.create).not.toHaveBeenCalled();
   });
 
   it('[BE-MUT-374] deleteRole and deleteUser are tenant scoped', async () => {
@@ -218,6 +264,15 @@ describe('UsersService (unit)', () => {
       return ctx;
     };
 
+    it('[BE-2FA-050] a user created with an Admin role starts with two-step login on', async () => {
+      const admin = arrange();
+      admin.prisma.role.findFirst.mockResolvedValue({ id: 3, is_admin: true });
+      await admin.service.createUser({ ...dto, role_id: 3 }, 5);
+      expect(
+        admin.tx.user.create.mock.calls[0][0].data.two_factor_enabled,
+      ).toBe(true);
+    });
+
     it('[BE-MUT-377] the user is created with a hashed password and returned with branches but without secrets', async () => {
       const { prisma, tx, service } = arrange();
       await expect(
@@ -226,7 +281,7 @@ describe('UsersService (unit)', () => {
       expect(bcryptjs.hash).toHaveBeenCalledWith('pw', 10);
       expect(prisma.role.findFirst).toHaveBeenCalledWith({
         where: { id: 3, consumer_id: 5 },
-        select: { id: true },
+        select: { id: true, is_admin: true },
       });
       expect(prisma.branch.count).toHaveBeenCalledWith({
         where: { id: { in: [7, 8] }, consumer_id: 5 },
@@ -238,6 +293,7 @@ describe('UsersService (unit)', () => {
           name: 'Ann',
           password: 'HASHED',
           role_id: 3,
+          two_factor_enabled: false,
         },
         include: { role: true },
       });
@@ -330,8 +386,11 @@ describe('UsersService (unit)', () => {
     it('[BE-MUT-382] updating a role checks ownership and plan, renames it and replaces its permissions', async () => {
       const { prisma, service } = setup();
       prisma.role.findFirst.mockResolvedValue({ id: 3 });
-      prisma.consumer.findUnique.mockResolvedValue({ plan_id: 9 });
-      prisma.planPermission.count.mockResolvedValue(2);
+      entitledTo(1, 2);
+      prisma.permission.findMany.mockResolvedValue([
+        { action: 'sales' },
+        { action: 'view_product' },
+      ]);
       prisma.role.update.mockResolvedValue({ id: 3, name: 'New' });
       await expect(
         service.updateRole(
@@ -342,7 +401,7 @@ describe('UsersService (unit)', () => {
       ).resolves.toEqual({ id: 3, name: 'New' });
       expect(prisma.role.findFirst).toHaveBeenCalledWith({
         where: { id: 3, consumer_id: 5 },
-        select: { id: true },
+        select: { id: true, is_admin: true },
       });
       expect(prisma.role.update).toHaveBeenCalledWith({
         where: { id: 3 },
@@ -377,7 +436,7 @@ describe('UsersService (unit)', () => {
   describe('updateUser', () => {
     const arrange = () => {
       const ctx = setup();
-      ctx.prisma.user.findFirst.mockResolvedValue({ id: 6 });
+      ctx.prisma.user.findFirst.mockResolvedValue({ id: 6, email: 'old@x.io' });
       ctx.prisma.role.findFirst.mockResolvedValue({ id: 3 });
       ctx.prisma.branch.count.mockResolvedValue(1);
       ctx.tx.user.update.mockResolvedValue({
@@ -401,7 +460,7 @@ describe('UsersService (unit)', () => {
       );
       expect(prisma.user.findFirst).toHaveBeenCalledWith({
         where: { id: 6, consumer_id: 5 },
-        select: { id: true },
+        select: { id: true, email: true },
       });
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
@@ -424,7 +483,13 @@ describe('UsersService (unit)', () => {
       expect(bcryptjs.hash).toHaveBeenCalledWith('pw', 10);
       expect(tx.user.update).toHaveBeenCalledWith({
         where: { id: 6 },
-        data: { email: 'n@x.io', name: 'N', password: 'HASHED', role_id: 3 },
+        data: {
+          email: 'n@x.io',
+          email_confirmed_at: null,
+          name: 'N',
+          password: 'HASHED',
+          role_id: 3,
+        },
         select: {
           id: true,
           email: true,
@@ -443,6 +508,20 @@ describe('UsersService (unit)', () => {
       expect(
         keep.tx.user.update.mock.calls[0][0].data.password,
       ).toBeUndefined();
+    });
+
+    it('[BE-2FA-051] changing the email makes it unconfirmed again; keeping the same address (any letter case) does not', async () => {
+      const run = async (email: string) => {
+        const ctx = arrange();
+        ctx.prisma.user.findFirst.mockResolvedValue({
+          id: 6,
+          email: 'old@x.io',
+        });
+        await ctx.service.updateUser(6, { email, branch_ids: [] }, 5);
+        return ctx.tx.user.update.mock.calls[0][0].data;
+      };
+      expect((await run('New@x.io')).email_confirmed_at).toBeNull();
+      expect('email_confirmed_at' in (await run('OLD@x.io'))).toBe(false);
     });
 
     it('[BE-MUT-386] explicit branch ids replace the assignments; an empty list only clears them', async () => {
@@ -531,10 +610,13 @@ describe('UsersService (unit)', () => {
         notFoundPassesThrough: notFound,
       });
     await wrap(
-      (c, f) => c.prisma.planPermission.findMany.mockRejectedValue(f),
+      (c, f) => {
+        entitledTo(1);
+        c.prisma.permission.findMany.mockRejectedValue(f);
+      },
       (s) => s.permissionOptions(2),
       'Failed to fetch permission options',
-      'Error fetching permission options for plan 2',
+      'Error fetching permission options for consumer 2',
     );
     await wrap(
       (c, f) => c.prisma.role.findMany.mockRejectedValue(f),
@@ -590,7 +672,7 @@ describe('UsersService (unit)', () => {
     );
     await wrap(
       (c, f) => {
-        c.prisma.user.findFirst.mockResolvedValue({ id: 6 });
+        c.prisma.user.findFirst.mockResolvedValue({ id: 6, email: 'old@x.io' });
         c.prisma.$transaction.mockRejectedValue(f);
       },
       (s) => s.updateUser(6, { name: 'x' }, 5),
@@ -598,5 +680,66 @@ describe('UsersService (unit)', () => {
       'Error updating user with ID 6',
       true,
     );
+  });
+
+  describe('permission dependencies (D-130)', () => {
+    it('[BE-DEP-010] createRole refuses a permission whose requirement is missing, naming both and the reason, and creates nothing', async () => {
+      const { prisma, service } = setup();
+      entitledTo(1, 2);
+      prisma.permission.findMany.mockResolvedValue([
+        { action: 'online_store.payments.refund' },
+      ]);
+      const error = await service
+        .createRole({ name: 'R', permission_ids: [1] } as any, 5)
+        .catch((e) => e);
+      expect(error).toBeInstanceOf(BadRequestException);
+      expect(error.message).toContain(
+        '"Refund online payments" needs "View online payments"',
+      );
+      expect(error.message).toContain(
+        'Seeing refund buttons needs permission to see payments',
+      );
+      expect(prisma.role.create).not.toHaveBeenCalled();
+    });
+
+    it('[BE-DEP-011] updateRole refuses the same way; an Admin role is exempt; a rename without permissions is never checked', async () => {
+      const { prisma, service } = setup();
+      entitledTo(1);
+      prisma.permission.findMany.mockResolvedValue([
+        { action: 'campaigns.send_email' },
+      ]);
+      prisma.role.findFirst.mockResolvedValue({ id: 3, is_admin: false });
+      const error = await service
+        .updateRole(3, { name: 'N', permission_ids: [1] } as any, 5)
+        .catch((e) => e);
+      expect(error).toBeInstanceOf(BadRequestException);
+      expect(error.message).toContain(
+        '"Send email campaigns" needs "View campaigns"',
+      );
+      expect(prisma.role.update).not.toHaveBeenCalled();
+
+      prisma.role.findFirst.mockResolvedValue({ id: 3, is_admin: true });
+      prisma.role.update.mockResolvedValue({ id: 3 });
+      await service.updateRole(3, { name: 'N', permission_ids: [1] }, 5);
+      expect(prisma.role.update).toHaveBeenCalledTimes(1);
+
+      prisma.role.findFirst.mockResolvedValue({ id: 3, is_admin: false });
+      await service.updateRole(3, { name: 'Only a rename' }, 5);
+      expect(prisma.role.update).toHaveBeenCalledTimes(2);
+    });
+
+    it('[BE-DEP-012] a plan feature the shop lacks that a permission needs refuses the role (email campaigns without the email feature)', async () => {
+      const { prisma, service } = setup();
+      entitledTo(1, 2);
+      prisma.permission.findMany.mockResolvedValue([
+        { action: 'campaigns.send_email' },
+        { action: 'campaigns.view' },
+      ]);
+      const error = await service
+        .createRole({ name: 'R', permission_ids: [1, 2] } as any, 5)
+        .catch((e) => e);
+      expect(error).toBeInstanceOf(BadRequestException);
+      expect(error.message).toContain('the plan feature "Email messaging"');
+    });
   });
 });

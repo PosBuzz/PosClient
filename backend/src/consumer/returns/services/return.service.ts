@@ -1,12 +1,13 @@
 import {
   Injectable,
+  Optional,
   NotFoundException,
   BadRequestException,
   Logger,
   HttpException,
   HttpStatus,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, SaleStockMode, SaleStockState } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { CreateReturnDto } from '../dto/create-return.dto';
 import { RewardsService } from '../../rewards/services/rewards.service';
@@ -15,6 +16,8 @@ import { lockDocumentNumbering } from '../../../common/utils/document-number-loc
 import { takeAvailableStock } from '../../inventory/utils/stock-mutation.util';
 import { isBatchExpired } from '../../inventory/utils/batch-location.util';
 import { isClientError } from '../../../common/errors/client-error';
+import { OutboxService } from '../../../outbox/outbox.service';
+import { PaymentRefundService } from '../../../store/payments/payment-refund.service';
 
 @Injectable()
 export class ReturnService {
@@ -22,7 +25,86 @@ export class ReturnService {
   constructor(
     private prisma: PrismaService,
     private rewardsService: RewardsService,
+    private outbox: OutboxService,
+    // Absent in unit tests that build the service by hand; the Returns module always provides it
+    @Optional() private gatewayRefunds?: PaymentRefundService,
   ) {}
+
+  /** Sends each ONLINE_GATEWAY refund of a recorded return to the gateway and notes the result on the return's payment line */
+  private async refundToGateway(
+    consumerId: number,
+    userId: number,
+    saleId: number,
+    result: {
+      id: number;
+      payments: { id: number; payment_method: string; amount: unknown }[];
+    },
+  ) {
+    const lines = result.payments.filter(
+      (p) => p.payment_method === 'ONLINE_GATEWAY',
+    );
+    if (!lines.length || !this.gatewayRefunds) return [];
+    const done: Array<{
+      return_payment_id: number;
+      status: string;
+      message: string | null;
+    }> = [];
+    for (const line of lines) {
+      let status = 'FAILED';
+      let message: string | null = null;
+      try {
+        const refund = await this.gatewayRefunds.refundOrder({
+          consumerId,
+          saleId,
+          amount: Number(line.amount),
+          returnId: result.id,
+          actor: { userId },
+          reason: 'Return',
+        });
+        status = refund.status;
+        message = refund.message;
+      } catch (error) {
+        message =
+          error instanceof HttpException
+            ? error.message
+            : 'The gateway refund could not be sent.';
+        this.logger.warn(
+          `Gateway refund for return ${result.id} did not start: ${(error as Error).name}`,
+        );
+      }
+      await this.prisma.returnPayment.update({
+        where: { id: line.id },
+        data: {
+          reference:
+            status === 'DONE'
+              ? 'Refunded to the gateway'
+              : status === 'PENDING'
+                ? 'Gateway refund pending'
+                : 'Gateway refund failed: refund it in the gateway panel or retry',
+        },
+      });
+      done.push({ return_payment_id: line.id, status, message });
+    }
+    return done;
+  }
+
+  /**
+   * A web order holds its stock until Out for delivery, and puts it back itself when cancelled or returned from the
+   * Online Orders screen. A return here would add units that never left, or add them twice (PLAN 27.10 C3).
+   */
+  private assertOrderStockIsOut(sale: {
+    stock_mode: SaleStockMode;
+    stock_state: SaleStockState | null;
+  }) {
+    if (sale.stock_mode !== 'HOLD_THEN_DEDUCT' || sale.stock_state === 'OUT') {
+      return;
+    }
+    throw new BadRequestException(
+      sale.stock_state === 'HELD'
+        ? "This order hasn't left the shop yet. Cancel it instead of returning it."
+        : 'This order is cancelled or its stock is already back on the shelf, so it cannot be returned again.',
+    );
+  }
 
   async create(consumerId: number, userId: number, dto: CreateReturnDto) {
     try {
@@ -42,6 +124,23 @@ export class ReturnService {
       if (!originalSale) {
         throw new NotFoundException('Original sale not found');
       }
+
+      // A delivery-later sale holds its stock in reserve until it is delivered.
+      // Returning it before then would add units that never left the shelf, so
+      // the only valid action is cancelling the delivery, which releases the hold.
+      // Exchanges go through this same method, so they are covered too.
+      if (
+        originalSale.is_delivery_later &&
+        originalSale.delivery_status !== 'DELIVERED'
+      ) {
+        throw new BadRequestException(
+          "This order hasn't left the shop yet. Cancel the delivery instead of returning it.",
+        );
+      }
+
+      // A web order holds its stock until Out for delivery, and puts it back itself when cancelled or returned from the
+      // Online Orders screen. A return here would add units that never left, or add them twice (PLAN 27.10 C3).
+      this.assertOrderStockIsOut(originalSale);
 
       // Verify branch belongs to consumer
       const branch = await this.prisma.branch.findFirst({
@@ -63,6 +162,27 @@ export class ReturnService {
       }
 
       dto.items = dto.items.filter((item) => item.quantity > 0);
+
+      // A refund to the gateway must have an online payment to go back to, and enough of it left (PLAN 13.2)
+      const gatewayAmount = (dto.payments ?? [])
+        .filter((p) => p.payment_method === 'ONLINE_GATEWAY')
+        .reduce((sum, p) => sum + Number(p.amount), 0);
+      if (gatewayAmount > 0) {
+        const refundable = await this.gatewayRefunds?.refundableFor(
+          consumerId,
+          originalSale.id,
+        );
+        if (!refundable?.can_refund) {
+          throw new BadRequestException(
+            'This order was not paid through an online gateway that can refund it. Choose another refund method.',
+          );
+        }
+        if (gatewayAmount > refundable.amount_left + 0.001) {
+          throw new BadRequestException(
+            `Only ৳${refundable.amount_left.toFixed(2)} of the online payment can still be refunded.`,
+          );
+        }
+      }
 
       // Validate return items against original sale items
       const saleItemIds = originalSale.items.map((item) => item.id);
@@ -301,6 +421,15 @@ export class ReturnService {
         // Serializes this tenant's returns: keeps return numbers unique and
         // makes the re-check below see every committed return
         await lockDocumentNumbering(prisma, 'return', consumerId);
+
+        // A web order's stock moves with its status: lock the order and look again, or a cancellation saved since
+        // would have put the same units back already
+        if (originalSale.stock_mode === 'HOLD_THEN_DEDUCT') {
+          const [order] = await prisma.$queryRaw<
+            Array<{ stock_state: SaleStockState }>
+          >`SELECT "stock_state" FROM "sales" WHERE "id" = ${originalSale.id} FOR UPDATE`;
+          this.assertOrderStockIsOut({ ...originalSale, ...order });
+        }
 
         // Quantities and amounts were validated outside this transaction; a
         // return committed since then would let this one over-refund
@@ -661,6 +790,20 @@ export class ReturnService {
           }
         }
 
+        // Recorded with the return: the invoice page and the "updated invoice" message follow it (PLAN section 24)
+        await this.outbox.record(prisma, {
+          consumerId,
+          type: 'sale.returned',
+          aggregateId: returnRecord.id,
+          payload: {
+            return_id: returnRecord.id,
+            sale_id: originalSale.id,
+            branch_id: dto.branch_id,
+            customer_id: originalSale.customer_id,
+          },
+          idempotencyKey: `sale.returned:${returnRecord.id}`,
+        });
+
         return {
           ...returnRecord,
           items: returnItems,
@@ -680,7 +823,17 @@ export class ReturnService {
         returnNumber: result.return_number,
       });
 
-      return result;
+      // The return is recorded; now the gateway is asked to send the money back. A failure leaves the return as it is
+      // and a refund row staff can retry, so a gateway outage never loses a return.
+      const gatewayRefunds = await this.refundToGateway(
+        consumerId,
+        userId,
+        originalSale.id,
+        result,
+      );
+      return gatewayRefunds.length
+        ? { ...result, gateway_refunds: gatewayRefunds }
+        : result;
     } catch (error) {
       if (isClientError(error)) {
         throw error;
@@ -898,7 +1051,7 @@ export class ReturnService {
               },
             },
           },
-          orderBy: { created_at: 'desc' },
+          orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
           skip,
           take: limit,
         }),

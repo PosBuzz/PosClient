@@ -399,6 +399,10 @@ describe('PromotionsService create/read (unit)', () => {
         sale_type: 'sale',
         payment_status: { not: 'cancelled' },
         deleted_at: null,
+        NOT: {
+          stock_mode: 'HOLD_THEN_DEDUCT',
+          online_order_status: { in: ['CANCELLED', 'RETURNED'] },
+        },
       },
       _count: { _all: true },
       _sum: { promotion_discount: true, total_amount: true },
@@ -516,7 +520,7 @@ describe('PromotionsService create/read (unit)', () => {
     expect(prisma.promotion.findMany).toHaveBeenCalledWith({
       where: { consumer_id: 5 },
       include,
-      orderBy: { created_at: 'desc' },
+      orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
     });
     expect(prisma.sale.groupBy).not.toHaveBeenCalled();
     prisma.promotion.findMany.mockResolvedValue([
@@ -617,7 +621,7 @@ describe('PromotionsService create/read (unit)', () => {
         regular_price: true,
         product: { select: { id: true, name: true, brand_id: true } },
       },
-      orderBy: [{ product: { name: 'asc' } }, { name: 'asc' }],
+      orderBy: [{ product: { name: 'asc' } }, { name: 'asc' }, { id: 'asc' }],
     });
   });
 
@@ -653,12 +657,16 @@ describe('PromotionsService create/read (unit)', () => {
       sale_type: 'sale',
       payment_status: { not: 'cancelled' },
       deleted_at: null,
+      NOT: {
+        stock_mode: 'HOLD_THEN_DEDUCT',
+        online_order_status: { in: ['CANCELLED', 'RETURNED'] },
+      },
     };
     expect(prisma.sale.findMany).toHaveBeenCalledWith({
       where,
       skip: 0,
       take: 20,
-      orderBy: { sale_date: 'desc' },
+      orderBy: [{ sale_date: 'desc' }, { id: 'desc' }],
       include: {
         customer: { select: { id: true, name: true, phone: true } },
         branch: { select: { id: true, name: true } },
@@ -972,7 +980,7 @@ describe('PromotionsService.findActive and exhaustion (unit)', () => {
         OR: [{ end_date: null }, { end_date: { gte: NOW } }],
       },
       include,
-      orderBy: [{ auto_apply: 'desc' }, { created_at: 'desc' }],
+      orderBy: [{ auto_apply: 'desc' }, { created_at: 'desc' }, { id: 'desc' }],
     });
     await ctx.service.findActive(5, 3);
     expect(ctx.prisma.promotion.findMany.mock.calls[1][0].where.AND).toEqual([
@@ -1011,6 +1019,10 @@ describe('PromotionsService.findActive and exhaustion (unit)', () => {
         sale_type: 'sale',
         payment_status: { not: 'cancelled' },
         deleted_at: null,
+        NOT: {
+          stock_mode: 'HOLD_THEN_DEDUCT',
+          online_order_status: { in: ['CANCELLED', 'RETURNED'] },
+        },
       },
       _sum: { promotion_discount: true },
     });
@@ -1247,6 +1259,10 @@ describe('PromotionsService cart evaluation (unit)', () => {
       sale_type: 'sale',
       payment_status: { not: 'cancelled' },
       deleted_at: null,
+      NOT: {
+        stock_mode: 'HOLD_THEN_DEDUCT',
+        online_order_status: { in: ['CANCELLED', 'RETURNED'] },
+      },
       sale_date: { gte: startOfDay, lte: endOfDay },
     });
     const total = await evaluate(

@@ -126,6 +126,7 @@ export interface ReceiptPdfSettings {
     showTerms: boolean;
     showThankYou: boolean;
     showPrintDate: boolean;
+    pinThankYouToBottom?: boolean;
   };
   fontSizes: {
     title: number;

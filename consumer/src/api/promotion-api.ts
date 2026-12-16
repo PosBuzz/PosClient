@@ -30,6 +30,13 @@ export const promotionApi = {
     return await deleteApi(endpoints.deletePromotion(id));
   },
 
+  /** Id and name of every promotion, for the pickers of Messaging (needs View campaigns, not View promotions) */
+  getChoices: async (): Promise<
+    Array<{ id: number; name: string; is_active: boolean }>
+  > => {
+    return await get(endpoints.promotionChoices);
+  },
+
   getOptions: async (): Promise<PromotionOptionsResponse> => {
     return await get(endpoints.promotionOptions);
   },

@@ -5,6 +5,11 @@ name: Deploy
 # A push that passes CI ("All checks") is built into images, pushed to GHCR and
 # rolled out to the matching stack on the VPS. Failed health checks roll back to
 # the last good commit of that stack (deploy/deploy.sh).
+#
+# Online Store storefront: built and checked only for the environments named in the repository variable
+# STOREFRONT_ENVIRONMENTS ("staging", "production", or both, space separated). Unset (the default): the jobs for it are
+# skipped and everything else runs as before. The server has its own switch (env/stack.env). A storefront failure never
+# blocks or rolls back the other apps; it fails the separate "Check storefront" job. See docs/OPERATIONS.md.
 on:
   workflow_run:
     workflows: [CI]
@@ -41,6 +46,7 @@ jobs:
       suffix: ${{ steps.pick.outputs.suffix }}
       api: ${{ steps.pick.outputs.api }}
       base: ${{ steps.pick.outputs.base }}
+      store: ${{ steps.pick.outputs.store }}
     steps:
       - id: pick
         env:
@@ -52,6 +58,7 @@ jobs:
           RUN_EVENT: ${{ github.event.workflow_run.event }}
           INPUT_ENV: ${{ inputs.environment }}
           INPUT_SHA: ${{ inputs.sha }}
+          STORE_ENVS: ${{ vars.STOREFRONT_ENVIRONMENTS }}
         run: |
           set -euo pipefail
           repo=${{ github.repository }}
@@ -80,7 +87,9 @@ jobs:
           # did not change since then keep their existing image (no rebuild).
           base=$(gh api "repos/$repo/actions/workflows/deploy.yml/runs?branch=$branch&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty')
           echo "deploying $sha to $env (last deployed: ${base:-none})"
-          { echo "sha=$sha"; echo "env=$env"; echo "suffix=$suffix"; echo "api=$api"; echo "base=$base"; } >> "$GITHUB_OUTPUT"
+          store=false
+          case " $STORE_ENVS " in *" $env "*) store=true ;; esac
+          { echo "sha=$sha"; echo "env=$env"; echo "suffix=$suffix"; echo "api=$api"; echo "base=$base"; echo "store=$store"; } >> "$GITHUB_OUTPUT"
 
   build:
     name: Build image (${{ matrix.app }})
@@ -153,16 +162,70 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.app }}${{ matrix.frontend && needs.guard.outputs.suffix || '' }}
           cache-to: type=gha,mode=max,scope=${{ matrix.app }}${{ matrix.frontend && needs.guard.outputs.suffix || '' }}
 
+  # Separate from the matrix above so that a storefront that does not build cannot stop the other apps from shipping.
+  # One image serves both environments: the storefront reads all its settings when it runs.
+  build-storefront:
+    name: Build image (storefront)
+    needs: guard
+    if: needs.guard.outputs.store == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.guard.outputs.sha }}
+          fetch-depth: 0
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Unchanged since the last deploy? Reuse its image
+        id: reuse
+        env:
+          BASE: ${{ needs.guard.outputs.base }}
+          SHA: ${{ needs.guard.outputs.sha }}
+        run: |
+          set -euo pipefail
+          image=ghcr.io/posbuzz/posclient-storefront
+          if [ -n "$BASE" ] && git cat-file -e "$BASE^{commit}" 2>/dev/null \
+             && git diff --quiet "$BASE" "$SHA" -- storefront \
+             && docker buildx imagetools inspect "$image:$BASE" >/dev/null 2>&1; then
+            echo "no changes in storefront since $BASE: re-tagging instead of building"
+            docker buildx imagetools create -t "$image:$SHA" "$image:$BASE"
+            echo "reuse=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "reuse=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: docker/build-push-action@v6
+        if: steps.reuse.outputs.reuse != 'true'
+        with:
+          context: storefront
+          file: storefront/Dockerfile
+          push: true
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ needs.guard.outputs.sha }}
+          tags: |
+            ghcr.io/posbuzz/posclient-storefront:${{ needs.guard.outputs.sha }}
+          cache-from: type=gha,scope=storefront
+          cache-to: type=gha,mode=max,scope=storefront
+
   deploy:
     name: Deploy to ${{ needs.guard.outputs.env }}
-    needs: [guard, build]
+    needs: [guard, build, build-storefront]
+    # Runs when the apps' images are ready, whether the storefront image was built, skipped or failed
+    if: ${{ !cancelled() && needs.guard.result == 'success' && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
+    outputs:
+      store_failed: ${{ steps.rollout.outputs.store_failed }}
     environment: ${{ needs.guard.outputs.env }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.guard.outputs.sha }}
       - name: Roll out
+        id: rollout
         env:
           SHA: ${{ needs.guard.outputs.sha }}
           TARGET: ${{ needs.guard.outputs.env }}
@@ -179,11 +242,15 @@ jobs:
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
           { printf '%s\n' "$GHCR_TOKEN"; tar -c -C deploy docker-compose.prod.yml deploy.sh refresh-staging.sh; } \
             | ssh -i ~/.ssh/deploy_key -p "$PORT" -o StrictHostKeyChecking=yes -o BatchMode=yes \
-                "$DEPLOY_USER@$HOST" "deploy $TARGET $SHA"
+                "$DEPLOY_USER@$HOST" "deploy $TARGET $SHA" \
+            | tee deploy.log
+          if grep -q '^STORE_DEPLOY=failed' deploy.log; then echo "store_failed=true" >> "$GITHUB_OUTPUT"; fi
 
   verify:
     name: Verify ${{ needs.guard.outputs.env }}
     needs: [guard, deploy]
+    # Written out because the default skips a job when anything above it was skipped, such as the storefront build
+    if: ${{ !cancelled() && needs.deploy.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - name: Smoke test
@@ -208,9 +275,33 @@ jobs:
           curl -s "https://$d$f" | grep -q "https://api.$d/api/v1"
           echo "$TARGET OK"
 
+  verify-storefront:
+    name: Check storefront (${{ needs.guard.outputs.env }})
+    needs: [guard, build-storefront, deploy]
+    if: ${{ !cancelled() && needs.guard.outputs.store == 'true' && needs.deploy.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Build, rollout and health
+        env:
+          BUILT: ${{ needs.build-storefront.result }}
+          STORE_FAILED: ${{ needs.deploy.outputs.store_failed }}
+          TARGET: ${{ needs.guard.outputs.env }}
+          # A public storefront address per environment, for example https://<a shop>.<store domain>; optional
+          STAGING_URL: ${{ vars.STOREFRONT_SMOKE_URL_STAGING }}
+          PRODUCTION_URL: ${{ vars.STOREFRONT_SMOKE_URL_PRODUCTION }}
+        run: |
+          set -euo pipefail
+          [ "$BUILT" = success ] || { echo "::error::the storefront image was not built ($BUILT)"; exit 1; }
+          [ "$STORE_FAILED" != true ] || { echo "::error::the online store services did not come up healthy and were rolled back"; exit 1; }
+          if [ "$TARGET" = production ]; then url="$PRODUCTION_URL"; else url="$STAGING_URL"; fi
+          [ -n "$url" ] || { echo "no STOREFRONT_SMOKE_URL for $TARGET: public check skipped"; exit 0; }
+          [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$url/api/health")" = 200 ]
+          echo "storefront $TARGET OK"
+
   prune:
     name: Prune old images (${{ matrix.app }})
     needs: verify
+    if: ${{ !cancelled() && needs.verify.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       packages: write
@@ -224,5 +315,19 @@ jobs:
       - uses: actions/delete-package-versions@v5
         with:
           package-name: posclient-${{ matrix.app }}
+          package-type: container
+          min-versions-to-keep: 30
+
+  prune-storefront:
+    name: Prune old images (storefront)
+    needs: [guard, verify, verify-storefront]
+    if: ${{ !cancelled() && needs.guard.outputs.store == 'true' && needs.verify-storefront.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    steps:
+      - uses: actions/delete-package-versions@v5
+        with:
+          package-name: posclient-storefront
           package-type: container
           min-versions-to-keep: 30

@@ -29,6 +29,22 @@ it("[AD-FLOW-CONS-001] a taken subdomain blocks consumer creation", async () => 
   expect(created.calls).toHaveLength(0);
 });
 
+it("[AD-FLOW-CONS-020] a reserved subdomain shows the server's plain message under the field and blocks creation", async () => {
+  const message =
+    "api is reserved for PosBuzz and cannot be used as a store address. Choose another.";
+  server.use(
+    http.get(`${API}${endpoints.checkSubdomain}`, () => fail(400, message)),
+  );
+  const created = captureRequests("post", endpoints.consumer);
+  const { user } = renderWithProviders(<Page />);
+  await user.click(screen.getByRole("button", { name: /Add New/ }));
+  await user.type(screen.getByLabelText("Subdomain"), "api");
+  expect(await screen.findByText(message)).toBeInTheDocument();
+  expect(screen.queryByText("Failed to validate subdomain")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  expect(created.calls).toHaveLength(0);
+});
+
 it("[AD-FLOW-CONS-002] creates a consumer with the selected plan", async () => {
   const errors = vi.spyOn(console, "error");
   server.use(

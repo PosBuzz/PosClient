@@ -15,10 +15,11 @@ function setup() {
     sale: mk('aggregate'),
     return: mk('aggregate'),
     salePayment: mk('groupBy'),
-    returnPayment: mk('groupBy'),
+    returnPayment: mk('groupBy', 'aggregate'),
     saleItem: mk('groupBy'),
     inventoryBatch: mk('findMany', 'count'),
     productVariant: mk('findMany'),
+    saleRevenuePeriod: mk('findMany'),
     $queryRaw: jest.fn(),
   };
   const inventory: any = {
@@ -31,10 +32,12 @@ function setup() {
   prisma.$queryRaw.mockResolvedValue([]);
   prisma.salePayment.groupBy.mockResolvedValue([]);
   prisma.returnPayment.groupBy.mockResolvedValue([]);
+  prisma.returnPayment.aggregate.mockResolvedValue({ _sum: { amount: null } });
   prisma.saleItem.groupBy.mockResolvedValue([]);
   prisma.inventoryBatch.findMany.mockResolvedValue([]);
   prisma.inventoryBatch.count.mockResolvedValue(0);
   prisma.productVariant.findMany.mockResolvedValue([]);
+  prisma.saleRevenuePeriod.findMany.mockResolvedValue([]);
   inventory.getLowStockItems.mockResolvedValue([]);
   inventory.getOutOfStockCount.mockResolvedValue(0);
   return {
@@ -81,11 +84,19 @@ describe('DashboardService.getAnalytics queries (unit)', () => {
     });
     expect(prisma.sale.aggregate).toHaveBeenNthCalledWith(
       1,
-      saleAgg({ ...base, sale_date: { gte: WEEK_START, lte: WEEK_END } }),
+      saleAgg({
+        ...base,
+        stock_mode: 'LEGACY_DEDUCTED',
+        sale_date: { gte: WEEK_START, lte: WEEK_END },
+      }),
     );
     expect(prisma.sale.aggregate).toHaveBeenNthCalledWith(
       2,
-      saleAgg({ ...base, sale_date: { gte: TODAY_START, lte: TODAY_END } }),
+      saleAgg({
+        ...base,
+        stock_mode: 'LEGACY_DEDUCTED',
+        sale_date: { gte: TODAY_START, lte: TODAY_END },
+      }),
     );
     const returnAgg = (range: object) => ({
       where: { consumer_id: 5, return_date: range },
@@ -191,7 +202,7 @@ describe('DashboardService.getAnalytics queries (unit)', () => {
     expect(salesCall[1]).toBe(businessTimeZone());
     const salesWhere = salesCall[2] as Prisma.Sql;
     expect(salesWhere.sql).toBe(
-      "consumer_id = ? AND sale_type = 'sale' AND payment_status <> 'cancelled' AND deleted_at IS NULL AND sale_date BETWEEN ? AND ?",
+      "consumer_id = ? AND sale_type = 'sale' AND payment_status <> 'cancelled' AND deleted_at IS NULL AND stock_mode = 'LEGACY_DEDUCTED' AND sale_date BETWEEN ? AND ?",
     );
     expect(salesWhere.values).toEqual([5, WEEK_START, WEEK_END]);
     const returnsWhere = returnsCall[2] as Prisma.Sql;
@@ -233,7 +244,8 @@ describe('DashboardService.getAnalytics queries (unit)', () => {
       lte: MONTH_END,
     });
     expect(
-      weekly.prisma.saleItem.groupBy.mock.calls[0][0].where.sale.sale_date,
+      weekly.prisma.saleItem.groupBy.mock.calls[0][0].where.sale.AND[0].OR[0]
+        .sale_date,
     ).toEqual({
       gte: MONTH_START,
       lte: MONTH_END,
@@ -255,7 +267,7 @@ describe('DashboardService.getAnalytics queries (unit)', () => {
       },
       _sum: { amount: true },
       _count: { _all: true },
-      orderBy: { _sum: { amount: 'desc' } },
+      orderBy: [{ _sum: { amount: 'desc' } }, { payment_method: 'asc' }],
     });
     expect(prisma.returnPayment.groupBy).toHaveBeenCalledWith({
       by: ['payment_method'],
@@ -265,7 +277,7 @@ describe('DashboardService.getAnalytics queries (unit)', () => {
       },
       _sum: { amount: true },
       _count: { _all: true },
-      orderBy: { _sum: { amount: 'desc' } },
+      orderBy: [{ _sum: { amount: 'desc' } }, { payment_method: 'asc' }],
     });
     expect(prisma.saleItem.groupBy).toHaveBeenCalledWith({
       by: ['variant_id'],
@@ -275,11 +287,32 @@ describe('DashboardService.getAnalytics queries (unit)', () => {
           sale_type: 'sale',
           payment_status: { not: 'cancelled' },
           deleted_at: null,
-          sale_date: { gte: TODAY_START, lte: TODAY_END },
+          // By sale date, or an online order confirmed today and still counted
+          AND: [
+            {
+              OR: [
+                {
+                  stock_mode: 'LEGACY_DEDUCTED',
+                  sale_date: { gte: TODAY_START, lte: TODAY_END },
+                },
+                {
+                  revenue_periods: {
+                    some: {
+                      confirmed_at: { gte: TODAY_START, lte: TODAY_END },
+                      OR: [
+                        { reversed_at: null },
+                        { reversed_at: { gt: TODAY_END } },
+                      ],
+                    },
+                  },
+                },
+              ],
+            },
+          ],
         },
       },
       _sum: { quantity: true, line_total: true },
-      orderBy: { _sum: { quantity: 'desc' } },
+      orderBy: [{ _sum: { quantity: 'desc' } }, { variant_id: 'asc' }],
       take: 5,
     });
   });
@@ -306,7 +339,7 @@ describe('DashboardService.getAnalytics queries (unit)', () => {
         },
         branch: { select: { name: true } },
       },
-      orderBy: { expiry_date: 'asc' },
+      orderBy: [{ expiry_date: 'asc' }, { id: 'asc' }],
       take: 5,
     });
     expect(prisma.inventoryBatch.count).toHaveBeenCalledWith({ where });
@@ -347,6 +380,10 @@ describe('DashboardService.getAnalytics response (unit)', () => {
       weekly_collected: 700,
       weekly_due: 300,
       weekly_transactions: 7,
+      weekly_cancelled_total: 0,
+      weekly_return_cash_refunds: 0,
+      weekly_cancel_refunds: 0,
+      weekly_pending_cancel_refunds: 0,
       weekly_returns_total: 150,
       weekly_refunds_total: 120,
       weekly_exchanges_total: 30,
@@ -356,12 +393,58 @@ describe('DashboardService.getAnalytics response (unit)', () => {
       today_collected: 350,
       today_due: 0,
       today_transactions: 2,
+      today_cancelled_total: 0,
+      today_return_cash_refunds: 0,
+      today_cancel_refunds: 0,
+      today_pending_cancel_refunds: 0,
       today_returns_total: 25,
       today_refunds_total: 20,
       today_exchanges_total: 5,
       today_returns_count: 1,
       today_net_sale: 280,
     });
+  });
+
+  it('[BE-DASH-001] Collected takes off the cash and digital money paid back for Returns, over the same return dates End of Day uses, and never store credit, exchange or partner tender', async () => {
+    const { result, prisma } = await run(({ prisma }) => {
+      prisma.sale.aggregate
+        .mockResolvedValueOnce({
+          _count: { id: 7 },
+          _sum: { total_amount: '1000', received_amount: '700' },
+        })
+        .mockResolvedValueOnce({
+          _count: { id: 2 },
+          _sum: { total_amount: '300', received_amount: '350' },
+        });
+      prisma.returnPayment.aggregate
+        .mockResolvedValueOnce({ _sum: { amount: '90' } })
+        .mockResolvedValueOnce({ _sum: { amount: '40' } });
+    });
+    expect(result.summary).toMatchObject({
+      weekly_collected: 610,
+      weekly_return_cash_refunds: 90,
+      today_collected: 310,
+      today_return_cash_refunds: 40,
+    });
+    const calls = prisma.returnPayment.aggregate.mock.calls.map(
+      (c: any[]) => c[0].where,
+    );
+    expect(calls).toEqual([
+      {
+        payment_method: { notIn: ['CREDIT', 'EXCHANGE', 'DELIVERY_PARTNER'] },
+        return_record: {
+          consumer_id: 5,
+          return_date: { gte: WEEK_START, lte: WEEK_END },
+        },
+      },
+      {
+        payment_method: { notIn: ['CREDIT', 'EXCHANGE', 'DELIVERY_PARTNER'] },
+        return_record: {
+          consumer_id: 5,
+          return_date: { gte: TODAY_START, lte: TODAY_END },
+        },
+      },
+    ]);
   });
 
   it('[BE-MUT-719] empty periods report zeros, not nulls', async () => {
@@ -400,6 +483,7 @@ describe('DashboardService.getAnalytics response (unit)', () => {
         total_amount: 50,
         returns_count: 1,
         returns_amount: 20,
+        cancelled_amount: 0,
         net_amount: 30,
       },
       {
@@ -408,6 +492,7 @@ describe('DashboardService.getAnalytics response (unit)', () => {
         total_amount: 100,
         returns_count: 0,
         returns_amount: 0,
+        cancelled_amount: 0,
         net_amount: 100,
       },
       {
@@ -416,6 +501,7 @@ describe('DashboardService.getAnalytics response (unit)', () => {
         total_amount: 0,
         returns_count: 2,
         returns_amount: 5.5,
+        cancelled_amount: 0,
         net_amount: -5.5,
       },
     ]);

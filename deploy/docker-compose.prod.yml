@@ -120,11 +120,96 @@ services:
     logging: *logging
     networks: [posbuzz-network]
 
+  # ---- Online Store (docs/OPERATIONS.md, "Online Store"). OFF by default: each service sits in a profile that deploy.sh
+  # enables only when this stack's env/stack.env says WORKER_ENABLED=true (redis, worker) or STOREFRONT_ENABLED=true
+  # (storefront). Nothing here is needed by the apps above, and no value is required to be set while they are off.
+  redis:
+    profiles: ["store-worker"]
+    image: redis:7.4.12-alpine
+    container_name: ${CN:-posbuzz}-redis
+    restart: unless-stopped
+    # Queues must never be evicted; the append-only file keeps waiting jobs over a restart. Not published to the host.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    mem_limit: 384m
+    logging: *logging
+    networks: [posbuzz-network]
+
+  # The backend image with a different command: queues, the outbox relay and every scheduled job (stock holds, payment
+  # rechecks, SMS, campaigns, custom domains, tracking). It never serves HTTP and never runs migrations.
+  worker:
+    profiles: ["store-worker"]
+    image: ${IMAGE_PREFIX}-backend:${WORKER_TAG:-${TAG:?}}
+    container_name: ${CN:-posbuzz}-worker
+    restart: unless-stopped
+    env_file: [./env/backend.env]
+    environment:
+      DB_PASSWORD: ${DB_PASSWORD:?}
+      DATABASE_URL: postgresql://postgres:${DB_PASSWORD}@postgres:5432/posbuzz?schema=public
+      REDIS_ENABLED: "true"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      WORKER_HEARTBEAT_FILE: /tmp/worker-heartbeat
+    volumes:
+      - ./data/uploads:/app/uploads
+      - ./data/receipts:/app/receipts
+      - ./data/temp:/app/temp
+    command: ["node", "dist/src/worker"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      backend: { condition: service_healthy }
+    stop_grace_period: 30s
+    # The worker rewrites the file every 10 s while it is alive
+    healthcheck:
+      test: ["CMD-SHELL", "find /tmp/worker-heartbeat -mmin -1 | grep -q ."]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 30s
+    mem_limit: 768m
+    logging: *logging
+    networks: [posbuzz-network]
+
+  # The shops' public websites. One image for both environments: everything it needs is read at run time.
+  storefront:
+    profiles: ["storefront"]
+    image: ${IMAGE_PREFIX}-storefront:${STORE_TAG:-${TAG:?}}
+    container_name: ${CN:-posbuzz}-storefront
+    restart: unless-stopped
+    environment:
+      STORE_API_URL: ${STORE_API_URL:-http://backend:8000}
+      STORE_INTERNAL_SECRET: ${STORE_INTERNAL_SECRET:-}
+      STOREFRONT_CLIENT_IP_HEADER: ${STOREFRONT_CLIENT_IP_HEADER:-x-real-ip}
+      STOREFRONT_NOINDEX: ${STOREFRONT_NOINDEX:-false}
+      STOREFRONT_ORDERS_ENABLED: ${STOREFRONT_ORDERS_ENABLED:-true}
+    ports:
+      - "127.0.0.1:${PORT_STOREFRONT:-3003}:3000"
+    depends_on:
+      backend: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:3000/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    mem_limit: 512m
+    logging: *logging
+    networks: [posbuzz-network]
+
 networks:
   posbuzz-network:
     driver: bridge
 
 volumes:
+  # Created only when the store-worker profile is on (one per stack, named after the compose project)
+  redis_data:
   # Existing production data: created by the old stack, reused as-is.
   postgres_data:
     name: ${PG_VOLUME:-posclient_postgres_data}

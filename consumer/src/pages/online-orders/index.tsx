@@ -17,16 +17,24 @@ import {
   InputNumber,
   Alert,
   Typography,
+  Popconfirm,
 } from "antd";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { deliveryPartnersApi } from "../../api/delivery-partners-api";
 import { salesApi } from "../../api/sales-api";
+import { storeApi } from "../../api/store-api";
+import BlockedPhonesModal from "./BlockedPhonesModal";
+import OrderPaymentModal from "./OrderPaymentModal";
+import CancelRefundChoice from "./CancelRefundChoice";
 import { Money } from "../../components/Currency";
 import PageTitle from "../../components/PageTitle";
 import PdfPreviewModal, {
   usePdfPreview,
 } from "../../components/PdfPreviewModal";
+import { Permissions } from "../../constants/permissions";
+import { PlanFeatures } from "../../constants/planFeatures";
+import { usePlanFeatures } from "../../hooks/usePlanFeatures";
 import { useAuthStore } from "../../stores/authStore";
 import { useMessageStore } from "../../stores/messageStore";
 import { Sale } from "../../types/sale.types";
@@ -83,6 +91,19 @@ const OnlineOrders = () => {
     });
   const { user } = useAuthStore();
   const { messageApi } = useMessageStore();
+  // Web orders have their own permissions (D-110): seeing them, changing them, and seeing how they were paid. A shop without
+  // the Online Store has none of these keys and keeps handling everything with Sales, as before.
+  const permissions = user?.permissions ?? [];
+  const { hasFeature, isLoading: featuresLoading } = usePlanFeatures();
+  // Until the plan is known the stricter reading applies, so a button never flashes up and goes away
+  const storeOn = featuresLoading || hasFeature(PlanFeatures.onlineStore);
+  const canManageWeb =
+    !storeOn || permissions.includes(Permissions.online_store_orders);
+  const canViewWeb =
+    canManageWeb || permissions.includes(Permissions.online_store_orders_view);
+  const canSeePayments = permissions.includes(
+    Permissions.online_store_payments_view,
+  );
 
   // Filter state
   const [page, setPage] = useState(1);
@@ -102,6 +123,8 @@ const OnlineOrders = () => {
   const [statusModalVisible, setStatusModalVisible] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<Sale | null>(null);
   const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [blockedOpen, setBlockedOpen] = useState(false);
+  const [paymentSaleId, setPaymentSaleId] = useState<number | null>(null);
   const [form] = Form.useForm();
 
   const userBranches = user?.branches || [];
@@ -144,6 +167,20 @@ const OnlineOrders = () => {
     queryFn: () => salesApi.getOnlineOrderStats(selectedBranch),
   });
 
+  const blockPhone = async (phone: string) => {
+    try {
+      await storeApi.blockPhone(phone, "Blocked from Online Orders");
+      messageApi?.success("Number blocked from the website");
+    } catch (error) {
+      messageApi?.error(getErrorMessage(error, "Could not block that number"));
+    }
+  };
+
+  const hasWebOrders = (ordersData?.data ?? []).some(
+    (order: Sale) => order.online_order_meta?.source === "WEB",
+  );
+  const isWeb = (order: Sale) => order.online_order_meta?.source === "WEB";
+
   const handleStatusUpdate = (order: Sale) => {
     setSelectedOrder(order);
     form.setFieldsValue({
@@ -174,8 +211,11 @@ const OnlineOrders = () => {
       setUpdatingStatus(true);
 
       const partnerId = values.delivery_partner_id ?? null;
-      await salesApi.updateOnlineOrderStatus(selectedOrder!.id!, {
+      const updated = await salesApi.updateOnlineOrderStatus(selectedOrder!.id!, {
         status: values.status,
+        ...(values.status === "CANCELLED" && values.refund_choice
+          ? { refund_choice: values.refund_choice }
+          : {}),
         // Only send the partner when it changed, so an old free-text name survives a status edit
         ...(partnerId !== (selectedOrder!.delivery_partner_id ?? null)
           ? { delivery_partner_id: partnerId }
@@ -193,12 +233,30 @@ const OnlineOrders = () => {
       queryClient.invalidateQueries({ queryKey: ["online-order-stats"] });
       invalidateSalesReports(queryClient);
 
-      messageApi?.success("Order updated successfully");
+      const cancelled = updated?.cancellation;
+      if (cancelled?.refund) {
+        const r = cancelled.refund;
+        messageApi?.[r.status === "FAILED" || r.status === "NOT_STARTED" ? "warning" : "success"](
+          r.status === "DONE"
+            ? `Order cancelled and ${r.amount.toFixed(2)} refunded to the customer.`
+            : r.status === "PENDING"
+              ? `Order cancelled. The refund of ${r.amount.toFixed(2)} was sent and is waiting for the gateway.`
+              : `Order cancelled, but the refund did not go through. ${r.message ?? ""} Retry it from the order's payment window, or refund it in the gateway panel.`,
+        );
+      } else if (cancelled && cancelled.received_amount > 0) {
+        messageApi?.success(
+          "Order cancelled without a refund. This choice is recorded.",
+        );
+      } else {
+        messageApi?.success("Order updated successfully");
+      }
       setStatusModalVisible(false);
       setSelectedOrder(null);
       form.resetFields();
       refetch();
     } catch (error: any) {
+      // A form that failed its own check (no refund choice yet) shows its message in the form, not as a failed request
+      if (Array.isArray(error?.errorFields)) return;
       messageApi?.error(
         getErrorMessage(error, "Failed to update order status"),
       );
@@ -213,7 +271,18 @@ const OnlineOrders = () => {
       dataIndex: "sale_number",
       key: "sale_number",
       width: 150,
-      render: (text: string) => <strong>{text}</strong>,
+      render: (text: string, record: Sale) => (
+        <>
+          <strong>{text}</strong>
+          {record.online_order_meta?.source === "WEB" && (
+            <div>
+              <Tag color="purple" style={{ marginTop: 4 }}>
+                Website
+              </Tag>
+            </div>
+          )}
+        </>
+      ),
     },
     {
       title: "Date",
@@ -234,6 +303,20 @@ const OnlineOrders = () => {
               {record.customer_phone}
             </div>
           )}
+          {record.online_order_meta?.ship_address && (
+            <div style={{ fontSize: 12, color: "#666", marginTop: 4 }}>
+              {record.online_order_meta.ship_address}
+              {record.online_order_meta.ship_district
+                ? `, ${record.online_order_meta.ship_district}`
+                : ""}
+              {record.online_order_meta.ship_area
+                ? ` (${record.online_order_meta.ship_area === "INSIDE_DHAKA" ? "Inside Dhaka" : "Outside Dhaka"})`
+                : ""}
+              {record.online_order_meta.ship_note && (
+                <div>Note: {record.online_order_meta.ship_note}</div>
+              )}
+            </div>
+          )}
         </div>
       ),
     },
@@ -248,10 +331,21 @@ const OnlineOrders = () => {
       dataIndex: "online_order_status",
       key: "status",
       width: 150,
-      render: (status: string) => (
-        <Tag color={statusColors[status] || "default"}>
-          {statusNames[status] || status}
-        </Tag>
+      render: (status: string, record: Sale) => (
+        <>
+          <Tag color={statusColors[status] || "default"}>
+            {statusNames[status] || status}
+          </Tag>
+          {record.hold_expired_at ? (
+            <Tag color="orange" style={{ marginTop: 4 }}>
+              Hold expired
+            </Tag>
+          ) : record.stock_state === "HELD" ? (
+            <Tag color="blue" style={{ marginTop: 4 }}>
+              Stock held
+            </Tag>
+          ) : null}
+        </>
       ),
     },
     {
@@ -286,15 +380,27 @@ const OnlineOrders = () => {
       title: "Payment",
       dataIndex: "payment_status",
       key: "payment_status",
-      width: 100,
-      render: (status: string) => {
+      width: 150,
+      render: (status: string, record: Sale) => {
         const colors: Record<string, string> = {
           paid: "green",
           partial: "orange",
           due: "red",
         };
         return (
-          <Tag color={colors[status] || "default"}>{status.toUpperCase()}</Tag>
+          <>
+            <Tag color={colors[status] || "default"}>
+              {status.toUpperCase()}
+            </Tag>
+            {canSeePayments && record.payment_unconfirmed && (
+              <Tag
+                color="volcano"
+                style={{ marginTop: 4, whiteSpace: "normal", maxWidth: 170 }}
+              >
+                Payment unconfirmed, check the gateway panel
+              </Tag>
+            )}
+          </>
         );
       },
     },
@@ -312,14 +418,17 @@ const OnlineOrders = () => {
           >
             View
           </Button>
-          <Button
-            type="link"
-            icon={<SyncOutlined />}
-            onClick={() => handleStatusUpdate(record)}
-            size="small"
-          >
-            Edit Order
-          </Button>
+          {/* An order placed on the website is changed only with "Manage web orders" (D-110); a hand-entered one by anyone with Sales */}
+          {!isWeb(record) || canManageWeb ? (
+            <Button
+              type="link"
+              icon={<SyncOutlined />}
+              onClick={() => handleStatusUpdate(record)}
+              size="small"
+            >
+              Edit Order
+            </Button>
+          ) : null}
           <Button
             type="link"
             size="small"
@@ -327,6 +436,30 @@ const OnlineOrders = () => {
           >
             Online Delivery Slip
           </Button>
+          {canSeePayments &&
+            record.online_order_meta?.source === "WEB" &&
+            record.online_order_meta.payment_method !== "COD" && (
+              <Button
+                type="link"
+                size="small"
+                onClick={() => setPaymentSaleId(record.id ?? null)}
+              >
+                Payment
+              </Button>
+            )}
+          {canManageWeb &&
+            record.online_order_meta?.source === "WEB" &&
+            record.customer_phone && (
+              <Popconfirm
+                title="Block this number from ordering on the website?"
+                okText="Block"
+                onConfirm={() => blockPhone(record.customer_phone!)}
+              >
+                <Button type="link" size="small" danger>
+                  Block number
+                </Button>
+              </Popconfirm>
+            )}
         </Space>
       ),
     },
@@ -344,10 +477,30 @@ const OnlineOrders = () => {
         ]}
       />
 
+      {hasWebOrders && canViewWeb && (
+        <div style={{ marginBottom: 16, textAlign: "right" }}>
+          <Button onClick={() => setBlockedOpen(true)}>Blocked numbers</Button>
+        </div>
+      )}
+      {canSeePayments ? (
+        <OrderPaymentModal
+          saleId={paymentSaleId}
+          onClose={() => setPaymentSaleId(null)}
+          onChanged={() => void refetch()}
+        />
+      ) : null}
+      {canViewWeb ? (
+        <BlockedPhonesModal
+          open={blockedOpen}
+          onClose={() => setBlockedOpen(false)}
+          canEdit={canManageWeb}
+        />
+      ) : null}
+
       {/* Statistics Cards */}
       {statsData && (
-        <Row gutter={16} style={{ marginBottom: 24 }}>
-          <Col span={6}>
+        <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
+          <Col xs={24} sm={12} lg={8} xxl={4}>
             <Card>
               <Statistic
                 title="Today's Orders"
@@ -358,7 +511,7 @@ const OnlineOrders = () => {
           </Col>
           {Object.entries(statsData.by_status || {}).map(
             ([status, data]: [string, any]) => (
-              <Col span={4} key={status}>
+              <Col xs={24} sm={12} lg={8} xxl={4} key={status}>
                 <Card>
                   <Statistic
                     title={statusNames[status.toUpperCase()] || status}
@@ -462,6 +615,7 @@ const OnlineOrders = () => {
           dataSource={ordersData?.data || []}
           rowKey="id"
           loading={isLoading}
+          scroll={{ x: "max-content" }}
           pagination={{
             current: page,
             pageSize: limit,
@@ -519,6 +673,16 @@ const OnlineOrders = () => {
               message={`Recorded as "${selectedOrder.delivery_partner}", which is not in your partner list. Choose a partner to track what is owed.`}
             />
           ) : null}
+          <Form.Item noStyle dependencies={["status"]}>
+            {({ getFieldValue }) =>
+              getFieldValue("status") === "CANCELLED" &&
+              selectedOrder?.online_order_status !== "CANCELLED" &&
+              selectedOrder &&
+              isWeb(selectedOrder) ? (
+                <CancelRefundChoice saleId={selectedOrder!.id!} />
+              ) : null
+            }
+          </Form.Item>
           <Form.Item label="Delivery Partner" name="delivery_partner_id">
             <Select
               placeholder="No partner"

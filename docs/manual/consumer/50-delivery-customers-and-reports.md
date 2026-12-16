@@ -23,6 +23,8 @@ A list of every sale that was marked as an online order. You use it to move each
 
 Menu: **Sales** > **Online Orders**. You need the **Sales** permission.
 
+Orders placed on your shop's own website (Online Store) also appear here, with a **Website** tag and a number starting with **W-**. Part 6 explains them: stock holds, payments, **Payment unconfirmed**, blocking a number and cancelling a paid order. A person without **View web orders** sees only the orders staff entered by hand.
+
 An order appears here when the cashier ticks **This is an Online Order** on **Sales** > **New Sale** before completing the sale. A different tick box on that screen, **Deliver products later (reserve inventory)**, sends the sale to **Pending Deliveries** instead (see that section).
 
 ### What you see
@@ -828,6 +830,7 @@ While loading you see "Loading business report...". If nothing comes back you se
 1. **Payment Method Breakdown**: a table (**Payment Method**, **Total Amount**, **Transactions**, sortable) and a pie chart. Methods are Cash, Card, Bank Transfer, Cheque, Mobile Money, MFS (bKash/Nagad), Reward Points / Store Credit, Product Exchange, and Collected by Delivery Partner.
 2. **Sales by Payment Status**: shown when there is data. Columns **Payment Status** (**Fully Paid** green, **Partially Paid** orange, **Full Due / Unpaid** red), **Sales Count** and **Invoiced Amount**.
 3. **Refund Method Breakdown**: shown only when there were refunds. Same columns as the payment method table, for money paid back.
+   Gateway refunds on cancelled web orders are not in this table. They have a blue notice above the cards (with the net money collected) and, while the gateway has not confirmed them, a yellow "pending" notice (see Part 6, *Cancelling a web order that has been paid*).
 4. **Hourly Sales Distribution**: for the Daily period only, when there were sales. A bar chart by hour of the day with two bars: **Sales Count** (left scale) and **Amount** (right scale).
 5. **Product Sales Statistics**: columns **Product** (name, variant, SKU), **Qty Sold**, **Total Amount**, **Qty Returned** (red or a dash), **Net Amount** and **Avg Unit Price**. You can sort. 20 rows per page, with a page-size changer, a jump box and the text "1-20 of N products".
 6. **Operational Costs**: columns **Date**, **Cost name**, **Branch** ("All business" when not tied to a branch) and **Amount**.
@@ -1637,10 +1640,10 @@ A blue note appears on new settings: "Consumer-level settings apply to all branc
 | **Order Information** | Master **Show Order Info**. Small switches: **Sale Number**, **Date**, **Sale Type**, **Price Type**, **Cashier**, **Served By**. |
 | **Customer Information** | Master **Show Customer Info**. Small switches: **Name**, **Phone**, **Email**, **Address**, **Reward Points**. |
 | **Items Table** | Master **Show Items Table**. Small switches: **Product Name / Variant**, **SKU**, **Quantity**, **Unit Price**, **Discount**, **Tax**, **Line Total**. When on: **Discount Display** ("Total Only" or "Breakdown (Special, Promo, Avg)") and **Tax Display** ("Total Only" or "Breakdown (Rate & Method)"). |
-| **Totals** | Master **Show Totals**. **Totals Position**: Regular or Right aligned. Small switches: **Subtotal**, **Discount**, **Shipping**, **Tax**. |
+| **Totals** | Master **Show Totals**. **Totals Position**: Regular or Right aligned. Small switches: **Subtotal**, **Discount**, **Shipping**, **Tax**, **Total in Words (Taka)**. **Total in Words (Taka)** is off unless you switch it on; it adds a line under the totals of a PDF receipt such as "In words: One Thousand Two Hundred Taka and Fifty Paisa Only". |
 | **Payment** | Master **Show Payment Info**. **Payment Position**: Regular or Right aligned. Small switches: **Payment Breakdown**, **Received Amount**, **Change**, **Due Amount**, **Payment Date**, **Reference / Txn ID**. A note shows when Payment Breakdown is off: "Payment date and reference are printed per payment line, so they need "Payment Breakdown" turned on." |
 | **Notes** | One switch **Show Notes**, which prints the sale notes. |
-| **Footer** | Switches **Barcode**, **Terms & Conditions**, **Thank You Message**, **Print Date**. A text box **Terms & Conditions Text** (example "e.g., All sales are final. Items must be returned within 7 days..."). |
+| **Footer** | Switches **Barcode**, **Terms & Conditions**, **Thank You Message**, **Print Date** and **Pin Thank You to Page Bottom**. A text box **Terms & Conditions Text** (example "e.g., All sales are final. Items must be returned within 7 days..."). **Pin Thank You to Page Bottom** is off unless you switch it on. When it is on, a PDF receipt puts the Thank You message, the print date and the closing line at the bottom of the page, not straight under the last item; when it is off they follow the content as before. |
 | **Font Sizes** | Five sliders: **Title** (14 to 32), **Subtitle** (10 to 24), **Heading** (8 to 20), **Body** (6 to 16), **Small** (4 to 12). |
 
 ![Currency Symbol list](images/consumer/receipt-setting-currency-dropdown-d.png)

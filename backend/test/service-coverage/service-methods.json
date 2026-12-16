@@ -19,7 +19,7 @@
     "service": "AdminSupportService",
     "method": "reply",
     "file": "src/admin/support/services/support.service.ts",
-    "line": 105,
+    "line": 108,
     "throws": 0,
     "consumerId": false
   },
@@ -35,7 +35,7 @@
     "service": "AdminSupportService",
     "method": "update",
     "file": "src/admin/support/services/support.service.ts",
-    "line": 140,
+    "line": 143,
     "throws": 1,
     "consumerId": false
   },
@@ -139,7 +139,7 @@
     "service": "AppService",
     "method": "getHealth",
     "file": "src/app.service.ts",
-    "line": 18,
+    "line": 20,
     "throws": 0,
     "consumerId": false
   },
@@ -147,7 +147,7 @@
     "service": "AppService",
     "method": "getHello",
     "file": "src/app.service.ts",
-    "line": 14,
+    "line": 16,
     "throws": 0,
     "consumerId": false
   },
@@ -155,7 +155,7 @@
     "service": "AppService",
     "method": "getMetrics",
     "file": "src/app.service.ts",
-    "line": 82,
+    "line": 97,
     "throws": 0,
     "consumerId": false
   },
@@ -222,6 +222,102 @@
     "line": 169,
     "throws": 3,
     "consumerId": false
+  },
+  {
+    "service": "AutomationEngineService",
+    "method": "onEvent",
+    "file": "src/campaigns/automation-engine.service.ts",
+    "line": 69,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "AutomationEngineService",
+    "method": "processDue",
+    "file": "src/campaigns/automation-engine.service.ts",
+    "line": 183,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "AutomationEngineService",
+    "method": "scan",
+    "file": "src/campaigns/automation-engine.service.ts",
+    "line": 159,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "AutomationEngineService",
+    "method": "scanDueShops",
+    "file": "src/campaigns/automation-engine.service.ts",
+    "line": 131,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "AutomationService",
+    "method": "activate",
+    "file": "src/campaigns/automation.service.ts",
+    "line": 195,
+    "throws": 3,
+    "consumerId": true
+  },
+  {
+    "service": "AutomationService",
+    "method": "create",
+    "file": "src/campaigns/automation.service.ts",
+    "line": 86,
+    "throws": 2,
+    "consumerId": true
+  },
+  {
+    "service": "AutomationService",
+    "method": "get",
+    "file": "src/campaigns/automation.service.ts",
+    "line": 78,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "AutomationService",
+    "method": "list",
+    "file": "src/campaigns/automation.service.ts",
+    "line": 58,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "AutomationService",
+    "method": "occurrences",
+    "file": "src/campaigns/automation.service.ts",
+    "line": 234,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "AutomationService",
+    "method": "pause",
+    "file": "src/campaigns/automation.service.ts",
+    "line": 225,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "AutomationService",
+    "method": "remove",
+    "file": "src/campaigns/automation.service.ts",
+    "line": 156,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "AutomationService",
+    "method": "update",
+    "file": "src/campaigns/automation.service.ts",
+    "line": 122,
+    "throws": 3,
+    "consumerId": true
   },
   {
     "service": "BackupRestoreService",
@@ -296,10 +392,26 @@
     "consumerId": false
   },
   {
+    "service": "BkashSnsService",
+    "method": "confirm",
+    "file": "src/store/payments/bkash-sns.service.ts",
+    "line": 198,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "BkashSnsService",
+    "method": "verify",
+    "file": "src/store/payments/bkash-sns.service.ts",
+    "line": 173,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
     "service": "BranchService",
     "method": "create",
     "file": "src/consumer/branch/services/branch.service.ts",
-    "line": 19,
+    "line": 22,
     "throws": 3,
     "consumerId": true
   },
@@ -307,7 +419,7 @@
     "service": "BranchService",
     "method": "findAll",
     "file": "src/consumer/branch/services/branch.service.ts",
-    "line": 151,
+    "line": 154,
     "throws": 0,
     "consumerId": true
   },
@@ -315,7 +427,7 @@
     "service": "BranchService",
     "method": "findOne",
     "file": "src/consumer/branch/services/branch.service.ts",
-    "line": 177,
+    "line": 180,
     "throws": 2,
     "consumerId": true
   },
@@ -323,7 +435,7 @@
     "service": "BranchService",
     "method": "getBranchOptions",
     "file": "src/consumer/branch/services/branch.service.ts",
-    "line": 161,
+    "line": 164,
     "throws": 0,
     "consumerId": true
   },
@@ -331,24 +443,24 @@
     "service": "BranchService",
     "method": "remove",
     "file": "src/consumer/branch/services/branch.service.ts",
-    "line": 276,
-    "throws": 3,
+    "line": 282,
+    "throws": 4,
     "consumerId": true
   },
   {
     "service": "BranchService",
     "method": "setMainBranch",
     "file": "src/consumer/branch/services/branch.service.ts",
-    "line": 316,
-    "throws": 1,
+    "line": 328,
+    "throws": 2,
     "consumerId": true
   },
   {
     "service": "BranchService",
     "method": "update",
     "file": "src/consumer/branch/services/branch.service.ts",
-    "line": 206,
-    "throws": 1,
+    "line": 209,
+    "throws": 2,
     "consumerId": true
   },
   {
@@ -400,10 +512,250 @@
     "consumerId": true
   },
   {
+    "service": "CampaignEstimateService",
+    "method": "estimate",
+    "file": "src/campaigns/campaign-estimate.service.ts",
+    "line": 84,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "CampaignMessengerService",
+    "method": "cancelQueued",
+    "file": "src/campaigns/campaign-messenger.service.ts",
+    "line": 313,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "CampaignMessengerService",
+    "method": "send",
+    "file": "src/campaigns/campaign-messenger.service.ts",
+    "line": 225,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "CampaignMessengerService",
+    "method": "sendEmail",
+    "file": "src/campaigns/campaign-messenger.service.ts",
+    "line": 124,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "CampaignReportService",
+    "method": "automation",
+    "file": "src/campaigns/campaign-report.service.ts",
+    "line": 63,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "CampaignReportService",
+    "method": "campaign",
+    "file": "src/campaigns/campaign-report.service.ts",
+    "line": 47,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "CampaignReportService",
+    "method": "report",
+    "file": "src/store/tracking/campaign-report.service.ts",
+    "line": 156,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "CampaignReportService",
+    "method": "summary",
+    "file": "src/campaigns/campaign-report.service.ts",
+    "line": 156,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "CampaignRunnerService",
+    "method": "enqueueRun",
+    "file": "src/campaigns/campaign-runner.service.ts",
+    "line": 126,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "CampaignRunnerService",
+    "method": "processRun",
+    "file": "src/campaigns/campaign-runner.service.ts",
+    "line": 146,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "CampaignRunnerService",
+    "method": "startRun",
+    "file": "src/campaigns/campaign-runner.service.ts",
+    "line": 83,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "CampaignRunnerService",
+    "method": "tick",
+    "file": "src/campaigns/campaign-runner.service.ts",
+    "line": 55,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "CampaignService",
+    "method": "assertCanSend",
+    "file": "src/campaigns/campaign.service.ts",
+    "line": 497,
+    "throws": 2,
+    "consumerId": true
+  },
+  {
+    "service": "CampaignService",
+    "method": "cancel",
+    "file": "src/campaigns/campaign.service.ts",
+    "line": 368,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "CampaignService",
+    "method": "create",
+    "file": "src/campaigns/campaign.service.ts",
+    "line": 94,
+    "throws": 2,
+    "consumerId": true
+  },
+  {
+    "service": "CampaignService",
+    "method": "get",
+    "file": "src/campaigns/campaign.service.ts",
+    "line": 81,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "CampaignService",
+    "method": "list",
+    "file": "src/campaigns/campaign.service.ts",
+    "line": 63,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "CampaignService",
+    "method": "pause",
+    "file": "src/campaigns/campaign.service.ts",
+    "line": 299,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "CampaignService",
+    "method": "recipients",
+    "file": "src/campaigns/campaign.service.ts",
+    "line": 408,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "CampaignService",
+    "method": "remove",
+    "file": "src/campaigns/campaign.service.ts",
+    "line": 159,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "CampaignService",
+    "method": "resume",
+    "file": "src/campaigns/campaign.service.ts",
+    "line": 319,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "CampaignService",
+    "method": "runs",
+    "file": "src/campaigns/campaign.service.ts",
+    "line": 398,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "CampaignService",
+    "method": "send",
+    "file": "src/campaigns/campaign.service.ts",
+    "line": 260,
+    "throws": 5,
+    "consumerId": true
+  },
+  {
+    "service": "CampaignService",
+    "method": "testSend",
+    "file": "src/campaigns/campaign.service.ts",
+    "line": 171,
+    "throws": 3,
+    "consumerId": true
+  },
+  {
+    "service": "CampaignService",
+    "method": "update",
+    "file": "src/campaigns/campaign.service.ts",
+    "line": 124,
+    "throws": 2,
+    "consumerId": true
+  },
+  {
+    "service": "CampaignSettingsService",
+    "method": "get",
+    "file": "src/campaigns/campaign-settings.service.ts",
+    "line": 28,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "CampaignSettingsService",
+    "method": "update",
+    "file": "src/campaigns/campaign-settings.service.ts",
+    "line": 42,
+    "throws": 4,
+    "consumerId": true
+  },
+  {
+    "service": "CaptureAdminService",
+    "method": "detail",
+    "file": "src/capture/capture-admin.service.ts",
+    "line": 80,
+    "throws": 2,
+    "consumerId": false
+  },
+  {
+    "service": "CaptureAdminService",
+    "method": "list",
+    "file": "src/capture/capture-admin.service.ts",
+    "line": 37,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "CaptureAdminService",
+    "method": "status",
+    "file": "src/capture/capture-admin.service.ts",
+    "line": 28,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
     "service": "CategoryService",
     "method": "create",
     "file": "src/consumer/category/services/category.service.ts",
-    "line": 20,
+    "line": 22,
     "throws": 1,
     "consumerId": true
   },
@@ -411,7 +763,7 @@
     "service": "CategoryService",
     "method": "findAll",
     "file": "src/consumer/category/services/category.service.ts",
-    "line": 45,
+    "line": 47,
     "throws": 1,
     "consumerId": true
   },
@@ -419,7 +771,7 @@
     "service": "CategoryService",
     "method": "findOne",
     "file": "src/consumer/category/services/category.service.ts",
-    "line": 66,
+    "line": 68,
     "throws": 2,
     "consumerId": true
   },
@@ -427,15 +779,15 @@
     "service": "CategoryService",
     "method": "remove",
     "file": "src/consumer/category/services/category.service.ts",
-    "line": 121,
-    "throws": 1,
+    "line": 123,
+    "throws": 2,
     "consumerId": true
   },
   {
     "service": "CategoryService",
     "method": "update",
     "file": "src/consumer/category/services/category.service.ts",
-    "line": 92,
+    "line": 94,
     "throws": 1,
     "consumerId": true
   },
@@ -445,6 +797,14 @@
     "file": "src/consumer/change-password/change-password.service.ts",
     "line": 12,
     "throws": 3,
+    "consumerId": false
+  },
+  {
+    "service": "ConfigService",
+    "method": "gatewayBaseUrl",
+    "file": "src/config/config.service.ts",
+    "line": 386,
+    "throws": 0,
     "consumerId": false
   },
   {
@@ -472,10 +832,34 @@
     "consumerId": false
   },
   {
+    "service": "ConsumerFeatureService",
+    "method": "list",
+    "file": "src/admin/consumer/services/consumer-feature.service.ts",
+    "line": 50,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "ConsumerFeatureService",
+    "method": "remove",
+    "file": "src/admin/consumer/services/consumer-feature.service.ts",
+    "line": 177,
+    "throws": 2,
+    "consumerId": true
+  },
+  {
+    "service": "ConsumerFeatureService",
+    "method": "upsert",
+    "file": "src/admin/consumer/services/consumer-feature.service.ts",
+    "line": 112,
+    "throws": 4,
+    "consumerId": true
+  },
+  {
     "service": "ConsumerPurgeService",
     "method": "purge",
     "file": "src/admin/consumer/services/consumer-purge.service.ts",
-    "line": 159,
+    "line": 160,
     "throws": 3,
     "consumerId": false
   },
@@ -491,7 +875,7 @@
     "service": "ConsumerService",
     "method": "create",
     "file": "src/admin/consumer/services/consumer.service.ts",
-    "line": 27,
+    "line": 31,
     "throws": 1,
     "consumerId": false
   },
@@ -499,7 +883,7 @@
     "service": "ConsumerService",
     "method": "findAll",
     "file": "src/admin/consumer/services/consumer.service.ts",
-    "line": 235,
+    "line": 232,
     "throws": 1,
     "consumerId": false
   },
@@ -523,7 +907,7 @@
     "service": "ConsumerService",
     "method": "update",
     "file": "src/admin/consumer/services/consumer.service.ts",
-    "line": 152,
+    "line": 155,
     "throws": 2,
     "consumerId": true
   },
@@ -531,7 +915,7 @@
     "service": "ConsumerUsersService",
     "method": "createRole",
     "file": "src/consumer/users/services/users.service.ts",
-    "line": 167,
+    "line": 213,
     "throws": 1,
     "consumerId": true
   },
@@ -539,7 +923,7 @@
     "service": "ConsumerUsersService",
     "method": "createUser",
     "file": "src/consumer/users/services/users.service.ts",
-    "line": 268,
+    "line": 315,
     "throws": 1,
     "consumerId": true
   },
@@ -547,7 +931,7 @@
     "service": "ConsumerUsersService",
     "method": "deleteRole",
     "file": "src/consumer/users/services/users.service.ts",
-    "line": 130,
+    "line": 162,
     "throws": 4,
     "consumerId": true
   },
@@ -555,7 +939,7 @@
     "service": "ConsumerUsersService",
     "method": "deleteUser",
     "file": "src/consumer/users/services/users.service.ts",
-    "line": 247,
+    "line": 294,
     "throws": 1,
     "consumerId": true
   },
@@ -563,7 +947,7 @@
     "service": "ConsumerUsersService",
     "method": "getRoles",
     "file": "src/consumer/users/services/users.service.ts",
-    "line": 104,
+    "line": 136,
     "throws": 1,
     "consumerId": true
   },
@@ -571,7 +955,7 @@
     "service": "ConsumerUsersService",
     "method": "getUsers",
     "file": "src/consumer/users/services/users.service.ts",
-    "line": 204,
+    "line": 251,
     "throws": 1,
     "consumerId": true
   },
@@ -579,15 +963,15 @@
     "service": "ConsumerUsersService",
     "method": "permissionOptions",
     "file": "src/consumer/users/services/users.service.ts",
-    "line": 31,
+    "line": 45,
     "throws": 1,
-    "consumerId": false
+    "consumerId": true
   },
   {
     "service": "ConsumerUsersService",
     "method": "updateRole",
     "file": "src/consumer/users/services/users.service.ts",
-    "line": 353,
+    "line": 402,
     "throws": 1,
     "consumerId": true
   },
@@ -595,8 +979,40 @@
     "service": "ConsumerUsersService",
     "method": "updateUser",
     "file": "src/consumer/users/services/users.service.ts",
-    "line": 397,
+    "line": 450,
     "throws": 2,
+    "consumerId": true
+  },
+  {
+    "service": "ConversionQueueService",
+    "method": "enabled",
+    "file": "src/store/tracking/conversion-queue.service.ts",
+    "line": 23,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "ConversionQueueService",
+    "method": "record",
+    "file": "src/store/tracking/conversion-queue.service.ts",
+    "line": 41,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "ConversionQueueService",
+    "method": "releaseAfterPayment",
+    "file": "src/store/tracking/conversion-queue.service.ts",
+    "line": 76,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "ConversionSenderService",
+    "method": "send",
+    "file": "src/store/tracking/conversion-sender.service.ts",
+    "line": 36,
+    "throws": 0,
     "consumerId": true
   },
   {
@@ -619,7 +1035,7 @@
     "service": "CustomerService",
     "method": "create",
     "file": "src/consumer/customer/services/customer.service.ts",
-    "line": 36,
+    "line": 38,
     "throws": 0,
     "consumerId": true
   },
@@ -627,7 +1043,7 @@
     "service": "CustomerService",
     "method": "findAll",
     "file": "src/consumer/customer/services/customer.service.ts",
-    "line": 54,
+    "line": 56,
     "throws": 0,
     "consumerId": true
   },
@@ -635,7 +1051,7 @@
     "service": "CustomerService",
     "method": "findAllWithFilters",
     "file": "src/consumer/customer/services/customer.service.ts",
-    "line": 395,
+    "line": 400,
     "throws": 0,
     "consumerId": true
   },
@@ -643,7 +1059,7 @@
     "service": "CustomerService",
     "method": "findOne",
     "file": "src/consumer/customer/services/customer.service.ts",
-    "line": 61,
+    "line": 63,
     "throws": 1,
     "consumerId": true
   },
@@ -651,7 +1067,7 @@
     "service": "CustomerService",
     "method": "getReturnsHistory",
     "file": "src/consumer/customer/services/customer.service.ts",
-    "line": 243,
+    "line": 248,
     "throws": 0,
     "consumerId": true
   },
@@ -659,7 +1075,7 @@
     "service": "CustomerService",
     "method": "getRewardsHistory",
     "file": "src/consumer/customer/services/customer.service.ts",
-    "line": 294,
+    "line": 299,
     "throws": 0,
     "consumerId": true
   },
@@ -667,7 +1083,7 @@
     "service": "CustomerService",
     "method": "getSalesHistory",
     "file": "src/consumer/customer/services/customer.service.ts",
-    "line": 192,
+    "line": 197,
     "throws": 0,
     "consumerId": true
   },
@@ -675,7 +1091,7 @@
     "service": "CustomerService",
     "method": "getSummary",
     "file": "src/consumer/customer/services/customer.service.ts",
-    "line": 76,
+    "line": 78,
     "throws": 1,
     "consumerId": true
   },
@@ -683,7 +1099,7 @@
     "service": "CustomerService",
     "method": "remove",
     "file": "src/consumer/customer/services/customer.service.ts",
-    "line": 360,
+    "line": 365,
     "throws": 0,
     "consumerId": true
   },
@@ -691,7 +1107,7 @@
     "service": "CustomerService",
     "method": "search",
     "file": "src/consumer/customer/services/customer.service.ts",
-    "line": 371,
+    "line": 376,
     "throws": 0,
     "consumerId": true
   },
@@ -699,7 +1115,7 @@
     "service": "CustomerService",
     "method": "update",
     "file": "src/consumer/customer/services/customer.service.ts",
-    "line": 332,
+    "line": 337,
     "throws": 0,
     "consumerId": true
   },
@@ -707,7 +1123,7 @@
     "service": "DashboardService",
     "method": "getAnalytics",
     "file": "src/consumer/dashboard/services/dashboard.service.ts",
-    "line": 28,
+    "line": 39,
     "throws": 1,
     "consumerId": true
   },
@@ -824,6 +1240,102 @@
     "consumerId": false
   },
   {
+    "service": "EmailAllowanceService",
+    "method": "status",
+    "file": "src/campaigns/email-allowance.service.ts",
+    "line": 60,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "EmailAllowanceService",
+    "method": "usedUpMessage",
+    "file": "src/campaigns/email-allowance.service.ts",
+    "line": 119,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "EmailOptOutService",
+    "method": "isOptedOut",
+    "file": "src/campaigns/email-opt-out.service.ts",
+    "line": 16,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "EmailOptOutService",
+    "method": "optOut",
+    "file": "src/campaigns/email-opt-out.service.ts",
+    "line": 27,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "EmailService",
+    "method": "deliver",
+    "file": "src/email/email.service.ts",
+    "line": 96,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "EmailService",
+    "method": "isConfigured",
+    "file": "src/email/email.service.ts",
+    "line": 53,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "EmailService",
+    "method": "send",
+    "file": "src/email/email.service.ts",
+    "line": 57,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "EmailSuppressionService",
+    "method": "handleDeliveryEvent",
+    "file": "src/email/email-suppression.service.ts",
+    "line": 63,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "EmailSuppressionService",
+    "method": "isSuppressed",
+    "file": "src/email/email-suppression.service.ts",
+    "line": 30,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "EmailSuppressionService",
+    "method": "listFlaggedAdmins",
+    "file": "src/email/email-suppression.service.ts",
+    "line": 110,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "EmailSuppressionService",
+    "method": "remove",
+    "file": "src/email/email-suppression.service.ts",
+    "line": 166,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "EmailSuppressionService",
+    "method": "suppress",
+    "file": "src/email/email-suppression.service.ts",
+    "line": 39,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
     "service": "ExportService",
     "method": "export",
     "file": "src/consumer/export/services/export.service.ts",
@@ -846,6 +1358,70 @@
     "line": 208,
     "throws": 0,
     "consumerId": false
+  },
+  {
+    "service": "FeatureService",
+    "method": "has",
+    "file": "src/common/features/feature.service.ts",
+    "line": 49,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "FeatureService",
+    "method": "invalidateAll",
+    "file": "src/common/features/feature.service.ts",
+    "line": 68,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "FeatureService",
+    "method": "invalidateConsumer",
+    "file": "src/common/features/feature.service.ts",
+    "line": 63,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "FeatureService",
+    "method": "limit",
+    "file": "src/common/features/feature.service.ts",
+    "line": 57,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "FeatureService",
+    "method": "list",
+    "file": "src/common/features/feature.service.ts",
+    "line": 37,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "FeatureService",
+    "method": "sweepExpiredOverrides",
+    "file": "src/common/features/feature.service.ts",
+    "line": 77,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "GatewayTokenService",
+    "method": "invalidate",
+    "file": "src/store/payments/gateway-token.service.ts",
+    "line": 54,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "GatewayTokenService",
+    "method": "sourceFor",
+    "file": "src/store/payments/gateway-token.service.ts",
+    "line": 42,
+    "throws": 0,
+    "consumerId": true
   },
   {
     "service": "ImportService",
@@ -1011,7 +1587,7 @@
     "service": "InventoryService",
     "method": "getExpiringBatches",
     "file": "src/consumer/inventory/services/inventory.service.ts",
-    "line": 295,
+    "line": 297,
     "throws": 1,
     "consumerId": true
   },
@@ -1019,7 +1595,7 @@
     "service": "InventoryService",
     "method": "getInventoryMovementHistory",
     "file": "src/consumer/inventory/services/inventory.service.ts",
-    "line": 602,
+    "line": 606,
     "throws": 2,
     "consumerId": true
   },
@@ -1035,7 +1611,7 @@
     "service": "InventoryService",
     "method": "getLowStockItems",
     "file": "src/consumer/inventory/services/inventory.service.ts",
-    "line": 529,
+    "line": 531,
     "throws": 1,
     "consumerId": true
   },
@@ -1051,7 +1627,7 @@
     "service": "InventoryService",
     "method": "getProductsForInventory",
     "file": "src/consumer/inventory/services/inventory.service.ts",
-    "line": 338,
+    "line": 340,
     "throws": 1,
     "consumerId": true
   },
@@ -1059,7 +1635,7 @@
     "service": "InventoryService",
     "method": "getProductVariants",
     "file": "src/consumer/inventory/services/inventory.service.ts",
-    "line": 367,
+    "line": 369,
     "throws": 2,
     "consumerId": true
   },
@@ -1067,7 +1643,7 @@
     "service": "InventoryService",
     "method": "getStockByVariant",
     "file": "src/consumer/inventory/services/inventory.service.ts",
-    "line": 152,
+    "line": 153,
     "throws": 1,
     "consumerId": true
   },
@@ -1120,6 +1696,182 @@
     "consumerId": true
   },
   {
+    "service": "InvoiceDispatchService",
+    "method": "ensureLink",
+    "file": "src/invoice/invoice-dispatch.service.ts",
+    "line": 100,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "InvoiceDispatchService",
+    "method": "linkUrl",
+    "file": "src/invoice/invoice-dispatch.service.ts",
+    "line": 125,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "InvoiceDispatchService",
+    "method": "onSaleCreated",
+    "file": "src/invoice/invoice-dispatch.service.ts",
+    "line": 87,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "InvoiceDispatchService",
+    "method": "onSaleReturned",
+    "file": "src/invoice/invoice-dispatch.service.ts",
+    "line": 91,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "InvoiceDispatchService",
+    "method": "resend",
+    "file": "src/invoice/invoice-dispatch.service.ts",
+    "line": 95,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "InvoicePublicService",
+    "method": "find",
+    "file": "src/invoice/invoice-public.service.ts",
+    "line": 93,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "InvoicePublicService",
+    "method": "pdf",
+    "file": "src/invoice/invoice-public.service.ts",
+    "line": 108,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "InvoiceSettingsService",
+    "method": "effective",
+    "file": "src/invoice/invoice-settings.service.ts",
+    "line": 41,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "InvoiceSettingsService",
+    "method": "update",
+    "file": "src/invoice/invoice-settings.service.ts",
+    "line": 83,
+    "throws": 2,
+    "consumerId": true
+  },
+  {
+    "service": "InvoiceSettingsService",
+    "method": "view",
+    "file": "src/invoice/invoice-settings.service.ts",
+    "line": 49,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "MessageTemplateService",
+    "method": "create",
+    "file": "src/campaigns/message-template.service.ts",
+    "line": 27,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "MessageTemplateService",
+    "method": "find",
+    "file": "src/campaigns/message-template.service.ts",
+    "line": 83,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "MessageTemplateService",
+    "method": "list",
+    "file": "src/campaigns/message-template.service.ts",
+    "line": 20,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "MessageTemplateService",
+    "method": "remove",
+    "file": "src/campaigns/message-template.service.ts",
+    "line": 78,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "MessageTemplateService",
+    "method": "update",
+    "file": "src/campaigns/message-template.service.ts",
+    "line": 52,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "OnlineOrderCancelService",
+    "method": "preview",
+    "file": "src/consumer/sales/online-order-cancel.service.ts",
+    "line": 88,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "OnlineOrderCancelService",
+    "method": "updateStatus",
+    "file": "src/consumer/sales/online-order-cancel.service.ts",
+    "line": 150,
+    "throws": 4,
+    "consumerId": true
+  },
+  {
+    "service": "OnlineOrderStockService",
+    "method": "changeStatus",
+    "file": "src/consumer/sales/online-order-stock.service.ts",
+    "line": 207,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "OnlineOrderStockService",
+    "method": "getOnlineBranch",
+    "file": "src/consumer/sales/online-order-stock.service.ts",
+    "line": 97,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "OnlineOrderStockService",
+    "method": "holdExpiryHours",
+    "file": "src/consumer/sales/online-order-stock.service.ts",
+    "line": 105,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "OnlineOrderStockService",
+    "method": "placeOnlineOrder",
+    "file": "src/consumer/sales/online-order-stock.service.ts",
+    "line": 119,
+    "throws": 3,
+    "consumerId": false
+  },
+  {
+    "service": "OnlineOrderStockService",
+    "method": "releaseExpiredHolds",
+    "file": "src/consumer/sales/online-order-stock.service.ts",
+    "line": 228,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
     "service": "OperationalCostsService",
     "method": "create",
     "file": "src/consumer/operational-costs/services/operational-costs.service.ts",
@@ -1152,10 +1904,362 @@
     "consumerId": true
   },
   {
+    "service": "OrderMessageService",
+    "method": "onOrderPlaced",
+    "file": "src/store/order-messages/order-message.service.ts",
+    "line": 80,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "OrderMessageService",
+    "method": "onPaymentPaid",
+    "file": "src/store/order-messages/order-message.service.ts",
+    "line": 84,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "OrderMessageSettingsService",
+    "method": "update",
+    "file": "src/store/order-messages/order-message-settings.service.ts",
+    "line": 127,
+    "throws": 2,
+    "consumerId": true
+  },
+  {
+    "service": "OrderMessageSettingsService",
+    "method": "view",
+    "file": "src/store/order-messages/order-message-settings.service.ts",
+    "line": 68,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "OutboxRelayService",
+    "method": "runOnce",
+    "file": "src/outbox/outbox-relay.service.ts",
+    "line": 46,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "OutboxRelayService",
+    "method": "start",
+    "file": "src/outbox/outbox-relay.service.ts",
+    "line": 106,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "OutboxRelayService",
+    "method": "stop",
+    "file": "src/outbox/outbox-relay.service.ts",
+    "line": 113,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "OutboxRetentionService",
+    "method": "purgePublished",
+    "file": "src/outbox/outbox-retention.service.ts",
+    "line": 17,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "OutboxService",
+    "method": "record",
+    "file": "src/outbox/outbox.service.ts",
+    "line": 48,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "PaymentGatewaysService",
+    "method": "activeSupportSession",
+    "file": "src/store/payments/payment-gateways.service.ts",
+    "line": 590,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentGatewaysService",
+    "method": "assertSupportSession",
+    "file": "src/store/payments/payment-gateways.service.ts",
+    "line": 602,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentGatewaysService",
+    "method": "audit",
+    "file": "src/store/payments/payment-gateways.service.ts",
+    "line": 662,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentGatewaysService",
+    "method": "contextFor",
+    "file": "src/store/payments/payment-gateways.service.ts",
+    "line": 613,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentGatewaysService",
+    "method": "ensureRow",
+    "file": "src/store/payments/payment-gateways.service.ts",
+    "line": 80,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentGatewaysService",
+    "method": "grantSupportAccess",
+    "file": "src/store/payments/payment-gateways.service.ts",
+    "line": 531,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentGatewaysService",
+    "method": "ipnUrl",
+    "file": "src/store/payments/payment-gateways.service.ts",
+    "line": 121,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "PaymentGatewaysService",
+    "method": "overview",
+    "file": "src/store/payments/payment-gateways.service.ts",
+    "line": 126,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentGatewaysService",
+    "method": "revokeSupportAccess",
+    "file": "src/store/payments/payment-gateways.service.ts",
+    "line": 568,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentGatewaysService",
+    "method": "rotateWebhookToken",
+    "file": "src/store/payments/payment-gateways.service.ts",
+    "line": 453,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentGatewaysService",
+    "method": "saveCredentials",
+    "file": "src/store/payments/payment-gateways.service.ts",
+    "line": 220,
+    "throws": 3,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentGatewaysService",
+    "method": "test",
+    "file": "src/store/payments/payment-gateways.service.ts",
+    "line": 405,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentGatewaysService",
+    "method": "update",
+    "file": "src/store/payments/payment-gateways.service.ts",
+    "line": 305,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentGatewaysService",
+    "method": "updateManual",
+    "file": "src/store/payments/payment-gateways.service.ts",
+    "line": 477,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentOrdersService",
+    "method": "checkAgain",
+    "file": "src/store/payments/payment-orders.service.ts",
+    "line": 141,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentOrdersService",
+    "method": "summary",
+    "file": "src/store/payments/payment-orders.service.ts",
+    "line": 58,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentOrdersService",
+    "method": "verifyManual",
+    "file": "src/store/payments/payment-orders.service.ts",
+    "line": 188,
+    "throws": 3,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentPipelineService",
+    "method": "adapterFor",
+    "file": "src/store/payments/payment-pipeline.service.ts",
+    "line": 864,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "PaymentPipelineService",
+    "method": "attemptOf",
+    "file": "src/store/payments/payment-pipeline.service.ts",
+    "line": 249,
+    "throws": 2,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentPipelineService",
+    "method": "availableGateways",
+    "file": "src/store/payments/payment-pipeline.service.ts",
+    "line": 114,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentPipelineService",
+    "method": "handleIpn",
+    "file": "src/store/payments/payment-pipeline.service.ts",
+    "line": 722,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "PaymentPipelineService",
+    "method": "handleReturn",
+    "file": "src/store/payments/payment-pipeline.service.ts",
+    "line": 621,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentPipelineService",
+    "method": "logNotice",
+    "file": "src/store/payments/payment-pipeline.service.ts",
+    "line": 705,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentPipelineService",
+    "method": "noticeShop",
+    "file": "src/store/payments/payment-pipeline.service.ts",
+    "line": 694,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "PaymentPipelineService",
+    "method": "payHeld",
+    "file": "src/store/payments/payment-pipeline.service.ts",
+    "line": 271,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentPipelineService",
+    "method": "publicView",
+    "file": "src/store/payments/payment-pipeline.service.ts",
+    "line": 647,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentPipelineService",
+    "method": "purgeOldChecks",
+    "file": "src/store/payments/payment-pipeline.service.ts",
+    "line": 853,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "PaymentPipelineService",
+    "method": "purgeOldWebhookLogs",
+    "file": "src/store/payments/payment-pipeline.service.ts",
+    "line": 845,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "PaymentPipelineService",
+    "method": "reconcile",
+    "file": "src/store/payments/payment-pipeline.service.ts",
+    "line": 793,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "PaymentPipelineService",
+    "method": "settle",
+    "file": "src/store/payments/payment-pipeline.service.ts",
+    "line": 291,
+    "throws": 1,
+    "consumerId": false
+  },
+  {
+    "service": "PaymentPipelineService",
+    "method": "start",
+    "file": "src/store/payments/payment-pipeline.service.ts",
+    "line": 141,
+    "throws": 6,
+    "consumerId": false
+  },
+  {
+    "service": "PaymentRefundService",
+    "method": "reconcilePending",
+    "file": "src/store/payments/payment-refund.service.ts",
+    "line": 184,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "PaymentRefundService",
+    "method": "refundableFor",
+    "file": "src/store/payments/payment-refund.service.ts",
+    "line": 46,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "PaymentRefundService",
+    "method": "refundOrder",
+    "file": "src/store/payments/payment-refund.service.ts",
+    "line": 72,
+    "throws": 4,
+    "consumerId": false
+  },
+  {
+    "service": "PaymentRefundService",
+    "method": "retry",
+    "file": "src/store/payments/payment-refund.service.ts",
+    "line": 150,
+    "throws": 3,
+    "consumerId": true
+  },
+  {
     "service": "PaymentsService",
     "method": "getPartiallyPaidSales",
     "file": "src/consumer/payments/services/payments.service.ts",
-    "line": 24,
+    "line": 41,
     "throws": 1,
     "consumerId": true
   },
@@ -1163,7 +2267,7 @@
     "service": "PaymentsService",
     "method": "getSaleForPayment",
     "file": "src/consumer/payments/services/payments.service.ts",
-    "line": 141,
+    "line": 159,
     "throws": 4,
     "consumerId": true
   },
@@ -1171,7 +2275,7 @@
     "service": "PaymentsService",
     "method": "getSalePayments",
     "file": "src/consumer/payments/services/payments.service.ts",
-    "line": 374,
+    "line": 401,
     "throws": 2,
     "consumerId": true
   },
@@ -1179,7 +2283,7 @@
     "service": "PaymentsService",
     "method": "makePayment",
     "file": "src/consumer/payments/services/payments.service.ts",
-    "line": 216,
+    "line": 237,
     "throws": 10,
     "consumerId": true
   },
@@ -1187,7 +2291,7 @@
     "service": "PlanService",
     "method": "create",
     "file": "src/admin/plan/services/plan.service.ts",
-    "line": 14,
+    "line": 118,
     "throws": 1,
     "consumerId": false
   },
@@ -1195,7 +2299,7 @@
     "service": "PlanService",
     "method": "findAll",
     "file": "src/admin/plan/services/plan.service.ts",
-    "line": 43,
+    "line": 162,
     "throws": 1,
     "consumerId": false
   },
@@ -1203,7 +2307,7 @@
     "service": "PlanService",
     "method": "findAllPermissions",
     "file": "src/admin/plan/services/plan.service.ts",
-    "line": 224,
+    "line": 422,
     "throws": 1,
     "consumerId": false
   },
@@ -1211,15 +2315,23 @@
     "service": "PlanService",
     "method": "findOne",
     "file": "src/admin/plan/services/plan.service.ts",
-    "line": 68,
+    "line": 181,
     "throws": 2,
+    "consumerId": false
+  },
+  {
+    "service": "PlanService",
+    "method": "listFeatureDefinitions",
+    "file": "src/admin/plan/services/plan.service.ts",
+    "line": 52,
+    "throws": 0,
     "consumerId": false
   },
   {
     "service": "PlanService",
     "method": "remove",
     "file": "src/admin/plan/services/plan.service.ts",
-    "line": 240,
+    "line": 445,
     "throws": 1,
     "consumerId": false
   },
@@ -1227,7 +2339,7 @@
     "service": "PlanService",
     "method": "update",
     "file": "src/admin/plan/services/plan.service.ts",
-    "line": 99,
+    "line": 206,
     "throws": 1,
     "consumerId": false
   },
@@ -1563,7 +2675,7 @@
     "service": "ProductAuditPdfService",
     "method": "generatePdf",
     "file": "src/product-audit/services/product-audit-pdf.service.ts",
-    "line": 24,
+    "line": 25,
     "throws": 0,
     "consumerId": false
   },
@@ -1611,7 +2723,7 @@
     "service": "ProductService",
     "method": "create",
     "file": "src/consumer/product/services/product.service.ts",
-    "line": 185,
+    "line": 186,
     "throws": 3,
     "consumerId": true
   },
@@ -1619,7 +2731,7 @@
     "service": "ProductService",
     "method": "findAll",
     "file": "src/consumer/product/services/product.service.ts",
-    "line": 271,
+    "line": 272,
     "throws": 1,
     "consumerId": true
   },
@@ -1627,7 +2739,7 @@
     "service": "ProductService",
     "method": "findOne",
     "file": "src/consumer/product/services/product.service.ts",
-    "line": 436,
+    "line": 441,
     "throws": 2,
     "consumerId": true
   },
@@ -1635,7 +2747,7 @@
     "service": "ProductService",
     "method": "getProductLimit",
     "file": "src/consumer/product/services/product.service.ts",
-    "line": 76,
+    "line": 77,
     "throws": 0,
     "consumerId": true
   },
@@ -1643,7 +2755,7 @@
     "service": "ProductService",
     "method": "remove",
     "file": "src/consumer/product/services/product.service.ts",
-    "line": 889,
+    "line": 926,
     "throws": 1,
     "consumerId": true
   },
@@ -1651,8 +2763,8 @@
     "service": "ProductService",
     "method": "update",
     "file": "src/consumer/product/services/product.service.ts",
-    "line": 757,
-    "throws": 3,
+    "line": 763,
+    "throws": 4,
     "consumerId": true
   },
   {
@@ -1696,18 +2808,98 @@
     "consumerId": true
   },
   {
+    "service": "PromoCodeService",
+    "method": "create",
+    "file": "src/campaigns/promo-code.service.ts",
+    "line": 60,
+    "throws": 3,
+    "consumerId": true
+  },
+  {
+    "service": "PromoCodeService",
+    "method": "find",
+    "file": "src/campaigns/promo-code.service.ts",
+    "line": 154,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "PromoCodeService",
+    "method": "issueUnique",
+    "file": "src/campaigns/promo-code.service.ts",
+    "line": 196,
+    "throws": 1,
+    "consumerId": false
+  },
+  {
+    "service": "PromoCodeService",
+    "method": "list",
+    "file": "src/campaigns/promo-code.service.ts",
+    "line": 29,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "PromoCodeService",
+    "method": "lookup",
+    "file": "src/campaigns/promo-code.service.ts",
+    "line": 167,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "PromoCodeService",
+    "method": "redeem",
+    "file": "src/campaigns/promo-code.service.ts",
+    "line": 233,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "PromoCodeService",
+    "method": "release",
+    "file": "src/campaigns/promo-code.service.ts",
+    "line": 242,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "PromoCodeService",
+    "method": "remove",
+    "file": "src/campaigns/promo-code.service.ts",
+    "line": 144,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "PromoCodeService",
+    "method": "update",
+    "file": "src/campaigns/promo-code.service.ts",
+    "line": 105,
+    "throws": 2,
+    "consumerId": true
+  },
+  {
     "service": "PromotionsService",
     "method": "assertAndCalculateDiscount",
     "file": "src/consumer/promotions/services/promotions.service.ts",
-    "line": 1292,
+    "line": 1409,
     "throws": 2,
+    "consumerId": true
+  },
+  {
+    "service": "PromotionsService",
+    "method": "choices",
+    "file": "src/consumer/promotions/services/promotions.service.ts",
+    "line": 706,
+    "throws": 0,
     "consumerId": true
   },
   {
     "service": "PromotionsService",
     "method": "closePromotionIfExhausted",
     "file": "src/consumer/promotions/services/promotions.service.ts",
-    "line": 832,
+    "line": 949,
     "throws": 1,
     "consumerId": true
   },
@@ -1715,7 +2907,7 @@
     "service": "PromotionsService",
     "method": "create",
     "file": "src/consumer/promotions/services/promotions.service.ts",
-    "line": 347,
+    "line": 412,
     "throws": 1,
     "consumerId": true
   },
@@ -1723,7 +2915,7 @@
     "service": "PromotionsService",
     "method": "findActive",
     "file": "src/consumer/promotions/services/promotions.service.ts",
-    "line": 667,
+    "line": 777,
     "throws": 1,
     "consumerId": true
   },
@@ -1731,7 +2923,7 @@
     "service": "PromotionsService",
     "method": "findAll",
     "file": "src/consumer/promotions/services/promotions.service.ts",
-    "line": 410,
+    "line": 481,
     "throws": 1,
     "consumerId": true
   },
@@ -1739,7 +2931,7 @@
     "service": "PromotionsService",
     "method": "findOne",
     "file": "src/consumer/promotions/services/promotions.service.ts",
-    "line": 437,
+    "line": 506,
     "throws": 1,
     "consumerId": true
   },
@@ -1747,7 +2939,7 @@
     "service": "PromotionsService",
     "method": "getOptions",
     "file": "src/consumer/promotions/services/promotions.service.ts",
-    "line": 608,
+    "line": 714,
     "throws": 1,
     "consumerId": true
   },
@@ -1755,7 +2947,7 @@
     "service": "PromotionsService",
     "method": "getPromotionSales",
     "file": "src/consumer/promotions/services/promotions.service.ts",
-    "line": 1333,
+    "line": 1450,
     "throws": 1,
     "consumerId": true
   },
@@ -1763,7 +2955,7 @@
     "service": "PromotionsService",
     "method": "remove",
     "file": "src/consumer/promotions/services/promotions.service.ts",
-    "line": 591,
+    "line": 676,
     "throws": 1,
     "consumerId": true
   },
@@ -1771,7 +2963,7 @@
     "service": "PromotionsService",
     "method": "update",
     "file": "src/consumer/promotions/services/promotions.service.ts",
-    "line": 453,
+    "line": 522,
     "throws": 1,
     "consumerId": true
   },
@@ -1806,6 +2998,46 @@
     "line": 220,
     "throws": 8,
     "consumerId": true
+  },
+  {
+    "service": "QueueHealthService",
+    "method": "check",
+    "file": "src/queue/queue-health.service.ts",
+    "line": 22,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "QueueService",
+    "method": "counts",
+    "file": "src/queue/queue.service.ts",
+    "line": 106,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "QueueService",
+    "method": "enqueue",
+    "file": "src/queue/queue.service.ts",
+    "line": 89,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "QueueService",
+    "method": "getQueue",
+    "file": "src/queue/queue.service.ts",
+    "line": 78,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "QueueService",
+    "method": "isEnabled",
+    "file": "src/queue/queue.service.ts",
+    "line": 73,
+    "throws": 0,
+    "consumerId": false
   },
   {
     "service": "QuotationPdfService",
@@ -1859,7 +3091,7 @@
     "service": "ReceiptPdfSettingService",
     "method": "copyToBranch",
     "file": "src/consumer/receipt-pdf/services/receipt-pdf-setting.service.ts",
-    "line": 434,
+    "line": 439,
     "throws": 1,
     "consumerId": true
   },
@@ -1883,7 +3115,7 @@
     "service": "ReceiptPdfSettingService",
     "method": "deleteSetting",
     "file": "src/consumer/receipt-pdf/services/receipt-pdf-setting.service.ts",
-    "line": 414,
+    "line": 419,
     "throws": 2,
     "consumerId": true
   },
@@ -1907,7 +3139,7 @@
     "service": "ReceiptPdfSettingService",
     "method": "getConsumerOnlyBrandingData",
     "file": "src/consumer/receipt-pdf/services/receipt-pdf-setting.service.ts",
-    "line": 503,
+    "line": 508,
     "throws": 1,
     "consumerId": true
   },
@@ -1955,7 +3187,7 @@
     "service": "ReceiptPdfSettingService",
     "method": "updateSetting",
     "file": "src/consumer/receipt-pdf/services/receipt-pdf-setting.service.ts",
-    "line": 375,
+    "line": 380,
     "throws": 1,
     "consumerId": true
   },
@@ -1971,15 +3203,15 @@
     "service": "ReturnService",
     "method": "create",
     "file": "src/consumer/returns/services/return.service.ts",
-    "line": 27,
-    "throws": 23,
+    "line": 109,
+    "throws": 26,
     "consumerId": true
   },
   {
     "service": "ReturnService",
     "method": "findAll",
     "file": "src/consumer/returns/services/return.service.ts",
-    "line": 776,
+    "line": 929,
     "throws": 1,
     "consumerId": true
   },
@@ -1987,7 +3219,7 @@
     "service": "ReturnService",
     "method": "findOne",
     "file": "src/consumer/returns/services/return.service.ts",
-    "line": 951,
+    "line": 1104,
     "throws": 2,
     "consumerId": true
   },
@@ -1995,7 +3227,7 @@
     "service": "RewardsService",
     "method": "adjustPoints",
     "file": "src/consumer/rewards/services/rewards.service.ts",
-    "line": 388,
+    "line": 363,
     "throws": 1,
     "consumerId": true
   },
@@ -2003,7 +3235,7 @@
     "service": "RewardsService",
     "method": "calculateRedemptionValue",
     "file": "src/consumer/rewards/services/rewards.service.ts",
-    "line": 730,
+    "line": 628,
     "throws": 0,
     "consumerId": false
   },
@@ -2011,7 +3243,7 @@
     "service": "RewardsService",
     "method": "canRedeemPoints",
     "file": "src/consumer/rewards/services/rewards.service.ts",
-    "line": 738,
+    "line": 636,
     "throws": 1,
     "consumerId": true
   },
@@ -2019,7 +3251,7 @@
     "service": "RewardsService",
     "method": "createOrUpdateSettings",
     "file": "src/consumer/rewards/services/rewards.service.ts",
-    "line": 91,
+    "line": 85,
     "throws": 1,
     "consumerId": true
   },
@@ -2027,7 +3259,7 @@
     "service": "RewardsService",
     "method": "earnPoints",
     "file": "src/consumer/rewards/services/rewards.service.ts",
-    "line": 256,
+    "line": 250,
     "throws": 1,
     "consumerId": true
   },
@@ -2035,7 +3267,7 @@
     "service": "RewardsService",
     "method": "expireIfDue",
     "file": "src/consumer/rewards/services/rewards.service.ts",
-    "line": 38,
+    "line": 44,
     "throws": 0,
     "consumerId": true
   },
@@ -2043,7 +3275,7 @@
     "service": "RewardsService",
     "method": "expirePoints",
     "file": "src/consumer/rewards/services/rewards.service.ts",
-    "line": 640,
+    "line": 538,
     "throws": 1,
     "consumerId": true
   },
@@ -2051,7 +3283,7 @@
     "service": "RewardsService",
     "method": "getCustomerPoints",
     "file": "src/consumer/rewards/services/rewards.service.ts",
-    "line": 123,
+    "line": 117,
     "throws": 2,
     "consumerId": true
   },
@@ -2059,7 +3291,7 @@
     "service": "RewardsService",
     "method": "getCustomersWithPoints",
     "file": "src/consumer/rewards/services/rewards.service.ts",
-    "line": 186,
+    "line": 180,
     "throws": 1,
     "consumerId": true
   },
@@ -2067,7 +3299,7 @@
     "service": "RewardsService",
     "method": "getPointTransactions",
     "file": "src/consumer/rewards/services/rewards.service.ts",
-    "line": 525,
+    "line": 423,
     "throws": 2,
     "consumerId": true
   },
@@ -2075,7 +3307,7 @@
     "service": "RewardsService",
     "method": "getSettings",
     "file": "src/consumer/rewards/services/rewards.service.ts",
-    "line": 52,
+    "line": 58,
     "throws": 1,
     "consumerId": true
   },
@@ -2083,7 +3315,7 @@
     "service": "RewardsService",
     "method": "processCreditPayment",
     "file": "src/consumer/rewards/services/rewards.service.ts",
-    "line": 862,
+    "line": 760,
     "throws": 2,
     "consumerId": true
   },
@@ -2091,7 +3323,7 @@
     "service": "RewardsService",
     "method": "processCreditRefund",
     "file": "src/consumer/rewards/services/rewards.service.ts",
-    "line": 916,
+    "line": 814,
     "throws": 1,
     "consumerId": true
   },
@@ -2099,7 +3331,7 @@
     "service": "RewardsService",
     "method": "redeemPoints",
     "file": "src/consumer/rewards/services/rewards.service.ts",
-    "line": 324,
+    "line": 299,
     "throws": 5,
     "consumerId": true
   },
@@ -2107,7 +3339,7 @@
     "service": "RewardsService",
     "method": "validateCreditPayment",
     "file": "src/consumer/rewards/services/rewards.service.ts",
-    "line": 790,
+    "line": 688,
     "throws": 1,
     "consumerId": true
   },
@@ -2115,7 +3347,7 @@
     "service": "SalesPdfService",
     "method": "generatePaymentReceiptPdf",
     "file": "src/consumer/receipt-pdf/services/sales-pdf.service.ts",
-    "line": 76,
+    "line": 98,
     "throws": 1,
     "consumerId": false
   },
@@ -2128,10 +3360,18 @@
     "consumerId": false
   },
   {
+    "service": "SalesPdfService",
+    "method": "getSaleReceiptData",
+    "file": "src/consumer/receipt-pdf/services/sales-pdf.service.ts",
+    "line": 74,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
     "service": "SalesService",
     "method": "cancelPendingDelivery",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 4243,
+    "line": 4716,
     "throws": 2,
     "consumerId": true
   },
@@ -2139,7 +3379,7 @@
     "service": "SalesService",
     "method": "completePendingDelivery",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 4181,
+    "line": 4654,
     "throws": 3,
     "consumerId": true
   },
@@ -2147,7 +3387,7 @@
     "service": "SalesService",
     "method": "convertQuotationToSale",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 3063,
+    "line": 3391,
     "throws": 7,
     "consumerId": true
   },
@@ -2155,15 +3395,15 @@
     "service": "SalesService",
     "method": "create",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 231,
-    "throws": 17,
+    "line": 297,
+    "throws": 19,
     "consumerId": true
   },
   {
     "service": "SalesService",
     "method": "findAll",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 755,
+    "line": 897,
     "throws": 1,
     "consumerId": true
   },
@@ -2171,7 +3411,7 @@
     "service": "SalesService",
     "method": "findAllOnlineOrders",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 3857,
+    "line": 4286,
     "throws": 1,
     "consumerId": true
   },
@@ -2179,7 +3419,7 @@
     "service": "SalesService",
     "method": "findAllQuotations",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 2883,
+    "line": 3211,
     "throws": 1,
     "consumerId": true
   },
@@ -2187,7 +3427,7 @@
     "service": "SalesService",
     "method": "findBySaleNumber",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 1368,
+    "line": 1540,
     "throws": 2,
     "consumerId": true
   },
@@ -2195,7 +3435,7 @@
     "service": "SalesService",
     "method": "findOne",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 897,
+    "line": 1039,
     "throws": 2,
     "consumerId": true
   },
@@ -2203,7 +3443,7 @@
     "service": "SalesService",
     "method": "findOneQuotation",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 3006,
+    "line": 3334,
     "throws": 2,
     "consumerId": true
   },
@@ -2211,7 +3451,7 @@
     "service": "SalesService",
     "method": "getDailyTargetReport",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 4277,
+    "line": 4750,
     "throws": 0,
     "consumerId": true
   },
@@ -2219,7 +3459,7 @@
     "service": "SalesService",
     "method": "getEODReport",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 1824,
+    "line": 2002,
     "throws": 2,
     "consumerId": true
   },
@@ -2227,7 +3467,7 @@
     "service": "SalesService",
     "method": "getOnlineOrderStats",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 4052,
+    "line": 4515,
     "throws": 1,
     "consumerId": true
   },
@@ -2235,7 +3475,7 @@
     "service": "SalesService",
     "method": "getPendingDeliveries",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 4138,
+    "line": 4611,
     "throws": 0,
     "consumerId": true
   },
@@ -2243,7 +3483,7 @@
     "service": "SalesService",
     "method": "getProductByBarcode",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 1630,
+    "line": 1802,
     "throws": 1,
     "consumerId": true
   },
@@ -2251,7 +3491,7 @@
     "service": "SalesService",
     "method": "getProductsForSale",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 1547,
+    "line": 1719,
     "throws": 1,
     "consumerId": true
   },
@@ -2259,7 +3499,7 @@
     "service": "SalesService",
     "method": "getSalesStats",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 1700,
+    "line": 1872,
     "throws": 1,
     "consumerId": true
   },
@@ -2267,7 +3507,7 @@
     "service": "SalesService",
     "method": "getUserSalesDetail",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 3712,
+    "line": 4132,
     "throws": 1,
     "consumerId": true
   },
@@ -2275,7 +3515,7 @@
     "service": "SalesService",
     "method": "getUsersSalesStats",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 3609,
+    "line": 4000,
     "throws": 0,
     "consumerId": true
   },
@@ -2283,7 +3523,7 @@
     "service": "SalesService",
     "method": "getVariantSalesDetail",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 3396,
+    "line": 3760,
     "throws": 2,
     "consumerId": true
   },
@@ -2291,7 +3531,7 @@
     "service": "SalesService",
     "method": "getVariantSalesStats",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 3251,
+    "line": 3581,
     "throws": 1,
     "consumerId": true
   },
@@ -2299,7 +3539,7 @@
     "service": "SalesService",
     "method": "restore",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 1237,
+    "line": 1390,
     "throws": 5,
     "consumerId": true
   },
@@ -2307,7 +3547,7 @@
     "service": "SalesService",
     "method": "softDelete",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 1086,
+    "line": 1228,
     "throws": 8,
     "consumerId": true
   },
@@ -2315,7 +3555,7 @@
     "service": "SalesService",
     "method": "updateNote",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 980,
+    "line": 1122,
     "throws": 2,
     "consumerId": true
   },
@@ -2323,9 +3563,721 @@
     "service": "SalesService",
     "method": "updateOnlineOrderStatus",
     "file": "src/consumer/sales/services/sales.service.ts",
-    "line": 4008,
+    "line": 4454,
+    "throws": 2,
+    "consumerId": true
+  },
+  {
+    "service": "SegmentService",
+    "method": "audience",
+    "file": "src/campaigns/segment.service.ts",
+    "line": 214,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "SegmentService",
+    "method": "clean",
+    "file": "src/campaigns/segment.service.ts",
+    "line": 171,
+    "throws": 1,
+    "consumerId": false
+  },
+  {
+    "service": "SegmentService",
+    "method": "count",
+    "file": "src/campaigns/segment.service.ts",
+    "line": 178,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "SegmentService",
+    "method": "create",
+    "file": "src/campaigns/segment.service.ts",
+    "line": 95,
     "throws": 1,
     "consumerId": true
+  },
+  {
+    "service": "SegmentService",
+    "method": "emailAudience",
+    "file": "src/campaigns/segment.service.ts",
+    "line": 318,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "SegmentService",
+    "method": "emailCount",
+    "file": "src/campaigns/segment.service.ts",
+    "line": 291,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "SegmentService",
+    "method": "get",
+    "file": "src/campaigns/segment.service.ts",
+    "line": 87,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "SegmentService",
+    "method": "list",
+    "file": "src/campaigns/segment.service.ts",
+    "line": 79,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "SegmentService",
+    "method": "matches",
+    "file": "src/campaigns/segment.service.ts",
+    "line": 399,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "SegmentService",
+    "method": "person",
+    "file": "src/campaigns/segment.service.ts",
+    "line": 368,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "SegmentService",
+    "method": "remove",
+    "file": "src/campaigns/segment.service.ts",
+    "line": 148,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "SegmentService",
+    "method": "update",
+    "file": "src/campaigns/segment.service.ts",
+    "line": 121,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "ShortLinkService",
+    "method": "click",
+    "file": "src/campaigns/short-link.service.ts",
+    "line": 71,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "ShortLinkService",
+    "method": "createOffer",
+    "file": "src/campaigns/short-link.service.ts",
+    "line": 48,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "ShortLinkService",
+    "method": "createUnsubscribe",
+    "file": "src/campaigns/short-link.service.ts",
+    "line": 59,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "ShortLinkService",
+    "method": "unsubscribe",
+    "file": "src/campaigns/short-link.service.ts",
+    "line": 109,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "ShortLinkService",
+    "method": "urlFor",
+    "file": "src/campaigns/short-link.service.ts",
+    "line": 147,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "SmsComplianceService",
+    "method": "addKeyword",
+    "file": "src/sms/sms-compliance.service.ts",
+    "line": 178,
+    "throws": 2,
+    "consumerId": false
+  },
+  {
+    "service": "SmsComplianceService",
+    "method": "findBanned",
+    "file": "src/sms/sms-compliance.service.ts",
+    "line": 166,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "SmsComplianceService",
+    "method": "isOptedOut",
+    "file": "src/sms/sms-compliance.service.ts",
+    "line": 78,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "SmsComplianceService",
+    "method": "listKeywords",
+    "file": "src/sms/sms-compliance.service.ts",
+    "line": 174,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "SmsComplianceService",
+    "method": "listOptOuts",
+    "file": "src/sms/sms-compliance.service.ts",
+    "line": 116,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "SmsComplianceService",
+    "method": "optOut",
+    "file": "src/sms/sms-compliance.service.ts",
+    "line": 87,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "SmsComplianceService",
+    "method": "promoCount",
+    "file": "src/sms/sms-compliance.service.ts",
+    "line": 147,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "SmsComplianceService",
+    "method": "removeOptOut",
+    "file": "src/sms/sms-compliance.service.ts",
+    "line": 103,
+    "throws": 2,
+    "consumerId": true
+  },
+  {
+    "service": "SmsComplianceService",
+    "method": "setKeywordActive",
+    "file": "src/sms/sms-compliance.service.ts",
+    "line": 206,
+    "throws": 1,
+    "consumerId": false
+  },
+  {
+    "service": "SmsComplianceService",
+    "method": "settings",
+    "file": "src/sms/sms-compliance.service.ts",
+    "line": 38,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "SmsComplianceService",
+    "method": "updateSettings",
+    "file": "src/sms/sms-compliance.service.ts",
+    "line": 50,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "SmsControlsService",
+    "method": "check",
+    "file": "src/sms/sms-controls.service.ts",
+    "line": 46,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "SmsControlsService",
+    "method": "platform",
+    "file": "src/sms/sms-controls.service.ts",
+    "line": 25,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "SmsControlsService",
+    "method": "platformBlock",
+    "file": "src/sms/sms-controls.service.ts",
+    "line": 64,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "SmsControlsService",
+    "method": "setPlatform",
+    "file": "src/sms/sms-controls.service.ts",
+    "line": 133,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "SmsControlsService",
+    "method": "setShop",
+    "file": "src/sms/sms-controls.service.ts",
+    "line": 168,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "SmsControlsService",
+    "method": "setWindow",
+    "file": "src/sms/sms-controls.service.ts",
+    "line": 90,
+    "throws": 1,
+    "consumerId": false
+  },
+  {
+    "service": "SmsControlsService",
+    "method": "shop",
+    "file": "src/sms/sms-controls.service.ts",
+    "line": 36,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "SmsControlsService",
+    "method": "window",
+    "file": "src/sms/sms-controls.service.ts",
+    "line": 79,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "SmsCreditService",
+    "method": "balance",
+    "file": "src/sms/sms-credit.service.ts",
+    "line": 61,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "SmsCreditService",
+    "method": "chargeFee",
+    "file": "src/sms/sms-credit.service.ts",
+    "line": 339,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "SmsCreditService",
+    "method": "confirm",
+    "file": "src/sms/sms-credit.service.ts",
+    "line": 251,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "SmsCreditService",
+    "method": "credit",
+    "file": "src/sms/sms-credit.service.ts",
+    "line": 111,
+    "throws": 6,
+    "consumerId": false
+  },
+  {
+    "service": "SmsCreditService",
+    "method": "refundFee",
+    "file": "src/sms/sms-credit.service.ts",
+    "line": 377,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "SmsCreditService",
+    "method": "release",
+    "file": "src/sms/sms-credit.service.ts",
+    "line": 301,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "SmsCreditService",
+    "method": "reserve",
+    "file": "src/sms/sms-credit.service.ts",
+    "line": 205,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "SmsCreditService",
+    "method": "setLowBalanceThreshold",
+    "file": "src/sms/sms-credit.service.ts",
+    "line": 79,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "SmsCreditService",
+    "method": "statement",
+    "file": "src/sms/sms-credit.service.ts",
+    "line": 409,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "SmsCreditService",
+    "method": "verifyLedger",
+    "file": "src/sms/sms-credit.service.ts",
+    "line": 444,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "SmsDeliveryService",
+    "method": "run",
+    "file": "src/sms/sms-delivery.service.ts",
+    "line": 60,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "SmsDeliveryService",
+    "method": "sweepStuck",
+    "file": "src/sms/sms-delivery.service.ts",
+    "line": 88,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "SmsFreeCreditService",
+    "method": "grantForAllShops",
+    "file": "src/sms/sms-free-credit.service.ts",
+    "line": 60,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "SmsFreeCreditService",
+    "method": "grantForShop",
+    "file": "src/sms/sms-free-credit.service.ts",
+    "line": 38,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "SmsLogService",
+    "method": "flagged",
+    "file": "src/sms/sms-log.service.ts",
+    "line": 165,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "SmsLogService",
+    "method": "get",
+    "file": "src/sms/sms-log.service.ts",
+    "line": 147,
+    "throws": 2,
+    "consumerId": true
+  },
+  {
+    "service": "SmsLogService",
+    "method": "list",
+    "file": "src/sms/sms-log.service.ts",
+    "line": 108,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "SmsLogService",
+    "method": "purgeOld",
+    "file": "src/sms/sms-log.service.ts",
+    "line": 244,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "SmsLogService",
+    "method": "rollup",
+    "file": "src/sms/sms-log.service.ts",
+    "line": 211,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "SmsLogService",
+    "method": "stats",
+    "file": "src/sms/sms-log.service.ts",
+    "line": 179,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "SmsMaskingService",
+    "method": "approve",
+    "file": "src/sms/sms-masking.service.ts",
+    "line": 345,
+    "throws": 3,
+    "consumerId": false
+  },
+  {
+    "service": "SmsMaskingService",
+    "method": "cancel",
+    "file": "src/sms/sms-masking.service.ts",
+    "line": 261,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "SmsMaskingService",
+    "method": "fees",
+    "file": "src/sms/sms-masking.service.ts",
+    "line": 95,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "SmsMaskingService",
+    "method": "forward",
+    "file": "src/sms/sms-masking.service.ts",
+    "line": 311,
+    "throws": 1,
+    "consumerId": false
+  },
+  {
+    "service": "SmsMaskingService",
+    "method": "getAny",
+    "file": "src/sms/sms-masking.service.ts",
+    "line": 301,
+    "throws": 1,
+    "consumerId": false
+  },
+  {
+    "service": "SmsMaskingService",
+    "method": "getForShop",
+    "file": "src/sms/sms-masking.service.ts",
+    "line": 251,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "SmsMaskingService",
+    "method": "listAll",
+    "file": "src/sms/sms-masking.service.ts",
+    "line": 291,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "SmsMaskingService",
+    "method": "listForShop",
+    "file": "src/sms/sms-masking.service.ts",
+    "line": 242,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "SmsMaskingService",
+    "method": "reject",
+    "file": "src/sms/sms-masking.service.ts",
+    "line": 422,
+    "throws": 2,
+    "consumerId": false
+  },
+  {
+    "service": "SmsMaskingService",
+    "method": "setFee",
+    "file": "src/sms/sms-masking.service.ts",
+    "line": 103,
+    "throws": 2,
+    "consumerId": false
+  },
+  {
+    "service": "SmsMaskingService",
+    "method": "submit",
+    "file": "src/sms/sms-masking.service.ts",
+    "line": 139,
+    "throws": 6,
+    "consumerId": true
+  },
+  {
+    "service": "SmsMonitorService",
+    "method": "check",
+    "file": "src/sms/sms-monitor.service.ts",
+    "line": 33,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "SmsMonitorService",
+    "method": "latest",
+    "file": "src/sms/sms-monitor.service.ts",
+    "line": 83,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "SmsMonitorService",
+    "method": "verifyLedger",
+    "file": "src/sms/sms-monitor.service.ts",
+    "line": 90,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "SmsPricingService",
+    "method": "clearOverride",
+    "file": "src/sms/sms-pricing.service.ts",
+    "line": 176,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "SmsPricingService",
+    "method": "priceFor",
+    "file": "src/sms/sms-pricing.service.ts",
+    "line": 67,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "SmsPricingService",
+    "method": "priceTable",
+    "file": "src/sms/sms-pricing.service.ts",
+    "line": 42,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "SmsPricingService",
+    "method": "quote",
+    "file": "src/sms/sms-pricing.service.ts",
+    "line": 73,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "SmsPricingService",
+    "method": "setOverride",
+    "file": "src/sms/sms-pricing.service.ts",
+    "line": 135,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "SmsPricingService",
+    "method": "setPrice",
+    "file": "src/sms/sms-pricing.service.ts",
+    "line": 88,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "SmsSenderService",
+    "method": "assign",
+    "file": "src/sms/sms-sender.service.ts",
+    "line": 237,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "SmsSenderService",
+    "method": "assignIn",
+    "file": "src/sms/sms-sender.service.ts",
+    "line": 259,
+    "throws": 4,
+    "consumerId": true
+  },
+  {
+    "service": "SmsSenderService",
+    "method": "create",
+    "file": "src/sms/sms-sender.service.ts",
+    "line": 134,
+    "throws": 2,
+    "consumerId": false
+  },
+  {
+    "service": "SmsSenderService",
+    "method": "list",
+    "file": "src/sms/sms-sender.service.ts",
+    "line": 123,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "SmsSenderService",
+    "method": "listForShop",
+    "file": "src/sms/sms-sender.service.ts",
+    "line": 209,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "SmsSenderService",
+    "method": "resolve",
+    "file": "src/sms/sms-sender.service.ts",
+    "line": 80,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "SmsSenderService",
+    "method": "setActive",
+    "file": "src/sms/sms-sender.service.ts",
+    "line": 182,
+    "throws": 1,
+    "consumerId": false
+  },
+  {
+    "service": "SmsSenderService",
+    "method": "unassign",
+    "file": "src/sms/sms-sender.service.ts",
+    "line": 331,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "SmsService",
+    "method": "isConfigured",
+    "file": "src/sms/sms.service.ts",
+    "line": 135,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "SmsService",
+    "method": "processMessage",
+    "file": "src/sms/sms.service.ts",
+    "line": 415,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "SmsService",
+    "method": "providerBalance",
+    "file": "src/sms/sms.service.ts",
+    "line": 140,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "SmsService",
+    "method": "reviewHeld",
+    "file": "src/sms/sms.service.ts",
+    "line": 303,
+    "throws": 4,
+    "consumerId": false
+  },
+  {
+    "service": "SmsService",
+    "method": "send",
+    "file": "src/sms/sms.service.ts",
+    "line": 145,
+    "throws": 0,
+    "consumerId": false
   },
   {
     "service": "SpreadsheetService",
@@ -2344,10 +4296,426 @@
     "consumerId": false
   },
   {
+    "service": "StoreBlockedPhonesService",
+    "method": "add",
+    "file": "src/store/store-blocked-phones.service.ts",
+    "line": 33,
+    "throws": 2,
+    "consumerId": true
+  },
+  {
+    "service": "StoreBlockedPhonesService",
+    "method": "list",
+    "file": "src/store/store-blocked-phones.service.ts",
+    "line": 21,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "StoreBlockedPhonesService",
+    "method": "remove",
+    "file": "src/store/store-blocked-phones.service.ts",
+    "line": 74,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "StoreCatalogService",
+    "method": "categories",
+    "file": "src/store/store-catalog.service.ts",
+    "line": 214,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "StoreCatalogService",
+    "method": "detail",
+    "file": "src/store/store-catalog.service.ts",
+    "line": 398,
+    "throws": 2,
+    "consumerId": false
+  },
+  {
+    "service": "StoreCatalogService",
+    "method": "list",
+    "file": "src/store/store-catalog.service.ts",
+    "line": 304,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "StoreCatalogService",
+    "method": "liveShop",
+    "file": "src/store/store-catalog.service.ts",
+    "line": 186,
+    "throws": 2,
+    "consumerId": false
+  },
+  {
+    "service": "StoreCatalogService",
+    "method": "redirect",
+    "file": "src/store/store-catalog.service.ts",
+    "line": 514,
+    "throws": 1,
+    "consumerId": false
+  },
+  {
+    "service": "StoreCatalogService",
+    "method": "sitemap",
+    "file": "src/store/store-catalog.service.ts",
+    "line": 460,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "StoreCatalogService",
+    "method": "tags",
+    "file": "src/store/store-catalog.service.ts",
+    "line": 245,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "StoreCollectionsService",
+    "method": "list",
+    "file": "src/store/store-collections.service.ts",
+    "line": 38,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "StoreCollectionsService",
+    "method": "update",
+    "file": "src/store/store-collections.service.ts",
+    "line": 105,
+    "throws": 4,
+    "consumerId": true
+  },
+  {
+    "service": "StoreDomainsService",
+    "method": "add",
+    "file": "src/store/domains/store-domains.service.ts",
+    "line": 140,
+    "throws": 6,
+    "consumerId": true
+  },
+  {
+    "service": "StoreDomainsService",
+    "method": "adminList",
+    "file": "src/store/domains/store-domains.service.ts",
+    "line": 378,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "StoreDomainsService",
+    "method": "adminResume",
+    "file": "src/store/domains/store-domains.service.ts",
+    "line": 482,
+    "throws": 1,
+    "consumerId": false
+  },
+  {
+    "service": "StoreDomainsService",
+    "method": "adminSuspend",
+    "file": "src/store/domains/store-domains.service.ts",
+    "line": 451,
+    "throws": 2,
+    "consumerId": false
+  },
+  {
+    "service": "StoreDomainsService",
+    "method": "list",
+    "file": "src/store/domains/store-domains.service.ts",
+    "line": 83,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "StoreDomainsService",
+    "method": "makePrimary",
+    "file": "src/store/domains/store-domains.service.ts",
+    "line": 312,
+    "throws": 3,
+    "consumerId": true
+  },
+  {
+    "service": "StoreDomainsService",
+    "method": "recheck",
+    "file": "src/store/domains/store-domains.service.ts",
+    "line": 303,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "StoreDomainsService",
+    "method": "remove",
+    "file": "src/store/domains/store-domains.service.ts",
+    "line": 347,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "StoreDomainSyncService",
+    "method": "check",
+    "file": "src/store/domains/store-domain-sync.service.ts",
+    "line": 104,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "StoreDomainSyncService",
+    "method": "pollDue",
+    "file": "src/store/domains/store-domain-sync.service.ts",
+    "line": 207,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "StorefrontRevalidateService",
+    "method": "trigger",
+    "file": "src/store/storefront-revalidate.service.ts",
+    "line": 24,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "StoreMediaService",
+    "method": "register",
+    "file": "src/store/store-media.service.ts",
+    "line": 32,
+    "throws": 2,
+    "consumerId": true
+  },
+  {
+    "service": "StoreOrdersService",
+    "method": "nationalPhone",
+    "file": "src/store/store-orders.service.ts",
+    "line": 128,
+    "throws": 1,
+    "consumerId": false
+  },
+  {
+    "service": "StoreOrdersService",
+    "method": "place",
+    "file": "src/store/store-orders.service.ts",
+    "line": 135,
+    "throws": 6,
+    "consumerId": false
+  },
+  {
+    "service": "StoreOrdersService",
+    "method": "startPaymentFor",
+    "file": "src/store/store-orders.service.ts",
+    "line": 303,
+    "throws": 2,
+    "consumerId": false
+  },
+  {
+    "service": "StoreOrdersService",
+    "method": "track",
+    "file": "src/store/store-orders.service.ts",
+    "line": 655,
+    "throws": 3,
+    "consumerId": false
+  },
+  {
+    "service": "StoreProductsService",
+    "method": "detail",
+    "file": "src/store/store-products.service.ts",
+    "line": 175,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "StoreProductsService",
+    "method": "list",
+    "file": "src/store/store-products.service.ts",
+    "line": 89,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "StoreProductsService",
+    "method": "publish",
+    "file": "src/store/store-products.service.ts",
+    "line": 433,
+    "throws": 4,
+    "consumerId": true
+  },
+  {
+    "service": "StoreProductsService",
+    "method": "save",
+    "file": "src/store/store-products.service.ts",
+    "line": 248,
+    "throws": 8,
+    "consumerId": true
+  },
+  {
+    "service": "StoreProductsService",
+    "method": "unpublish",
+    "file": "src/store/store-products.service.ts",
+    "line": 519,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "StorePublicService",
+    "method": "config",
+    "file": "src/store/store-public.service.ts",
+    "line": 175,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "StorePublicService",
+    "method": "resolve",
+    "file": "src/store/store-public.service.ts",
+    "line": 35,
+    "throws": 1,
+    "consumerId": false
+  },
+  {
+    "service": "StorePublicService",
+    "method": "site",
+    "file": "src/store/store-public.service.ts",
+    "line": 157,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "StoreQuoteService",
+    "method": "price",
+    "file": "src/store/store-quote.service.ts",
+    "line": 63,
+    "throws": 1,
+    "consumerId": false
+  },
+  {
+    "service": "StoreQuoteService",
+    "method": "quote",
+    "file": "src/store/store-quote.service.ts",
+    "line": 57,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "StoreSeoService",
+    "method": "createPreview",
+    "file": "src/store/store-seo.service.ts",
+    "line": 57,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "StoreSeoService",
+    "method": "get",
+    "file": "src/store/store-seo.service.ts",
+    "line": 16,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "StoreSeoService",
+    "method": "revokePreview",
+    "file": "src/store/store-seo.service.ts",
+    "line": 84,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "StoreSeoService",
+    "method": "update",
+    "file": "src/store/store-seo.service.ts",
+    "line": 33,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "StoreService",
+    "method": "chooseOnlineBranch",
+    "file": "src/store/store.service.ts",
+    "line": 283,
+    "throws": 3,
+    "consumerId": true
+  },
+  {
+    "service": "StoreService",
+    "method": "ensureStore",
+    "file": "src/store/store.service.ts",
+    "line": 55,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "StoreService",
+    "method": "getSettings",
+    "file": "src/store/store.service.ts",
+    "line": 74,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "StoreService",
+    "method": "publish",
+    "file": "src/store/store.service.ts",
+    "line": 184,
+    "throws": 2,
+    "consumerId": true
+  },
+  {
+    "service": "StoreService",
+    "method": "unpublish",
+    "file": "src/store/store.service.ts",
+    "line": 248,
+    "throws": 1,
+    "consumerId": true
+  },
+  {
+    "service": "StoreService",
+    "method": "updateSettings",
+    "file": "src/store/store.service.ts",
+    "line": 79,
+    "throws": 2,
+    "consumerId": true
+  },
+  {
+    "service": "StoreSiteService",
+    "method": "get",
+    "file": "src/store/store-site.service.ts",
+    "line": 80,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "StoreSiteService",
+    "method": "restore",
+    "file": "src/store/store-site.service.ts",
+    "line": 223,
+    "throws": 2,
+    "consumerId": true
+  },
+  {
+    "service": "StoreSiteService",
+    "method": "save",
+    "file": "src/store/store-site.service.ts",
+    "line": 129,
+    "throws": 6,
+    "consumerId": true
+  },
+  {
+    "service": "StoreSiteService",
+    "method": "versions",
+    "file": "src/store/store-site.service.ts",
+    "line": 199,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
     "service": "SubdomainUtilService",
     "method": "extractSubdomainFromHost",
     "file": "src/common/services/subdomain-util.service.ts",
-    "line": 53,
+    "line": 54,
     "throws": 0,
     "consumerId": false
   },
@@ -2355,7 +4723,7 @@
     "service": "SubdomainUtilService",
     "method": "extractSubdomainFromRequest",
     "file": "src/common/services/subdomain-util.service.ts",
-    "line": 100,
+    "line": 101,
     "throws": 0,
     "consumerId": false
   },
@@ -2363,7 +4731,7 @@
     "service": "SubdomainUtilService",
     "method": "extractSubdomainFromUrl",
     "file": "src/common/services/subdomain-util.service.ts",
-    "line": 20,
+    "line": 21,
     "throws": 0,
     "consumerId": false
   },
@@ -2371,7 +4739,7 @@
     "service": "SubdomainUtilService",
     "method": "getExcludedSubdomains",
     "file": "src/common/services/subdomain-util.service.ts",
-    "line": 145,
+    "line": 146,
     "throws": 0,
     "consumerId": false
   },
@@ -2379,7 +4747,7 @@
     "service": "SubdomainUtilService",
     "method": "isExcludedSubdomain",
     "file": "src/common/services/subdomain-util.service.ts",
-    "line": 136,
+    "line": 137,
     "throws": 0,
     "consumerId": false
   },
@@ -2403,7 +4771,7 @@
     "service": "SupportService",
     "method": "addMessage",
     "file": "src/consumer/support/services/support.service.ts",
-    "line": 76,
+    "line": 82,
     "throws": 0,
     "consumerId": true
   },
@@ -2411,7 +4779,7 @@
     "service": "SupportService",
     "method": "close",
     "file": "src/consumer/support/services/support.service.ts",
-    "line": 111,
+    "line": 117,
     "throws": 0,
     "consumerId": true
   },
@@ -2419,7 +4787,7 @@
     "service": "SupportService",
     "method": "create",
     "file": "src/consumer/support/services/support.service.ts",
-    "line": 54,
+    "line": 57,
     "throws": 0,
     "consumerId": true
   },
@@ -2443,7 +4811,7 @@
     "service": "SupportService",
     "method": "reopen",
     "file": "src/consumer/support/services/support.service.ts",
-    "line": 120,
+    "line": 126,
     "throws": 0,
     "consumerId": true
   },
@@ -2488,12 +4856,132 @@
     "consumerId": true
   },
   {
+    "service": "TrackingSettingsService",
+    "method": "get",
+    "file": "src/store/tracking/tracking-settings.service.ts",
+    "line": 48,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "TrackingSettingsService",
+    "method": "update",
+    "file": "src/store/tracking/tracking-settings.service.ts",
+    "line": 90,
+    "throws": 3,
+    "consumerId": true
+  },
+  {
     "service": "TransferPdfService",
     "method": "generateTransferPdf",
     "file": "src/consumer/receipt-pdf/services/transfer-pdf.service.ts",
     "line": 20,
     "throws": 0,
     "consumerId": true
+  },
+  {
+    "service": "TurnstileService",
+    "method": "verify",
+    "file": "src/store/turnstile.service.ts",
+    "line": 19,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "TwoFactorService",
+    "method": "audit",
+    "file": "src/auth/two-factor/two-factor.service.ts",
+    "line": 606,
+    "throws": 0,
+    "consumerId": true
+  },
+  {
+    "service": "TwoFactorService",
+    "method": "confirmEmail",
+    "file": "src/auth/two-factor/two-factor.service.ts",
+    "line": 408,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "TwoFactorService",
+    "method": "consume",
+    "file": "src/auth/two-factor/two-factor.service.ts",
+    "line": 350,
+    "throws": 2,
+    "consumerId": false
+  },
+  {
+    "service": "TwoFactorService",
+    "method": "forceAdminSetting",
+    "file": "src/auth/two-factor/two-factor.service.ts",
+    "line": 119,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "TwoFactorService",
+    "method": "isRequired",
+    "file": "src/auth/two-factor/two-factor.service.ts",
+    "line": 144,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "TwoFactorService",
+    "method": "resend",
+    "file": "src/auth/two-factor/two-factor.service.ts",
+    "line": 262,
+    "throws": 5,
+    "consumerId": false
+  },
+  {
+    "service": "TwoFactorService",
+    "method": "resetSuperAdmin",
+    "file": "src/auth/two-factor/two-factor.service.ts",
+    "line": 533,
+    "throws": 2,
+    "consumerId": false
+  },
+  {
+    "service": "TwoFactorService",
+    "method": "resetUser",
+    "file": "src/auth/two-factor/two-factor.service.ts",
+    "line": 485,
+    "throws": 1,
+    "consumerId": false
+  },
+  {
+    "service": "TwoFactorService",
+    "method": "setForceAdmins",
+    "file": "src/auth/two-factor/two-factor.service.ts",
+    "line": 572,
+    "throws": 0,
+    "consumerId": false
+  },
+  {
+    "service": "TwoFactorService",
+    "method": "setOwn",
+    "file": "src/auth/two-factor/two-factor.service.ts",
+    "line": 431,
+    "throws": 3,
+    "consumerId": false
+  },
+  {
+    "service": "TwoFactorService",
+    "method": "startChallenge",
+    "file": "src/auth/two-factor/two-factor.service.ts",
+    "line": 212,
+    "throws": 2,
+    "consumerId": false
+  },
+  {
+    "service": "TwoFactorService",
+    "method": "status",
+    "file": "src/auth/two-factor/two-factor.service.ts",
+    "line": 126,
+    "throws": 1,
+    "consumerId": false
   },
   {
     "service": "UnitService",
@@ -2534,6 +5022,14 @@
     "line": 87,
     "throws": 2,
     "consumerId": true
+  },
+  {
+    "service": "UploadsService",
+    "method": "signUpload",
+    "file": "src/consumer/uploads/uploads.service.ts",
+    "line": 42,
+    "throws": 3,
+    "consumerId": false
   },
   {
     "service": "VendorService",
@@ -2582,5 +5078,13 @@
     "line": 82,
     "throws": 1,
     "consumerId": true
+  },
+  {
+    "service": "WorkerRuntimeService",
+    "method": "drain",
+    "file": "src/worker/worker-runtime.service.ts",
+    "line": 240,
+    "throws": 0,
+    "consumerId": false
   }
 ]

@@ -1,4 +1,5 @@
 import { AdminPermission } from '../../../src/auth/enums/adminPermissions.enum';
+import { GroupPermission } from '../../../src/common/features/permission-catalog';
 import { ConsumerPermission } from '../../../src/auth/enums/consumerPermissions.enum';
 import { createTestApp } from '../../helpers/app';
 import { NEVER_EXECUTE, RouteEntry, buildManifest, routeKey } from './manifest';
@@ -120,6 +121,9 @@ describe('route security policy', () => {
 
   it('[BE-ROUTE-015] permissions are valid enum members, and every permission is used by some route', () => {
     const consumer = new Set<string>(Object.values(ConsumerPermission));
+    // Dotted keys of the permission groups (messaging.view ...) are valid on a route when they are in the catalogue; they
+    // join ConsumerPermission, and so the "used by some route" rule below, when the permission matrix covers them
+    const grouped = new Set<string>(Object.values(GroupPermission));
     const admin = new Set<string>(Object.values(AdminPermission));
     const usedByClient = new Set<string>();
     const usedByAdmin = new Set<string>();
@@ -133,7 +137,11 @@ describe('route security policy', () => {
           });
           usedByAdmin.add(p);
         } else {
-          expect({ route: routeKey(e), p, valid: consumer.has(p) }).toEqual({
+          expect({
+            route: routeKey(e),
+            p,
+            valid: consumer.has(p) || grouped.has(p),
+          }).toEqual({
             route: routeKey(e),
             p,
             valid: true,

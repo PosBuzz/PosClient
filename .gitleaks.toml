@@ -15,3 +15,14 @@ paths = [
   '''^docs/testing/phase-X2-full-stack-e2e\.md$''',
   '''^backend/docs/testing/phase-1-test-harness\.md$''',
 ]
+# D-121: fixed fixture values in Online Store tests (fake tokens, a test HMAC secret, the public bKash sandbox demo keys older commits of
+# this branch carried; files now use "not-real" values). Exact matches, so a real secret is still caught.
+regexes = [
+  '''^abcdefghijklmnop1234$''',
+  '''^abcDEF123_-xyzABC456$''',
+  '''^abc123DEF_-xyz$''',
+  '''^4f6o0cjiki2rfm34kfdadl1eqq$''',
+  '''^2is7hdktrekvrbljjh44ll3d9l1dtjo4pasmjvs5vl5qr3fug4b$''',
+  '''^a-test-secret-that-is-long-enough-0123456789$''',
+  '''^key-12345678$''',
+]

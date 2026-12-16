@@ -6,6 +6,29 @@ type Resolve = (seed: SeededTenant) => string | number;
 const RULES: Array<[RegExp, Record<string, Resolve>]> = [
   [/^consumer\/branches\/:id/, { id: (s) => s.ids.branch }],
   [/^consumer\/brands\/:id/, { id: (s) => s.ids.brand }],
+  [
+    /^consumer\/store\/collections\/categories\/:categoryId/,
+    { categoryId: (s) => s.ids.category },
+  ],
+  [/^consumer\/store\/collections\/tags\/:tagId/, { tagId: (s) => s.ids.tag }],
+  [
+    /^consumer\/store\/products\/:productId/,
+    { productId: (s) => s.ids.product },
+  ],
+  [
+    /^consumer\/store\/versions\/:versionId/,
+    { versionId: (s) => s.ids.version },
+  ],
+  [/^consumer\/store\/blocked-phones\/:id/, { id: (s) => s.ids.blockedPhone }],
+  [
+    /^consumer\/store\/payments\/orders\/:saleId/,
+    { saleId: (s) => s.ids.onlineSale, attemptId: (s) => s.ids.paymentAttempt },
+  ],
+  [
+    /^consumer\/store\/payments\/refunds\/:id/,
+    { id: (s) => s.ids.paymentRefund },
+  ],
+  [/^consumer\/store\/domains\/:id/, { id: (s) => s.ids.domain }],
   [/^consumer\/categories\/:id/, { id: (s) => s.ids.category }],
   [/^consumer\/tags\/:id/, { id: (s) => s.ids.tag }],
   [/^consumer\/units\/:id/, { id: (s) => s.ids.unit }],
@@ -22,6 +45,24 @@ const RULES: Array<[RegExp, Record<string, Resolve>]> = [
   [/^consumer\/promotions\/:id/, { id: (s) => s.ids.promotion }],
   [/^consumer\/operational-costs\/:id/, { id: (s) => s.ids.cost }],
   [/^consumer\/support\/tickets\/:id/, { id: (s) => s.ids.ticket }],
+  [
+    /^consumer\/messaging\/sms\/masking-requests\/:id/,
+    { id: (s) => s.ids.maskingRequest },
+  ],
+  [/^consumer\/messaging\/sms\/messages\/:id/, { id: (s) => s.ids.smsMessage }],
+  [
+    /^consumer\/messaging\/invoice\/sales\/:saleId/,
+    { saleId: (s) => s.ids.sale },
+  ],
+  [
+    /^consumer\/messaging\/sms\/opt-outs\/:phone/,
+    { phone: () => '8801712345678' },
+  ],
+  [/^consumer\/campaigns\/:id/, { id: (s) => s.ids.campaign }],
+  [/^consumer\/audiences\/:id/, { id: (s) => s.ids.audience }],
+  [/^consumer\/automations\/:id/, { id: (s) => s.ids.automation }],
+  [/^consumer\/promo-codes\/:id/, { id: (s) => s.ids.promoCode }],
+  [/^consumer\/messaging\/templates\/:id/, { id: (s) => s.ids.template }],
   [/^consumer\/users\/roles\/:id/, { id: (s) => s.ids.role }],
   [/^consumer\/users\/:id/, { id: (s) => s.ids.user }],
   [/^consumer\/returns\/:id/, { id: (s) => s.ids.return }],

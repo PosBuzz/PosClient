@@ -14,7 +14,7 @@ The Admin Panel is the control room for the PosBuzz team. It is used to:
 
 It is not the app that shops use at the till. That app has its own manual, the *Shop App Manual*.
 
-In this manual a **consumer** means one shop account. A shop's **subdomain** is the first part of its web address. For example, the subdomain `rahim` gives the shop the address `rahim.posbuzz.xyz`.
+In this manual a **consumer** means one shop account. A shop's **subdomain** is the first part of its web address. For example, the subdomain `rahim` gives the shop the address `rahim.posbuzz.xyz` for its shop app, and `rahim.storefront.posbuzz.xyz` for its Online Store website (its free address).
 
 ### Who can see what
 
@@ -23,9 +23,9 @@ Every Admin Panel user has a **role**, and every role holds a list of **permissi
 | Permission | What it unlocks |
 |---|---|
 | plans | Plans screen |
-| show_consumers | Consumers screen (list) |
+| show_consumers | Consumers screen (list) and the Shop domains screen |
 | add_consumers | **Add New** button on Consumers |
-| modify_consumers | Edit, Import data and the billing-history downloads on Consumers |
+| modify_consumers | Edit, Import data and the billing-history downloads on Consumers, and Switch off / Switch on on Shop domains |
 | delete_consumers | Delete, Restore and Delete forever on Consumers |
 | billing | Billing & Subscriptions screen |
 | portfolio | Portfolio Site screen |
@@ -136,14 +136,14 @@ The screenshot above shows the demo data: 6 shops, 4 active, 2 on Enterprise, 1 
 
 ## Plans
 
-**What it is.** A plan is a package. It sets a price, how many products a shop may create, and which permissions (features) the shop's staff can use.
+**What it is.** A plan is a package. It sets a price, how many products a shop may create, which **features** the shop gets (such as the Online Store, SMS, email and campaigns), and which permissions the shop's staff can use.
 
 **Where to find it.** Menu > **Plans**. Needs the *plans* permission.
 
 ![Plans list](images/admin/plans-d.png)
 *The Plans list.*
 
-**What you see.** A table with the columns **Name**, **Price**, **Max Products** (a green **Unlimited** tag when no limit is set), **Permissions** (one blue tag per permission) and **Actions** (edit and delete icons). The **Add New** button is at the top right.
+**What you see.** A table with the columns **Name**, **Price**, **Max Products** (a green **Unlimited** tag when no limit is set), **Features**, **Permissions** (one blue tag per permission) and **Actions** (edit and delete icons). The **Add New** button is at the top right.
 
 ### How to add a plan
 
@@ -171,7 +171,8 @@ The screenshot above shows the demo data: 6 shops, 4 active, 2 on Enterprise, 1 
 | Name | Yes | The plan's name, shown in lists and drop-downs. |
 | Price | Yes | The amount charged for one month. It is filled into new bills automatically. |
 | Max Products | No | The most products a shop on this plan may create. Leave blank for unlimited. If you type a number it must be at least 1 (otherwise: **Must be at least 1**). |
-| Permissions | Yes | Pick one or more from the list. You can type to search. Click the small cross on a tag to remove it. |
+| Features | No | Switches for what the plan includes beyond the basics, grouped as Online Store, Messaging, Campaigns and Security. Some have a number box (a limit). A limit left blank means unlimited. See "Plan features and the Online Store" below. |
+| Permissions | Yes | Cards of tick boxes, one card per group of permissions. The tick box in a card's title ticks the whole group. Permissions for a feature the plan does not include are hidden. Under a ticked permission a small list says what it needs and why (see below). |
 
 What happens next: the panel closes, the list refreshes and you see **Saved Successfully**.
 
@@ -185,6 +186,50 @@ What happens next: the panel closes, the list refreshes and you see **Saved Succ
 *The Update Plan panel opens with the current values.*
 
 > **Good to know:** a permission you add or remove here changes what the staff of **every shop on that plan** can do. Removing *sales*, for example, hides the Sales menu from those shops and blocks the Point of Sale page. Staff may need to reload the page to see the change.
+
+### Plan features and the Online Store
+
+The **Features** box of the plan has one switch per feature. Turn on only what the plan should include. When a feature is off, the permissions that belong to it are hidden and cannot be ticked. Turning a feature off also unticks its permissions.
+
+| Group | Feature | What it does | Limit box |
+|---|---|---|---|
+| Online Store | **Online Store** | The shop can run its own website. Without it the Online Store menu is hidden and every other Online Store feature does nothing. | None. |
+| Online Store | **Custom domains** | The shop can connect its own web address. The **Enterprise** plan has it. Any other plan, or one shop, gets it when you switch it on (plan editor, or an override on the shop); without it the shop sees no Domain tab and cannot add an address. Connecting an address also needs the environment to be set up for it (Cloudflare for SaaS); until then the Domain tab says custom domains are not available yet. | **Domains**. Blank means unlimited (the most any shop can have is 5). |
+| Online Store | **Online Store products** | Products that can be published on the website. | **Products**. Blank means unlimited. The shop sees *Your plan allows N products on the website* and cannot publish more. |
+| Online Store | **Online payment gateways** | The payment gateways the website can use at checkout. Without it the shop can still take bKash and Nagad send money. | **Gateways**. Blank means all. |
+| Messaging | **SMS messaging** | The shop can send SMS. The **Messaging** menu in the Shop App is shown only for plans that have this. | None. |
+| Messaging | **Email messaging** | The shop can send email (campaigns, automations, order messages). | None. |
+| Messaging | **Monthly free SMS credit** | SMS credit added to the shop every month. | **Free SMS per month**. Blank means none set. |
+| Messaging | **Monthly email allowance** | Caps the campaign emails a shop sends in a calendar month (Bangladesh time). | **Campaign emails per month**. Blank means unlimited. |
+| Campaigns | **Campaigns** | Campaigns and automations. | None. |
+| Security | **Two-step login** | Two-step login for the shop's users. | None. |
+
+**Email allowance.** Turn on **Monthly email allowance** and type a number to limit the shop's campaign emails per month.
+
+- Switched off, or switched on with the number left blank, the shop has **no limit**. Plans that existed before this feature have no limit until you set one.
+- **0** is allowed. It means the shop can send no campaign emails.
+- It counts only emails sent by campaigns and automations. Sign-in codes, invoices, order messages and the shop's own test email are never counted or stopped. SMS is not affected.
+- When the shop reaches the number, running campaigns pause and the shop is told when the allowance resets (on the first day of the next month). Nothing is sent twice. See "Email allowance" in Part 7 of the Shop App manual.
+- It is a limit, not a charge. Nothing is billed for email.
+
+**Per-shop changes.** To give one shop something different from its plan (a trial, an add-on, or taking a feature away), use **Consumers > Features** (see "Features and per-shop overrides" under Consumers). The plan is not changed.
+
+### Permissions that need other permissions
+
+Some permissions do nothing without another one, or without a plan feature. For example **Manage web orders** needs **View web orders**, and **Send email campaigns** needs **View campaigns** and the **Email messaging** feature. This applies to the Online Store, Messaging, Campaigns and Promotions permissions. The older permissions (Sales, Inventory and so on) are not affected.
+
+In the plan panel:
+
+1. Tick a permission. A short list under it says **Needs ...** and gives the reason, with **Included**, **Missing** or **Not in the plan** beside each need.
+2. If something is missing, a red box says **Some ticked permissions are missing what they need**. Press **Add required permissions and features** to tick the missing permissions and switch on the missing features in one click.
+3. If you press **Save** with something missing, the plan is **not** saved. The message names both permissions and the reason.
+4. When you untick a permission that other ticked permissions need, a yellow box lists them. Press **Also untick them** or **Keep it ticked**.
+
+The same check applies when you save a **per-shop override** that would leave one of the shop's roles with a permission it can no longer use: the change is refused and nothing is saved. Problems that already existed are ignored, so this never blocks an unrelated change.
+
+**Plans made before these rules.** A plan that already breaks a rule keeps working and nothing in it is changed. When you open it to edit, a yellow box says *This plan was saved before permissions had to come with what they need* and nothing was changed. Add what is flagged, or untick the permissions that need it, before you can save.
+
+> **Good to know:** a shop's staff roles get the same protection in the Shop App. A role cannot be saved with a permission whose needs are missing. See Part 6 of the Shop App manual.
 
 ### How to delete a plan
 
@@ -262,6 +307,7 @@ If the plan is still in use the server refuses and shows the reason in a red mes
 | Green spreadsheet icon | Downloads the shop's billing history as an Excel file. |
 | Download icon | Opens the shop's billing history as a PDF in a new tab. |
 | Pencil | Edits the shop. |
+| **Features** | Opens the shop's features: what its plan includes, what is on now, and per-shop overrides (see below). Shown on active shops. |
 | **Import data** | Copies data from this shop into another shop (see below). |
 | Red bin | Deletes (hides) the shop, after a confirmation. |
 
@@ -298,7 +344,7 @@ If the plan is still in use the server refuses and shows the reason in a red mes
 | Business Category | No | |
 | Phone | No | |
 | Address | No | |
-| Subdomain | Yes | Letters and numbers for the shop's web address. The panel checks it while you type. If it is used, you see **Subdomain is already taken**. If the check cannot run you see **Failed to validate subdomain**. Subdomains of deleted shops stay reserved. |
+| Subdomain | Yes | Letters and numbers for the shop's web address. The panel checks it while you type. If it is used, you see **Subdomain is already taken**. If the name is one PosBuzz keeps for itself you see, for example, **api is reserved for PosBuzz and cannot be used as a store address. Choose another.** (capitals and spaces around the name do not matter). The reserved names are `www`, `api`, `admin`, `app`, `portfolio`, `mail`, `send`, `rsend`, `staging` and `customers`. If the check cannot run you see **Failed to validate subdomain**. Subdomains of deleted shops stay taken. |
 | Plan | Yes | Choose from the plan list. |
 | Max Branches | Yes | A whole number, at least 1. Starts at 1. |
 | Owner Name | Yes | Name of the shop's first user. |
@@ -321,6 +367,27 @@ Use this to change the plan or raise **Max Branches** when a shop grows. Changin
 
 ![Update Consumer panel](images/admin/consumers-edit-d.png)
 *The Update Consumer panel. Password is empty and optional.*
+
+### Features and per-shop overrides
+
+Press **Features** on a shop's row. The panel is called **Features: (shop name)** and shows the shop's plan. Every feature of the plan system is listed in its group (Online Store, Messaging, Campaigns, Security). Each feature shows:
+
+- a tag **On now** or **Off now**, with its limit (for example "Products: 100" or "Campaign emails per month: 5,000"), and **(from override)** when an override decides it;
+- **Plan:** **Included** (with its limit) or **Not included**;
+- **Override:** **None**, or the override with **On** or **Off**, its limit, when it ends and the reason.
+
+With the *modify_consumers* permission you can press **Add override** or **Edit override** on a feature:
+
+| Field | Notes |
+|---|---|
+| This shop has the feature | On gives the shop the feature even if its plan lacks it. Off takes it away even if the plan includes it. |
+| Limit (for features with a number) | Replaces the plan's limit for this shop. Leave it empty for no limit. For **Monthly email allowance**, an override that is off also means no limit. |
+| Expires (optional) | After this time the plan decides again. Leave empty to keep the override until you remove it. |
+| Reason | Up to 500 characters. Shown to other super-admins, for example "30-day trial". |
+
+Press **Save** (you see **Saved Successfully**). To go back to what the plan says, press **Remove override** and confirm **Remove this override?**.
+
+A change that would leave a staff role of that shop holding a permission it can no longer use (for example switching off **Email messaging** while a role can send email campaigns) is refused with a message naming the permission and the reason. Fix the role first, or keep the feature on.
 
 ### How to download billing history
 
@@ -738,6 +805,39 @@ The fields in each tab:
 For the *Icon* fields use the name of a free icon from the lucide icon set (for example *Zap* or *ShoppingBag*). The *Slug* is a short fixed id: lower case, words joined with dashes, never changed once the website uses it.
 
 > **Good to know:** the price columns in the Pricing Plans tab show a dollar sign (`$`) even though PosBuzz is billed in taka. The sign comes from the website's design. If prices on the website should read in another currency, check with the development team.
+
+## Shop domains
+
+**What it is.** A list of every web address that a shop has connected as its own (for example `www.myshop.com`). The free PosBuzz address (`rahim.storefront.posbuzz.xyz`) is never listed here. A shop's free address cannot use a reserved name (`www`, `api`, `admin`, `app`, `portfolio`, `mail`, `send`, `rsend`, `staging`, `customers`); the Consumers screen refuses it when the shop is added or renamed. You use this screen to see which addresses work and to switch one off if you have to. Shops cannot connect their own address unless the **Custom domains** feature is on for their plan or for that shop (see *Plans*), so the list is empty until then and reads **No shop has connected an address**.
+
+**Where to find it.** Menu > **Shop domains** (page title **Shop domains**). Needs the *show_consumers* permission. The **Switch off** and **Switch on** buttons need *modify_consumers*; without it you can look but the buttons are not shown.
+
+**What you see.**
+
+- A search box, **Address or shop**. It matches part of the address, the shop's name or the shop's subdomain.
+- A **State** filter. Each choice shows how many addresses are in it: **Waiting for DNS**, **Checking**, **Live**, **Needs attention** and **Switched off**.
+- A table, 20 to a page, newest first:
+
+| Column | Meaning |
+|---|---|
+| Address | The address. A **Main address** tag means visitors to the shop's free address are sent to this one. |
+| Shop | The shop's name (or its subdomain if it has no name) and its number, for example *Rahim Store (#12)*. |
+| State | **Waiting for DNS**: the shop has added the address but its records are not found yet. **Checking**: PosBuzz is checking them. **Live**: the website answers at this address. **Needs attention**: the check failed. A switched-off address shows **Switched off** instead, whatever its check says. |
+| Why | For a switched-off address, the note you typed when you switched it off. For the others, the reason the last check failed. A dash means there is nothing to say. |
+| Last checked | When PosBuzz last checked the address, or a dash if it has not yet. |
+
+**Switch an address off.**
+
+1. Find the address and press **Switch off**.
+2. A box asks **Switch off *address*?** and explains: the website stops answering at this address, visitors use the shop's free address, and the shop is told to contact support.
+3. Optionally type a reason in the box (up to 300 characters). Only PosBuzz staff see it.
+4. Press **Switch off**. You see **The address is switched off.**
+
+An address that was the shop's main address stops being it, and the free address becomes the main one again.
+
+**Switch it on again.** Press **Switch on** on the row. You see **The address is switched on again.**
+
+> **Good to know:** switching off does not delete the address. The shop sees *This address was switched off by PosBuzz. Please contact support.* and cannot use it until you switch it on. If a change fails you see **The change could not be saved.** (or the server's own message), and if the list cannot load you see **The domains could not be loaded.**
 
 ## Support
 

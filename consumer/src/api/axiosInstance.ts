@@ -131,7 +131,11 @@ axiosInstance.interceptors.response.use(
     // Handle authentication errors (401)
     // A 401 from the login request means wrong credentials, not an expired
     // session: let the login form show the server's message instead of refreshing.
-    const isLoginRequest = originalRequest?.url === endpoints.login;
+    // The code step of two-step login is part of signing in too: a wrong code is a 401 that must reach the form.
+    const isLoginRequest =
+      originalRequest?.url === endpoints.login ||
+      originalRequest?.url === endpoints.twoFactorVerify ||
+      originalRequest?.url === endpoints.twoFactorResend;
     if (
       err.response?.status === 401 &&
       !originalRequest._retry &&

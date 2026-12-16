@@ -1,5 +1,6 @@
 import { isIP } from 'node:net';
 import { Injectable, Logger } from '@nestjs/common';
+import { RESERVED_SUBDOMAINS } from '../reserved-subdomains';
 
 /**
  * Centralized utility service for subdomain extraction and parsing
@@ -8,7 +9,7 @@ import { Injectable, Logger } from '@nestjs/common';
 @Injectable()
 export class SubdomainUtilService {
   private readonly logger = new Logger(SubdomainUtilService.name);
-  private readonly excludedSubdomains = ['www', 'api', 'admin', 'app'];
+  private readonly excludedSubdomains: readonly string[] = RESERVED_SUBDOMAINS;
 
   /**
    * Extract subdomain from a full URL or hostname
@@ -131,7 +132,7 @@ export class SubdomainUtilService {
    * Check if a subdomain is in the excluded list
    *
    * @param subdomain - Subdomain to check
-   * @returns true if subdomain is excluded (www, api, admin, app)
+   * @returns true if subdomain is excluded (see `excludedSubdomains`)
    */
   isExcludedSubdomain(subdomain: string): boolean {
     return this.excludedSubdomains.includes(subdomain.toLowerCase());

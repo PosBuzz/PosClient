@@ -28,6 +28,9 @@ enum PaymentMethodEnum {
   // Cash a delivery partner collected from the customer on the shop's behalf.
   // Only the system records it (when an online order is marked delivered).
   DELIVERY_PARTNER
+  // Money an online payment gateway (SSLCommerz, bKash) took for a web order. Only the system records it, after the
+  // gateway itself has confirmed the amount (Online Store payments, D-096).
+  ONLINE_GATEWAY
 }
 
 enum PaymentTypeEnum {
@@ -183,6 +186,7 @@ enum InventoryEventType {
   EXCHANGE_OUT // Stock given out via ReturnExchange
   SALE_DELETE_IN // Stock restocked because a sale was soft-deleted
   SALE_RESTORE_OUT // Stock deducted again because a deleted sale was restored
+  ONLINE_RESTOCK_IN // Stock put back because an online order that had gone out was cancelled, returned or moved back to a hold
 }
 
 // ============================================
@@ -190,20 +194,23 @@ enum InventoryEventType {
 // ============================================
 
 model SuperAdmin {
-  id                     Int                  @id @default(autoincrement())
+  id                     Int                       @id @default(autoincrement())
   role_id                Int
-  email                  String               @unique
+  email                  String                    @unique
   name                   String
   password               String
   refresh_token          String?
-  created_at             DateTime             @default(now())
-  updated_at             DateTime             @updatedAt
+  /// Super-admins always use two-step login once this is set (PLAN 27.4 Q10c)
+  email_confirmed_at     DateTime?
+  created_at             DateTime                  @default(now())
+  updated_at             DateTime                  @updatedAt
   created_by_id          Int?
-  created_by             SuperAdmin?          @relation("CreatedBy", fields: [created_by_id], references: [id])
-  created                SuperAdmin[]         @relation("CreatedBy")
-  role                   SuperAdminRole       @relation(fields: [role_id], references: [id], onDelete: Restrict)
-  deleted_consumers      Consumer[]           @relation("ConsumerDeletedBy")
-  requested_data_imports ConsumerDataImport[] @relation("ConsumerDataImportRequestedBy")
+  created_by             SuperAdmin?               @relation("CreatedBy", fields: [created_by_id], references: [id])
+  created                SuperAdmin[]              @relation("CreatedBy")
+  role                   SuperAdminRole            @relation(fields: [role_id], references: [id], onDelete: Restrict)
+  deleted_consumers      Consumer[]                @relation("ConsumerDeletedBy")
+  requested_data_imports ConsumerDataImport[]      @relation("ConsumerDataImportRequestedBy")
+  feature_overrides      ConsumerFeatureOverride[] @relation("ConsumerFeatureOverrideGrantedBy")
 
   assigned_support_tickets SupportTicket[]        @relation("SupportTicketAssignee")
   support_ticket_messages  SupportTicketMessage[] @relation("SupportMessageAdminAuthor")
@@ -266,28 +273,74 @@ model Consumer {
   deleted_by_id Int?
   delete_reason String?
 
-  plan                     Plan                      @relation(fields: [plan_id], references: [id], onDelete: Restrict)
-  deleted_by               SuperAdmin?               @relation("ConsumerDeletedBy", fields: [deleted_by_id], references: [id], onDelete: SetNull)
-  users                    User[]
-  roles                    Role[]
-  billing_logs             BillingHistory[]
-  Product                  Product[]
-  Tag                      Tag[]
-  Unit                     Unit[]
-  Category                 Category[]
-  Brand                    Brand[]
-  Branch                   Branch[]
-  Vendor                   Vendor[]
-  DeliveryPartners         DeliveryPartner[]
-  VariantAttribute         VariantAttribute[]
-  Promotion                Promotion[]
-  Customer                 Customer[]
-  Sales                    Sale[]
-  Returns                  Return[]
-  RewardsSettings          RewardsSettings?
-  CustomerRewardsPoints    CustomerRewardsPoints[]
-  RewardsPointTransactions RewardsPointTransaction[]
-  inventory_audit_logs     InventoryAuditLog[]
+  plan                       Plan                      @relation(fields: [plan_id], references: [id], onDelete: Restrict)
+  feature_overrides          ConsumerFeatureOverride[]
+  outbox_events              OutboxEvent[]
+  credit_balances            CreditBalance[]
+  credit_ledger              CreditLedger[]
+  sms_messages               SmsMessage[]
+  sms_price_overrides        SmsPriceOverride[]
+  sms_shop_control           SmsShopControl?
+  sms_admin_audit            SmsAdminAudit[]
+  sms_sender_assignments     SmsSenderAssignment[]
+  sms_masking_requests       SmsMaskingRequest[]
+  sms_opt_outs               SmsOptOut[]
+  sms_shop_settings          SmsShopSettings?
+  invoice_settings           InvoiceSettings?
+  store                      Store?
+  store_domains              StoreDomain[]
+  storefront_versions        StorefrontVersion[]
+  store_media                StoreMedia[]
+  product_web                ProductWeb[]
+  variant_web_prices         VariantWebPrice[]
+  product_web_images         ProductWebImage[]
+  category_web               CategoryWeb[]
+  tag_web                    TagWeb[]
+  slug_redirects             SlugRedirect[]
+  store_delivery_setting     StoreDeliverySetting?
+  store_payment_methods      StorePaymentMethod[]
+  store_payment_gateways     StorePaymentGateway[]
+  payment_attempts           PaymentAttempt[]
+  payment_checks             PaymentCheck[]
+  payment_refunds            PaymentRefund[]
+  online_order_cancellations OnlineOrderCancellation[]
+  gateway_tokens             GatewayToken[]
+  payment_webhook_logs       PaymentWebhookLog[]
+  store_support_sessions     StoreSupportSession[]
+  online_order_metas         OnlineOrderMeta[]
+  store_audit_logs           StoreAuditLog[]
+  store_blocked_phones       StoreBlockedPhone[]
+  store_tracking_setting     StoreTrackingSetting?
+  conversion_events          ConversionEvent[]
+  invoice_links              InvoiceLink[]
+  invoice_deliveries         InvoiceDelivery[]
+  store_message_setting      StoreMessageSetting?
+  store_message_deliveries   StoreMessageDelivery[]
+  email_opt_outs             EmailOptOut[]
+  email_logs                 EmailLog[]
+  captured_messages          CapturedMessage[]
+  message_daily_stats        MessageDailyStat[]
+  deleted_by                 SuperAdmin?               @relation("ConsumerDeletedBy", fields: [deleted_by_id], references: [id], onDelete: SetNull)
+  users                      User[]
+  roles                      Role[]
+  billing_logs               BillingHistory[]
+  Product                    Product[]
+  Tag                        Tag[]
+  Unit                       Unit[]
+  Category                   Category[]
+  Brand                      Brand[]
+  Branch                     Branch[]
+  Vendor                     Vendor[]
+  DeliveryPartners           DeliveryPartner[]
+  VariantAttribute           VariantAttribute[]
+  Promotion                  Promotion[]
+  Customer                   Customer[]
+  Sales                      Sale[]
+  Returns                    Return[]
+  RewardsSettings            RewardsSettings?
+  CustomerRewardsPoints      CustomerRewardsPoints[]
+  RewardsPointTransactions   RewardsPointTransaction[]
+  inventory_audit_logs       InventoryAuditLog[]
 
   // ERP
   erp_settings              ERPSettings?
@@ -308,6 +361,22 @@ model Consumer {
   import_mappings_as_source ConsumerImportMapping[] @relation("ConsumerImportMappingSource")
   import_mappings_as_target ConsumerImportMapping[] @relation("ConsumerImportMappingTarget")
 
+  sale_revenue_periods SaleRevenuePeriod[]
+
+  // Campaigns, automations, promo codes (Step 7, D-094)
+  message_templates      MessageTemplate[]
+  segments               Segment[]
+  campaigns              Campaign[]
+  campaign_runs          CampaignRun[]
+  campaign_recipients    CampaignRecipient[]
+  automations            Automation[]
+  automation_occurrences AutomationOccurrence[]
+  promo_codes            PromoCode[]
+  promo_code_redemptions PromoCodeRedemption[]
+  short_links            ShortLink[]
+  link_clicks            LinkClick[]
+  campaign_settings      CampaignSettings?
+
   @@index([email])
   @@index([plan_id])
   @@index([deleted_at]) // Active vs. soft-deleted consumer listing
@@ -327,9 +396,204 @@ model Plan {
   updated_at     DateTime         @updatedAt
   consumers      Consumer[]
   permissions    PlanPermission[]
+  features       PlanFeature[]
   BillingHistory BillingHistory[]
 
   @@map("plans")
+}
+
+/// A feature a plan includes (keys live in src/common/features/feature-keys.ts).
+/// limit_value null = unlimited for a feature that has a limit.
+model PlanFeature {
+  id          Int      @id @default(autoincrement())
+  plan_id     Int
+  feature_key String
+  limit_value Int?
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  plan Plan @relation(fields: [plan_id], references: [id], onDelete: Cascade)
+
+  @@unique([plan_id, feature_key])
+  @@map("plan_features")
+}
+
+/// Per-shop exception to its plan: a trial until a date, a paid add-on, a support exception.
+/// An unexpired row wins over the plan; `enabled = false` switches a plan feature off for this shop.
+model ConsumerFeatureOverride {
+  id            Int       @id @default(autoincrement())
+  consumer_id   Int
+  feature_key   String
+  enabled       Boolean
+  limit_value   Int?
+  expires_at    DateTime?
+  reason        String?
+  granted_by_id Int?
+  created_at    DateTime  @default(now())
+  updated_at    DateTime  @updatedAt
+
+  consumer   Consumer    @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  granted_by SuperAdmin? @relation("ConsumerFeatureOverrideGrantedBy", fields: [granted_by_id], references: [id], onDelete: SetNull)
+
+  @@unique([consumer_id, feature_key])
+  @@index([expires_at])
+  @@index([granted_by_id])
+  @@map("consumer_feature_overrides")
+}
+
+/// Business event written in the same database transaction as the change it describes (PLAN section 20.2).
+/// A relay in the worker claims PENDING rows with FOR UPDATE SKIP LOCKED, adds a queue job whose id is the
+/// idempotency key, and marks the row PUBLISHED; a failed publish stays PENDING with a later `available_at`.
+/// PUBLISHED rows are deleted after 7 days. FAILED means the event type has no queue (a code bug, needs a person).
+model OutboxEvent {
+  id              BigInt       @id @default(autoincrement())
+  consumer_id     Int
+  event_type      String
+  aggregate_type  String
+  aggregate_id    String
+  payload         Json
+  idempotency_key String       @unique
+  status          OutboxStatus @default(PENDING)
+  attempts        Int          @default(0)
+  available_at    DateTime     @default(now())
+  published_at    DateTime?
+  last_error      String?
+  created_at      DateTime     @default(now())
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@index([status, available_at])
+  @@index([consumer_id])
+  @@map("outbox_events")
+}
+
+enum OutboxStatus {
+  PENDING
+  PUBLISHED
+  FAILED
+}
+
+/// An address we never email again (PLAN section 21.1): a permanent bounce or a spam complaint from the Resend webhook,
+/// or one a super-admin added by hand. `email` is stored lower-case. Removing the row is an audited super-admin action.
+model EmailSuppression {
+  id                Int                    @id @default(autoincrement())
+  email             String                 @unique
+  reason            EmailSuppressionReason
+  /// What the provider said, for example "Permanent / General"; never message content
+  detail            String?
+  /// Provider message id of the email that caused it
+  provider_email_id String?
+  first_seen_at     DateTime               @default(now())
+  last_event_at     DateTime               @default(now())
+  event_count       Int                    @default(1)
+
+  @@map("email_suppressions")
+}
+
+enum EmailSuppressionReason {
+  BOUNCED
+  COMPLAINED
+  MANUAL
+}
+
+/// One row per email we handed to the provider (or refused to), so delivery events can be matched and a person can see
+/// what happened. It holds no subject or body, because those can contain sign-in codes.
+model EmailLog {
+  id                       BigInt         @id @default(autoincrement())
+  to_email                 String
+  kind                     String
+  stream                   String         @default("transactional")
+  provider                 String
+  provider_message_id      String?        @unique
+  status                   EmailLogStatus
+  error                    String?
+  /// Set on campaign mail (D-112), so a campaign's delivery, bounce and complaint results can be counted
+  consumer_id              Int?
+  campaign_id              Int?
+  recipient_id             BigInt?
+  /// Set on automation mail (D-132): which automation and which firing, so the monthly allowance counts it and a result can be traced
+  automation_id            Int?
+  automation_occurrence_id BigInt?
+  created_at               DateTime       @default(now())
+  updated_at               DateTime       @updatedAt
+
+  consumer Consumer? @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@index([to_email, created_at])
+  @@index([automation_occurrence_id])
+  @@index([campaign_id, status])
+  @@index([consumer_id, stream, created_at])
+  @@map("email_logs")
+}
+
+enum EmailLogStatus {
+  SENT
+  DELIVERED
+  BOUNCED
+  COMPLAINED
+  FAILED
+  SUPPRESSED
+}
+
+/// A pending email code: a sign-in, an email confirmation or a change of the two-step setting. The code is stored as an
+/// HMAC, never in clear. `id` is the challengeId the client holds.
+model AuthChallenge {
+  id            String               @id @default(uuid())
+  subject_type  AuthSubjectType
+  subject_id    Int
+  purpose       AuthChallengePurpose
+  code_hash     String
+  expires_at    DateTime
+  attempts      Int                  @default(0)
+  consumed_at   DateTime?
+  /// Codes sent for this challenge (the first one included); at most 5 per hour
+  send_count    Int                  @default(1)
+  first_sent_at DateTime             @default(now())
+  last_sent_at  DateTime             @default(now())
+  created_at    DateTime             @default(now())
+
+  @@index([subject_type, subject_id, created_at])
+  @@map("auth_challenges")
+}
+
+enum AuthSubjectType {
+  SUPER_ADMIN
+  USER
+}
+
+enum AuthChallengePurpose {
+  LOGIN
+  CONFIRM_EMAIL
+  TOGGLE_TWO_FACTOR
+}
+
+/// Access log of sign-in and security events (PLAN 21.2 "every outcome is written to the access log") and the audit
+/// trail of resets. It never holds a code or a password.
+model SecurityAuditLog {
+  id          BigInt   @id @default(autoincrement())
+  action      String
+  actor_type  String
+  actor_id    Int?
+  target_type String?
+  target_id   Int?
+  shop_id     Int?
+  ip          String?
+  detail      Json?
+  created_at  DateTime @default(now())
+
+  @@index([target_type, target_id, created_at])
+  @@index([created_at])
+  @@map("security_audit_logs")
+}
+
+/// One row (id 1): platform-wide security switches.
+model SecuritySetting {
+  id                     Int      @id @default(1)
+  /// Force two-step login on for every shop Admin (PLAN 21.2, recommended)
+  force_admin_two_factor Boolean  @default(true)
+  updated_at             DateTime @default(now()) @updatedAt
+
+  @@map("security_settings")
 }
 
 model PlanPermission {
@@ -378,6 +642,10 @@ model User {
   password      String
   refresh_token String?
 
+  /// Two-step login by email code (PLAN 21.2). Enforced only after the email is confirmed.
+  two_factor_enabled Boolean   @default(false)
+  email_confirmed_at DateTime?
+
   employee_id       String?           @unique
   phone             String?
   address           String?
@@ -403,6 +671,10 @@ model User {
   Sales                        Sale[]
   served_by_sales              Sale[]                    @relation("ServedBy")
   deleted_sales                Sale[]                    @relation("SaleDeletedBy")
+  storefront_versions          StorefrontVersion[]
+  store_media                  StoreMedia[]
+  store_audit_logs             StoreAuditLog[]
+  store_blocked_phones         StoreBlockedPhone[]
   Returns                      Return[]
   created_rewards_transactions RewardsPointTransaction[]
   inventory_audit_logs         InventoryAuditLog[]
@@ -437,10 +709,20 @@ model User {
 }
 
 model Permission {
-  id             Int              @id @default(autoincrement())
-  action         String           @unique
-  RolePermission RolePermission[]
-  PlanPermission PlanPermission[]
+  id               Int              @id @default(autoincrement())
+  action           String           @unique
+  /// Group shown in the role and plan editors (POS, ONLINE_STORE, MESSAGING, CAMPAIGNS, SECURITY)
+  module           String           @default("POS")
+  /// Readable name for the editors
+  label            String?
+  description      String?
+  /// Feature the shop's plan (or an override) must include for this permission to be usable; null = always available
+  feature_key      String?
+  /// Further features that also unlock this permission: it is usable when the shop has feature_key OR any of these
+  /// (messaging.* works with SMS or email). Empty = feature_key alone decides.
+  alt_feature_keys String[]         @default([])
+  RolePermission   RolePermission[]
+  PlanPermission   PlanPermission[]
 
   @@map("permissions")
 }
@@ -495,10 +777,12 @@ model Product {
   created_at   DateTime       @default(now())
   updated_at   DateTime       @updatedAt
 
-  consumer Consumer         @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
-  category Category?        @relation(fields: [category_id], references: [id], onDelete: SetNull)
-  brand    Brand?           @relation(fields: [brand_id], references: [id], onDelete: SetNull)
-  variants ProductVariant[]
+  consumer   Consumer          @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  category   Category?         @relation(fields: [category_id], references: [id], onDelete: SetNull)
+  brand      Brand?            @relation(fields: [brand_id], references: [id], onDelete: SetNull)
+  variants   ProductVariant[]
+  web        ProductWeb?
+  web_images ProductWebImage[]
 
   @@unique([consumer_id, name])
   @@unique([consumer_id, code])
@@ -538,6 +822,8 @@ model ProductVariant {
   ReturnItems          ReturnItem[]
   ReturnExchanges      ReturnExchange[]
   inventory_audit_logs InventoryAuditLog[]
+  web_images           ProductWebImage[]
+  web_price            VariantWebPrice?
 
   @@index([product_id, name])
   @@index([sku])
@@ -591,8 +877,9 @@ model Category {
   created_at  DateTime @default(now())
   updated_at  DateTime @updatedAt
 
-  consumer Consumer  @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  consumer Consumer     @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
   products Product[]
+  web      CategoryWeb?
 
   @@unique([consumer_id, name])
   @@map("categories")
@@ -624,6 +911,7 @@ model Tag {
 
   consumer Consumer       @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
   products TagOnProduct[]
+  web      TagWeb?
 
   @@unique([consumer_id, name])
   @@map("tags")
@@ -668,6 +956,9 @@ model Branch {
   vat_registration_number String?
   is_main                 Boolean  @default(false)
   is_warehouse            Boolean  @default(false)
+  /// The one branch whose stock the online store sells (PLAN 27.9). At most one per shop (partial unique index
+  /// `branches_one_online_per_consumer` in the migration); it does not count against `consumers.max_branch`.
+  is_online               Boolean  @default(false)
   created_at              DateTime @default(now())
   updated_at              DateTime @updatedAt
 
@@ -1021,6 +1312,9 @@ model Promotion {
   products        PromotionProduct[]
   branches        PromotionBranch[]
   sales           Sale[]
+  promo_codes     PromoCode[]
+  campaigns       Campaign[]
+  automations     Automation[]
 
   @@index([consumer_id, is_active, start_date, end_date])
   @@index([brand_id])
@@ -1066,10 +1360,13 @@ model Customer {
   created_at    DateTime  @default(now())
   updated_at    DateTime  @updatedAt
 
-  consumer           Consumer                  @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
-  Sales              Sale[]
-  rewards_points     CustomerRewardsPoints?
-  point_transactions RewardsPointTransaction[]
+  consumer               Consumer                  @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  Sales                  Sale[]
+  rewards_points         CustomerRewardsPoints?
+  point_transactions     RewardsPointTransaction[]
+  campaign_recipients    CampaignRecipient[]
+  automation_occurrences AutomationOccurrence[]
+  promo_codes            PromoCode[]
 
   @@unique([consumer_id, phone])
   @@index([consumer_id, name]) // Customer search within tenant
@@ -1128,7 +1425,7 @@ model ConsumerImportMapping {
 // ============================================
 
 model Sale {
-  id                    Int       @id @default(autoincrement())
+  id                    Int             @id @default(autoincrement())
   sale_number           String
   consumer_id           Int
   customer_id           Int?
@@ -1139,41 +1436,56 @@ model Sale {
   branch_id             Int
   user_id               Int?
   served_by_id          Int?
-  sale_date             DateTime  @default(now())
-  sale_type             String    @default("sale")
-  price_type            String    @default("regular")
-  subtotal              Decimal   @db.Decimal(10, 2)
-  discount_amount       Decimal   @default(0) @db.Decimal(10, 2)
-  promotion_discount    Decimal   @default(0) @db.Decimal(10, 2)
-  shipping_cost         Decimal   @default(0) @db.Decimal(10, 2)
-  tax_amount            Decimal   @default(0) @db.Decimal(10, 2)
-  total_amount          Decimal   @db.Decimal(10, 2)
-  payment_status        String    @default("paid")
-  received_amount       Decimal   @default(0) @db.Decimal(10, 2)
+  sale_date             DateTime        @default(now())
+  sale_type             String          @default("sale")
+  price_type            String          @default("regular")
+  subtotal              Decimal         @db.Decimal(10, 2)
+  discount_amount       Decimal         @default(0) @db.Decimal(10, 2)
+  promotion_discount    Decimal         @default(0) @db.Decimal(10, 2)
+  shipping_cost         Decimal         @default(0) @db.Decimal(10, 2)
+  tax_amount            Decimal         @default(0) @db.Decimal(10, 2)
+  total_amount          Decimal         @db.Decimal(10, 2)
+  payment_status        String          @default("paid")
+  received_amount       Decimal         @default(0) @db.Decimal(10, 2)
   // REMOVED: change_amount — always computed as (received_amount - total_amount) at read time
   notes                 String?
   converted_to_sale_id  Int?
   converted_at          DateTime?
-  is_online_order       Boolean   @default(false)
-  online_order_status   String?   @default("PENDING")
+  is_online_order       Boolean         @default(false)
+  online_order_status   String?         @default("PENDING")
+  /// How the sale moves stock. LEGACY_DEDUCTED: out at once (every sale before the web store, and every POS sale).
+  /// HOLD_THEN_DEDUCT: held at placement, taken out at Out for delivery (web orders only; CHECK `sales_hold_only_online`).
+  stock_mode            SaleStockMode   @default(LEGACY_DEDUCTED)
+  /// Where a HOLD_THEN_DEDUCT order's stock is now: HELD (reserved), OUT (taken out) or NONE (released or put back).
+  /// Null exactly for LEGACY_DEDUCTED sales (CHECK `sales_stock_state_matches_mode`). Step 5b.
+  stock_state           SaleStockState?
+  /// Set when the auto-release gave a still-PENDING order's hold back ("Hold expired"); cleared when the order is
+  /// confirmed and re-holds. Only on HOLD_THEN_DEDUCT orders.
+  hold_expired_at       DateTime?
+  /// Online orders of the Online Store (HOLD_THEN_DEDUCT) count as sales only while confirmed (D-091): the start of the
+  /// current counted spell, null while not counted. Always null for other sales, which count from `sale_date`
+  /// (CHECK `sales_confirmed_only_hold`). The history reports read is `revenue_periods`.
+  confirmed_at          DateTime?
   // Display name of the partner; kept in step with delivery_partner_id
   delivery_partner      String?
   delivery_partner_id   Int?
   // What the partner collects from the customer (cash on delivery)
-  cod_amount            Decimal   @default(0) @db.Decimal(10, 2)
+  cod_amount            Decimal         @default(0) @db.Decimal(10, 2)
   // What the partner charges the shop for this order (delivery or return charge)
-  delivery_charge       Decimal   @default(0) @db.Decimal(10, 2)
-  cod_fee               Decimal   @default(0) @db.Decimal(10, 2)
+  delivery_charge       Decimal         @default(0) @db.Decimal(10, 2)
+  cod_fee               Decimal         @default(0) @db.Decimal(10, 2)
   // The payout that settled this order with the partner; null while unsettled
   partner_settlement_id Int?
-  is_delivery_later     Boolean   @default(false)
+  // Never both: the CHECK constraint sales_not_online_and_delivery_later (raw SQL, Prisma cannot model it)
+  // rejects a sale with is_online_order and is_delivery_later set together
+  is_delivery_later     Boolean         @default(false)
   delivery_status       String?
   delivered_at          DateTime?
   deleted_at            DateTime?
   deleted_by_id         Int?
   delete_reason         String?
-  created_at            DateTime  @default(now())
-  updated_at            DateTime  @updatedAt
+  created_at            DateTime        @default(now())
+  updated_at            DateTime        @updatedAt
 
   consumer                   Consumer                     @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
   customer                   Customer?                    @relation(fields: [customer_id], references: [id], onDelete: SetNull)
@@ -1184,6 +1496,8 @@ model Sale {
   deleted_by                 User?                        @relation("SaleDeletedBy", fields: [deleted_by_id], references: [id], onDelete: SetNull)
   items                      SaleItem[]
   payments                   SalePayment[]
+  payment_attempts           PaymentAttempt[]
+  online_order_cancellations OnlineOrderCancellation[]
   returns_as_original        Return[]                     @relation("OriginalSale")
   returns_as_exchange        Return[]                     @relation("ExchangeSale")
   rewards_point_transactions RewardsPointTransaction[]
@@ -1192,6 +1506,12 @@ model Sale {
   delivery_partner_ref       DeliveryPartner?             @relation(fields: [delivery_partner_id], references: [id], onDelete: SetNull)
   partner_settlement         DeliveryPartnerSettlement?   @relation(fields: [partner_settlement_id], references: [id], onDelete: SetNull)
   partner_transactions       DeliveryPartnerTransaction[]
+  invoice_link               InvoiceLink?
+  invoice_deliveries         InvoiceDelivery[]
+  store_message_deliveries   StoreMessageDelivery[]
+  online_order_meta          OnlineOrderMeta?
+  revenue_periods            SaleRevenuePeriod[]
+  conversion_event           ConversionEvent?
 
   @@unique([sale_number, consumer_id])
   @@index([consumer_id, sale_date]) // Sales report for tenant over period — primary query
@@ -1206,6 +1526,26 @@ model Sale {
   @@index([partner_settlement_id])
   // sale_type standalone index dropped — always queried scoped to consumer/branch
   @@map("sales")
+}
+
+/// One spell in which a hold-then-deduct online order counted as a sale (D-091): added to the sales of the day of
+/// `confirmed_at` and, when `reversed_at` is set, taken off the sales of that day. One open spell per sale (partial unique
+/// index, raw SQL).
+model SaleRevenuePeriod {
+  id           Int       @id @default(autoincrement())
+  consumer_id  Int
+  sale_id      Int
+  confirmed_at DateTime
+  reversed_at  DateTime?
+  created_at   DateTime  @default(now())
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  sale     Sale     @relation(fields: [sale_id], references: [id], onDelete: Cascade)
+
+  @@index([consumer_id, confirmed_at])
+  @@index([consumer_id, reversed_at])
+  @@index([sale_id])
+  @@map("sale_revenue_periods")
 }
 
 model SaleItem {
@@ -2101,4 +2441,1719 @@ model PortfolioLead {
   @@index([type, created_at])
   @@index([email])
   @@map("portfolio_leads")
+}
+
+// ============================================
+// SMS core (docs/online-store/PLAN.md section 22, Step 3a)
+// Money is whole poisha (1 taka = 100 poisha) in Int columns: every price in the plan is a whole number of poisha, and
+// integers cannot drift. 2,147,483,647 poisha is about 21 million taka per balance, far above any shop's credit.
+// ============================================
+
+enum CreditChannel {
+  SMS
+  EMAIL
+}
+
+/// The four SMS price routes of PLAN section 22.2 (email is priced separately when it gets credits)
+enum SmsRoute {
+  MASKED_TRANSACTIONAL
+  MASKED_PROMOTIONAL
+  NONMASKED_TRANSACTIONAL
+  NONMASKED_PROMOTIONAL
+}
+
+enum CreditEntryKind {
+  TOPUP
+  ADJUSTMENT
+  FREE_MONTHLY
+  RESERVE
+  CONFIRM
+  RELEASE
+  /// A one-off charge such as the masking-request setup fee
+  FEE
+  /// Gives a FEE back (a rejected or cancelled masking request)
+  FEE_REFUND
+}
+
+enum SmsMessageStatus {
+  QUEUED
+  SENDING
+  SENT
+  UNKNOWN
+  REJECTED
+  FAILED
+  NO_BALANCE
+  BLOCKED
+  /// Promotional text to a number that opted out: not sent, not charged (Step 3b)
+  OPTED_OUT
+  /// Promotional text over the shop's per-customer weekly cap: not sent, not charged
+  CAPPED
+  /// Held for super-admin review because of its content: no credit is reserved until it is approved
+  FLAGGED
+}
+
+/// What the delivery-report call (`/DlrApi`) last said about an accepted message. An undelivered message is still charged:
+/// MiMSMS charges us on acceptance (PLAN section 22.2, D-084).
+enum SmsDeliveryStatus {
+  DELIVERED
+  UNDELIVERED
+  /// No answer within the polling window (48 hours)
+  UNKNOWN
+}
+
+enum MaskingRequestStatus {
+  SUBMITTED
+  FORWARDED
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum MaskingDocumentKind {
+  TRADE_LICENCE
+  NID_PASSPORT
+  BIN_TIN
+  SIGNED_FORM
+}
+
+enum SmsOptOutSource {
+  STOP
+  MANUAL
+  UNSUBSCRIBE_LINK
+}
+
+/// One row per shop and channel. `balance_poisha` is what can still be spent; `reserved_poisha` is held for messages not
+/// yet confirmed. Both are changed only by atomic conditional updates and both are explained by `credit_ledger` (a
+/// nightly check and INV-24 compare the sums). CHECK constraints in the migration keep both at 0 or more.
+model CreditBalance {
+  id                           Int           @id @default(autoincrement())
+  consumer_id                  Int
+  channel                      CreditChannel
+  balance_poisha               Int           @default(0)
+  reserved_poisha              Int           @default(0)
+  /// A "balance is low" event fires when the balance falls below this (default 100 taka)
+  low_balance_threshold_poisha Int           @default(10000)
+  /// Set when the low-balance event fired; cleared when a top-up lifts the balance back above the threshold
+  low_balance_notified_at      DateTime?
+  updated_at                   DateTime      @updatedAt
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@unique([consumer_id, channel])
+  @@map("credit_balances")
+}
+
+/// Append-only: rows are never updated (a trigger in the migration refuses it) and the application never deletes them;
+/// only erasing the whole shop (the tenant purge, or a cascade from the shop) removes them. `delta_poisha` changes
+/// `balance_poisha`, `reserved_delta_poisha` changes `reserved_poisha`.
+model CreditLedger {
+  id                    BigInt          @id @default(autoincrement())
+  consumer_id           Int
+  channel               CreditChannel
+  kind                  CreditEntryKind
+  delta_poisha          Int
+  reserved_delta_poisha Int             @default(0)
+  balance_after_poisha  Int
+  /// Payment reference for a top-up (bank, bKash, invoice number)
+  reference             String?
+  note                  String?
+  /// The message a reserve, confirm or release belongs to
+  sms_message_id        BigInt?
+  /// The super-admin who credited or adjusted
+  actor_admin_id        Int?
+  /// Makes a retry harmless: `topup:<ref>`, `free:<consumer>:<yyyy-mm>`, `sms:<message>:reserve`
+  idempotency_key       String?         @unique
+  created_at            DateTime        @default(now())
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@index([consumer_id, channel, id])
+  @@index([sms_message_id])
+  @@map("credit_ledger")
+}
+
+/// What a super-admin charges per segment on each route, plus MiMSMS's central platform fee (shown separately)
+model SmsPrice {
+  route               SmsRoute @id
+  price_poisha        Int
+  platform_fee_poisha Int      @default(0)
+  updated_by_admin_id Int?
+  updated_at          DateTime @updatedAt
+
+  @@map("sms_prices")
+}
+
+/// A per-shop price for one route; it replaces the table price for that shop
+model SmsPriceOverride {
+  id                  Int      @id @default(autoincrement())
+  consumer_id         Int
+  route               SmsRoute
+  price_poisha        Int
+  platform_fee_poisha Int      @default(0)
+  updated_by_admin_id Int?
+  updated_at          DateTime @updatedAt
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@unique([consumer_id, route])
+  @@map("sms_price_overrides")
+}
+
+/// One row (id = 1): the platform-wide kill switches of PLAN section 20.2
+model SmsPlatformControl {
+  id                   Int      @id @default(1)
+  /// Pauses all promotional sending; queued promotional messages wait
+  promotional_paused   Boolean  @default(false)
+  /// Pauses transactional sending too (the whole SMS channel)
+  transactional_paused Boolean  @default(false)
+  /// The platform-level promotional sending window (PLAN 27.4 Q12a): off by default. When on, promotional messages wait
+  /// until `window_start_minute` to `window_end_minute` (minutes after midnight, Dhaka time).
+  window_enabled       Boolean  @default(false)
+  window_start_minute  Int      @default(540)
+  window_end_minute    Int      @default(1200)
+  reason               String?
+  updated_by_admin_id  Int?
+  updated_at           DateTime @updatedAt
+
+  @@map("sms_platform_controls")
+}
+
+/// Pauses one shop's SMS (a missing row means not paused)
+model SmsShopControl {
+  consumer_id         Int      @id
+  paused              Boolean  @default(false)
+  reason              String?
+  updated_by_admin_id Int?
+  updated_at          DateTime @updatedAt
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@map("sms_shop_controls")
+}
+
+/// Who changed a price, a kill switch or a shop's credit, and what they changed it to
+model SmsAdminAudit {
+  id             BigInt   @id @default(autoincrement())
+  actor_admin_id Int?
+  action         String
+  consumer_id    Int?
+  details        Json
+  created_at     DateTime @default(now())
+
+  /// Optional: platform-wide actions (a price, a global kill switch) belong to no shop
+  consumer Consumer? @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@index([consumer_id, id])
+  @@map("sms_admin_audit")
+}
+
+/// The pipeline record of one SMS to one recipient. Step 3b adds delivery reports and the searchable, partitioned
+/// message log on top of it. `idempotency_key` is the authority against sending the same message twice.
+model SmsMessage {
+  id                 BigInt           @id @default(autoincrement())
+  consumer_id        Int
+  idempotency_key    String           @unique
+  route              SmsRoute
+  /// T (transactional) or P (promotional); decided by the caller's message type, never by the user
+  transaction_type   String
+  sender_id          String
+  to_number          String
+  body               String
+  encoding           String
+  segments_estimated Int
+  unit_price_poisha  Int
+  reserved_poisha    Int              @default(0)
+  charged_poisha     Int              @default(0)
+  status             SmsMessageStatus @default(QUEUED)
+  provider           String?
+  /// MiMSMS batch id, per-recipient tracking id, billed segments and language type: stored as returned
+  trxn_id            String?
+  tracking_id        String?
+  sms_count          Int?
+  lang_type          String?
+  error              String?
+  attempts           Int              @default(0)
+  /// What the message is for (`invoice`, `otp`, `order_update`, `campaign`...); free text for the log filter
+  purpose            String?
+  created_at         DateTime         @default(now())
+  sent_at            DateTime?
+  updated_at         DateTime         @updatedAt
+
+  /// Delivery report (Step 3b): `delivery_status` is final once set; `dlr_next_at` is when the poll looks again (null: not
+  /// polled or finished), `dlr_attempts` drives the backoff
+  delivery_status SmsDeliveryStatus?
+  delivery_detail String?
+  delivered_at    DateTime?
+  dlr_attempts    Int                @default(0)
+  dlr_next_at     DateTime?
+
+  /// Content review (Step 3b): set when a banned keyword held the message, and by the reviewer
+  flag_category        String?
+  flag_reason          String?
+  reviewed_by_admin_id Int?
+  reviewed_at          DateTime?
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@index([consumer_id, created_at])
+  @@index([consumer_id, status, created_at])
+  @@index([consumer_id, to_number, created_at])
+  @@index([status, updated_at])
+  @@index([status, dlr_next_at])
+  @@index([tracking_id])
+  @@map("sms_messages")
+}
+
+// ============================================
+// SMS compliance, sender IDs and the message log (docs/online-store/PLAN.md sections 22.3, 22.4 and 23.5, Step 3b)
+// ============================================
+
+/// A sender ID that exists on our MiMSMS account. Masked IDs are brand names (up to 11 characters) that belong to one shop;
+/// a non-masked ID is a number. A `shared` ID (non-masked only) may be used by every shop without being assigned.
+model SmsSenderId {
+  id                  Int      @id @default(autoincrement())
+  sender              String   @unique
+  masked              Boolean
+  shared              Boolean  @default(false)
+  active              Boolean  @default(true)
+  note                String?
+  created_by_admin_id Int?
+  created_at          DateTime @default(now())
+  updated_at          DateTime @updatedAt
+
+  assignments     SmsSenderAssignment[]
+  maskingRequests SmsMaskingRequest[]
+
+  @@map("sms_sender_ids")
+}
+
+/// A sender ID given to one shop, with the shop's defaults. `masked` repeats the sender's flag so the database can allow a
+/// masked ID on one shop only (partial unique index in the migration).
+model SmsSenderAssignment {
+  id                    Int      @id @default(autoincrement())
+  sender_ref_id         Int
+  consumer_id           Int
+  masked                Boolean
+  default_transactional Boolean  @default(false)
+  default_promotional   Boolean  @default(false)
+  assigned_by_admin_id  Int?
+  created_at            DateTime @default(now())
+
+  sender   SmsSenderId @relation(fields: [sender_ref_id], references: [id], onDelete: Cascade)
+  consumer Consumer    @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@unique([consumer_id, sender_ref_id])
+  @@index([consumer_id])
+  @@map("sms_sender_assignments")
+}
+
+/// A shop's request for a masked (brand) sender ID. All four documents are required to submit; super-admin forwards them to
+/// MiMSMS and records the outcome. The setup fee (a price-table entry, default 0) is charged through the ledger on submit
+/// and given back if the request is rejected or cancelled.
+model SmsMaskingRequest {
+  id                   Int                  @id @default(autoincrement())
+  consumer_id          Int
+  brand_name           String
+  status               MaskingRequestStatus @default(SUBMITTED)
+  fee_poisha           Int                  @default(0)
+  note                 String?
+  admin_note           String?
+  reject_reason        String?
+  requested_by_user_id Int?
+  forwarded_at         DateTime?
+  decided_at           DateTime?
+  decided_by_admin_id  Int?
+  sender_ref_id        Int?
+  created_at           DateTime             @default(now())
+  updated_at           DateTime             @updatedAt
+
+  consumer  Consumer             @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  sender    SmsSenderId?         @relation(fields: [sender_ref_id], references: [id], onDelete: SetNull)
+  documents SmsMaskingDocument[]
+
+  @@index([consumer_id, id])
+  @@index([status, id])
+  @@map("sms_masking_requests")
+}
+
+model SmsMaskingDocument {
+  id         Int                 @id @default(autoincrement())
+  request_id Int
+  kind       MaskingDocumentKind
+  url        String
+  public_id  String?
+  created_at DateTime            @default(now())
+
+  request SmsMaskingRequest @relation(fields: [request_id], references: [id], onDelete: Cascade)
+
+  @@unique([request_id, kind])
+  @@map("sms_masking_documents")
+}
+
+/// One-off prices that are not per segment (PLAN 27.4 Q8): `MASKING_SETUP`. A missing row means 0.
+model SmsServiceFee {
+  code                String   @id
+  amount_poisha       Int      @default(0)
+  updated_by_admin_id Int?
+  updated_at          DateTime @updatedAt
+
+  @@map("sms_service_fees")
+}
+
+/// Numbers that must get no promotional SMS from this shop. Honoured for promotional messages, not for transactional ones.
+model SmsOptOut {
+  id          Int             @id @default(autoincrement())
+  consumer_id Int
+  phone       String
+  source      SmsOptOutSource
+  created_at  DateTime        @default(now())
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@unique([consumer_id, phone])
+  @@map("sms_opt_outs")
+}
+
+/// A shop's own SMS rules. `promo_cap_per_week` null means the platform default (2).
+model SmsShopSettings {
+  consumer_id        Int      @id
+  promo_cap_per_week Int?
+  /// Whether promotional SMS carries an opt-out line (PLAN 27.4 Q12d). The link itself arrives with campaigns (Step 7).
+  opt_out_footer     Boolean  @default(false)
+  updated_at         DateTime @updatedAt
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@map("sms_shop_settings")
+}
+
+/// The banned-content list (PLAN 22.4): a promotional message that contains one is held for super-admin review
+model SmsBannedKeyword {
+  id         Int      @id @default(autoincrement())
+  keyword    String   @unique
+  category   String
+  active     Boolean  @default(true)
+  created_at DateTime @default(now())
+
+  @@map("sms_banned_keywords")
+}
+
+/// Daily roll-up of the message log per shop and route (day = Dhaka calendar day): reports read this, not the raw log
+model MessageDailyStat {
+  id             Int      @id @default(autoincrement())
+  consumer_id    Int
+  day            DateTime @db.Date
+  route          SmsRoute
+  messages       Int      @default(0)
+  segments       Int      @default(0)
+  charged_poisha Int      @default(0)
+  sent           Int      @default(0)
+  delivered      Int      @default(0)
+  undelivered    Int      @default(0)
+  failed         Int      @default(0)
+  no_balance     Int      @default(0)
+  held_by_rules  Int      @default(0)
+  updated_at     DateTime @updatedAt
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@unique([consumer_id, day, route])
+  @@map("message_daily_stats")
+}
+
+/// What the hourly monitor saw at MiMSMS and what we owe shops. `alerts` lists what is wrong (empty: healthy).
+model SmsMasterSnapshot {
+  id                    Int       @id @default(autoincrement())
+  checked_at            DateTime  @default(now())
+  master_balance_poisha Int?
+  master_expires_at     DateTime?
+  shops_total_poisha    Int
+  alerts                String[]
+
+  @@index([checked_at])
+  @@map("sms_master_snapshots")
+}
+
+// ============================================
+// Digital invoice to the customer's phone (docs/online-store/PLAN.md section 24, Step 4)
+// ============================================
+
+enum InvoiceChannel {
+  SMS
+  EMAIL
+  BOTH
+}
+
+/// A shop's digital-invoice rules. `enabled` null is the default rule of PLAN 24: on while the shop has SMS credit. A row
+/// exists only after the shop has saved the screen once.
+model InvoiceSettings {
+  consumer_id         Int            @id
+  enabled             Boolean?
+  channel             InvoiceChannel @default(SMS)
+  /// Skip a sale that has no customer record and no name (a walk-in)
+  exclude_walk_in     Boolean        @default(false)
+  /// Branches where invoices are switched off
+  disabled_branch_ids Int[]          @default([])
+  /// null: the system default text. Placeholders {shop} {link} {number} {total}.
+  template            String?
+  /// null: the shop's default transactional sender
+  sender_id           String?
+  /// Also message the customer when a return or exchange changes the invoice
+  send_on_return      Boolean        @default(false)
+  updated_at          DateTime       @updatedAt
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@map("invoice_settings")
+}
+
+/// The unguessable link of one sale's invoice page: `/i/<token>`. One per sale; the token is random base62 and never the
+/// sale id. The page also refuses a link whose sale was deleted.
+model InvoiceLink {
+  id          Int       @id @default(autoincrement())
+  consumer_id Int
+  sale_id     Int       @unique
+  token       String    @unique
+  created_at  DateTime  @default(now())
+  expires_at  DateTime
+  revoked_at  DateTime?
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  sale     Sale     @relation(fields: [sale_id], references: [id], onDelete: Cascade)
+
+  @@index([consumer_id])
+  @@map("invoice_links")
+}
+
+/// Claims one invoice mail so a repeated event or retry never sends it twice (the SMS side uses the unique key of
+/// `sms_messages`). Key: `invoice:<sale_id>:email` or `invoice:<sale_id>:return:<return_id>:email`.
+model InvoiceDelivery {
+  id              Int      @id @default(autoincrement())
+  consumer_id     Int
+  sale_id         Int
+  idempotency_key String   @unique
+  channel         String
+  created_at      DateTime @default(now())
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  sale     Sale     @relation(fields: [sale_id], references: [id], onDelete: Cascade)
+
+  @@index([consumer_id, sale_id])
+  @@map("invoice_deliveries")
+}
+
+/// Which automatic messages a shop's website sends to its customers (D-111). All off by default: each one costs SMS credit or
+/// sends mail in the shop's name, so the shop turns it on. `cod_*`: a cash-on-delivery order was placed. `paid_*`: the
+/// gateway (or staff, for send money) confirmed an online payment.
+model StoreMessageSetting {
+  consumer_id        Int      @id
+  cod_sms            Boolean  @default(false)
+  cod_email          Boolean  @default(false)
+  paid_sms           Boolean  @default(false)
+  paid_email         Boolean  @default(false)
+  updated_by_user_id Int?
+  created_at         DateTime @default(now())
+  updated_at         DateTime @updatedAt
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@map("store_message_settings")
+}
+
+/// A claim on one message of one order and channel: the unique key is what makes "exactly once" true for email (SMS has its own
+/// key in the message log). `kind` is ORDER_PLACED or PAYMENT_PAID, `channel` SMS or EMAIL.
+model StoreMessageDelivery {
+  id              Int      @id @default(autoincrement())
+  consumer_id     Int
+  sale_id         Int
+  kind            String
+  channel         String
+  idempotency_key String   @unique
+  created_at      DateTime @default(now())
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  sale     Sale     @relation(fields: [sale_id], references: [id], onDelete: Cascade)
+
+  @@index([consumer_id, sale_id])
+  @@map("store_message_deliveries")
+}
+
+/// A customer's "stop marketing email from this shop" (an unsubscribe link or the one-click header). Per shop, like SMS opt-outs;
+/// `email` is lower-case. Transactional mail (invoices, order messages) ignores it; a bounce or complaint is in `email_suppressions`.
+model EmailOptOut {
+  id          Int             @id @default(autoincrement())
+  consumer_id Int
+  email       String
+  source      SmsOptOutSource
+  created_at  DateTime        @default(now())
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@unique([consumer_id, email])
+  @@map("email_opt_outs")
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Online Store (docs/online-store/PLAN.md sections 4, 5, 27.9; Step 5a). Every table is tenant scoped with `consumer_id`.
+// Prisma cannot model CHECKs or partial indexes; the migration adds them (hostname lowercase, one primary host per shop,
+// one draft and one published version per shop, slug shape, ...).
+// ---------------------------------------------------------------------------------------------------------------------
+
+enum SaleStockMode {
+  LEGACY_DEDUCTED
+  HOLD_THEN_DEDUCT
+}
+
+/// Where the stock of a HOLD_THEN_DEDUCT online order is (PLAN 27.9, Step 5b)
+enum SaleStockState {
+  HELD
+  OUT
+  NONE
+}
+
+enum StoreStatus {
+  DRAFT
+  LIVE
+  SUSPENDED
+}
+
+enum StoreSuspendedReason {
+  /// The shop's plan no longer includes the Online Store (PLAN 8.4); lifted when the feature comes back
+  PLAN
+  /// Switched off by a super-admin; only a super-admin lifts it
+  ADMIN
+}
+
+enum StoreDomainKind {
+  SUBDOMAIN
+  CUSTOM
+}
+
+enum StoreDomainStatus {
+  WAITING_DNS
+  CHECKING
+  LIVE
+  NEEDS_ATTENTION
+}
+
+enum StorefrontVersionStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum StoreMediaKind {
+  PRODUCT
+  CATEGORY
+  SITE
+}
+
+enum SlugEntity {
+  PRODUCT
+  CATEGORY
+  TAG
+}
+
+enum StoreFreeOverScope {
+  ALL
+  INSIDE_DHAKA
+}
+
+/// How a web order is paid. ONLINE is a gateway (which one is on the payment attempt); the manual kinds are "send money,
+/// then staff verify" (PLAN 13.1).
+enum StorePaymentMethodKind {
+  COD
+  MANUAL_BKASH
+  MANUAL_NAGAD
+  ONLINE
+}
+
+enum PaymentGatewayId {
+  SSLCOMMERZ
+  BKASH
+  AAMARPAY
+  SHURJOPAY
+  PORTWALLET
+  EPS
+  PAYSTATION
+}
+
+enum PaymentMode {
+  SANDBOX
+  LIVE
+}
+
+enum PaymentGatewayStatus {
+  NOT_SET_UP
+  TESTING
+  ON
+  NEEDS_ATTENTION
+}
+
+enum PaymentAttemptStatus {
+  CREATED
+  REDIRECTED
+  PAID
+  FAILED
+  CANCELLED
+  EXPIRED
+  REFUNDED
+  PARTIAL_REFUNDED
+}
+
+enum PaymentRefundStatus {
+  PENDING
+  DONE
+  FAILED
+}
+
+/// One per shop, created when the shop gets the Online Store feature (`ensureStore`). The Online branch is
+/// `branches.is_online`, not a column here.
+model Store {
+  id                       Int                   @id @default(autoincrement())
+  consumer_id              Int                   @unique
+  status                   StoreStatus           @default(DRAFT)
+  suspended_reason         StoreSuspendedReason?
+  /// The version the public site shows; null until the first publish and again after unpublish
+  published_version_id     Int?                  @unique
+  currency                 String                @default("BDT")
+  /// "Let Google find my website" (PLAN 11): off means noindex on every page and no sitemap
+  allow_search_engines     Boolean               @default(true)
+  /// The `content` of Google Search Console's `google-site-verification` meta tag (Step 8)
+  search_console_token     String?
+  /// Whether the site tells search engines the shop's address and phone as a LocalBusiness (off until the owner agrees)
+  local_business_markup    Boolean               @default(false)
+  /// SHA-256 of the preview link's token; the token itself is shown once when it is made (Step 8)
+  preview_token_hash       String?
+  preview_token_created_at DateTime?
+  created_at               DateTime              @default(now())
+  updated_at               DateTime              @updatedAt
+
+  consumer          Consumer           @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  published_version StorefrontVersion? @relation("PublishedVersion", fields: [published_version_id], references: [id], onDelete: SetNull)
+
+  @@map("stores")
+}
+
+/// A host the storefront answers on. `hostname` is unique across all shops and always lowercase (CHECK). One primary
+/// host per shop (partial unique index); the free subdomain is `<pos subdomain>.<STORE_BASE_DOMAIN>`.
+model StoreDomain {
+  id              Int               @id @default(autoincrement())
+  consumer_id     Int
+  hostname        String            @unique
+  kind            StoreDomainKind
+  is_primary      Boolean           @default(false)
+  cf_hostname_id  String?
+  status          StoreDomainStatus @default(WAITING_DNS)
+  ssl_status      String?
+  verification    Json?
+  last_checked_at DateTime?
+  /// Plain-words reason shown while the status is NEEDS_ATTENTION
+  failure_reason  String?
+  /// When the domain first became LIVE; a domain that never did is a claim that expires (store-domains.ts)
+  went_live_at    DateTime?
+  /// Switched off by a super-admin (PLAN 4.3, Step 8): the host stops answering and cannot be primary
+  suspended_at    DateTime?
+  suspended_by    Int?
+  suspended_note  String?
+  created_at      DateTime          @default(now())
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@index([consumer_id])
+  @@index([status, last_checked_at])
+  @@map("store_domains")
+}
+
+/// The site's content (home page, header, menu, look, about, footer, SEO). At most one DRAFT and one PUBLISHED per
+/// shop (partial unique indexes); a version that was published and then replaced is ARCHIVED. The last 20 are kept.
+model StorefrontVersion {
+  id           Int                     @id @default(autoincrement())
+  consumer_id  Int
+  status       StorefrontVersionStatus @default(DRAFT)
+  /// Validated by `storefront-schema.ts` before every write
+  data         Json
+  created_by   Int?
+  created_at   DateTime                @default(now())
+  published_at DateTime?
+
+  consumer      Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  author        User?    @relation(fields: [created_by], references: [id], onDelete: SetNull)
+  published_for Store?   @relation("PublishedVersion")
+
+  @@index([consumer_id, status, published_at])
+  @@map("storefront_versions")
+}
+
+model StoreMedia {
+  id                   Int            @id @default(autoincrement())
+  consumer_id          Int
+  kind                 StoreMediaKind
+  cloudinary_public_id String
+  width                Int?
+  height               Int?
+  bytes                Int?
+  mime                 String?
+  alt                  String?
+  focal_x              Float?
+  focal_y              Float?
+  created_by           Int?
+  created_at           DateTime       @default(now())
+
+  consumer     Consumer          @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  author       User?             @relation(fields: [created_by], references: [id], onDelete: SetNull)
+  product_uses ProductWebImage[]
+  category_web CategoryWeb[]
+  tag_web      TagWeb[]
+
+  @@unique([consumer_id, cloudinary_public_id])
+  @@map("store_media")
+}
+
+/// A variant's price on the website when it differs from the regular price (D-093). No row = the regular price.
+/// A table of its own, so POS product answers and prices are untouched.
+model VariantWebPrice {
+  variant_id  Int      @id
+  consumer_id Int
+  price       Decimal  @db.Decimal(10, 2)
+  updated_at  DateTime @updatedAt
+
+  consumer Consumer       @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  variant  ProductVariant @relation(fields: [variant_id], references: [id], onDelete: Cascade)
+
+  @@index([consumer_id])
+  @@map("variant_web_prices")
+}
+
+/// Web-only fields of a product. Products stay in `products`; a published product needs a category (INV-14W).
+model ProductWeb {
+  id                 Int       @id @default(autoincrement())
+  consumer_id        Int
+  product_id         Int       @unique
+  is_published       Boolean   @default(false)
+  published_at       DateTime?
+  slug               String
+  seo_title          String?
+  seo_description    String?
+  web_description    String?
+  size_chart_enabled Boolean   @default(false)
+  /// `{cols: string[], rows: string[][]}`
+  size_chart         Json?
+  ask_for_size       Boolean   @default(false)
+  goes_well_with     Int[]     @default([])
+  created_at         DateTime  @default(now())
+  updated_at         DateTime  @updatedAt
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  product  Product  @relation(fields: [product_id], references: [id], onDelete: Cascade)
+
+  @@unique([consumer_id, slug])
+  @@index([consumer_id, is_published])
+  @@map("product_web")
+}
+
+/// The gallery of a product; position 0 is the main picture.
+model ProductWebImage {
+  id          Int      @id @default(autoincrement())
+  consumer_id Int
+  product_id  Int
+  media_id    Int
+  position    Int      @default(0)
+  alt         String?
+  variant_id  Int?
+  created_at  DateTime @default(now())
+
+  consumer Consumer        @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  product  Product         @relation(fields: [product_id], references: [id], onDelete: Cascade)
+  media    StoreMedia      @relation(fields: [media_id], references: [id], onDelete: Cascade)
+  variant  ProductVariant? @relation(fields: [variant_id], references: [id], onDelete: SetNull)
+
+  @@unique([consumer_id, product_id, media_id])
+  @@index([consumer_id, product_id, position])
+  @@map("product_web_images")
+}
+
+model CategoryWeb {
+  id             Int      @id @default(autoincrement())
+  consumer_id    Int
+  category_id    Int      @unique
+  slug           String
+  is_visible     Boolean  @default(true)
+  position       Int      @default(0)
+  cover_media_id Int?
+  created_at     DateTime @default(now())
+  updated_at     DateTime @updatedAt
+
+  consumer Consumer    @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  category Category    @relation(fields: [category_id], references: [id], onDelete: Cascade)
+  cover    StoreMedia? @relation(fields: [cover_media_id], references: [id], onDelete: SetNull)
+
+  @@unique([consumer_id, slug])
+  @@map("category_web")
+}
+
+model TagWeb {
+  id             Int      @id @default(autoincrement())
+  consumer_id    Int
+  tag_id         Int      @unique
+  slug           String
+  is_visible     Boolean  @default(true)
+  position       Int      @default(0)
+  cover_media_id Int?
+  created_at     DateTime @default(now())
+  updated_at     DateTime @updatedAt
+
+  consumer Consumer    @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  tag      Tag         @relation(fields: [tag_id], references: [id], onDelete: Cascade)
+  cover    StoreMedia? @relation(fields: [cover_media_id], references: [id], onDelete: SetNull)
+
+  @@unique([consumer_id, slug])
+  @@map("tag_web")
+}
+
+/// Keeps an old link working (301) after a slug changes.
+model SlugRedirect {
+  id          Int        @id @default(autoincrement())
+  consumer_id Int
+  entity      SlugEntity
+  from_slug   String
+  to_slug     String
+  created_at  DateTime   @default(now())
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@unique([consumer_id, entity, from_slug])
+  @@map("slug_redirects")
+}
+
+model StoreDeliverySetting {
+  consumer_id        Int                @id
+  inside_dhaka       Decimal            @default(80) @db.Decimal(10, 2)
+  outside_dhaka      Decimal            @default(130) @db.Decimal(10, 2)
+  /// An order at or above this total ships free; null = never
+  free_over          Decimal?           @db.Decimal(10, 2)
+  free_over_scope    StoreFreeOverScope @default(ALL)
+  /// "Only N left" shows at or below this many sellable units
+  few_left_threshold Int                @default(5)
+  /// A PENDING web order gives its stock hold back after this many hours (1 to 720); Step 5b
+  hold_expiry_hours  Int                @default(48)
+  updated_at         DateTime           @updatedAt
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@map("store_delivery_settings")
+}
+
+model StorePaymentMethod {
+  id             Int                    @id @default(autoincrement())
+  consumer_id    Int
+  method         StorePaymentMethodKind
+  enabled        Boolean                @default(true)
+  instructions   String?
+  account_masked String?
+  /// The shop's own bKash / Nagad number a customer sends money to (manual methods; public by nature)
+  account_number String?
+  position       Int                    @default(0)
+  updated_at     DateTime               @updatedAt
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@unique([consumer_id, method])
+  @@map("store_payment_methods")
+}
+
+/// One online gateway of one shop (PLAN 13.5): the shop's own merchant account. Credentials are AES-256-GCM sealed and are
+/// never returned; `credentials_hint` holds what the screen may show.
+model StorePaymentGateway {
+  id               Int                  @id @default(autoincrement())
+  consumer_id      Int
+  gateway          PaymentGatewayId
+  mode             PaymentMode          @default(SANDBOX)
+  enabled          Boolean              @default(false)
+  display_name     String?
+  instructions     String?
+  credentials_enc  String?
+  credentials_hint Json?
+  /// Random per shop and gateway; part of the IPN URL, rotating it kills the old URL
+  webhook_token    String               @unique
+  last_test_at     DateTime?
+  last_test_ok     Boolean?
+  /// The mode the last test ran in: turning On needs a passing test in the mode now selected
+  last_test_mode   PaymentMode?
+  status           PaymentGatewayStatus @default(NOT_SET_UP)
+  position         Int                  @default(0)
+  created_at       DateTime             @default(now())
+  updated_at       DateTime             @updatedAt
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@unique([consumer_id, gateway])
+  @@map("store_payment_gateways")
+}
+
+/// One try to pay one web order through a gateway. `id` is our reference, sent to the gateway as tran_id / invoice number.
+model PaymentAttempt {
+  id                      String               @id
+  consumer_id             Int
+  sale_id                 Int
+  gateway                 PaymentGatewayId
+  mode                    PaymentMode
+  amount                  Decimal              @db.Decimal(10, 2)
+  status                  PaymentAttemptStatus @default(CREATED)
+  gateway_ref             String?
+  gateway_txn_id          String?
+  /// Why a verified attempt did not pay the order (AMOUNT_MISMATCH, ORDER_CLOSED, ...); null when nothing went wrong
+  failure_reason          String?
+  /// The last gateway answer, with secrets stripped (support debugging)
+  raw_last                Json?
+  verified_at             DateTime?
+  last_checked_at         DateTime?
+  /// When the customer's return first claimed success without the gateway confirming it (D-102): the attempt is then never
+  /// closed by an unpaid answer, paying again waits 10 minutes, and staff are told if it is still unpaid after 24 hours
+  return_claimed_paid_at  DateTime?
+  /// The last check of the recheck schedule. Return, IPN and staff checks do not move it, so they never delay a scheduled one
+  last_scheduled_check_at DateTime?
+  created_at              DateTime             @default(now())
+  updated_at              DateTime             @updatedAt
+
+  consumer Consumer        @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  sale     Sale            @relation(fields: [sale_id], references: [id], onDelete: Cascade)
+  refunds  PaymentRefund[]
+  checks   PaymentCheck[]
+
+  @@index([consumer_id, sale_id])
+  @@index([status, created_at])
+  @@index([consumer_id, gateway, gateway_ref])
+  @@map("payment_attempts")
+}
+
+enum PaymentCheckSource {
+  RETURN
+  IPN
+  RECHECK
+  STAFF
+}
+
+/// One question to the gateway about an attempt (D-102): who caused it, what the browser or IPN had said, what the gateway
+/// answered (secrets and buyer details removed) and where it left the attempt. Kept 90 days.
+model PaymentCheck {
+  id             BigInt               @id @default(autoincrement())
+  consumer_id    Int
+  attempt_id     String
+  source         PaymentCheckSource
+  /// PAID / PENDING / FAILED / CANCELLED as the browser or IPN said; null when nothing was said
+  hint           String?
+  /// What the gateway answered: PAID / PENDING / FAILED / CANCELLED, or ERROR when it could not be asked
+  gateway_status String
+  result_status  PaymentAttemptStatus
+  note           String?
+  answer         Json?
+  checked_at     DateTime             @default(now())
+
+  consumer Consumer       @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  attempt  PaymentAttempt @relation(fields: [attempt_id], references: [id], onDelete: Cascade)
+
+  @@index([attempt_id, checked_at])
+  @@index([consumer_id])
+  @@index([checked_at])
+  @@map("payment_checks")
+}
+
+/// A refund asked of the gateway for a paid attempt (Returns screen, or a cancelled paid order)
+model PaymentRefund {
+  id            Int                 @id @default(autoincrement())
+  consumer_id   Int
+  attempt_id    String
+  return_id     Int?
+  amount        Decimal             @db.Decimal(10, 2)
+  status        PaymentRefundStatus @default(PENDING)
+  gateway_ref   String?
+  message       String?
+  created_by_id Int?
+  created_at    DateTime            @default(now())
+  updated_at    DateTime            @updatedAt
+
+  consumer Consumer       @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  attempt  PaymentAttempt @relation(fields: [attempt_id], references: [id], onDelete: Cascade)
+
+  @@index([consumer_id, attempt_id])
+  @@index([attempt_id])
+  @@index([return_id])
+  @@map("payment_refunds")
+}
+
+/// What staff chose when they cancelled a website order that had money on it (D-120): the audit of "cancel and refund" and
+/// of "cancel without refund", and the guard that stops a refunded order from being reopened. One row per cancellation.
+model OnlineOrderCancellation {
+  id              Int      @id @default(autoincrement())
+  consumer_id     Int
+  sale_id         Int
+  user_id         Int?
+  /// REFUND_TO_GATEWAY or NO_REFUND
+  choice          String
+  /// Money recorded on the order when it was cancelled (everything but redeemed points and partner cash)
+  received_amount Decimal  @db.Decimal(10, 2)
+  /// What was asked of the gateway; 0 for NO_REFUND
+  refund_amount   Decimal  @default(0) @db.Decimal(10, 2)
+  refund_id       Int?
+  /// PENDING, DONE, FAILED, or NOT_STARTED (the gateway refund could not be created)
+  refund_status   String?
+  points_returned Int      @default(0)
+  created_at      DateTime @default(now())
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  sale     Sale     @relation(fields: [sale_id], references: [id], onDelete: Cascade)
+
+  @@index([sale_id])
+  @@index([consumer_id, created_at])
+  @@map("online_order_cancellations")
+}
+
+/// bKash and ShurjoPay (later EPS) access tokens per shop and mode. Refreshed under an advisory lock; `calls_in_hour`
+/// counts grant/refresh calls because bKash allows two an hour per app.
+model GatewayToken {
+  id            Int              @id @default(autoincrement())
+  consumer_id   Int
+  gateway       PaymentGatewayId
+  mode          PaymentMode
+  token_enc     String?
+  refresh_enc   String?
+  expires_at    DateTime?
+  refreshed_at  DateTime?
+  window_start  DateTime?
+  calls_in_hour Int              @default(0)
+  updated_at    DateTime         @updatedAt
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@unique([consumer_id, gateway, mode])
+  @@map("gateway_tokens")
+}
+
+/// Every IPN / webhook that reached us, for support (kept 30 days)
+model PaymentWebhookLog {
+  id          BigInt           @id @default(autoincrement())
+  consumer_id Int
+  gateway     PaymentGatewayId
+  attempt_id  String?
+  verified    Boolean          @default(false)
+  ip          String?
+  body        Json?
+  received_at DateTime         @default(now())
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@index([consumer_id, received_at])
+  @@map("payment_webhook_logs")
+}
+
+/// The owner lets PosBuzz support set up the shop's gateway for a while (PLAN 13.4); support never reads secrets back
+model StoreSupportSession {
+  id            Int       @id @default(autoincrement())
+  consumer_id   Int
+  granted_by_id Int?
+  expires_at    DateTime
+  revoked_at    DateTime?
+  created_at    DateTime  @default(now())
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@index([consumer_id, expires_at])
+  @@map("store_support_sessions")
+}
+
+/// The web data of an online order, written in the order's own transaction (replaces Flamingo's OrderAttribution).
+model OnlineOrderMeta {
+  id              Int                    @id @default(autoincrement())
+  consumer_id     Int
+  sale_id         Int                    @unique
+  source          String                 @default("WEB")
+  utm_source      String?
+  utm_medium      String?
+  utm_campaign    String?
+  utm_term        String?
+  utm_content     String?
+  fbclid          String?
+  fbc             String?
+  fbp             String?
+  /// Google's ad click id (Step 10); like `fbclid`, kept only when the visitor accepted tracking
+  gclid           String?
+  consent         Json?
+  landing_path    String?
+  event_id        String?
+  payment_method  StorePaymentMethodKind @default(COD)
+  payment_ref     String?
+  /// Where the web order goes (D-095): the address the customer typed, its delivery area (INSIDE_DHAKA / OUTSIDE_DHAKA), district and note
+  ship_address    String?
+  ship_area       String?
+  ship_district   String?
+  ship_note       String?
+  /// Sent by the storefront with every order so a double click or retry places one order
+  idempotency_key String
+  created_at      DateTime               @default(now())
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  sale     Sale     @relation(fields: [sale_id], references: [id], onDelete: Cascade)
+
+  @@unique([consumer_id, idempotency_key])
+  @@index([consumer_id, created_at])
+  @@map("online_order_meta")
+}
+
+/// Who changed what in the web store; read-only in the POS. High volume (PLAN 20.3).
+model StoreAuditLog {
+  id           BigInt   @id @default(autoincrement())
+  consumer_id  Int
+  user_id      Int?
+  action       String
+  entity       String
+  entity_id    String?
+  diff         Json?
+  ip           String?
+  /// Set when PosBuzz support did it in a support session (PLAN 13.4): the owner sees "by PosBuzz support (name)"
+  support_name String?
+  created_at   DateTime @default(now())
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  user     User?    @relation(fields: [user_id], references: [id], onDelete: SetNull)
+
+  @@index([consumer_id, created_at])
+  @@map("store_audit_logs")
+}
+
+/// Phone numbers the shop does not accept web orders from (fake-order control, PLAN 6). Stored as 11-digit 01XXXXXXXXX.
+model StoreBlockedPhone {
+  id          Int      @id @default(autoincrement())
+  consumer_id Int
+  phone       String
+  reason      String?
+  created_by  Int?
+  created_at  DateTime @default(now())
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  author   User?    @relation(fields: [created_by], references: [id], onDelete: SetNull)
+
+  @@unique([consumer_id, phone])
+  @@map("store_blocked_phones")
+}
+
+// ============================================
+// Campaigns, automations, segments, templates, promo codes and short links
+// (docs/online-store/PLAN.md sections 23 and 27.4, Step 7, D-094)
+// ============================================
+
+enum CampaignChannel {
+  SMS
+  EMAIL
+}
+
+enum CampaignKind {
+  ONE_TIME
+  PERIOD
+  RECURRING
+}
+
+enum CampaignStatus {
+  DRAFT
+  /// Waiting for `next_run_at` (one-time, or an active period or recurring campaign between runs)
+  SCHEDULED
+  /// A run is expanding or sending
+  RUNNING
+  PAUSED
+  COMPLETED
+  CANCELLED
+}
+
+enum CampaignRunStatus {
+  PENDING
+  EXPANDING
+  PAUSED
+  COMPLETED
+  /// Stopped because the balance ran out (PLAN 27.4 Q6: stop at zero); the rest of the audience was not messaged
+  STOPPED
+  CANCELLED
+  FAILED
+}
+
+enum CampaignRecipientStatus {
+  PENDING
+  /// Handed to the SMS pipeline (the message log says what happened after)
+  ACCEPTED
+  OPTED_OUT
+  CAPPED
+  FLAGGED
+  NO_BALANCE
+  INVALID_NUMBER
+  FAILED
+  CANCELLED
+}
+
+enum AutomationTrigger {
+  AFTER_SALE
+  DAYS_SINCE_LAST_PURCHASE
+  DAYS_AFTER_FIRST_PURCHASE
+  BIRTHDAY
+  POINTS_REACHED
+  DUE_REMINDER
+  ORDER_STATUS
+}
+
+enum AutomationStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+}
+
+enum AutomationOccurrenceStatus {
+  /// Waiting for `due_at` (the delay) or for quiet hours to end
+  PENDING
+  /// Handed to the SMS pipeline
+  DONE
+  SKIPPED
+  FAILED
+}
+
+enum PromoCodeKind {
+  /// One code many customers use, optionally up to `max_redemptions` times
+  SHARED
+  /// One code for one recipient, single use
+  UNIQUE
+}
+
+enum ShortLinkKind {
+  OFFER
+  UNSUBSCRIBE
+}
+
+/// A saved SMS text with variables ({customer_name}, {shop_name} ...). Campaigns copy the text when they are saved, so editing a template never changes one that is running.
+model MessageTemplate {
+  id                 Int      @id @default(autoincrement())
+  consumer_id        Int
+  name               String
+  body               String
+  created_by_user_id Int?
+  created_at         DateTime @default(now())
+  updated_at         DateTime @updatedAt
+
+  consumer    Consumer     @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  campaigns   Campaign[]
+  automations Automation[]
+
+  @@unique([consumer_id, name])
+  @@map("message_templates")
+}
+
+/// A saved audience: a JSON filter over customers and their purchases (validated by `segment-filter.ts`)
+model Segment {
+  id                 Int      @id @default(autoincrement())
+  consumer_id        Int
+  name               String
+  filter             Json
+  created_by_user_id Int?
+  created_at         DateTime @default(now())
+  updated_at         DateTime @updatedAt
+
+  consumer    Consumer     @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  campaigns   Campaign[]
+  automations Automation[]
+
+  @@unique([consumer_id, name])
+  @@map("segments")
+}
+
+/// A shop's campaign rules: how many days a click or code counts toward a sale, the hour automations run, quiet hours for promotional automations
+model CampaignSettings {
+  consumer_id        Int       @id
+  attribution_days   Int       @default(7)
+  /// Minutes after midnight, Dhaka: when the daily date-based automations (birthday, days since a purchase ...) run
+  automation_minute  Int       @default(600)
+  /// Promotional automation messages wait while the Dhaka time is inside this window (both null: no quiet hours)
+  quiet_start_minute Int?
+  quiet_end_minute   Int?
+  /// The Dhaka day the daily date-based automations last ran for this shop; they run once a day, after `automation_minute`
+  last_scan_day      DateTime? @db.Date
+  updated_at         DateTime  @updatedAt
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@map("campaign_settings")
+}
+
+model Campaign {
+  id                 Int             @id @default(autoincrement())
+  consumer_id        Int
+  name               String
+  kind               CampaignKind
+  /// SMS (the default) or EMAIL (D-112). An email campaign has a `subject`, no sender ID and no pasted phone list.
+  channel            CampaignChannel @default(SMS)
+  subject            String?
+  status             CampaignStatus  @default(DRAFT)
+  body               String
+  template_id        Int?
+  /// Null: every customer with a phone
+  segment_id         Int?
+  /// A sender ID the shop may use; null: the shop's default for promotional messages
+  sender_id          String?
+  promotion_id       Int?
+  /// Make one single-use promo code per recipient from the promotion (`{coupon_code}`)
+  unique_codes       Boolean         @default(false)
+  /// The shop page `{offer_link}` opens (http or https); every recipient gets a tracked short link to it
+  offer_url          String?
+  /// Append the opt-out line (short link to the unsubscribe page) to every message
+  opt_out_link       Boolean         @default(false)
+  /// ONE_TIME: when it goes out (null: as soon as it is sent). PERIOD and RECURRING: the first day it may run.
+  start_at           DateTime?
+  /// PERIOD and RECURRING: the last day (Dhaka calendar day, inclusive)
+  end_at             DateTime?
+  /// PERIOD: minutes after midnight (Dhaka) of the daily send. RECURRING: see `recurrence`.
+  send_minute        Int?
+  /// RECURRING: {frequency: DAILY|WEEKLY|MONTHLY|CRON, minute, weekdays?, day_of_month?, cron?}
+  recurrence         Json?
+  /// The next occurrence the scheduler should start; null while draft, paused, finished or running without a next one
+  next_run_at        DateTime?
+  last_run_at        DateTime?
+  created_by_user_id Int?
+  created_at         DateTime        @default(now())
+  updated_at         DateTime        @updatedAt
+
+  consumer    Consumer            @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  template    MessageTemplate?    @relation(fields: [template_id], references: [id], onDelete: SetNull)
+  segment     Segment?            @relation(fields: [segment_id], references: [id], onDelete: SetNull)
+  promotion   Promotion?          @relation(fields: [promotion_id], references: [id], onDelete: SetNull)
+  runs        CampaignRun[]
+  recipients  CampaignRecipient[]
+  promo_codes PromoCode[]
+  short_links ShortLink[]
+
+  @@unique([consumer_id, name])
+  @@index([status, next_run_at])
+  @@index([consumer_id, status])
+  @@map("campaigns")
+}
+
+/// One execution of a campaign (a one-time campaign has one; a recurring one has one per occurrence)
+model CampaignRun {
+  id                 Int               @id @default(autoincrement())
+  consumer_id        Int
+  campaign_id        Int
+  /// The occurrence this run is for; (campaign_id, scheduled_for) is unique, so an occurrence runs once
+  scheduled_for      DateTime
+  status             CampaignRunStatus @default(PENDING)
+  /// Keyset position in the audience (last customer id handled), so a retry carries on instead of starting over
+  cursor_customer_id Int               @default(0)
+  audience_total     Int               @default(0)
+  accepted           Int               @default(0)
+  skipped            Int               @default(0)
+  failed             Int               @default(0)
+  /// What was estimated when the run started, in poisha (the real charge is read from the message log)
+  estimated_poisha   Int               @default(0)
+  error              String?
+  started_at         DateTime?
+  finished_at        DateTime?
+  created_at         DateTime          @default(now())
+  updated_at         DateTime          @updatedAt
+
+  consumer   Consumer            @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  campaign   Campaign            @relation(fields: [campaign_id], references: [id], onDelete: Cascade)
+  recipients CampaignRecipient[]
+
+  @@unique([campaign_id, scheduled_for])
+  @@index([status, updated_at])
+  @@index([consumer_id, campaign_id])
+  @@map("campaign_runs")
+}
+
+model CampaignRecipient {
+  id             BigInt                  @id @default(autoincrement())
+  consumer_id    Int
+  campaign_id    Int
+  run_id         Int
+  customer_id    Int?
+  /// Normalised `8801XXXXXXXXX`; null for a recipient of an email campaign (`email` is set then)
+  phone          String?
+  /// Lower-case address of a recipient of an email campaign
+  email          String?
+  status         CampaignRecipientStatus @default(PENDING)
+  sms_message_id BigInt?
+  error          String?
+  created_at     DateTime                @default(now())
+
+  consumer    Consumer    @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  campaign    Campaign    @relation(fields: [campaign_id], references: [id], onDelete: Cascade)
+  run         CampaignRun @relation(fields: [run_id], references: [id], onDelete: Cascade)
+  customer    Customer?   @relation(fields: [customer_id], references: [id], onDelete: SetNull)
+  short_links ShortLink[]
+
+  @@unique([run_id, phone])
+  @@unique([run_id, email])
+  @@index([campaign_id, customer_id])
+  @@index([consumer_id, phone])
+  @@index([run_id, status])
+  @@map("campaign_recipients")
+}
+
+model Automation {
+  id                 Int               @id @default(autoincrement())
+  consumer_id        Int
+  name               String
+  trigger            AutomationTrigger
+  status             AutomationStatus  @default(DRAFT)
+  /// Trigger settings, checked by `automation-rules.ts`: {days}, {points}, {before_days}, {to_status} ...
+  params             Json
+  /// How long after the event the message goes out
+  delay_minutes      Int               @default(0)
+  /// Only fire inside this period (Dhaka calendar days, inclusive); both null: always
+  window_start       DateTime?
+  window_end         DateTime?
+  body               String
+  /// SMS (default) or EMAIL (D-132). An email automation has a subject and no sender ID; chosen once at creation.
+  channel            CampaignChannel   @default(SMS)
+  subject            String?
+  template_id        Int?
+  segment_id         Int?
+  sender_id          String?
+  promotion_id       Int?
+  unique_codes       Boolean           @default(false)
+  offer_url          String?
+  opt_out_link       Boolean           @default(false)
+  created_by_user_id Int?
+  created_at         DateTime          @default(now())
+  updated_at         DateTime          @updatedAt
+
+  consumer    Consumer               @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  template    MessageTemplate?       @relation(fields: [template_id], references: [id], onDelete: SetNull)
+  segment     Segment?               @relation(fields: [segment_id], references: [id], onDelete: SetNull)
+  promotion   Promotion?             @relation(fields: [promotion_id], references: [id], onDelete: SetNull)
+  occurrences AutomationOccurrence[]
+  promo_codes PromoCode[]
+  short_links ShortLink[]
+
+  @@unique([consumer_id, name])
+  @@index([consumer_id, status, trigger])
+  @@map("automations")
+}
+
+/// One firing of an automation for one customer. The unique key makes a repeated event or a rerun of the daily job harmless.
+model AutomationOccurrence {
+  id              BigInt                     @id @default(autoincrement())
+  consumer_id     Int
+  automation_id   Int
+  customer_id     Int
+  /// What this firing is about: `sale:42`, `birthday:2026`, `inactive:<last sale id>`, `first:<sale id>` ...
+  occurrence_key  String
+  due_at          DateTime
+  status          AutomationOccurrenceStatus @default(PENDING)
+  detail          String?
+  sms_message_id  BigInt?
+  /// Set when an email automation handed the mail to the mail queue (D-132): counted by the monthly allowance until its log row exists
+  email_handed_at DateTime?
+  created_at      DateTime                   @default(now())
+  processed_at    DateTime?
+
+  consumer   Consumer   @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  automation Automation @relation(fields: [automation_id], references: [id], onDelete: Cascade)
+  customer   Customer   @relation(fields: [customer_id], references: [id], onDelete: Cascade)
+
+  @@unique([automation_id, customer_id, occurrence_key])
+  @@index([status, due_at])
+  @@index([consumer_id, automation_id, created_at])
+  @@map("automation_occurrences")
+}
+
+/// A code a customer enters at the counter or online. It points at a promotion (the discount rules); the code only decides who may use it, how often and until when.
+model PromoCode {
+  id                 Int           @id @default(autoincrement())
+  consumer_id        Int
+  promotion_id       Int
+  /// Upper case, unique per shop
+  code               String
+  kind               PromoCodeKind @default(SHARED)
+  /// SHARED: null is unlimited. UNIQUE: always 1.
+  max_redemptions    Int?
+  redeemed_count     Int           @default(0)
+  expires_at         DateTime?
+  active             Boolean       @default(true)
+  /// UNIQUE codes made by a campaign or automation, for one recipient
+  campaign_id        Int?
+  automation_id      Int?
+  customer_id        Int?
+  phone              String?
+  created_by_user_id Int?
+  created_at         DateTime      @default(now())
+
+  consumer    Consumer              @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  promotion   Promotion             @relation(fields: [promotion_id], references: [id], onDelete: Cascade)
+  campaign    Campaign?             @relation(fields: [campaign_id], references: [id], onDelete: SetNull)
+  automation  Automation?           @relation(fields: [automation_id], references: [id], onDelete: SetNull)
+  customer    Customer?             @relation(fields: [customer_id], references: [id], onDelete: SetNull)
+  redemptions PromoCodeRedemption[]
+
+  @@unique([consumer_id, code])
+  @@index([campaign_id])
+  @@index([automation_id])
+  @@index([promotion_id])
+  @@map("promo_codes")
+}
+
+model PromoCodeRedemption {
+  id            Int      @id @default(autoincrement())
+  consumer_id   Int
+  promo_code_id Int
+  sale_id       Int      @unique
+  customer_id   Int?
+  /// The discount the sale got from the promotion
+  discount      Decimal  @db.Decimal(10, 2)
+  redeemed_at   DateTime @default(now())
+
+  consumer   Consumer  @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  promo_code PromoCode @relation(fields: [promo_code_id], references: [id], onDelete: Cascade)
+
+  @@index([promo_code_id])
+  @@index([consumer_id, redeemed_at])
+  @@map("promo_code_redemptions")
+}
+
+/// `<SHORT_LINK_BASE_URL>/c/<token>`: counts clicks per recipient and opens the shop's page, or the unsubscribe page
+model ShortLink {
+  id               Int           @id @default(autoincrement())
+  consumer_id      Int
+  token            String        @unique
+  kind             ShortLinkKind
+  target_url       String?
+  campaign_id      Int?
+  automation_id    Int?
+  recipient_id     BigInt?
+  customer_id      Int?
+  phone            String?
+  /// The address an email unsubscribe link stops (lower-case)
+  email            String?
+  click_count      Int           @default(0)
+  first_clicked_at DateTime?
+  last_clicked_at  DateTime?
+  created_at       DateTime      @default(now())
+  expires_at       DateTime
+
+  consumer   Consumer           @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  campaign   Campaign?          @relation(fields: [campaign_id], references: [id], onDelete: SetNull)
+  automation Automation?        @relation(fields: [automation_id], references: [id], onDelete: SetNull)
+  recipient  CampaignRecipient? @relation(fields: [recipient_id], references: [id], onDelete: SetNull)
+  clicks     LinkClick[]
+
+  @@index([campaign_id])
+  @@index([automation_id])
+  @@index([consumer_id, customer_id])
+  @@map("short_links")
+}
+
+model LinkClick {
+  id            BigInt   @id @default(autoincrement())
+  consumer_id   Int
+  short_link_id Int
+  clicked_at    DateTime @default(now())
+  user_agent    String?
+
+  consumer   Consumer  @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  short_link ShortLink @relation(fields: [short_link_id], references: [id], onDelete: Cascade)
+
+  @@index([short_link_id, clicked_at])
+  @@index([consumer_id, clicked_at])
+  @@map("link_clicks")
+}
+
+/// A shop's own Meta Pixel, Conversions API and Google Analytics settings (PLAN 27.6, Step 10). The token is sealed
+/// (AES-256-GCM) and write-only: the screen only ever gets `capi_token_hint`.
+model StoreTrackingSetting {
+  id                   Int      @id @default(autoincrement())
+  consumer_id          Int      @unique
+  meta_enabled         Boolean  @default(false)
+  meta_pixel_id        String?
+  capi_token_enc       String?
+  capi_token_hint      String?
+  /// Meta's "test events" code: while set, server events show in Events Manager's test tab
+  meta_test_event_code String?
+  ga4_enabled          Boolean  @default(false)
+  ga4_measurement_id   String?
+  created_at           DateTime @default(now())
+  updated_at           DateTime @updatedAt
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@map("store_tracking_settings")
+}
+
+enum ConversionStatus {
+  /// An online payment that has not been verified yet
+  WAITING
+  /// Queued through the outbox for the worker
+  PENDING
+  SENT
+  SKIPPED
+  FAILED
+}
+
+/// The one server-side Purchase event of a web order (Step 10). One row per sale, so it is sent once whatever happens
+/// (a retried order, the gateway's IPN and the customer's return together).
+model ConversionEvent {
+  id                Int              @id @default(autoincrement())
+  consumer_id       Int
+  sale_id           Int              @unique
+  /// The same id the browser Pixel sends, so Meta counts the purchase once
+  event_id          String
+  status            ConversionStatus
+  /// The server's order total when the event was queued
+  value             Decimal          @db.Decimal(10, 2)
+  /// When the purchase happened: placement, or the verified online payment
+  event_time        DateTime?
+  source_url        String?
+  /// The visitor's address and browser, kept only until the event is sent or given up
+  client_ip         String?
+  client_user_agent String?
+  attempts          Int              @default(0)
+  /// A short reason, never a token or personal data
+  last_error        String?
+  sent_at           DateTime?
+  created_at        DateTime         @default(now())
+  updated_at        DateTime         @updatedAt
+
+  consumer Consumer @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+  sale     Sale     @relation(fields: [sale_id], references: [id], onDelete: Cascade)
+
+  @@index([consumer_id, created_at])
+  @@map("conversion_events")
+}
+
+/// What the staging "capture" providers would have sent (D-140): the full text of every SMS and email, kept so the super-admin
+/// "Message preview" page shows what production would send. Written only when SMS_PROVIDER or EMAIL_PROVIDER is `capture`
+/// (staging); rows older than 30 days are deleted, and a shop's rows go with the shop (cascade). `consumer_id` is set on email
+/// only (the mail's context); an SMS row is tied to its shop through the send log by `provider_message_id`.
+model CapturedMessage {
+  id                  BigInt   @id @default(autoincrement())
+  /// SMS or EMAIL
+  channel             String
+  recipient           String
+  subject             String?
+  body_text           String
+  body_html           String?
+  /// The SMS sender ID or the email From
+  from_address        String?
+  reply_to            String?
+  /// Email: what the mail is (`login-code`, ...). SMS: `T` (transactional) or `P` (promotional)
+  kind                String?
+  /// Email: `transactional` or `campaign`
+  stream              String?
+  consumer_id         Int?
+  /// The tracking id (SMS) or message id (email) handed back to the sender, which links the row to the send log
+  provider_message_id String?
+  sms_segments        Int?
+  sms_encoding        String?
+  headers             Json?
+  created_at          DateTime @default(now())
+
+  consumer Consumer? @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
+
+  @@index([created_at])
+  @@index([recipient, created_at])
+  @@index([provider_message_id])
+  @@index([consumer_id, created_at])
+  @@map("captured_messages")
 }

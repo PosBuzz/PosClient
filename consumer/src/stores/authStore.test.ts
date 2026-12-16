@@ -234,4 +234,39 @@ describe("auth store", () => {
       });
     });
   });
+  it("[CO-AUTH-2FA-001] a password step that asks for a code returns the challenge and signs nobody in", async () => {
+    useAuthStore.setState({ user: null, isAuthenticated: false });
+    server.use(
+      http.post(`${API}${endpoints.login}`, () =>
+        ok({ twoFactorRequired: true, challengeId: "ch-1" }),
+      ),
+    );
+    await expect(state().login("a@b.test", "secret")).resolves.toEqual({
+      twoFactorRequired: true,
+      challengeId: "ch-1",
+    });
+    expect(state().isAuthenticated).toBe(false);
+  });
+
+  it("[CO-AUTH-2FA-002] verifying the code posts challenge and code, then loads the session; resend posts the challenge", async () => {
+    useAuthStore.setState({ user: null, isAuthenticated: false });
+    const sent: unknown[] = [];
+    server.use(
+      http.post(`${API}${endpoints.twoFactorVerify}`, async ({ request }) => {
+        sent.push(await request.json());
+        return ok({ message: "Login successful" });
+      }),
+      http.post(`${API}${endpoints.twoFactorResend}`, async ({ request }) => {
+        sent.push(await request.json());
+        return ok({ resendAfterSeconds: 60 });
+      }),
+    );
+    await state().verifyTwoFactor("ch-1", "123456");
+    await state().resendTwoFactor("ch-1");
+    expect(sent).toEqual([
+      { challengeId: "ch-1", code: "123456" },
+      { challengeId: "ch-1" },
+    ]);
+    expect(state().isAuthenticated).toBe(true);
+  });
 });

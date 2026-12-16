@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { AdminPermission } from '../../../src/auth/enums/adminPermissions.enum';
 import { ConsumerPermission } from '../../../src/auth/enums/consumerPermissions.enum';
+import { ALL_FEATURE_KEYS } from '../../../src/common/features/feature-keys';
 import { createTestApp } from '../../helpers/app';
 import { getPrisma, resetDb, disconnect } from '../../helpers/db';
 import { createAdmin, createTenant } from '../../factories';
@@ -32,6 +33,14 @@ describe('permission matrix (generated from the route manifest)', () => {
     context = await createTestApp();
     await resetDb();
     tenant = await createTenant(db, { maxBranches: 3 });
+    // The matrix tests permissions, so the shop's plan has every feature: a feature-gated route (messaging.sms) would
+    // otherwise answer with the plan message instead of the permission refusal
+    await db.planFeature.createMany({
+      data: ALL_FEATURE_KEYS.map((feature_key) => ({
+        plan_id: tenant.plan.id,
+        feature_key,
+      })),
+    });
   });
   afterAll(async () => {
     await context.app.close();

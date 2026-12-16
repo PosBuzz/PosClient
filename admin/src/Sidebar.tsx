@@ -3,6 +3,8 @@ import {
   CustomerServiceOutlined,
   DashboardOutlined,
   GlobalOutlined,
+  LinkOutlined,
+  MessageOutlined,
   UserOutlined,
 } from "@ant-design/icons";
 import { Menu } from "antd";
@@ -84,6 +86,18 @@ const SideBar: React.FC = () => {
       permissions: [AdminPermission.portfolio],
     },
     {
+      key: "/domains",
+      icon: <LinkOutlined />,
+      label: <span title="Shop website domains">Shop domains</span>,
+      permissions: [AdminPermission.show_consumers],
+    },
+    {
+      key: "/messaging",
+      icon: <MessageOutlined />,
+      label: <span title="Messaging (SMS)">Messaging</span>,
+      permissions: [AdminPermission.messaging],
+    },
+    {
       key: "/support",
       icon: <CustomerServiceOutlined />,
       label: <span title="Support Tickets">Support</span>,
@@ -113,6 +127,11 @@ const SideBar: React.FC = () => {
           label: <span title="Users">Users</span>,
           key: "/users",
           permissions: [AdminPermission.users],
+        },
+        {
+          label: <span title="Security">Security</span>,
+          key: "/security",
+          permissions: [AdminPermission.security],
         },
         {
           label: <span title="Backup & Restore">Backup & Restore</span>,

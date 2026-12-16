@@ -16,5 +16,11 @@
     "statements": 50,
     "functions": 50,
     "branches": 45
+  },
+  "storefront": {
+    "lines": 94.97,
+    "statements": 94.5,
+    "functions": 92.12,
+    "branches": 87.57
   }
 }

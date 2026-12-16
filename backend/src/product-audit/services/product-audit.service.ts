@@ -52,7 +52,7 @@ export class ProductAuditService {
         ...(dto.branch_id ? { branch_id: dto.branch_id } : {}),
       },
       include: { branch: true, vendor: true },
-      orderBy: { created_at: 'asc' },
+      orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
     });
 
     const totalCurrentStock = currentBatches.reduce(
@@ -72,7 +72,7 @@ export class ProductAuditService {
         branch: true,
         created_by: { select: { id: true, name: true } },
       },
-      orderBy: { created_at: 'asc' },
+      orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
     });
 
     // --- OVERALL CALCULATIONS ---

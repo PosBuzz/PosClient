@@ -1,78 +1,377 @@
 [
   {
+    "action": "profile",
+    "alt_feature_keys": [],
+    "description": "Own profile, password and security actions.",
+    "feature_key": null,
     "label": "profile",
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
+    "title": "Profile",
     "value": 1
   },
   {
+    "action": "users",
+    "alt_feature_keys": [],
+    "description": "Manage staff accounts and roles. Admin-level.",
+    "feature_key": null,
     "label": "users",
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
+    "title": "Users & Roles",
     "value": 2
   },
   {
+    "action": "add_product",
+    "alt_feature_keys": [],
+    "description": "Create products and their setup records.",
+    "feature_key": null,
     "label": "add_product",
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
+    "title": "Add Product",
     "value": 3
   },
   {
+    "action": "edit_product",
+    "alt_feature_keys": [],
+    "description": "Update products and their setup data.",
+    "feature_key": null,
     "label": "edit_product",
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
+    "title": "Edit Product",
     "value": 4
   },
   {
+    "action": "view_product",
+    "alt_feature_keys": [],
+    "description": "See the product catalogue and product details.",
+    "feature_key": null,
     "label": "view_product",
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
+    "title": "View Product",
     "value": 5
   },
   {
+    "action": "delete_product",
+    "alt_feature_keys": [],
+    "description": "Delete products and deletable setup records.",
+    "feature_key": null,
     "label": "delete_product",
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
+    "title": "Delete Product",
     "value": 6
   },
   {
+    "action": "branches",
+    "alt_feature_keys": [],
+    "description": "Manage branches and branch setup.",
+    "feature_key": null,
     "label": "branches",
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
+    "title": "Branches",
     "value": 7
   },
   {
+    "action": "vendors",
+    "alt_feature_keys": [],
+    "description": "Create and manage vendors.",
+    "feature_key": null,
     "label": "vendors",
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
+    "title": "Vendors",
     "value": 8
   },
   {
+    "action": "customers",
+    "alt_feature_keys": [],
+    "description": "Manage customers and reward points.",
+    "feature_key": null,
     "label": "customers",
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
+    "title": "Customers",
     "value": 9
   },
   {
+    "action": "inventory_batches",
+    "alt_feature_keys": [],
+    "description": "Manage stock batches, stock reports and purchase payments.",
+    "feature_key": null,
     "label": "inventory_batches",
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
+    "title": "Inventory",
     "value": 10
   },
   {
+    "action": "inventory_transfer",
+    "alt_feature_keys": [],
+    "description": "Move stock between branches.",
+    "feature_key": null,
     "label": "inventory_transfer",
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
+    "title": "Inventory Transfer",
     "value": 11
   },
   {
+    "action": "inventory_adjustment",
+    "alt_feature_keys": [],
+    "description": "Correct stock counts.",
+    "feature_key": null,
     "label": "inventory_adjustment",
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
+    "title": "Inventory Adjustment",
     "value": 12
   },
   {
+    "action": "sales",
+    "alt_feature_keys": [],
+    "description": "Run the POS sales workflow, returns and due payments.",
+    "feature_key": null,
     "label": "sales",
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
+    "title": "Sales",
     "value": 13
   },
   {
+    "action": "business_insights",
+    "alt_feature_keys": [],
+    "description": "Sales figures, targets, costs and business reports.",
+    "feature_key": null,
     "label": "business_insights",
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
+    "title": "Business Insights",
     "value": 14
   },
   {
+    "action": "quotations",
+    "alt_feature_keys": [],
+    "description": "Create, view, update and convert quotations.",
+    "feature_key": null,
     "label": "quotations",
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
+    "title": "Quotations",
     "value": 15
   },
   {
+    "action": "companyProfile",
+    "alt_feature_keys": [],
+    "description": "View and update the business profile.",
+    "feature_key": null,
     "label": "companyProfile",
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
+    "title": "Company Profile",
     "value": 16
   },
   {
+    "action": "product_audit",
+    "alt_feature_keys": [],
+    "description": "Review product audit history.",
+    "feature_key": null,
     "label": "product_audit",
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
+    "title": "Product Audit",
     "value": 17
   },
   {
+    "action": "receipt_settings",
+    "alt_feature_keys": [],
+    "description": "Configure receipts and printers.",
+    "feature_key": null,
     "label": "receipt_settings",
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
+    "title": "Receipt & Printer Settings",
     "value": 18
   },
   {
+    "action": "support",
+    "alt_feature_keys": [],
+    "description": "Raise and follow support tickets with PosBuzz.",
+    "feature_key": null,
     "label": "support",
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
+    "title": "Support",
     "value": 19
+  },
+  {
+    "action": "promotions.view",
+    "alt_feature_keys": [],
+    "description": "See the list of promotions, their rules and the sales that used them. Applying a promotion at the counter needs only Sales.",
+    "feature_key": null,
+    "label": "promotions.view",
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
+    "title": "View promotions",
+    "value": 20
+  },
+  {
+    "action": "promotions.manage",
+    "alt_feature_keys": [],
+    "description": "Create, change, switch off and delete promotions. A promotion that applies on the website also needs Web offers.",
+    "feature_key": null,
+    "label": "promotions.manage",
+    "module": "POS",
+    "requires": {
+      "features": [],
+      "permissions": [
+        {
+          "any_of": [
+            "promotions.view"
+          ],
+          "labels": [
+            "View promotions"
+          ],
+          "reason": "Changing a promotion starts from the list of promotions, which needs permission to see promotions."
+        }
+      ]
+    },
+    "title": "Manage promotions",
+    "value": 21
+  },
+  {
+    "action": "online_store.view",
+    "alt_feature_keys": [],
+    "description": "See the Online Store menu and dashboards (read-only).",
+    "feature_key": "online_store",
+    "label": "online_store.view",
+    "module": "ONLINE_STORE",
+    "requires": {
+      "features": [],
+      "permissions": []
+    },
+    "title": "View Online Store",
+    "value": 43
+  },
+  {
+    "action": "online_store.orders",
+    "alt_feature_keys": [],
+    "description": "Change the status of web orders, verify send-money payments, ask the gateway again about a payment and block phone numbers. Needs View web orders (and Sales on the Online Orders screen).",
+    "feature_key": "online_store",
+    "label": "online_store.orders",
+    "module": "ONLINE_STORE",
+    "requires": {
+      "features": [],
+      "permissions": [
+        {
+          "any_of": [
+            "online_store.orders.view"
+          ],
+          "labels": [
+            "View web orders"
+          ],
+          "reason": "Changing the status of a web order starts from seeing it in the list of web orders."
+        },
+        {
+          "any_of": [
+            "sales"
+          ],
+          "labels": [
+            "Sales"
+          ],
+          "reason": "The Online Orders screen where orders are managed is part of Sales."
+        }
+      ]
+    },
+    "title": "Manage web orders",
+    "value": 50
+  },
+  {
+    "action": "online_store.orders.view",
+    "alt_feature_keys": [],
+    "description": "See web orders on the Online Orders screen and the list of blocked phone numbers. Without it a person sees only the online orders staff entered by hand.",
+    "feature_key": "online_store",
+    "label": "online_store.orders.view",
+    "module": "ONLINE_STORE",
+    "requires": {
+      "features": [],
+      "permissions": [
+        {
+          "any_of": [
+            "sales"
+          ],
+          "labels": [
+            "Sales"
+          ],
+          "reason": "The Online Orders screen is part of Sales: without Sales it cannot be opened."
+        }
+      ]
+    },
+    "title": "View web orders",
+    "value": 51
   }
 ]

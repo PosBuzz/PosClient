@@ -160,7 +160,10 @@ describe('AdminSupportService (unit)', () => {
         },
         created_by: { select: { id: true, name: true, email: true } },
         assigned_to: { select: { id: true, name: true } },
-        messages: { select: messageSelect, orderBy: { created_at: 'asc' } },
+        messages: {
+          select: messageSelect,
+          orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
+        },
       },
     });
     prisma.supportTicket.findUnique.mockResolvedValue(null);

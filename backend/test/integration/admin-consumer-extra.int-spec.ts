@@ -198,6 +198,97 @@ describe('admin consumers and purge (extra, adversarial)', () => {
     expect(await actionsOf(w.tenant.adminRole.id)).toEqual(before);
   });
 
+  it('[BE-ADM-239] {ConsumerService.update} a plan change strips permissions the new plan lacks from every role, not only Admin', async () => {
+    const staff = await w.tenant.user([
+      ConsumerPermission.sales,
+      ConsumerPermission.customers,
+      ConsumerPermission.quotations,
+    ]);
+    const other = await w.tenant.user([ConsumerPermission.customers]);
+    const smallPlan = await db.plan.create({
+      data: {
+        name: 'Small BE-ADM-239',
+        price: 10,
+        permissions: {
+          create: await db.permission
+            .findMany({
+              where: {
+                action: {
+                  in: [ConsumerPermission.sales, ConsumerPermission.users],
+                },
+              },
+            })
+            .then((rows) => rows.map((r) => ({ permission_id: r.id }))),
+        },
+      },
+    });
+
+    await consumers.update(cid(), { plan_id: smallPlan.id });
+
+    // Staff keep only what the new plan still includes; nothing is added to them
+    expect(await actionsOf(staff.role_id)).toEqual(['sales']);
+    expect(await actionsOf(other.role_id)).toEqual([]);
+    // Admin gets exactly the new plan set
+    expect(await actionsOf(w.tenant.adminRole.id)).toEqual(
+      ['sales', 'users'].sort(),
+    );
+  });
+
+  it('[BE-ADM-240] {ConsumerService.update} a plan change is one transaction and leaves other tenants alone', async () => {
+    const bystanderRole = await db.role.findFirstOrThrow({
+      where: { consumer_id: w.bystander.consumer.id },
+    });
+    const bystanderBefore = await actionsOf(bystanderRole.id);
+    const staff = await w.tenant.user([ConsumerPermission.customers]);
+    const sales = await db.permission.findUniqueOrThrow({
+      where: { action: ConsumerPermission.sales },
+    });
+    const salesOnly = await db.plan.create({
+      data: {
+        name: 'Sales only BE-ADM-240',
+        price: 1,
+        permissions: { create: [{ permission_id: sales.id }] },
+      },
+    });
+    const adminBefore = await actionsOf(w.tenant.adminRole.id);
+
+    // Fail the Admin role's re-grant, the last write: the plan change and the stripping before it must roll back
+    const realTransaction = prisma().$transaction.bind(prisma());
+    const spy = jest.spyOn(prisma(), '$transaction').mockImplementationOnce(((
+      run: (tx: any) => Promise<unknown>,
+    ) =>
+      realTransaction((tx: any) =>
+        run(
+          new Proxy(tx, {
+            get: (target, key) =>
+              key === 'rolePermission'
+                ? new Proxy(target.rolePermission, {
+                    get: (rp, method) =>
+                      method === 'createMany'
+                        ? () => Promise.reject(new Error('boom'))
+                        : rp[method],
+                  })
+                : target[key],
+          }),
+        ),
+      )) as any);
+    const failed = await failure(
+      consumers.update(cid(), { plan_id: salesOnly.id }),
+    );
+    spy.mockRestore();
+    expect(failed).toBeInstanceOf(HttpException);
+    expect(
+      (await db.consumer.findUniqueOrThrow({ where: { id: cid() } })).plan_id,
+    ).toBe(w.tenant.plan.id);
+    expect(await actionsOf(staff.role_id)).toEqual(['customers']);
+    expect(await actionsOf(w.tenant.adminRole.id)).toEqual(adminBefore);
+
+    await consumers.update(cid(), { plan_id: salesOnly.id });
+    expect(await actionsOf(staff.role_id)).toEqual([]);
+    expect(await actionsOf(w.tenant.adminRole.id)).toEqual(['sales']);
+    expect(await actionsOf(bystanderRole.id)).toEqual(bystanderBefore);
+  });
+
   it('[BE-ADM-227] {ConsumerService.findAll} billing periods are inclusive at both ends of the instant of the call', async () => {
     const t = await createTenant(db);
     await db.billingHistory.deleteMany({

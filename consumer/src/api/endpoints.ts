@@ -2,12 +2,122 @@ export const endpoints = {
   validateSubdomain: "/public/subdomain/validate",
   csrfToken: "/auth/csrf-token",
   login: "/auth/login-user",
+  twoFactorVerify: "/auth/2fa/verify",
+  twoFactorResend: "/auth/2fa/resend",
+  twoFactorStatus: "/auth/2fa/client/status",
+  twoFactorEmailSendCode: "/auth/2fa/client/email/send-code",
+  twoFactorEmailConfirm: "/auth/2fa/client/email/confirm",
+  twoFactorSettingsSendCode: "/auth/2fa/client/settings/send-code",
+  twoFactorSettings: "/auth/2fa/client/settings",
   getMe: "/auth/client",
   logout: "/auth/client-logout",
   refreshToken: "/auth/client-refresh-token",
   changePassword: "/consumer/change-password",
   updateConsumerProfile: "/consumer/profile/update",
   planPermissions: "/consumer/users/plan-permissions",
+  features: "/consumer/features",
+
+  // Messaging (SMS): credit, sender IDs, compliance and the message log
+  smsBalance: "/consumer/messaging/sms/balance",
+  smsPrices: "/consumer/messaging/sms/prices",
+  smsQuote: "/consumer/messaging/sms/quote",
+  smsStatement: "/consumer/messaging/sms/statement",
+  smsSettings: "/consumer/messaging/sms/settings",
+  smsSend: "/consumer/messaging/sms/send",
+  smsSenderIds: "/consumer/messaging/sms/sender-ids",
+  smsMaskingRequests: "/consumer/messaging/sms/masking-requests",
+  smsCancelMaskingRequest: (id: number) =>
+    `/consumer/messaging/sms/masking-requests/${id}/cancel`,
+  smsOptOuts: "/consumer/messaging/sms/opt-outs",
+  smsOptOut: (phone: string) =>
+    `/consumer/messaging/sms/opt-outs/${encodeURIComponent(phone)}`,
+  smsComplianceSettings: "/consumer/messaging/sms/compliance-settings",
+  smsMessages: "/consumer/messaging/sms/messages",
+  smsMessage: (id: string) => `/consumer/messaging/sms/messages/${id}`,
+  // Digital invoice (PLAN 24): the shop's rules, and "Resend invoice" on a sale
+  invoiceSettings: "/consumer/messaging/invoice/settings",
+
+  // Campaigns, audiences, automations, promo codes, templates (Step 7)
+  campaigns: "/consumer/campaigns",
+  campaignsMeta: "/consumer/campaigns/meta",
+  campaignsEstimate: "/consumer/campaigns/estimate",
+  campaignsEmailAllowance: "/consumer/campaigns/email-allowance",
+  campaign: (id: number) => `/consumer/campaigns/${id}`,
+  campaignSend: (id: number) => `/consumer/campaigns/${id}/send`,
+  campaignPause: (id: number) => `/consumer/campaigns/${id}/pause`,
+  campaignResume: (id: number) => `/consumer/campaigns/${id}/resume`,
+  campaignCancel: (id: number) => `/consumer/campaigns/${id}/cancel`,
+  campaignTestSend: (id: number) => `/consumer/campaigns/${id}/test-send`,
+  campaignRecipients: (id: number) => `/consumer/campaigns/${id}/recipients`,
+  campaignReport: (id: number) => `/consumer/campaigns/${id}/report`,
+  audiences: "/consumer/audiences",
+  audiencePreview: "/consumer/audiences/preview",
+  audience: (id: number) => `/consumer/audiences/${id}`,
+  automations: "/consumer/automations",
+  automation: (id: number) => `/consumer/automations/${id}`,
+  automationActivate: (id: number) => `/consumer/automations/${id}/activate`,
+  automationPause: (id: number) => `/consumer/automations/${id}/pause`,
+  automationReport: (id: number) => `/consumer/automations/${id}/report`,
+  promoCodes: "/consumer/promo-codes",
+  promoCode: (id: number) => `/consumer/promo-codes/${id}`,
+  campaignSettings: "/consumer/campaign-settings",
+  campaignSummary: "/consumer/campaign-settings/summary",
+  messageTemplates: "/consumer/messaging/templates",
+  messageTemplate: (id: number) => `/consumer/messaging/templates/${id}`,
+  invoiceResend: (saleId: number) =>
+    `/consumer/messaging/invoice/sales/${saleId}/send`,
+  smsStats: "/consumer/messaging/sms/stats",
+  uploadSignature: "/consumer/uploads/signature",
+
+  // Online Store: settings, products on the website, collections, pictures and the site's content
+  storeSettings: "/consumer/store/settings",
+  storePublish: "/consumer/store/publish",
+  storeUnpublish: "/consumer/store/unpublish",
+  storeOnlineBranch: "/consumer/store/online-branch",
+  storePayments: "/consumer/store/payments",
+  storePaymentGateway: (gateway: string) =>
+    `/consumer/store/payments/gateways/${gateway}`,
+  storePaymentCredentials: (gateway: string) =>
+    `/consumer/store/payments/gateways/${gateway}/credentials`,
+  storePaymentTest: (gateway: string) =>
+    `/consumer/store/payments/gateways/${gateway}/test`,
+  storePaymentRotate: (gateway: string) =>
+    `/consumer/store/payments/gateways/${gateway}/rotate-webhook`,
+  storePaymentManual: (method: string) =>
+    `/consumer/store/payments/manual/${method}`,
+  storePaymentSupport: "/consumer/store/payments/support-access",
+  storeOrderPayment: (saleId: number) =>
+    `/consumer/store/payments/orders/${saleId}`,
+  storeOrderCheck: (saleId: number, attemptId: string) =>
+    `/consumer/store/payments/orders/${saleId}/attempts/${attemptId}/check`,
+  storeOrderVerifyManual: (saleId: number) =>
+    `/consumer/store/payments/orders/${saleId}/verify-manual`,
+  storeOrderRefund: (saleId: number) =>
+    `/consumer/store/payments/orders/${saleId}/refund`,
+  storeRefundRetry: (id: number) =>
+    `/consumer/store/payments/refunds/${id}/retry`,
+  storeBlockedPhones: "/consumer/store/blocked-phones",
+  storeOrderMessages: "/consumer/store/order-messages",
+  storeBlockedPhone: (id: number) => `/consumer/store/blocked-phones/${id}`,
+  storeProducts: "/consumer/store/products",
+  storeProduct: (id: number) => `/consumer/store/products/${id}`,
+  storeProductsPublish: "/consumer/store/products/publish",
+  storeProductsUnpublish: "/consumer/store/products/unpublish",
+  storeCollections: "/consumer/store/collections",
+  storeCategory: (id: number) => `/consumer/store/collections/categories/${id}`,
+  storeTag: (id: number) => `/consumer/store/collections/tags/${id}`,
+  storeMedia: "/consumer/store/media",
+  storeSite: "/consumer/store/site",
+  storeDomains: "/consumer/store/domains",
+  storeDomain: (id: number) => `/consumer/store/domains/${id}`,
+  storeDomainCheck: (id: number) => `/consumer/store/domains/${id}/check`,
+  storeDomainPrimary: (id: number) => `/consumer/store/domains/${id}/primary`,
+  storeSeo: "/consumer/store/seo",
+  storeTracking: "/consumer/store/tracking",
+  storeCampaignReport: "/consumer/store/tracking/campaigns",
+  storePreviewLink: "/consumer/store/preview-link",
+  storeVersions: "/consumer/store/versions",
+  storeRestoreVersion: (id: number) => `/consumer/store/versions/${id}/restore`,
   operationalCosts: "/consumer/operational-costs",
   operationalCost: (id: number) => `/consumer/operational-costs/${id}`,
   businessReportPdf: "/consumer/sales/reports/business/pdf",
@@ -130,6 +240,8 @@ export const endpoints = {
 
   // Sales Management
   getSales: "/consumer/sales",
+  onlineOrderCancelPreview: (id: number) =>
+    `/consumer/sales/online-orders/${id}/cancel-preview`,
   getSale: (id: number) => `/consumer/sales/${id}`,
   getSaleBySaleNumber: (saleNumber: string) =>
     `/consumer/sales/search/${saleNumber}`,
@@ -172,6 +284,7 @@ export const endpoints = {
   updatePromotion: (id: number) => `/consumer/promotions/${id}`,
   deletePromotion: (id: number) => `/consumer/promotions/${id}`,
   promotionOptions: "/consumer/promotions/options",
+  promotionChoices: "/consumer/promotions/choices",
   activePromotions: "/consumer/promotions/active/list",
   promotionSales: (id: number) => `/consumer/promotions/${id}/sales`,
 

@@ -3,6 +3,7 @@ import {
   DownloadOutlined,
   EditOutlined,
   FileExcelOutlined,
+  AppstoreAddOutlined,
   SearchOutlined,
   SwapOutlined,
   UndoOutlined,
@@ -32,6 +33,7 @@ import { endpoints } from "../../api/endpoints";
 import { AdminPermission } from "../../constants/adminPermissions";
 import { useMessageStore } from "../../stores/messageStore";
 import ImportDataModal from "./_ImportDataModal";
+import FeaturesDrawer from "./_FeaturesDrawer";
 import { getErrorMessage } from "../../utils/api-error";
 const { Option } = Select;
 
@@ -56,6 +58,7 @@ export default function TableGrid({
   const [purgeTarget, setPurgeTarget] = useState<any>(null);
   const [purgeConfirm, setPurgeConfirm] = useState("");
   const [importSource, setImportSource] = useState<any>(null);
+  const [featuresFor, setFeaturesFor] = useState<any>(null);
 
   const [debouncedSearchText, setDebouncedSearchText] = useState(searchText);
 
@@ -345,6 +348,15 @@ export default function TableGrid({
                 <EditOutlined />
               </Button>
             )}
+            {!showingDeleted && (
+              <Button
+                onClick={() => setFeaturesFor(record)}
+                type="link"
+                title="Plan features and per-shop overrides"
+              >
+                <AppstoreAddOutlined /> Features
+              </Button>
+            )}
             {hasPermission(AdminPermission.modify_consumers) &&
               !showingDeleted && (
                 <Button
@@ -409,6 +421,11 @@ export default function TableGrid({
 
   return (
     <>
+      <FeaturesDrawer
+        consumer={featuresFor}
+        canEdit={!!hasPermission(AdminPermission.modify_consumers)}
+        onClose={() => setFeaturesFor(null)}
+      />
       {importSource && (
         <ImportDataModal
           open={!!importSource}

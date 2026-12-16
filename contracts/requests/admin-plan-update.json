@@ -24,7 +24,22 @@
       16,
       17,
       18,
-      19
+      19,
+      20,
+      21,
+      43,
+      50,
+      51
+    ],
+    "features": [
+      {
+        "key": "online_store",
+        "limit": null
+      },
+      {
+        "key": "online_store.products",
+        "limit": 500
+      }
     ],
     "id": 1
   }

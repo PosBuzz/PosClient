@@ -6,7 +6,7 @@ set -euo pipefail
 usage() { cat <<'U'
 posbuzz-ctl: everyday operations
   status                         containers, timers, disk, memory, last deployed commits
-  logs    <prod|stg> <service> [lines]   service: backend admin consumer portfolio postgres (default 100 lines)
+  logs    <prod|stg> <service> [lines]   service: backend admin consumer portfolio postgres storefront worker redis (default 100 lines)
   restart <prod|stg> <service>   restart ONE container (does not redeploy or change images)
   psql    <prod|stg>             interactive SQL shell (be careful on prod)
   shell   <prod|stg> <service>   sh inside a container
@@ -20,7 +20,7 @@ U
 }
 
 env_cn() { case "${1:-}" in prod|production) echo posbuzz;; stg|staging) echo posbuzz-stg;; *) echo "pick prod or stg" >&2; exit 2;; esac; }
-need_svc() { case "${1:-}" in backend|admin|consumer|portfolio|postgres) ;; *) echo "service must be one of: backend admin consumer portfolio postgres" >&2; exit 2;; esac; }
+need_svc() { case "${1:-}" in backend|admin|consumer|portfolio|postgres|storefront|worker|redis) ;; *) echo "service must be one of: backend admin consumer portfolio postgres storefront worker redis" >&2; exit 2;; esac; }
 
 cmd="${1:-help}"; shift || true
 case "$cmd" in

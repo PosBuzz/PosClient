@@ -44,7 +44,7 @@ it("[CO-FLOW-DASH-001] renders every daily summary field in its labelled card", 
   ).toBe(String(data.summary.today_transactions));
   const sale = card("Today's Sale Amount");
   for (const [label, key] of [
-    ["Collected:", "today_collected"],
+    ["Collected (after refunds):", "today_collected"],
     ["Due:", "today_due"],
   ]) {
     expect(within(sale as HTMLElement).getByText(label).textContent).toContain(
@@ -99,4 +99,75 @@ it("[CO-FLOW-DASH-002] period selectors send independent daily, weekly and month
     return_payment_period: "monthly",
     top_products_period: "weekly",
   });
+});
+
+it("[CO-FLOW-DASH-003] a refund of a cancelled web order is shown beside Collected and under the payment methods; a pending one is a note; none shows nothing", async () => {
+  renderWithProviders(<Dashboard />);
+  await screen.findByText("Product 19");
+  expect(screen.queryByText(/Cancelled-order refunds:/)).toBeNull();
+  expect(screen.queryByText(/Pending refunds:/)).toBeNull();
+
+  server.use(
+    http.get(`${API}${endpoints.getDashboardAnalytics}`, () =>
+      ok({
+        ...data,
+        summary: {
+          ...data.summary,
+          today_cancel_refunds: 200,
+          today_pending_cancel_refunds: 150,
+        },
+        cancel_refund_breakdown: [
+          {
+            payment_method: "ONLINE_GATEWAY",
+            total_amount: 200,
+            transaction_count: 1,
+          },
+        ],
+      }),
+    ),
+  );
+  renderWithProviders(<Dashboard />);
+  const sale = await screen.findAllByText("Today's Sale Amount");
+  const saleCard = sale[sale.length - 1].closest(".ant-card") as HTMLElement;
+  await within(saleCard).findByText(/Cancelled-order refunds:/);
+  expect(saleCard.textContent).toContain("200.00");
+  expect(
+    within(saleCard).getByText(/Pending refunds:/).parentElement?.textContent,
+  ).toContain("150.00");
+  expect(
+    await screen.findAllByText(
+      /Refunded to the gateway on cancelled web orders/,
+    ),
+  ).toHaveLength(1);
+});
+
+it("[CO-FLOW-DASH-004] cash paid back on returns is shown beside Collected (after refunds); none shows nothing", async () => {
+  server.use(
+    http.get(`${API}${endpoints.getDashboardAnalytics}`, () =>
+      ok({
+        ...data,
+        summary: { ...data.summary, today_return_cash_refunds: 0 },
+      }),
+    ),
+  );
+  renderWithProviders(<Dashboard />);
+  await screen.findByText("Product 19");
+  expect(screen.queryByText(/Returns refunds paid back:/)).toBeNull();
+
+  server.use(
+    http.get(`${API}${endpoints.getDashboardAnalytics}`, () =>
+      ok({
+        ...data,
+        summary: { ...data.summary, today_return_cash_refunds: 80 },
+      }),
+    ),
+  );
+  renderWithProviders(<Dashboard />);
+  const sale = await screen.findAllByText("Today's Sale Amount");
+  const saleCard = sale[sale.length - 1].closest(".ant-card") as HTMLElement;
+  const line = await within(saleCard).findByText(/Returns refunds paid back:/);
+  expect(line.textContent).toContain("80.00");
+  expect(
+    within(saleCard).getByText(/Collected \(after refunds\):/),
+  ).toBeTruthy();
 });

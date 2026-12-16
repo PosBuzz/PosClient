@@ -5,12 +5,14 @@
       {
         "id": 1,
         "is_main": true,
+        "is_online": false,
         "is_warehouse": false,
         "name": "Branch 1"
       },
       {
         "id": 2,
         "is_main": false,
+        "is_online": false,
         "is_warehouse": false,
         "name": "Branch 2"
       }
@@ -23,6 +25,7 @@
     "date_of_birth": null,
     "date_of_joining": null,
     "email": "admin1@example.test",
+    "email_confirmed_at": null,
     "employee_id": null,
     "employment_status": "ACTIVE",
     "id": 1,
@@ -50,13 +53,16 @@
       "companyProfile",
       "product_audit",
       "receipt_settings",
-      "support"
+      "support",
+      "promotions.view",
+      "promotions.manage"
     ],
     "phone": null,
     "photo_url": null,
     "plan_id": 1,
     "role": "Admin",
     "role_id": 1,
-    "secondary_email": null
+    "secondary_email": null,
+    "two_factor_enabled": false
   }
 }

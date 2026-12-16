@@ -11,6 +11,8 @@ describe('SalesService.getSalesStats (unit)', () => {
   const arrange = () => {
     jest.useFakeTimers().setSystemTime(new Date(2026, 4, 6, 10)); // Wednesday
     const ctx = setupSales();
+    // no refund of a cancelled web order (D-134)
+    ctx.prisma.$queryRaw.mockResolvedValue([]);
     ctx.prisma.sale.aggregate
       .mockResolvedValueOnce({ _count: 2, _sum: { total_amount: '100' } })
       .mockResolvedValueOnce({ _count: 5, _sum: { total_amount: '400.5' } })
@@ -45,7 +47,11 @@ describe('SalesService.getSalesStats (unit)', () => {
     const month = new Date(2026, 4, 1);
     for (const [index, from] of [today, week, month].entries()) {
       expect(prisma.sale.aggregate.mock.calls[index][0]).toEqual({
-        where: { ...base, sale_date: { gte: from } },
+        where: {
+          ...base,
+          stock_mode: 'LEGACY_DEDUCTED',
+          sale_date: { gte: from },
+        },
         _count: true,
         _sum: { total_amount: true },
       });
@@ -83,11 +89,29 @@ describe('SalesService.getSalesStats (unit)', () => {
           sale_type: 'sale',
           payment_status: { not: 'cancelled' },
           deleted_at: null,
-          sale_date: { gte: new Date(2026, 4, 1) },
+          // By sale date, or an online order confirmed in the month and still counted
+          AND: [
+            {
+              OR: [
+                {
+                  stock_mode: 'LEGACY_DEDUCTED',
+                  sale_date: { gte: new Date(2026, 4, 1) },
+                },
+                {
+                  revenue_periods: {
+                    some: {
+                      confirmed_at: { gte: new Date(2026, 4, 1) },
+                      OR: [{ reversed_at: null }],
+                    },
+                  },
+                },
+              ],
+            },
+          ],
         },
       },
       _sum: { quantity: true, line_total: true },
-      orderBy: { _sum: { quantity: 'desc' } },
+      orderBy: [{ _sum: { quantity: 'desc' } }, { variant_id: 'asc' }],
       take: 10,
     });
     expect(prisma.productVariant.findUnique).toHaveBeenCalledWith({
@@ -168,6 +192,8 @@ describe('SalesService.getEODReport (unit)', () => {
   const world = () => {
     jest.useFakeTimers().setSystemTime(local(18));
     const ctx = setupSales();
+    // no refund of a cancelled web order (D-134)
+    ctx.prisma.$queryRaw.mockResolvedValue([]);
     const s1: any = {
       id: 1,
       sale_number: 'S1',
@@ -292,6 +318,13 @@ describe('SalesService.getEODReport (unit)', () => {
     const { service } = world();
     const report = await service.getEODReport(5, { date: '2026-05-05' });
     expect(report.summary).toEqual({
+      advance_collected: 0,
+      cancel_refunds: 0,
+      cancel_refunds_count: 0,
+      pending_cancel_refunds: 0,
+      pending_cancel_refunds_count: 0,
+      cancelled_orders_count: 0,
+      cancelled_orders_amount: 0,
       total_sales: 3,
       total_amount: 230,
       gross_subtotal: 220,
@@ -537,6 +570,8 @@ describe('SalesService.getEODReport (unit)', () => {
         average_unit_price: 110 / 3,
         quantity_returned: 1,
         refund_amount: 30,
+        quantity_cancelled: 0,
+        cancelled_amount: 0,
         net_amount: 80,
       },
       {
@@ -549,6 +584,8 @@ describe('SalesService.getEODReport (unit)', () => {
         average_unit_price: 20,
         quantity_returned: 0,
         refund_amount: 0,
+        quantity_cancelled: 0,
+        cancelled_amount: 0,
         net_amount: 80,
       },
       {
@@ -561,6 +598,8 @@ describe('SalesService.getEODReport (unit)', () => {
         average_unit_price: 40,
         quantity_returned: 0,
         refund_amount: 0,
+        quantity_cancelled: 0,
+        cancelled_amount: 0,
         net_amount: 40,
       },
       {
@@ -573,6 +612,8 @@ describe('SalesService.getEODReport (unit)', () => {
         average_unit_price: 25,
         quantity_returned: 2,
         refund_amount: 50,
+        quantity_cancelled: 0,
+        cancelled_amount: 0,
         net_amount: -50,
       },
     ]);
@@ -641,15 +682,20 @@ describe('SalesService.getEODReport (unit)', () => {
         sale_type: 'sale',
         consumer_id: 5,
         deleted_at: null,
+        stock_mode: 'LEGACY_DEDUCTED',
         sale_date: { gte: start, lte: end },
         branch_id: 2,
       },
+      orderBy: { id: 'asc' },
       include: {
-        payments: true,
+        payments: { orderBy: { id: 'asc' } },
         returns_as_original: {
           select: { due_reduction: true, return_date: true },
         },
-        items: { include: { variant: { include: { product: true } } } },
+        items: {
+          orderBy: { id: 'asc' },
+          include: { variant: { include: { product: true } } },
+        },
       },
     });
     expect(prisma.return.findMany).toHaveBeenCalledWith({
@@ -658,9 +704,11 @@ describe('SalesService.getEODReport (unit)', () => {
         return_date: { gte: start, lte: end },
         branch_id: 2,
       },
+      orderBy: { id: 'asc' },
       include: {
-        payments: true,
+        payments: { orderBy: { id: 'asc' } },
         items: {
+          orderBy: { id: 'asc' },
           include: {
             sale_item: {
               select: { id: true, quantity: true, line_total: true },
@@ -680,7 +728,7 @@ describe('SalesService.getEODReport (unit)', () => {
         branch_id: 2,
       },
       include: { branch: { select: { name: true } } },
-      orderBy: { incurred_on: 'desc' },
+      orderBy: [{ incurred_on: 'desc' }, { id: 'desc' }],
     });
     expect(prisma.salePayment.findMany).toHaveBeenCalledWith({
       where: {
@@ -692,6 +740,7 @@ describe('SalesService.getEODReport (unit)', () => {
           branch_id: 2,
         },
       },
+      orderBy: { id: 'asc' },
       include: {
         sale: {
           select: {
@@ -701,6 +750,15 @@ describe('SalesService.getEODReport (unit)', () => {
             total_amount: true,
             delivery_partner_id: true,
             delivery_partner: true,
+            stock_mode: true,
+            revenue_periods: {
+              where: {
+                confirmed_at: { lte: end },
+                OR: [{ reversed_at: null }, { reversed_at: { gt: end } }],
+              },
+              select: { id: true },
+              take: 1,
+            },
           },
         },
       },

@@ -19,6 +19,7 @@ export class ProductAuditPdfService {
     TRANSFER_IN: 'Transfer In',
     ADJUSTMENT: 'Manual Adjust',
     EXCHANGE_OUT: 'Exchange Out',
+    ONLINE_RESTOCK_IN: 'Online Restock',
   };
 
   async generatePdf(data: any): Promise<Buffer> {

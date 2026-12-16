@@ -18,6 +18,8 @@ import { Request, Response } from 'express';
 import { ConsumerPermission } from '../../../auth/enums/consumerPermissions.enum';
 import { ClientAuthGuard } from '../../../auth/guards/client.auth.guard';
 import { PermissionsGuard } from '../../../auth/guards/permissions.guard';
+import { FeatureService } from '../../../common/features/feature.service';
+import { webOrderAccess } from '../../../common/features/web-order-access';
 import { HasPermissions } from '../../../decorators/hasPermissions.decorator';
 import {
   RECEIPT_PRESET_TYPES,
@@ -34,6 +36,7 @@ import { UpdateOnlineOrderStatusDto } from '../dto/update-online-order-status.dt
 import { UpdateSaleNoteDto } from '../dto/update-sale-note.dto';
 import { DeleteSaleDto } from '../dto/delete-sale.dto';
 import { SalesService } from '../services/sales.service';
+import { OnlineOrderCancelService } from '../online-order-cancel.service';
 import { QuotationPdfService } from 'src/consumer/receipt-pdf/services/quotation-pdf.service';
 import { BusinessReportPdfService } from '../services/business-report-pdf.service';
 
@@ -43,9 +46,11 @@ import { BusinessReportPdfService } from '../services/business-report-pdf.servic
 export class SalesController {
   constructor(
     private readonly salesService: SalesService,
+    private readonly features: FeatureService,
     private readonly salesPdfService: SalesPdfService,
     private readonly quotationPdfService: QuotationPdfService,
     private readonly businessReportPdfService: BusinessReportPdfService,
+    private readonly cancels: OnlineOrderCancelService,
   ) {}
 
   @Post()
@@ -423,9 +428,15 @@ export class SalesController {
 
   @Get('online-orders/list')
   async findAllOnlineOrders(@Query() filters: any, @Req() req: Request) {
+    const access = await webOrderAccess(
+      this.features,
+      req.user.consumer_id!,
+      req.user.permissions,
+    );
     return this.salesService.findAllOnlineOrders(
       filters,
       req.user.consumer_id!,
+      { web: access.view },
     );
   }
 
@@ -434,9 +445,28 @@ export class SalesController {
     @Query('branch_id') branchId: number,
     @Req() req: Request,
   ) {
+    const access = await webOrderAccess(
+      this.features,
+      req.user.consumer_id!,
+      req.user.permissions,
+    );
     return this.salesService.getOnlineOrderStats(
       req.user.consumer_id!,
       branchId ? parseInt(branchId.toString()) : undefined,
+      { web: access.view },
+    );
+  }
+
+  /** What cancelling a web order would do: the money on it, whether the gateway can give it back, the points that return */
+  @Get('online-orders/:id/cancel-preview')
+  async cancelPreview(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: Request,
+  ) {
+    return this.cancels.preview(
+      req.user.consumer_id!,
+      id,
+      req.user.permissions,
     );
   }
 
@@ -446,11 +476,19 @@ export class SalesController {
     @Body() updateStatusDto: UpdateOnlineOrderStatusDto,
     @Req() req: Request,
   ) {
-    return this.salesService.updateOnlineOrderStatus(
+    const access = await webOrderAccess(
+      this.features,
+      req.user.consumer_id!,
+      req.user.permissions,
+    );
+    return this.cancels.updateStatus(
       id,
       updateStatusDto,
       req.user.consumer_id!,
       req.user.id,
+      access.manage,
+      req.user.permissions,
+      req.ip ?? null,
     );
   }
 

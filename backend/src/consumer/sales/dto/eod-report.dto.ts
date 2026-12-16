@@ -33,6 +33,9 @@ export interface ProductSalesStats {
   // Units handed back and what they were worth, for returns booked in the period
   quantity_returned: number;
   refund_amount: number;
+  /** Units and value of online orders cancelled in the period */
+  quantity_cancelled?: number;
+  cancelled_amount?: number;
   net_amount: number;
 }
 
@@ -75,6 +78,11 @@ export interface EODSummary {
   real_money_collected: number;
   period_sales_collected?: number;
   due_collected?: number;
+  /** Money taken for online orders not counted as sales (not confirmed yet, or cancelled) */
+  advance_collected?: number;
+  /** Confirmed online orders cancelled in the period, and their full invoice value, taken off like returns */
+  cancelled_orders_count?: number;
+  cancelled_orders_amount?: number;
   total_due: number;
   due_sales_count: number;
   cash_sales: number;
@@ -108,6 +116,12 @@ export interface EODSummary {
   net_sale_amount: number;
   cash_refunds: number;
   digital_refunds: number;
+  /** Refunded to the gateway on cancelled web orders and confirmed in the period (D-134); taken off net money collected, not off net sale */
+  cancel_refunds: number;
+  cancel_refunds_count: number;
+  /** Requested in the period and not yet confirmed by the gateway: a note, never subtracted */
+  pending_cancel_refunds: number;
+  pending_cancel_refunds_count: number;
   net_cash_sales: number;
   net_money_collected: number;
   net_operating_result: number;
@@ -124,6 +138,7 @@ export interface EODReportResponse {
   delivery_partners?: DeliveryPartnerReportRow[];
   payment_method_breakdown: PaymentMethodBreakdown[];
   return_payment_breakdown: PaymentMethodBreakdown[];
+  cancel_refund_breakdown: PaymentMethodBreakdown[];
   product_sales: ProductSalesStats[];
   hourly_sales: {
     hour: number;

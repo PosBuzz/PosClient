@@ -19,6 +19,8 @@ function setup() {
     product: mk('count', 'create', 'findMany', 'findFirst', 'update', 'delete'),
     productVariant: mk('findMany'),
     tagOnProduct: mk('create', 'deleteMany'),
+    // No website row: the product is not published, so the website rules do not apply
+    productWeb: mk('findUnique'),
     $transaction: jest.fn(),
   };
   prisma.$transaction.mockImplementation((arg: unknown) =>
@@ -367,7 +369,7 @@ describe('ProductService.findAll (unit)', () => {
     expect(call).toMatchObject({
       skip: 0,
       take: 10,
-      orderBy: { created_at: 'desc' },
+      orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
     });
     expect(prisma.product.count).toHaveBeenCalledWith({
       where: { consumer_id: 5 },
@@ -430,11 +432,11 @@ describe('ProductService.findAll (unit)', () => {
           serials: { select: { id: true, status: true } },
           price_history: {
             take: 1,
-            orderBy: { effective_date: 'desc' },
+            orderBy: [{ effective_date: 'desc' }, { id: 'desc' }],
             select: { regular_price: true, wholesale_price: true },
           },
         },
-        orderBy: [{ is_default: 'desc' }, { created_at: 'asc' }],
+        orderBy: [{ is_default: 'desc' }, { created_at: 'asc' }, { id: 'asc' }],
       },
     });
   });
@@ -467,7 +469,7 @@ function findOneInclude() {
         purchase_unit: idName,
         VariantAttribute: { select: { id: true, name: true, value: true } },
         serials: {
-          orderBy: { created_at: 'desc' },
+          orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
           select: {
             id: true,
             serial_number: true,
@@ -496,13 +498,13 @@ function findOneInclude() {
               },
             },
           },
-          orderBy: { created_at: 'desc' },
+          orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
         },
         price_history: {
           include: {
             created_by_user: { select: { id: true, name: true, email: true } },
           },
-          orderBy: { effective_date: 'desc' },
+          orderBy: [{ effective_date: 'desc' }, { id: 'desc' }],
           take: 10,
         },
         promotions: {
@@ -533,7 +535,7 @@ function findOneInclude() {
           },
         },
       },
-      orderBy: [{ is_default: 'desc' }, { created_at: 'asc' }],
+      orderBy: [{ is_default: 'desc' }, { created_at: 'asc' }, { id: 'asc' }],
     },
   };
 }

@@ -17,8 +17,16 @@ export default defineConfig({
   },
   projects: [{name:"chromium"}],
   webServer: [
+    // Step 6 and 9: the SSLCommerz, bKash, aamarPay, ShurjoPay and PortWallet, EPS and PayStation mocks (hosted pages, IPN, refunds) on unusual ports; the API and the worker reach them through .env.e2e
+    {command:"npx tsx test/payment-mocks/run.ts 3911 3912 3914 3915 3916 3917 3918",cwd:"../backend",wait:{stdout:/Payment mocks ready/},reuseExistingServer:false,timeout:60000,gracefulShutdown:{signal:"SIGTERM",timeout:10000}},
+    // Step 10: the Meta Graph API mock (Conversions API); the API and the worker reach it through META_GRAPH_URL in .env.e2e
+    {command:"npx tsx test/tracking-mocks/run.ts 3913",cwd:"../backend",wait:{stdout:/Meta mock ready/},reuseExistingServer:false,timeout:60000,gracefulShutdown:{signal:"SIGTERM",timeout:10000}},
     {command:"npm run start:prod --prefix ../backend",url:"http://localhost:8000/api/v1/health",reuseExistingServer:false,timeout:120000,env:stackEnv},
+    // Step 1d: the background worker, started from the same built backend with Redis switched on for it alone (the API keeps REDIS_ENABLED=false).
+    {command:"npm run start:worker --prefix ../backend",wait:{stdout:/Worker .* is running/},reuseExistingServer:false,timeout:120000,gracefulShutdown:{signal:"SIGTERM",timeout:30000},env:{...stackEnv,REDIS_ENABLED:"true",REDIS_HOST:"localhost",REDIS_PORT:"56380",REDIS_PREFIX:"posbuzz_e2e",WORKER_NOOP_PROCESSORS:"true",OUTBOX_RELAY_POLL_MS:"200"}},
     {command:"npm run preview --prefix ../consumer -- --host 0.0.0.0",url:"http://localhost:3000",reuseExistingServer:false,timeout:120000},
     {command:"npm run preview --prefix ../admin -- --host 0.0.0.0",url:"http://localhost:3001",reuseExistingServer:false,timeout:120000},
+    // Step 5c-2: the shops' public website, built by prepare.mjs. The shared secret is the backend's development one (the API runs with NODE_ENV=test).
+    {command:"npm run start --prefix ../storefront",url:"http://localhost:3003/api/health",reuseExistingServer:false,timeout:120000,env:{STORE_API_URL:"http://localhost:8000",STORE_INTERNAL_SECRET:"dev-store-internal-secret-not-for-production",STOREFRONT_CLIENT_IP_HEADER:"x-real-ip"}},
   ],
 });

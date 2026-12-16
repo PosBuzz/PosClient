@@ -41,7 +41,7 @@ describe('SalesService quotation reads (unit)', () => {
       where,
       skip: 0,
       take: 20,
-      orderBy: { created_at: 'desc' },
+      orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
       include: {
         customer: true,
         branch: true,
@@ -83,7 +83,7 @@ describe('SalesService quotation reads (unit)', () => {
     expect(call).toMatchObject({
       skip: 20,
       take: 10,
-      orderBy: { total_amount: 'asc' },
+      orderBy: [{ total_amount: 'asc' }, { id: 'asc' }],
     });
     expect(call.where).toEqual({
       consumer_id: 5,
@@ -267,6 +267,28 @@ describe('SalesService.convertQuotationToSale (unit)', () => {
     ctx.prisma.promotion.findMany.mockResolvedValue([]);
     return ctx;
   };
+
+  it('[BE-INV-043] a converted quotation records sale.created like any other sale', async () => {
+    jest.useFakeTimers().setSystemTime(new Date(2026, 4, 5, 10));
+    const { tx, outbox, service } = arrange();
+    tx.sale.create.mockResolvedValue({
+      id: 99,
+      consumer_id: 5,
+      branch_id: 2,
+      customer_id: 4,
+      is_online_order: false,
+      promotion_id: null,
+    });
+    await service.convertQuotationToSale(1, 5, 8);
+    expect(outbox.record).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({
+        type: 'sale.created',
+        aggregateId: 99,
+        idempotencyKey: 'sale.created:99',
+      }),
+    );
+  });
 
   it('[BE-MUT-775] a quotation becomes a due sale copying its amounts, with items taken from the oldest batch that has stock and a SALE_OUT audit row', async () => {
     jest.useFakeTimers().setSystemTime(new Date(2026, 4, 5, 10));

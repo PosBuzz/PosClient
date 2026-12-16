@@ -297,6 +297,7 @@ export default function VariantForm({
             <Text strong>Image</Text>
             <ImageInput
               name={`variant-image-${variantId}`}
+              purpose="product_image"
               useForm={false}
               maxCount={1}
               listType="text"

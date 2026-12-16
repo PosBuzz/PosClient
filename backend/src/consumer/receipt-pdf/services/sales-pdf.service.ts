@@ -68,6 +68,28 @@ export class SalesPdfService {
   }
 
   /**
+   * The receipt's content as data, for the public invoice page (PLAN 24): the same mapping the PDF uses, so the page and the
+   * PDF cannot show different numbers or branding.
+   */
+  async getSaleReceiptData(
+    sale: any,
+    presetType: ReceiptPresetType = 'receipt',
+  ): Promise<ReceiptPdfData> {
+    const [settings, branding] = await Promise.all([
+      this.receiptPdfSettingService.getActiveSettings(
+        sale.consumer_id,
+        presetType,
+        sale.branch_id,
+      ),
+      this.receiptPdfSettingService.getBrandingData(
+        sale.consumer_id,
+        sale.branch_id,
+      ),
+    ]);
+    return this.mapSaleToPdfData(sale, settings, branding);
+  }
+
+  /**
    * Money receipt for a single payment against a sale — the slip handed over
    * when someone clears part of a due. Unlike the per-sale money receipt it is
    * pinned to one SalePayment: its own date, method and reference, with the

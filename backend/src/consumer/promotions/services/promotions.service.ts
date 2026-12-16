@@ -6,6 +6,7 @@ import {
 } from '../promotion-math';
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
@@ -19,6 +20,17 @@ import {
 import { PromotionSalesFiltersDto } from '../dto/promotion-sales-filters.dto';
 import { UpdatePromotionDto } from '../dto/update-promotion.dto';
 
+/**
+ * Who may touch a promotion that applies on the website (D-110): `enforce` is true for a person of a shop with the Online
+ * Store who lacks "Web offers". The default lets every caller through, as the app's other callers (seeds, tests) expect.
+ */
+export interface WebOfferGuard {
+  enforce: boolean;
+}
+export const WEB_OFFER_DENIED =
+  'A promotion that applies on the website needs the Web offers permission.';
+const NO_WEB_GUARD: WebOfferGuard = { enforce: false };
+
 type PromotionCartPayload = {
   branch_id: number;
   customer_id?: number;
@@ -28,6 +40,18 @@ type PromotionCartPayload = {
     unit_price: number;
     line_total: number;
   }>;
+};
+
+/**
+ * A web order that was cancelled (or sent back) gives its promotion use back: it never became a sale, so it must not use up a
+ * promotion's limit or show in what the promotion sold. A web order waiting to be confirmed still holds its use, so the limit
+ * cannot be passed while orders are open.
+ */
+const NOT_GIVEN_BACK = {
+  NOT: {
+    stock_mode: 'HOLD_THEN_DEDUCT' as const,
+    online_order_status: { in: ['CANCELLED', 'RETURNED'] },
+  },
 };
 
 @Injectable()
@@ -143,6 +167,7 @@ export class PromotionsService {
         sale_type: 'sale',
         payment_status: { not: 'cancelled' },
         deleted_at: null,
+        ...NOT_GIVEN_BACK,
       },
       _count: {
         _all: true,
@@ -344,9 +369,55 @@ export class PromotionsService {
     };
   }
 
-  async create(dto: CreatePromotionDto, consumerId: number, userId: number) {
+  /**
+   * A promotion applies on the website when it is applied automatically and covers the Online branch (every branch, or the
+   * Online branch among the chosen ones): that is what the web cart asks for (`StoreQuoteService`).
+   */
+  private async reachesWeb(
+    consumerId: number,
+    promotion: {
+      auto_apply: boolean;
+      branch_specific: boolean;
+      branch_ids: number[];
+    },
+  ): Promise<boolean> {
+    if (!promotion.auto_apply) return false;
+    const online = await this.prisma.branch.findFirst({
+      where: { consumer_id: consumerId, is_online: true },
+      select: { id: true },
+    });
+    if (!online) return false;
+    return (
+      !promotion.branch_specific || promotion.branch_ids.includes(online.id)
+    );
+  }
+
+  private async assertWebOffer(
+    guard: WebOfferGuard,
+    consumerId: number,
+    ...promotions: Array<{
+      auto_apply: boolean;
+      branch_specific: boolean;
+      branch_ids: number[];
+    }>
+  ) {
+    if (!guard.enforce) return;
+    for (const promotion of promotions) {
+      if (await this.reachesWeb(consumerId, promotion)) {
+        throw new ForbiddenException(WEB_OFFER_DENIED);
+      }
+    }
+  }
+
+  async create(
+    dto: CreatePromotionDto,
+    consumerId: number,
+    userId: number,
+    webGuard: WebOfferGuard = NO_WEB_GUARD,
+  ) {
     try {
       const validated = await this.validatePromotionRules(dto, consumerId);
+      await this.assertWebOffer(webGuard, consumerId, validated);
 
       const createData: any = {
         consumer_id: consumerId,
@@ -414,9 +485,7 @@ export class PromotionsService {
           consumer_id: consumerId,
         },
         include: this.promotionInclude,
-        orderBy: {
-          created_at: 'desc',
-        },
+        orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
       });
 
       const summaryMap = await this.getPromotionSalesSummary(
@@ -450,7 +519,12 @@ export class PromotionsService {
     }
   }
 
-  async update(id: number, updateDto: UpdatePromotionDto, consumerId: number) {
+  async update(
+    id: number,
+    updateDto: UpdatePromotionDto,
+    consumerId: number,
+    webGuard: WebOfferGuard = NO_WEB_GUARD,
+  ) {
     try {
       const existing = await this.ensurePromotionOwnedByConsumer(
         id,
@@ -526,6 +600,17 @@ export class PromotionsService {
       };
 
       const validated = await this.validatePromotionRules(merged, consumerId);
+      // Changing a promotion that is on the website, or putting one there, both need the permission
+      await this.assertWebOffer(
+        webGuard,
+        consumerId,
+        {
+          auto_apply: existing.auto_apply,
+          branch_specific: existing.branch_specific,
+          branch_ids: existing.branches.map((branch) => branch.branch_id),
+        },
+        validated,
+      );
 
       const updated = await this.prisma.$transaction(async (tx) => {
         await tx.promotionProduct.deleteMany({ where: { promotion_id: id } });
@@ -588,9 +673,21 @@ export class PromotionsService {
     }
   }
 
-  async remove(id: number, consumerId: number) {
+  async remove(
+    id: number,
+    consumerId: number,
+    webGuard: WebOfferGuard = NO_WEB_GUARD,
+  ) {
     try {
-      await this.ensurePromotionOwnedByConsumer(id, consumerId);
+      const existing = await this.ensurePromotionOwnedByConsumer(
+        id,
+        consumerId,
+      );
+      await this.assertWebOffer(webGuard, consumerId, {
+        auto_apply: existing.auto_apply,
+        branch_specific: existing.branch_specific,
+        branch_ids: existing.branches.map((branch) => branch.branch_id),
+      });
 
       await this.prisma.promotion.delete({
         where: { id },
@@ -603,6 +700,15 @@ export class PromotionsService {
       }
       throw new InternalServerErrorException('Failed to delete promotion');
     }
+  }
+
+  /** Id and name of every promotion: what the campaign, automation and promo-code pickers need (no rules, no figures) */
+  async choices(consumerId: number) {
+    return this.prisma.promotion.findMany({
+      where: { consumer_id: consumerId },
+      select: { id: true, name: true, is_active: true },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+    });
   }
 
   async getOptions(consumerId: number) {
@@ -637,7 +743,11 @@ export class PromotionsService {
               },
             },
           },
-          orderBy: [{ product: { name: 'asc' } }, { name: 'asc' }],
+          orderBy: [
+            { product: { name: 'asc' } },
+            { name: 'asc' },
+            { id: 'asc' },
+          ],
         }),
       ]);
 
@@ -697,7 +807,11 @@ export class PromotionsService {
       const promotions = await this.prisma.promotion.findMany({
         where,
         include: this.promotionInclude,
-        orderBy: [{ auto_apply: 'desc' }, { created_at: 'desc' }],
+        orderBy: [
+          { auto_apply: 'desc' },
+          { created_at: 'desc' },
+          { id: 'desc' },
+        ],
       });
 
       const evaluations = await Promise.all(
@@ -778,6 +892,7 @@ export class PromotionsService {
           sale_type: 'sale',
           payment_status: { not: 'cancelled' },
           deleted_at: null,
+          ...NOT_GIVEN_BACK,
         },
         _sum: {
           promotion_discount: true,
@@ -790,6 +905,7 @@ export class PromotionsService {
           sale_type: 'sale',
           payment_status: { not: 'cancelled' },
           deleted_at: null,
+          ...NOT_GIVEN_BACK,
         },
       }),
     ]);
@@ -813,6 +929,7 @@ export class PromotionsService {
       sale_type: 'sale',
       payment_status: { not: 'cancelled' },
       deleted_at: null,
+      ...NOT_GIVEN_BACK,
     };
 
     if (dailyReset) {
@@ -1348,6 +1465,7 @@ export class PromotionsService {
         sale_type: 'sale',
         payment_status: { not: 'cancelled' },
         deleted_at: null,
+        ...NOT_GIVEN_BACK,
       };
 
       if (filters.date_from || filters.date_to) {
@@ -1365,9 +1483,7 @@ export class PromotionsService {
           where,
           skip,
           take: limit,
-          orderBy: {
-            sale_date: 'desc',
-          },
+          orderBy: [{ sale_date: 'desc' }, { id: 'desc' }],
           include: {
             customer: {
               select: {

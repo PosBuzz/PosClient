@@ -57,7 +57,7 @@ export class PortfolioLeadService {
             }
           : {}),
       },
-      orderBy: { created_at: 'desc' },
+      orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
       take: query.take && query.take > 0 ? Math.min(query.take, 500) : 200,
     });
   }

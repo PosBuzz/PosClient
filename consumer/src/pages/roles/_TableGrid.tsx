@@ -47,7 +47,7 @@ export default function _TableGrid({ onClickEdit }) {
         <>
           {record.permissions?.map((p: any) => (
             <Tag color="blue" key={p.permission_id}>
-              {formatPermissionLabel(p.permission?.action)}
+              {formatPermissionLabel(p.permission?.action, p.permission?.label)}
             </Tag>
           ))}
         </>

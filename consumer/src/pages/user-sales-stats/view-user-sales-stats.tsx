@@ -62,6 +62,7 @@ const ViewUserSalesStats = () => {
   const sales: Sale[] = data?.data ?? [];
   const totalAmount = data?.meta?.total_amount ?? 0;
   const totalRefund = data?.meta?.total_refund ?? 0;
+  const totalCancelled = data?.meta?.total_cancelled ?? 0;
   const netAmount = data?.meta?.net_amount ?? totalAmount;
   const totalTransactions = data?.meta?.total ?? 0;
   const averageAmount =
@@ -123,7 +124,9 @@ const ViewUserSalesStats = () => {
       title: "Status",
       dataIndex: "payment_status",
       key: "payment_status",
-      render: (v: string) => {
+      render: (v: string, r: Sale & { cancelled?: boolean }) => {
+        // A cancelled online order stays listed on the day it counted
+        if (r.cancelled) return <Tag color="red">ORDER CANCELLED</Tag>;
         const colorMap: Record<string, string> = {
           paid: "green",
           partial: "orange",
@@ -192,6 +195,18 @@ const ViewUserSalesStats = () => {
             />
           </Card>
         </Col>
+        {totalCancelled ? (
+          <Col xs={24} sm={12}>
+            <Card>
+              <Statistic
+                title="Cancelled Online Orders"
+                value={totalCancelled}
+                precision={2}
+                valueStyle={{ color: "#cf1322" }}
+              />
+            </Card>
+          </Col>
+        ) : null}
         <Col xs={24} sm={12}>
           <Card>
             <Statistic

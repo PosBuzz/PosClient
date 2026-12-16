@@ -290,6 +290,7 @@ const BATCH_EVENT_LABELS: Record<string, { color: string; text: string }> = {
   TRANSFER_IN: { color: "blue", text: "Transfer In" },
   ADJUSTMENT: { color: "purple", text: "Manual Adjust" },
   EXCHANGE_OUT: { color: "magenta", text: "Exchange Out" },
+  ONLINE_RESTOCK_IN: { color: "cyan", text: "Online Restock" },
 };
 
 const BatchTimelineTab = ({ data }: { data: any }) => {

@@ -96,7 +96,7 @@ export class PurchasePaymentsService {
         where,
         skip,
         take: limit,
-        orderBy: { [sort_by]: sort_order },
+        orderBy: [{ [sort_by]: sort_order }, { id: sort_order }],
         include: {
           variant: {
             select: {
@@ -108,7 +108,7 @@ export class PurchasePaymentsService {
           branch: { select: { id: true, name: true } },
           vendor: { select: { id: true, name: true } },
           purchasePayments: {
-            orderBy: { created_at: 'desc' },
+            orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
           },
         },
       }),
@@ -183,7 +183,7 @@ export class PurchasePaymentsService {
           branch: { select: { id: true, name: true } },
           vendor: { select: { id: true, name: true } },
           purchasePayments: {
-            orderBy: { created_at: 'desc' },
+            orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
           },
         },
       });
@@ -399,7 +399,7 @@ export class PurchasePaymentsService {
 
       const payments = await this.prisma.purchasePayment.findMany({
         where: { batch_id: batchId },
-        orderBy: { created_at: 'desc' },
+        orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
       });
 
       return { payments };

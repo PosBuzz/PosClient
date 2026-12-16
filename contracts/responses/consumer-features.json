@@ -1,0 +1,14 @@
+{
+  "features": [
+    {
+      "key": "online_store",
+      "label": "Online Store",
+      "limit": null
+    },
+    {
+      "key": "online_store.products",
+      "label": "Online Store products",
+      "limit": 500
+    }
+  ]
+}

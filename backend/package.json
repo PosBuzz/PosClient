@@ -15,8 +15,12 @@
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/src/main",
+    "start:worker": "node dist/src/worker",
+    "start:worker:dev": "nest start --watch --entryFile worker",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
     "seed:portfolio": "tsx prisma/seed-portfolio-only.ts",
+    "report:online-delivery-later": "node scripts/report-online-delivery-later.mjs",
+    "report:reserved-subdomains": "node scripts/report-reserved-subdomains.mjs",
     "test": "TZ=UTC jest",
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
@@ -28,9 +32,10 @@
     "test:infra": "TZ=UTC jest --config ./test/jest-optional-infra.json",
     "test:all": "npm test -- --runInBand && npm run test:int && npm run test:e2e",
     "test:mutation:unit": "stryker run stryker.unit.config.mjs",
-    "test:int:tz": "TZ=Asia/Dhaka jest --config ./test/jest-integration.json test/integration/reports test/integration/product-audit && TZ=America/New_York jest --config ./test/jest-integration.json test/integration/product-audit",
+    "test:int:tz": "TZ=Asia/Dhaka jest --config ./test/jest-integration.json test/integration/reports test/integration/product-audit test/integration/online-order-revenue test/integration/revenue-characterization && TZ=America/New_York jest --config ./test/jest-integration.json test/integration/product-audit test/integration/online-order-revenue test/integration/revenue-characterization",
     "test:mutation:domain": "npm run test:mutation:shard && node scripts/mutation-tier-gate.mjs",
-    "test:mutation:shard": "node test/setup/stryker-db.mjs && STRYKER_DOMAIN_RUN=1 stryker run stryker.domain.config.mjs"
+    "test:mutation:shard": "node test/setup/stryker-db.mjs && STRYKER_DOMAIN_RUN=1 stryker run stryker.domain.config.mjs",
+    "superadmin:reset-2fa": "node scripts/superadmin-reset-2fa.mjs"
   },
   "dependencies": {
     "@nestjs/axios": "^4.0.0",
@@ -46,21 +51,26 @@
     "@types/pdfkit": "^0.13.9",
     "amqplib": "^0.10.8",
     "bcryptjs": "^3.0.2",
+    "bullmq": "^6.7.10",
     "bwip-js": "^4.10.1",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.1",
     "cookie-parser": "^1.4.7",
+    "cron-parser": "^5.10.6",
     "dayjs": "^1.11.13",
     "exceljs": "^4.4.0",
     "helmet": "^8.1.0",
+    "ioredis": "^5.11.1",
     "joi": "^17.13.3",
     "nest-cache-redis": "^1.0.0",
     "node-thermal-printer": "^4.5.0",
+    "nodemailer": "^10.6.1",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
     "pdfkit": "^0.17.1",
     "prisma": "^6.6.0",
     "reflect-metadata": "^0.2.2",
+    "resend": "^6.41.0",
     "rxjs": "^7.8.1",
     "serialport": "^13.0.0",
     "uuid": "^11.1.1"
@@ -85,6 +95,7 @@
     "@types/jest": "^30.0.0",
     "@types/multer": "^2.3.0",
     "@types/node": "^22.19.1",
+    "@types/nodemailer": "^8.0.2",
     "@types/passport-jwt": "^4.0.1",
     "@types/supertest": "^6.0.2",
     "cookie": "^1.1.1",
@@ -127,6 +138,35 @@
       "src/consumer/inventory/utils/batch-location.util.ts",
       "src/common/services/subdomain-util.service.ts",
       "src/common/utils/error.util.ts",
+      "src/queue/queue-registry.ts",
+      "src/queue/dead-letter.ts",
+      "src/queue/queue.service.ts",
+      "src/queue/queue.errors.ts",
+      "src/outbox/outbox-events.ts",
+      "src/outbox/outbox.service.ts",
+      "src/worker/processors.ts",
+      "src/worker/heartbeat.ts",
+      "src/sms/sms-segments.ts",
+      "src/sms/sms-phone.ts",
+      "src/sms/sms-routes.ts",
+      "src/sms/providers/mimsms-sms.provider.ts",
+      "src/sms/providers/in-memory-sms.provider.ts",
+      "src/sms/sms-compliance.ts",
+      "src/sms/sms-delivery.constants.ts",
+      "src/sms/sms-rate-limiter.ts",
+      "src/invoice/invoice-token.ts",
+      "src/invoice/invoice-template.ts",
+      "src/invoice/invoice-rules.ts",
+      "src/invoice/invoice-page.ts",
+      "src/store/store-host.ts",
+      "src/store/storefront-schema.ts",
+      "src/store/store-signature.guard.ts",
+      "src/store/store-quote.ts",
+      "src/store/store-stock.ts",
+      "src/store/store-image.ts",
+      "src/store/store-site-media.ts",
+      "src/store/store-rate-limiter.ts",
+      "src/store/store-rate-limit.guard.ts",
       "prisma-client-exception/**/*.ts",
       "!prisma-client-exception/**/*.spec.ts"
     ],
@@ -143,7 +183,8 @@
     "roots": [
       "<rootDir>/src",
       "<rootDir>/prisma-client-exception",
-      "<rootDir>/test/service-coverage"
+      "<rootDir>/test/service-coverage",
+      "<rootDir>/test/ci"
     ],
     "coverageThreshold": {
       "./src/consumer/promotions/promotion-math.ts": {
@@ -165,6 +206,122 @@
       "./prisma-client-exception/": {
         "branches": 100,
         "lines": 100
+      },
+      "./src/queue/queue-registry.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/queue/dead-letter.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/queue/queue.service.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/queue/queue.errors.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/outbox/outbox-events.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/outbox/outbox.service.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/worker/processors.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/worker/heartbeat.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/sms/sms-segments.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/sms/sms-phone.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/sms/sms-routes.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/sms/providers/mimsms-sms.provider.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/sms/providers/in-memory-sms.provider.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/sms/sms-compliance.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/sms/sms-delivery.constants.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/sms/sms-rate-limiter.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/invoice/invoice-token.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/invoice/invoice-template.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/invoice/invoice-rules.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/invoice/invoice-page.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/store/store-host.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/store/storefront-schema.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/store/store-signature.guard.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/store/store-quote.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/store/store-stock.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/store/store-image.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/store/store-site-media.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/store/store-rate-limiter.ts": {
+        "branches": 100,
+        "lines": 100
+      },
+      "./src/store/store-rate-limit.guard.ts": {
+        "branches": 100,
+        "lines": 100
       }
     }
   },
@@ -178,6 +335,9 @@
     },
     "@nestjs/platform-express": {
       "multer": "^2.5.0"
+    },
+    "exceljs": {
+      "unzipper": "^0.12.5"
     }
   },
   "engines": {

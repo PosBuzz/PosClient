@@ -21,7 +21,9 @@ This manual explains every screen of the Shop App, step by step. The PosBuzz tea
 | Part 3 | Stock: inventory, transfers, adjustments, stock overview, expiring and low stock, vendors and purchase payments |
 | Part 4 | Selling: Point of Sale, sales, returns, quotations, due payments and promotions |
 | Part 5 | Online orders, delivery partners, customers, reward points, reports, operational costs, printing |
-| Part 6 | Everyday problems and their fixes, and a short word list |
+| Part 6 | The Online Store: products on the website, storefront, settings, web orders, payments, roles and a quick-start |
+| Part 7 | Messages, campaigns and automations, order messages and the email allowance |
+| Part 8 | Everyday problems and their fixes, and a short word list |
 
 ## Signing in for the first time
 
@@ -69,3 +71,4 @@ Follow this order the first time. Each step points to the part of the manual tha
 8. Add your **Customers** (or add them as you sell). *Part 5.*
 9. Set up **Printer Settings** and the receipt printer. *Part 5.*
 10. Make a test sale on the **Point of Sale** screen and check the receipt. *Part 4.*
+11. **If your plan includes the Online Store**, follow "Set up your online store" at the start of Part 6 to open your website.

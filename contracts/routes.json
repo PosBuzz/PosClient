@@ -164,6 +164,45 @@
     ]
   },
   {
+    "method": "GET",
+    "path": "/api/v1/admin/consumers/:id/feature-overrides",
+    "controller": "ConsumerController",
+    "handler": "featureOverrides",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "show_consumers"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/admin/consumers/:id/feature-overrides/:key",
+    "controller": "ConsumerController",
+    "handler": "removeFeatureOverride",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "modify_consumers"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/consumers/:id/feature-overrides/:key",
+    "controller": "ConsumerController",
+    "handler": "upsertFeatureOverride",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "modify_consumers"
+    ]
+  },
+  {
     "method": "DELETE",
     "path": "/api/v1/admin/consumers/:id/purge",
     "controller": "ConsumerController",
@@ -187,6 +226,58 @@
     ],
     "permissions": [
       "delete_consumers"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/consumers/:id/store/payments",
+    "controller": "ConsumerStorePaymentsController",
+    "handler": "overview",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "modify_consumers"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/admin/consumers/:id/store/payments/gateways/:gateway",
+    "controller": "ConsumerStorePaymentsController",
+    "handler": "update",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "modify_consumers"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/consumers/:id/store/payments/gateways/:gateway/credentials",
+    "controller": "ConsumerStorePaymentsController",
+    "handler": "saveCredentials",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "modify_consumers"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/consumers/:id/store/payments/gateways/:gateway/test",
+    "controller": "ConsumerStorePaymentsController",
+    "handler": "test",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "modify_consumers"
     ]
   },
   {
@@ -237,6 +328,630 @@
     ],
     "permissions": [
       "modify_consumers"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/email/flagged-admins",
+    "controller": "EmailAdminController",
+    "handler": "flaggedAdmins",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "security"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/email/suppressions",
+    "controller": "EmailAdminController",
+    "handler": "suppressions",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "security"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/messaging/audit",
+    "controller": "SmsAdminController",
+    "handler": "audit",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/messaging/captured",
+    "controller": "CaptureAdminController",
+    "handler": "list",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/messaging/captured/:id",
+    "controller": "CaptureAdminController",
+    "handler": "detail",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/messaging/captured/status",
+    "controller": "CaptureAdminController",
+    "handler": "status",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/messaging/controls",
+    "controller": "SmsAdminController",
+    "handler": "getControls",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/admin/messaging/controls",
+    "controller": "SmsAdminController",
+    "handler": "setPlatform",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/messaging/controls/window",
+    "controller": "SmsAdminComplianceController",
+    "handler": "window",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/admin/messaging/controls/window",
+    "controller": "SmsAdminComplianceController",
+    "handler": "setWindow",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/messaging/delivery/run",
+    "controller": "SmsAdminComplianceController",
+    "handler": "runDelivery",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/messaging/fees",
+    "controller": "SmsAdminSendersController",
+    "handler": "fees",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/messaging/fees/:code",
+    "controller": "SmsAdminSendersController",
+    "handler": "setFee",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/messaging/flagged",
+    "controller": "SmsAdminComplianceController",
+    "handler": "flagged",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/messaging/flagged/:id/approve",
+    "controller": "SmsAdminComplianceController",
+    "handler": "approve",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/messaging/flagged/:id/reject",
+    "controller": "SmsAdminComplianceController",
+    "handler": "reject",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/messaging/free-credit/run",
+    "controller": "SmsAdminController",
+    "handler": "runFreeCredit",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/messaging/keywords",
+    "controller": "SmsAdminComplianceController",
+    "handler": "keywords",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/messaging/keywords",
+    "controller": "SmsAdminComplianceController",
+    "handler": "addKeyword",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/admin/messaging/keywords/:id",
+    "controller": "SmsAdminComplianceController",
+    "handler": "setKeyword",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/messaging/ledger/verify",
+    "controller": "SmsAdminComplianceController",
+    "handler": "verifyLedger",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/messaging/masking-requests",
+    "controller": "SmsAdminSendersController",
+    "handler": "maskingRequests",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/messaging/masking-requests/:id",
+    "controller": "SmsAdminSendersController",
+    "handler": "maskingRequest",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/messaging/masking-requests/:id/approve",
+    "controller": "SmsAdminSendersController",
+    "handler": "approve",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/messaging/masking-requests/:id/forward",
+    "controller": "SmsAdminSendersController",
+    "handler": "forward",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/messaging/masking-requests/:id/reject",
+    "controller": "SmsAdminSendersController",
+    "handler": "reject",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/messaging/master-monitor",
+    "controller": "SmsAdminComplianceController",
+    "handler": "latestMonitor",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/messaging/master-monitor/run",
+    "controller": "SmsAdminComplianceController",
+    "handler": "runMonitor",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/messaging/messages",
+    "controller": "SmsAdminComplianceController",
+    "handler": "messages",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/messaging/prices",
+    "controller": "SmsAdminController",
+    "handler": "prices",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/messaging/prices/:route",
+    "controller": "SmsAdminController",
+    "handler": "setPrice",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/messaging/provider-balance",
+    "controller": "SmsAdminController",
+    "handler": "providerBalance",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/messaging/sender-ids",
+    "controller": "SmsAdminSendersController",
+    "handler": "list",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/messaging/sender-ids",
+    "controller": "SmsAdminSendersController",
+    "handler": "create",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/admin/messaging/sender-ids/:id",
+    "controller": "SmsAdminSendersController",
+    "handler": "setActive",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/messaging/shops/:consumerId/balance",
+    "controller": "SmsAdminController",
+    "handler": "balance",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/messaging/shops/:consumerId/control",
+    "controller": "SmsAdminController",
+    "handler": "shopControl",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/admin/messaging/shops/:consumerId/control",
+    "controller": "SmsAdminController",
+    "handler": "setShopControl",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/messaging/shops/:consumerId/credits",
+    "controller": "SmsAdminController",
+    "handler": "addCredit",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/messaging/shops/:consumerId/prices",
+    "controller": "SmsAdminController",
+    "handler": "shopPrices",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/admin/messaging/shops/:consumerId/prices/:route",
+    "controller": "SmsAdminController",
+    "handler": "clearShopPrice",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/messaging/shops/:consumerId/prices/:route",
+    "controller": "SmsAdminController",
+    "handler": "setShopPrice",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/messaging/shops/:consumerId/sender-ids",
+    "controller": "SmsAdminSendersController",
+    "handler": "shopSenders",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/messaging/shops/:consumerId/sender-ids",
+    "controller": "SmsAdminSendersController",
+    "handler": "assign",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/admin/messaging/shops/:consumerId/sender-ids/:senderId",
+    "controller": "SmsAdminSendersController",
+    "handler": "unassign",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/messaging/shops/:consumerId/statement",
+    "controller": "SmsAdminController",
+    "handler": "statement",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/messaging/stats",
+    "controller": "SmsAdminComplianceController",
+    "handler": "stats",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/messaging/stats/rollup",
+    "controller": "SmsAdminComplianceController",
+    "handler": "rollup",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging"
     ]
   },
   {
@@ -296,6 +1011,19 @@
     "path": "/api/v1/admin/plans/:id",
     "controller": "PlanController",
     "handler": "update",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "plans"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/plans/features",
+    "controller": "PlanController",
+    "handler": "listFeatureDefinitions",
     "guards": [
       "AdminAuthGuard",
       "PermissionsGuard"
@@ -748,6 +1476,110 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/admin/security/audit/:type/:id",
+    "controller": "SecurityAdminController",
+    "handler": "audit",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "security"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/security/settings",
+    "controller": "SecurityAdminController",
+    "handler": "settings",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "security"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/admin/security/settings",
+    "controller": "SecurityAdminController",
+    "handler": "update",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "security"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/security/super-admins/:id/reset-two-factor",
+    "controller": "SecurityAdminController",
+    "handler": "resetSuperAdmin",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "security"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/security/users/:id/reset-two-factor",
+    "controller": "SecurityAdminController",
+    "handler": "resetUser",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "security"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/store/domains",
+    "controller": "StoreDomainsAdminController",
+    "handler": "list",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "show_consumers"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/store/domains/:id/resume",
+    "controller": "StoreDomainsAdminController",
+    "handler": "resume",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "modify_consumers"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/store/domains/:id/suspend",
+    "controller": "StoreDomainsAdminController",
+    "handler": "suspend",
+    "guards": [
+      "AdminAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "modify_consumers"
+    ]
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/admin/support/tickets",
     "controller": "AdminSupportController",
     "handler": "findAll",
@@ -962,6 +1794,126 @@
     "permissions": []
   },
   {
+    "method": "POST",
+    "path": "/api/v1/auth/2fa/admin/email/confirm",
+    "controller": "AdminTwoFactorController",
+    "handler": "confirm",
+    "guards": [
+      "AdminAuthGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/2fa/admin/email/send-code",
+    "controller": "AdminTwoFactorController",
+    "handler": "sendEmailCode",
+    "guards": [
+      "AdminAuthGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/auth/2fa/admin/settings",
+    "controller": "AdminTwoFactorController",
+    "handler": "set",
+    "guards": [
+      "AdminAuthGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/2fa/admin/settings/send-code",
+    "controller": "AdminTwoFactorController",
+    "handler": "sendToggleCode",
+    "guards": [
+      "AdminAuthGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/auth/2fa/admin/status",
+    "controller": "AdminTwoFactorController",
+    "handler": "status",
+    "guards": [
+      "AdminAuthGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/2fa/client/email/confirm",
+    "controller": "ClientTwoFactorController",
+    "handler": "confirm",
+    "guards": [
+      "ClientAuthGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/2fa/client/email/send-code",
+    "controller": "ClientTwoFactorController",
+    "handler": "sendEmailCode",
+    "guards": [
+      "ClientAuthGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/auth/2fa/client/settings",
+    "controller": "ClientTwoFactorController",
+    "handler": "set",
+    "guards": [
+      "ClientAuthGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/2fa/client/settings/send-code",
+    "controller": "ClientTwoFactorController",
+    "handler": "sendToggleCode",
+    "guards": [
+      "ClientAuthGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/auth/2fa/client/status",
+    "controller": "ClientTwoFactorController",
+    "handler": "status",
+    "guards": [
+      "ClientAuthGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/2fa/resend",
+    "controller": "AuthController",
+    "handler": "resendTwoFactor",
+    "guards": [
+      "TwoFactorThrottlerGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/2fa/verify",
+    "controller": "AuthController",
+    "handler": "verifyTwoFactor",
+    "guards": [
+      "TwoFactorThrottlerGuard"
+    ],
+    "permissions": []
+  },
+  {
     "method": "GET",
     "path": "/api/v1/auth/admin",
     "controller": "AuthController",
@@ -1040,6 +1992,216 @@
       "LoginThrottlerGuard"
     ],
     "permissions": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/audiences",
+    "controller": "AudiencesController",
+    "handler": "list",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.view"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/audiences",
+    "controller": "AudiencesController",
+    "handler": "create",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.create"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/consumer/audiences/:id",
+    "controller": "AudiencesController",
+    "handler": "remove",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.create"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/audiences/:id",
+    "controller": "AudiencesController",
+    "handler": "get",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.view"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/consumer/audiences/:id",
+    "controller": "AudiencesController",
+    "handler": "update",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.create"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/audiences/preview",
+    "controller": "AudiencesController",
+    "handler": "preview",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.create"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/automations",
+    "controller": "AutomationsController",
+    "handler": "list",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.view"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/automations",
+    "controller": "AutomationsController",
+    "handler": "create",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.create"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/consumer/automations/:id",
+    "controller": "AutomationsController",
+    "handler": "remove",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.create"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/automations/:id",
+    "controller": "AutomationsController",
+    "handler": "get",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.view"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/consumer/automations/:id",
+    "controller": "AutomationsController",
+    "handler": "update",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.create"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/automations/:id/activate",
+    "controller": "AutomationsController",
+    "handler": "activate",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.view"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/automations/:id/occurrences",
+    "controller": "AutomationsController",
+    "handler": "occurrences",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.view"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/automations/:id/pause",
+    "controller": "AutomationsController",
+    "handler": "pause",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.view"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/automations/:id/report",
+    "controller": "AutomationsController",
+    "handler": "report",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.view"
+    ]
   },
   {
     "method": "GET",
@@ -1207,6 +2369,272 @@
       "delete_product",
       "edit_product",
       "view_product"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/campaign-settings",
+    "controller": "CampaignSettingsController",
+    "handler": "get",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.view"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/consumer/campaign-settings",
+    "controller": "CampaignSettingsController",
+    "handler": "update",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.create"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/campaign-settings/summary",
+    "controller": "CampaignSettingsController",
+    "handler": "summary",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.view"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/campaigns",
+    "controller": "CampaignsController",
+    "handler": "list",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.view"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/campaigns",
+    "controller": "CampaignsController",
+    "handler": "create",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.create"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/consumer/campaigns/:id",
+    "controller": "CampaignsController",
+    "handler": "remove",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.create"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/campaigns/:id",
+    "controller": "CampaignsController",
+    "handler": "get",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.view"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/consumer/campaigns/:id",
+    "controller": "CampaignsController",
+    "handler": "update",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.create"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/campaigns/:id/cancel",
+    "controller": "CampaignsController",
+    "handler": "cancel",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.view"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/campaigns/:id/pause",
+    "controller": "CampaignsController",
+    "handler": "pause",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.view"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/campaigns/:id/recipients",
+    "controller": "CampaignsController",
+    "handler": "recipients",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.view"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/campaigns/:id/report",
+    "controller": "CampaignsController",
+    "handler": "report",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.view"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/campaigns/:id/resume",
+    "controller": "CampaignsController",
+    "handler": "resume",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.view"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/campaigns/:id/runs",
+    "controller": "CampaignsController",
+    "handler": "runs",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.view"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/campaigns/:id/send",
+    "controller": "CampaignsController",
+    "handler": "send",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.view"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/campaigns/:id/test-send",
+    "controller": "CampaignsController",
+    "handler": "testSend",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.view"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/campaigns/email-allowance",
+    "controller": "CampaignsController",
+    "handler": "emailAllowance",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.view"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/campaigns/estimate",
+    "controller": "CampaignsController",
+    "handler": "estimate",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.create"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/campaigns/meta",
+    "controller": "CampaignsController",
+    "handler": "meta",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.view"
     ]
   },
   {
@@ -1628,6 +3056,16 @@
     ]
   },
   {
+    "method": "GET",
+    "path": "/api/v1/consumer/features",
+    "controller": "FeaturesController",
+    "handler": "list",
+    "guards": [
+      "ClientAuthGuard"
+    ],
+    "permissions": []
+  },
+  {
     "method": "POST",
     "path": "/api/v1/consumer/import/:entity",
     "controller": "ImportController",
@@ -1968,6 +3406,370 @@
     ]
   },
   {
+    "method": "POST",
+    "path": "/api/v1/consumer/messaging/invoice/sales/:saleId/send",
+    "controller": "InvoiceController",
+    "handler": "resend",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.send"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/messaging/invoice/settings",
+    "controller": "InvoiceController",
+    "handler": "getSettings",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.view"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/consumer/messaging/invoice/settings",
+    "controller": "InvoiceController",
+    "handler": "updateSettings",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.settings"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/messaging/sms/balance",
+    "controller": "SmsController",
+    "handler": "balance",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.view"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/messaging/sms/compliance-settings",
+    "controller": "SmsShopController",
+    "handler": "complianceSettings",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.view"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/consumer/messaging/sms/compliance-settings",
+    "controller": "SmsShopController",
+    "handler": "updateComplianceSettings",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.settings"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/messaging/sms/masking-requests",
+    "controller": "SmsShopController",
+    "handler": "maskingRequests",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.view"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/messaging/sms/masking-requests",
+    "controller": "SmsShopController",
+    "handler": "submitMasking",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.settings"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/messaging/sms/masking-requests/:id",
+    "controller": "SmsShopController",
+    "handler": "maskingRequest",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.view"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/messaging/sms/masking-requests/:id/cancel",
+    "controller": "SmsShopController",
+    "handler": "cancelMasking",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.settings"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/messaging/sms/messages",
+    "controller": "SmsShopController",
+    "handler": "messages",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.view"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/messaging/sms/messages/:id",
+    "controller": "SmsShopController",
+    "handler": "message",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.view"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/messaging/sms/opt-outs",
+    "controller": "SmsShopController",
+    "handler": "optOuts",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.view"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/messaging/sms/opt-outs",
+    "controller": "SmsShopController",
+    "handler": "addOptOut",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.settings"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/consumer/messaging/sms/opt-outs/:phone",
+    "controller": "SmsShopController",
+    "handler": "removeOptOut",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.settings"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/messaging/sms/prices",
+    "controller": "SmsController",
+    "handler": "prices",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.view"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/messaging/sms/quote",
+    "controller": "SmsController",
+    "handler": "quote",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.view"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/messaging/sms/send",
+    "controller": "SmsShopController",
+    "handler": "send",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.send"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/messaging/sms/sender-ids",
+    "controller": "SmsShopController",
+    "handler": "senderIds",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.view"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/consumer/messaging/sms/settings",
+    "controller": "SmsController",
+    "handler": "settings",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.settings"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/messaging/sms/statement",
+    "controller": "SmsController",
+    "handler": "statement",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.billing"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/messaging/sms/stats",
+    "controller": "SmsShopController",
+    "handler": "stats",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.view"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/messaging/templates",
+    "controller": "TemplatesController",
+    "handler": "list",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.view"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/messaging/templates",
+    "controller": "TemplatesController",
+    "handler": "create",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.templates"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/consumer/messaging/templates/:id",
+    "controller": "TemplatesController",
+    "handler": "remove",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.templates"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/consumer/messaging/templates/:id",
+    "controller": "TemplatesController",
+    "handler": "update",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "messaging.templates"
+    ]
+  },
+  {
     "method": "GET",
     "path": "/api/v1/consumer/operational-costs",
     "controller": "OperationalCostsController",
@@ -2164,6 +3966,76 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/consumer/promo-codes",
+    "controller": "PromoCodesController",
+    "handler": "list",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.view"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/promo-codes",
+    "controller": "PromoCodesController",
+    "handler": "create",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.create"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/consumer/promo-codes/:id",
+    "controller": "PromoCodesController",
+    "handler": "remove",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.create"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/consumer/promo-codes/:id",
+    "controller": "PromoCodesController",
+    "handler": "update",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.create"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/promo-codes/lookup",
+    "controller": "PromoCodesController",
+    "handler": "lookup",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "sales"
+    ]
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/consumer/promotions",
     "controller": "PromotionsController",
     "handler": "findAll",
@@ -2172,7 +4044,7 @@
       "PermissionsGuard"
     ],
     "permissions": [
-      "sales"
+      "promotions.view"
     ]
   },
   {
@@ -2185,7 +4057,7 @@
       "PermissionsGuard"
     ],
     "permissions": [
-      "sales"
+      "promotions.manage"
     ]
   },
   {
@@ -2198,7 +4070,7 @@
       "PermissionsGuard"
     ],
     "permissions": [
-      "sales"
+      "promotions.manage"
     ]
   },
   {
@@ -2211,7 +4083,7 @@
       "PermissionsGuard"
     ],
     "permissions": [
-      "sales"
+      "promotions.view"
     ]
   },
   {
@@ -2224,7 +4096,7 @@
       "PermissionsGuard"
     ],
     "permissions": [
-      "sales"
+      "promotions.manage"
     ]
   },
   {
@@ -2237,7 +4109,7 @@
       "PermissionsGuard"
     ],
     "permissions": [
-      "sales"
+      "promotions.view"
     ]
   },
   {
@@ -2255,6 +4127,19 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/consumer/promotions/choices",
+    "controller": "PromotionsController",
+    "handler": "choices",
+    "guards": [
+      "ClientAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "campaigns.view"
+    ]
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/consumer/promotions/options",
     "controller": "PromotionsController",
     "handler": "getOptions",
@@ -2263,7 +4148,7 @@
       "PermissionsGuard"
     ],
     "permissions": [
-      "sales"
+      "promotions.manage"
     ]
   },
   {
@@ -2644,6 +4529,19 @@
     ]
   },
   {
+    "method": "GET",
+    "path": "/api/v1/consumer/sales/online-orders/:id/cancel-preview",
+    "controller": "SalesController",
+    "handler": "cancelPreview",
+    "guards": [
+      "ClientAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "sales"
+    ]
+  },
+  {
     "method": "PATCH",
     "path": "/api/v1/consumer/sales/online-orders/:id/status",
     "controller": "SalesController",
@@ -2931,6 +4829,683 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/consumer/store/blocked-phones",
+    "controller": "StoreBlockedPhonesController",
+    "handler": "list",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.orders.view"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/store/blocked-phones",
+    "controller": "StoreBlockedPhonesController",
+    "handler": "add",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.orders"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/consumer/store/blocked-phones/:id",
+    "controller": "StoreBlockedPhonesController",
+    "handler": "remove",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.orders"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/store/collections",
+    "controller": "StoreCollectionsController",
+    "handler": "list",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.view"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/consumer/store/collections/categories/:categoryId",
+    "controller": "StoreCollectionsController",
+    "handler": "category",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.products.edit"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/consumer/store/collections/tags/:tagId",
+    "controller": "StoreCollectionsController",
+    "handler": "tag",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.products.edit"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/store/domains",
+    "controller": "StoreDomainsController",
+    "handler": "list",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.view"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/store/domains",
+    "controller": "StoreDomainsController",
+    "handler": "add",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.settings"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/consumer/store/domains/:id",
+    "controller": "StoreDomainsController",
+    "handler": "remove",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.settings"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/store/domains/:id/check",
+    "controller": "StoreDomainsController",
+    "handler": "check",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.settings"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/consumer/store/domains/:id/primary",
+    "controller": "StoreDomainsController",
+    "handler": "primary",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.settings"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/store/media",
+    "controller": "StoreSiteController",
+    "handler": "register",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.view"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/consumer/store/online-branch",
+    "controller": "StoreController",
+    "handler": "chooseOnlineBranch",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.settings"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/store/order-messages",
+    "controller": "OrderMessagesController",
+    "handler": "view",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.view"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/consumer/store/order-messages",
+    "controller": "OrderMessagesController",
+    "handler": "update",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.view"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/store/payments",
+    "controller": "PaymentSettingsController",
+    "handler": "overview",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.payments.view"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/consumer/store/payments/gateways/:gateway",
+    "controller": "PaymentSettingsController",
+    "handler": "update",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.payments"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/consumer/store/payments/gateways/:gateway/credentials",
+    "controller": "PaymentSettingsController",
+    "handler": "saveCredentials",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.payments",
+      "online_store.secrets"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/store/payments/gateways/:gateway/rotate-webhook",
+    "controller": "PaymentSettingsController",
+    "handler": "rotate",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.payments",
+      "online_store.secrets"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/store/payments/gateways/:gateway/test",
+    "controller": "PaymentSettingsController",
+    "handler": "test",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.payments"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/consumer/store/payments/manual/:method",
+    "controller": "PaymentSettingsController",
+    "handler": "manual",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.payments"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/store/payments/orders/:saleId",
+    "controller": "PaymentSettingsController",
+    "handler": "order",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.payments.view"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/store/payments/orders/:saleId/attempts/:attemptId/check",
+    "controller": "PaymentSettingsController",
+    "handler": "checkAgain",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.orders"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/store/payments/orders/:saleId/refund",
+    "controller": "PaymentSettingsController",
+    "handler": "refund",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.payments.refund"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/store/payments/orders/:saleId/verify-manual",
+    "controller": "PaymentSettingsController",
+    "handler": "verifyManual",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.orders"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/store/payments/refunds/:id/retry",
+    "controller": "PaymentSettingsController",
+    "handler": "retry",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.payments.refund"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/consumer/store/payments/support-access",
+    "controller": "PaymentSettingsController",
+    "handler": "stopSupport",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.payments",
+      "online_store.secrets"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/store/payments/support-access",
+    "controller": "PaymentSettingsController",
+    "handler": "allowSupport",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.payments",
+      "online_store.secrets"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/consumer/store/preview-link",
+    "controller": "StoreSeoController",
+    "handler": "revokePreview",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.storefront.edit"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/store/preview-link",
+    "controller": "StoreSeoController",
+    "handler": "createPreview",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.storefront.edit"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/store/products",
+    "controller": "StoreProductsController",
+    "handler": "list",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.view"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/store/products/:productId",
+    "controller": "StoreProductsController",
+    "handler": "detail",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.view"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/consumer/store/products/:productId",
+    "controller": "StoreProductsController",
+    "handler": "save",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.products.edit"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/store/products/publish",
+    "controller": "StoreProductsController",
+    "handler": "publish",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.publish"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/store/products/unpublish",
+    "controller": "StoreProductsController",
+    "handler": "unpublish",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.publish"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/store/publish",
+    "controller": "StoreController",
+    "handler": "publish",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.publish"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/store/seo",
+    "controller": "StoreSeoController",
+    "handler": "get",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.view"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/consumer/store/seo",
+    "controller": "StoreSeoController",
+    "handler": "update",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.seo"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/store/settings",
+    "controller": "StoreController",
+    "handler": "getSettings",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.view"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/consumer/store/settings",
+    "controller": "StoreController",
+    "handler": "updateSettings",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.settings"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/store/site",
+    "controller": "StoreSiteController",
+    "handler": "get",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.view"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/consumer/store/site",
+    "controller": "StoreSiteController",
+    "handler": "save",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.view"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/store/tracking",
+    "controller": "StoreTrackingController",
+    "handler": "get",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.marketing"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/consumer/store/tracking",
+    "controller": "StoreTrackingController",
+    "handler": "update",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.marketing",
+      "online_store.secrets"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/store/tracking/campaigns",
+    "controller": "StoreTrackingController",
+    "handler": "campaigns",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.marketing"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/store/unpublish",
+    "controller": "StoreController",
+    "handler": "unpublish",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.publish"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/consumer/store/versions",
+    "controller": "StoreSiteController",
+    "handler": "versions",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.view"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/consumer/store/versions/:versionId/restore",
+    "controller": "StoreSiteController",
+    "handler": "restore",
+    "guards": [
+      "ClientAuthGuard",
+      "FeatureGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "online_store.publish"
+    ]
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/consumer/support/tickets",
     "controller": "SupportController",
     "handler": "findAll",
@@ -3165,6 +5740,16 @@
     ]
   },
   {
+    "method": "POST",
+    "path": "/api/v1/consumer/uploads/signature",
+    "controller": "UploadsController",
+    "handler": "sign",
+    "guards": [
+      "ClientAuthGuard"
+    ],
+    "permissions": []
+  },
+  {
     "method": "GET",
     "path": "/api/v1/consumer/users",
     "controller": "UsersController",
@@ -3382,6 +5967,42 @@
     "permissions": []
   },
   {
+    "method": "POST",
+    "path": "/api/v1/public/c/:token/unsubscribe",
+    "controller": "ShortLinkPublicController",
+    "handler": "unsubscribe",
+    "guards": [
+      "ThrottlerGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/public/invoices/:token",
+    "controller": "InvoicePublicApiController",
+    "handler": "get",
+    "guards": [
+      "ThrottlerGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/public/pay/:gateway/:token/ipn",
+    "controller": "PaymentIpnController",
+    "handler": "get",
+    "guards": [],
+    "permissions": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/public/pay/:gateway/:token/ipn",
+    "controller": "PaymentIpnController",
+    "handler": "post",
+    "guards": [],
+    "permissions": []
+  },
+  {
     "method": "GET",
     "path": "/api/v1/public/portfolio/content",
     "controller": "PublicPortfolioController",
@@ -3453,6 +6074,149 @@
     "controller": "PublicPortfolioController",
     "handler": "testimonials",
     "guards": [],
+    "permissions": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/public/store/categories",
+    "controller": "StoreCatalogController",
+    "handler": "categories",
+    "guards": [
+      "StoreSignatureGuard",
+      "StoreRateLimitGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/public/store/config",
+    "controller": "StorePublicController",
+    "handler": "config",
+    "guards": [
+      "StoreSignatureGuard",
+      "StoreRateLimitGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/public/store/orders",
+    "controller": "StoreOrdersController",
+    "handler": "place",
+    "guards": [
+      "StoreSignatureGuard",
+      "StoreRateLimitGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/public/store/orders/track",
+    "controller": "StoreOrdersController",
+    "handler": "track",
+    "guards": [
+      "StoreSignatureGuard",
+      "StoreRateLimitGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/public/store/payments/return",
+    "controller": "PaymentsPublicController",
+    "handler": "returned",
+    "guards": [
+      "StoreSignatureGuard",
+      "StoreRateLimitGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/public/store/payments/start",
+    "controller": "PaymentsPublicController",
+    "handler": "start",
+    "guards": [
+      "StoreSignatureGuard",
+      "StoreRateLimitGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/public/store/products",
+    "controller": "StoreCatalogController",
+    "handler": "products",
+    "guards": [
+      "StoreSignatureGuard",
+      "StoreRateLimitGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/public/store/products/:slug",
+    "controller": "StoreCatalogController",
+    "handler": "product",
+    "guards": [
+      "StoreSignatureGuard",
+      "StoreRateLimitGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/public/store/quote",
+    "controller": "StoreCatalogController",
+    "handler": "quote",
+    "guards": [
+      "StoreSignatureGuard",
+      "StoreRateLimitGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/public/store/resolve",
+    "controller": "StorePublicController",
+    "handler": "resolve",
+    "guards": [
+      "StoreSignatureGuard",
+      "StoreRateLimitGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/public/store/sitemap-data",
+    "controller": "StoreCatalogController",
+    "handler": "sitemap",
+    "guards": [
+      "StoreSignatureGuard",
+      "StoreRateLimitGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/public/store/slug-redirects/:entity/:slug",
+    "controller": "StoreCatalogController",
+    "handler": "redirect",
+    "guards": [
+      "StoreSignatureGuard",
+      "StoreRateLimitGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/public/store/tags",
+    "controller": "StoreCatalogController",
+    "handler": "tags",
+    "guards": [
+      "StoreSignatureGuard",
+      "StoreRateLimitGuard"
+    ],
     "permissions": []
   },
   {
@@ -3623,6 +6387,44 @@
     "handler": "renderVariation",
     "guards": [
       "DevelopmentOnlyGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/webhooks/resend",
+    "controller": "EmailWebhookController",
+    "handler": "resend",
+    "guards": [],
+    "permissions": []
+  },
+  {
+    "method": "GET",
+    "path": "/c/:token",
+    "controller": "ShortLinkController",
+    "handler": "open",
+    "guards": [
+      "ThrottlerGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "GET",
+    "path": "/i/:token",
+    "controller": "InvoicePageController",
+    "handler": "page",
+    "guards": [
+      "ThrottlerGuard"
+    ],
+    "permissions": []
+  },
+  {
+    "method": "GET",
+    "path": "/i/:token/pdf",
+    "controller": "InvoicePageController",
+    "handler": "pdf",
+    "guards": [
+      "ThrottlerGuard"
     ],
     "permissions": []
   }

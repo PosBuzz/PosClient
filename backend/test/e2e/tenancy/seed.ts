@@ -252,10 +252,124 @@ export async function seedTenant(db: PrismaClient, boot: Boot, marker: string) {
     },
   });
 
+  const smsMessage = await db.smsMessage.create({
+    data: {
+      consumer_id: cid,
+      idempotency_key: `seed:${marker}`,
+      route: 'NONMASKED_TRANSACTIONAL',
+      transaction_type: 'T',
+      sender_id: 'PosBuzz',
+      to_number: '8801712345678',
+      body: `SMS ${marker}`,
+      encoding: 'GSM-7',
+      segments_estimated: 1,
+      unit_price_poisha: 46,
+    },
+  });
+  const maskingRequest = await db.smsMaskingRequest.create({
+    data: { consumer_id: cid, brand_name: `Brand${marker}`.slice(0, 11) },
+  });
+  await db.smsOptOut.create({
+    data: { consumer_id: cid, phone: '8801712345678', source: 'MANUAL' },
+  });
+  // A saved copy of the site, for the version routes (the version of the other shop must never be reachable)
+  const version = await db.storefrontVersion.create({
+    data: {
+      consumer_id: cid,
+      status: 'ARCHIVED',
+      published_at: new Date('2026-01-01T00:00:00Z'),
+      data: { schema_version: 1, site: { name: `Site ${marker}` } },
+    },
+  });
+  const campaign = await db.campaign.create({
+    data: {
+      consumer_id: cid,
+      name: `Campaign ${marker}`,
+      kind: 'ONE_TIME',
+      body: `Body ${marker}`,
+    },
+  });
+  const audience = await db.segment.create({
+    data: {
+      consumer_id: cid,
+      name: `Audience ${marker}`,
+      filter: { mode: 'FILTER' },
+    },
+  });
+  const automation = await db.automation.create({
+    data: {
+      consumer_id: cid,
+      name: `Automation ${marker}`,
+      trigger: 'AFTER_SALE',
+      body: `Body ${marker}`,
+      params: {},
+    },
+  });
+  const promoCode = await db.promoCode.create({
+    data: {
+      consumer_id: cid,
+      promotion_id: promotion.id,
+      code: `CODE${marker}`
+        .slice(0, 20)
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, 'X'),
+    },
+  });
+  const template = await db.messageTemplate.create({
+    data: {
+      consumer_id: cid,
+      name: `Template ${marker}`,
+      body: `Text ${marker}`,
+    },
+  });
+  // A number the shop's web checkout refuses (the blocked-phone routes must never reach another shop's)
+  const blockedPhone = await db.storeBlockedPhone.create({
+    data: {
+      consumer_id: cid,
+      phone: `0171${String(cid).padStart(7, '0').slice(-7)}`,
+      reason: `Blocked ${marker}`,
+    },
+  });
+  // A web payment with a refund that failed (the payment routes must never reach another shop's)
+  const paymentAttempt = await db.paymentAttempt.create({
+    data: {
+      id: `pa_${String(cid).padStart(24, '0')}`,
+      consumer_id: cid,
+      sale_id: onlineSale.id,
+      gateway: 'SSLCOMMERZ',
+      mode: 'SANDBOX',
+      amount: 1,
+      status: 'FAILED',
+      gateway_txn_id: `Txn ${marker}`,
+    },
+  });
+  const paymentRefund = await db.paymentRefund.create({
+    data: {
+      consumer_id: cid,
+      attempt_id: paymentAttempt.id,
+      amount: 1,
+      status: 'FAILED',
+      message: `Refund ${marker}`,
+    },
+  });
+  // A shop's own website address (the domain routes must never reach another shop's)
+  const domain = await db.storeDomain.create({
+    data: {
+      consumer_id: cid,
+      hostname: `www.shop-${cid}.com`,
+      kind: 'CUSTOM',
+      status: 'WAITING_DNS',
+    },
+  });
   return {
     tenant,
     marker,
     ids: {
+      campaign: campaign.id,
+      audience: audience.id,
+      automation: automation.id,
+      promoCode: promoCode.id,
+      template: template.id,
       branch: branch.id,
       branch2: branch2.id,
       customer: customer.id,
@@ -278,12 +392,19 @@ export async function seedTenant(db: PrismaClient, boot: Boot, marker: string) {
       adjustment: adjustment.id,
       cost: cost.id,
       ticket: ticket.id,
+      smsMessage: String(smsMessage.id),
+      maskingRequest: maskingRequest.id,
       user: user.id,
       role: role.id,
       receiptSetting: receiptSetting.id,
       onlineSale: onlineSale.id,
       deliveryPartner: deliveryPartner.id,
       partnerSettlement: partnerSettlement.id,
+      version: version.id,
+      blockedPhone: blockedPhone.id,
+      paymentAttempt: paymentAttempt.id,
+      paymentRefund: paymentRefund.id,
+      domain: domain.id,
     },
     variantRow,
   };

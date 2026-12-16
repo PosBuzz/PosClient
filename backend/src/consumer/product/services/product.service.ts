@@ -15,6 +15,7 @@ import { ProductVariantService } from './product-variant.service';
 import { CreateProductVariantDto } from '../dto/create-product-variant.dto';
 import { errorStack } from '../../../common/utils/error.util';
 import { isClientError } from '../../../common/errors/client-error';
+import { ensureProductCollections, lockStore } from '../../../store/store-web';
 
 @Injectable()
 export class ProductService {
@@ -394,19 +395,23 @@ export class ProductService {
                 },
                 price_history: {
                   take: 1,
-                  orderBy: { effective_date: 'desc' },
+                  orderBy: [{ effective_date: 'desc' }, { id: 'desc' }],
                   select: {
                     regular_price: true,
                     wholesale_price: true,
                   },
                 },
               },
-              orderBy: [{ is_default: 'desc' }, { created_at: 'asc' }],
+              orderBy: [
+                { is_default: 'desc' },
+                { created_at: 'asc' },
+                { id: 'asc' },
+              ],
             },
           },
           skip,
           take: limit,
-          orderBy: { created_at: 'desc' },
+          orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
         }),
         this.prisma.product.count({ where: whereClause }),
       ]);
@@ -503,7 +508,7 @@ export class ProductService {
 
               // Serial numbers with full details
               serials: {
-                orderBy: { created_at: 'desc' },
+                orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
                 select: {
                   id: true,
                   serial_number: true,
@@ -543,7 +548,7 @@ export class ProductService {
                     },
                   },
                 },
-                orderBy: { created_at: 'desc' },
+                orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
               },
 
               // Complete price history
@@ -557,7 +562,7 @@ export class ProductService {
                     },
                   },
                 },
-                orderBy: { effective_date: 'desc' },
+                orderBy: [{ effective_date: 'desc' }, { id: 'desc' }],
                 take: 10, // Get last 10 price changes
               },
 
@@ -600,6 +605,7 @@ export class ProductService {
             orderBy: [
               { is_default: 'desc' }, // Default variants first
               { created_at: 'asc' }, // Then by creation order
+              { id: 'asc' },
             ],
           },
         },
@@ -790,7 +796,7 @@ export class ProductService {
       }
 
       // Update the product
-      await this.prisma.product.update({
+      const change = {
         where: { id },
         data: {
           name: dto.name,
@@ -802,7 +808,25 @@ export class ProductService {
           tax_method: dto.tax_method,
           tax: dto.tax,
         },
-      });
+      };
+      if (dto.category_id === null) {
+        // A published product needs a category (INV-14W); the store lock keeps a publish from slipping in between
+        await this.prisma.$transaction(async (tx) => {
+          await lockStore(tx, consumerId);
+          const web = await tx.productWeb.findUnique({
+            where: { product_id: id },
+            select: { is_published: true },
+          });
+          if (web?.is_published) {
+            throw new BadRequestException(
+              'This product is on your website, so it needs a category. Choose one, or take it off the website first.',
+            );
+          }
+          await tx.product.update(change);
+        });
+      } else {
+        await this.prisma.product.update(change);
+      }
 
       // Update tags if provided
       if (dto.tag_ids) {
@@ -870,6 +894,19 @@ export class ProductService {
             this.variantService.remove(variantId),
           ),
         );
+      }
+
+      // A published product that moved to a new category or got new tags brings them to the website
+      if (dto.category_id || dto.tag_ids?.length) {
+        await this.prisma.$transaction(async (tx) => {
+          const web = await tx.productWeb.findUnique({
+            where: { product_id: id },
+            select: { is_published: true },
+          });
+          if (!web?.is_published) return;
+          await lockStore(tx, consumerId);
+          await ensureProductCollections(tx, consumerId, [id]);
+        });
       }
 
       return await this.findOne(id, consumerId);

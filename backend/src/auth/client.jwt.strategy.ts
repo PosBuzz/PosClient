@@ -74,6 +74,7 @@ export class JwtClientStrategy extends PassportStrategy(
       name: ub.branch.name,
       is_main: ub.branch.is_main,
       is_warehouse: ub.branch.is_warehouse,
+      is_online: ub.branch.is_online,
     }));
 
     return {

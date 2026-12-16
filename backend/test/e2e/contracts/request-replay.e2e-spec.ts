@@ -4,7 +4,11 @@ import { bootDomain, Boot, saleDto } from '../../helpers/domain';
 import { getPrisma, resetDb, disconnect } from '../../helpers/db';
 import { api, dispatch } from '../../helpers/http';
 import { assertInvariants } from '../../helpers/invariants';
-import { createAdmin, resetSequence } from '../../factories';
+import {
+  createAdmin,
+  resetSequence,
+  seedPermissionCatalog,
+} from '../../factories';
 import { buildBusinessDay, at, iso } from '../../integration/reports/scenario';
 import { SalesService } from '../../../src/consumer/sales/services/sales.service';
 
@@ -23,6 +27,7 @@ const CASES = [
   'admin-plan-create',
   'admin-plan-update',
   'admin-consumer-create',
+  'admin-consumer-feature-override-save',
   'admin-role-create',
   'admin-user-create',
   'admin-billing-create',
@@ -61,6 +66,8 @@ describe('recorded browser requests replayed over HTTP', () => {
       resetSequence();
       const scenario = await buildBusinessDay(db, boot);
       const admin = await createAdmin(db);
+      // The recorded plan editor sends ids of the Online Store permissions, which the migration creates
+      if (name.startsWith('admin-plan-')) await seedPermissionCatalog(db);
       const contract: Contract = JSON.parse(
         readFileSync(resolve(DIR, `${name}.json`), 'utf8'),
       );

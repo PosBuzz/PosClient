@@ -22,6 +22,11 @@ export enum OnlineOrderStatus {
   RETURNED = 'RETURNED',
 }
 
+export enum CancelRefundChoice {
+  REFUND_TO_GATEWAY = 'REFUND_TO_GATEWAY',
+  NO_REFUND = 'NO_REFUND',
+}
+
 const money = { maxDecimalPlaces: 2 };
 
 export class UpdateOnlineOrderStatusDto {
@@ -61,4 +66,12 @@ export class UpdateOnlineOrderStatusDto {
   @IsNumber(money)
   @Min(0)
   cod_fee?: number;
+
+  /**
+   * Cancelling a website order that has money on it needs this choice (D-120): refund to the online gateway, or cancel
+   * without a refund. Ignored for every other status change and for hand-entered online orders.
+   */
+  @IsOptional()
+  @IsEnum(CancelRefundChoice)
+  refund_choice?: CancelRefundChoice;
 }

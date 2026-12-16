@@ -166,8 +166,11 @@ export default function DrawerForm({
                       );
                     }
                   } catch (error) {
+                    // A reserved name comes back as a plain 400 sentence; show it as written
                     return Promise.reject(
-                      new Error("Failed to validate subdomain"),
+                      new Error(
+                        getErrorMessage(error, "Failed to validate subdomain"),
+                      ),
                     );
                   }
                   return Promise.resolve();

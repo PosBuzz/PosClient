@@ -92,7 +92,13 @@ function setup() {
   prisma.productVariant.findFirst.mockResolvedValue({ id: 30 });
   prisma.$queryRaw.mockResolvedValue([{ quantity: 4, reserved_quantity: 0 }]);
   prisma.rewardsPointTransaction.findMany.mockResolvedValue([]);
-  return { prisma, rewards, service: new ReturnService(prisma, rewards) };
+  const outbox: any = { record: jest.fn() };
+  return {
+    prisma,
+    rewards,
+    outbox,
+    service: new ReturnService(prisma, rewards, outbox),
+  };
 }
 
 const dto = (extra: object = {}): any => ({
@@ -367,6 +373,20 @@ describe('ReturnService.create validation (unit)', () => {
 });
 
 describe('ReturnService.create writes (unit)', () => {
+  it('[BE-INV-044] a return records sale.returned in its own transaction, once per return', async () => {
+    jest.useFakeTimers().setSystemTime(NOW);
+    const { prisma, outbox, service } = setup();
+    await service.create(5, 8, dto());
+    expect(outbox.record).toHaveBeenCalledTimes(1);
+    expect(outbox.record).toHaveBeenCalledWith(prisma, {
+      consumerId: 5,
+      type: 'sale.returned',
+      aggregateId: 77,
+      payload: { return_id: 77, sale_id: 1, branch_id: 2, customer_id: 4 },
+      idempotencyKey: 'sale.returned:77',
+    });
+  });
+
   it('[BE-MUT-531] a return is recorded under a locked, sequential RET number with refund and exchange totals', async () => {
     jest.useFakeTimers().setSystemTime(NOW);
     const { prisma, service } = setup();
@@ -985,7 +1005,7 @@ describe('ReturnService reads (unit)', () => {
     const call = prisma.return.findMany.mock.calls[0][0];
     expect(call.where).toEqual({ consumer_id: 5 });
     expect(call).toMatchObject({
-      orderBy: { created_at: 'desc' },
+      orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
       skip: 0,
       take: 10,
     });
@@ -1088,5 +1108,61 @@ describe('ReturnService reads (unit)', () => {
       logged: ['Error fetching return with ID 3 for consumer 5'],
       notFoundPassesThrough: true,
     });
+  });
+});
+
+describe('ReturnService.create on delivery-later sales (unit)', () => {
+  const notLeft =
+    "This order hasn't left the shop yet. Cancel the delivery instead of returning it.";
+
+  it('[BE-RET-065] {ReturnService.create} a PENDING or CANCELLED delivery-later sale cannot be returned: its stock never left, so nothing is written', async () => {
+    for (const delivery_status of ['PENDING', 'CANCELLED']) {
+      const { prisma, service } = setup();
+      prisma.sale.findFirst.mockResolvedValue(
+        sale({ is_delivery_later: true, delivery_status }),
+      );
+      const error = await fail(service, dto());
+      expect(error.getStatus()).toBe(400);
+      expect(error.message).toBe(notLeft);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(prisma.inventoryBatch.update).not.toHaveBeenCalled();
+      expect(prisma.inventoryAdjustment.create).not.toHaveBeenCalled();
+      expect(prisma.return.create).not.toHaveBeenCalled();
+    }
+  });
+
+  it('[BE-RET-066] {ReturnService.create} an exchange on a pending delivery-later sale is refused the same way and takes nothing out', async () => {
+    const { prisma, service } = setup();
+    prisma.sale.findFirst.mockResolvedValue(
+      sale({ is_delivery_later: true, delivery_status: 'PENDING' }),
+    );
+    const error = await fail(
+      service,
+      dto({
+        payments: [{ payment_method: 'EXCHANGE', amount: 50 }],
+        exchanges: [{ variant_id: 21, batch_id: 31, quantity: 1 }],
+      }),
+    );
+    expect(error.getStatus()).toBe(400);
+    expect(error.message).toBe(notLeft);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(prisma.returnExchange.create).not.toHaveBeenCalled();
+    expect(prisma.inventoryBatch.update).not.toHaveBeenCalled();
+  });
+
+  it('[BE-RET-067] {ReturnService.create} a delivered delivery-later sale and an ordinary sale can still be returned', async () => {
+    for (const extra of [
+      { is_delivery_later: true, delivery_status: 'DELIVERED' },
+      { is_delivery_later: false, delivery_status: null },
+    ]) {
+      const { prisma, service } = setup();
+      prisma.sale.findFirst.mockResolvedValue(sale(extra));
+      const result: any = await service.create(5, 8, dto());
+      expect(result.items).toHaveLength(1);
+      expect(prisma.inventoryBatch.update).toHaveBeenCalledWith({
+        where: { id: 30 },
+        data: { quantity: { increment: 1 } },
+      });
+    }
   });
 });

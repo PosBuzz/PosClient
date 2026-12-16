@@ -323,6 +323,14 @@ const CASES: Case[] = [
     },
   ],
   [
+    "salesApi.getCancelPreview",
+    () => salesApi.getCancelPreview(5),
+    {
+      method: "GET",
+      path: "/consumer/sales/online-orders/5/cancel-preview",
+    },
+  ],
+  [
     "salesApi.updateOnlineOrderStatus",
     () =>
       salesApi.updateOnlineOrderStatus(5, {
@@ -577,6 +585,11 @@ const CASES: Case[] = [
     "promotionApi.getOptions",
     () => promotionApi.getOptions(),
     { method: "GET", path: "/consumer/promotions/options" },
+  ],
+  [
+    "promotionApi.getChoices",
+    () => promotionApi.getChoices(),
+    { method: "GET", path: "/consumer/promotions/choices" },
   ],
   [
     "promotionApi.getActivePromotions",

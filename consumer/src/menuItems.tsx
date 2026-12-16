@@ -6,11 +6,14 @@ import {
   ShoppingCartOutlined,
   UserOutlined,
   FileTextOutlined,
+  MessageOutlined,
+  ShopOutlined,
 } from "@ant-design/icons";
 import React from "react";
 import { MdOutlineInventory } from "react-icons/md";
 import { TbCurrencyTaka } from "react-icons/tb";
 import { Permissions } from "./constants/permissions";
+import { PlanFeatures } from "./constants/planFeatures";
 
 // Define menu items with required permissions
 export interface MenuItem {
@@ -19,6 +22,8 @@ export interface MenuItem {
   label: React.ReactNode;
   children?: MenuItem[];
   permissions?: string[];
+  /** Plan feature the shop must have (hidden otherwise, like a missing permission); several = any one is enough */
+  feature?: string | string[];
 }
 
 export const MENU_ITEMS: MenuItem[] = [
@@ -179,7 +184,7 @@ export const MENU_ITEMS: MenuItem[] = [
       {
         label: <span title="Discount & Promotions">Disc. & Promo</span>,
         key: "/promotions",
-        permissions: [Permissions.sales],
+        permissions: [Permissions.promotions_view],
       },
       {
         label: <span title="Due Payments">Due Payments</span>,
@@ -288,6 +293,133 @@ export const MENU_ITEMS: MenuItem[] = [
     ],
   },
   {
+    label: <span title="Online Store">Online Store</span>,
+    key: "/online-store-menu",
+    icon: <ShopOutlined />,
+    feature: PlanFeatures.onlineStore,
+    children: [
+      {
+        label: <span title="Products on the website">Products</span>,
+        key: "/online-store/products",
+        permissions: [Permissions.online_store_view],
+      },
+      {
+        label: <span title="Collections and tags">Collections</span>,
+        key: "/online-store/collections",
+        permissions: [Permissions.online_store_view],
+      },
+      {
+        label: <span title="Storefront pages and look">Storefront</span>,
+        key: "/online-store/storefront",
+        permissions: [Permissions.online_store_view],
+      },
+      {
+        label: <span title="Search engines and Google">SEO & Google</span>,
+        key: "/online-store/seo",
+        permissions: [Permissions.online_store_view],
+      },
+      {
+        label: (
+          <span title="Meta Pixel, Google Analytics and sales by campaign">
+            Tracking & Attribution
+          </span>
+        ),
+        key: "/online-store/tracking",
+        permissions: [Permissions.online_store_marketing],
+      },
+      {
+        label: <span title="Store settings">Settings</span>,
+        key: "/online-store/settings",
+        permissions: [Permissions.online_store_view],
+      },
+      {
+        label: <span title="Payment methods and gateways">Payments</span>,
+        key: "/online-store/payments",
+        permissions: [Permissions.online_store_payments_view],
+      },
+    ],
+  },
+  {
+    label: <span title="Messaging">Messaging</span>,
+    key: "/messaging-menu",
+    icon: <MessageOutlined />,
+    feature: [PlanFeatures.messagingSms, PlanFeatures.messagingEmail],
+    children: [
+      {
+        label: <span title="Credit and prices">Credit</span>,
+        key: "/messaging",
+        permissions: [Permissions.messaging_view],
+        feature: PlanFeatures.messagingSms,
+      },
+      {
+        label: <span title="Send SMS">Send SMS</span>,
+        key: "/messaging/send",
+        permissions: [Permissions.messaging_send],
+        feature: PlanFeatures.messagingSms,
+      },
+      {
+        label: <span title="Message log">Message log</span>,
+        key: "/messaging/log",
+        permissions: [Permissions.messaging_view],
+        feature: PlanFeatures.messagingSms,
+      },
+      {
+        label: <span title="Templates">Templates</span>,
+        key: "/messaging/templates",
+        permissions: [Permissions.messaging_view],
+        feature: [PlanFeatures.messagingSms, PlanFeatures.messagingEmail],
+      },
+      {
+        label: <span title="Campaigns">Campaigns</span>,
+        key: "/messaging/campaigns",
+        permissions: [Permissions.campaigns_view],
+        feature: PlanFeatures.campaigns,
+      },
+      {
+        label: <span title="Audiences">Audiences</span>,
+        key: "/messaging/audiences",
+        permissions: [Permissions.campaigns_view],
+        feature: PlanFeatures.campaigns,
+      },
+      {
+        label: <span title="Automations">Automations</span>,
+        key: "/messaging/automations",
+        permissions: [Permissions.campaigns_view],
+        feature: PlanFeatures.campaigns,
+      },
+      {
+        label: <span title="Promo codes">Promo codes</span>,
+        key: "/messaging/promo-codes",
+        permissions: [Permissions.campaigns_view],
+        feature: PlanFeatures.campaigns,
+      },
+      {
+        label: <span title="Campaign results">Campaign results</span>,
+        key: "/messaging/campaign-results",
+        permissions: [Permissions.campaigns_view],
+        feature: PlanFeatures.campaigns,
+      },
+      {
+        label: <span title="Sender IDs">Sender IDs</span>,
+        key: "/messaging/sender-ids",
+        permissions: [Permissions.messaging_view],
+        feature: PlanFeatures.messagingSms,
+      },
+      {
+        label: <span title="Messaging settings">Messaging settings</span>,
+        key: "/messaging/settings",
+        permissions: [Permissions.messaging_settings],
+        feature: PlanFeatures.messagingSms,
+      },
+      {
+        label: <span title="Digital invoice">Digital invoice</span>,
+        key: "/messaging/invoice",
+        permissions: [Permissions.messaging_settings],
+        feature: [PlanFeatures.messagingSms, PlanFeatures.messagingEmail],
+      },
+    ],
+  },
+  {
     key: "/support",
     icon: <CustomerServiceOutlined />,
     label: <span title="Support">Support</span>,
@@ -295,19 +427,32 @@ export const MENU_ITEMS: MenuItem[] = [
   },
 ];
 
-/** A menu entry is shown when the user holds ANY of its permissions; parents with no visible child disappear. */
+/**
+ * A menu entry is shown when the user holds ANY of its permissions and, if it names a plan feature, the shop has that
+ * feature (`features` undefined = not loaded yet, so feature-gated entries stay hidden); parents with no visible child
+ * disappear.
+ */
 export const visibleMenuItems = (
   items: MenuItem[],
   permissions: string[] | undefined,
+  features?: { hasFeature: (key: string) => boolean },
 ) => {
   const hasPermission = (required: string[] = []) =>
     !required.length || required.some((perm) => permissions?.includes(perm));
+  const hasFeature = (required?: string | string[]) =>
+    !required ||
+    [required].flat().some((key) => features?.hasFeature(key) === true);
   return items
-    .filter((item) => hasPermission(item.permissions))
+    .filter(
+      (item) => hasFeature(item.feature) && hasPermission(item.permissions),
+    )
     .map((item) => ({
       ...item,
       children: item.children
-        ? item.children.filter((child) => hasPermission(child.permissions))
+        ? item.children.filter(
+            (child) =>
+              hasFeature(child.feature) && hasPermission(child.permissions),
+          )
         : undefined,
     }))
     .filter((item) => !item.children || item.children.length > 0);

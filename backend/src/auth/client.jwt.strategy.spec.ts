@@ -39,10 +39,22 @@ function userRow(overrides: Record<string, unknown> = {}) {
     },
     branches: [
       {
-        branch: { id: 1, name: 'Main', is_main: true, is_warehouse: false },
+        branch: {
+          id: 1,
+          name: 'Main',
+          is_main: true,
+          is_warehouse: false,
+          is_online: false,
+        },
       },
       {
-        branch: { id: 2, name: 'Store', is_main: false, is_warehouse: true },
+        branch: {
+          id: 2,
+          name: 'Store',
+          is_main: false,
+          is_warehouse: true,
+          is_online: true,
+        },
       },
     ],
     ...overrides,
@@ -131,8 +143,20 @@ describe('JwtClientStrategy', () => {
       logo: 'logo.png',
       consumer_subdomain: 'from-jwt',
       branches: [
-        { id: 1, name: 'Main', is_main: true, is_warehouse: false },
-        { id: 2, name: 'Store', is_main: false, is_warehouse: true },
+        {
+          id: 1,
+          name: 'Main',
+          is_main: true,
+          is_warehouse: false,
+          is_online: false,
+        },
+        {
+          id: 2,
+          name: 'Store',
+          is_main: false,
+          is_warehouse: true,
+          is_online: true,
+        },
       ],
     });
     for (const secret of [

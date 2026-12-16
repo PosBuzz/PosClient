@@ -69,7 +69,7 @@ describe('SalesService.findAll (unit)', () => {
       where,
       skip: 0,
       take: 20,
-      orderBy: { created_at: 'desc' },
+      orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
       include: saleInclude,
     });
     expect(prisma.sale.count).toHaveBeenCalledWith({ where });
@@ -79,14 +79,26 @@ describe('SalesService.findAll (unit)', () => {
       limit: 20,
       total_pages: 1,
     });
+    // The listing shows every order; its totals only the sales that count
+    const counted = {
+      AND: [
+        where,
+        {
+          OR: [
+            { stock_mode: 'LEGACY_DEDUCTED' },
+            { confirmed_at: { not: null } },
+          ],
+        },
+      ],
+    };
     expect(prisma.sale.aggregate).toHaveBeenCalledWith({
-      where,
+      where: counted,
       _count: true,
       _sum: { total_amount: true, received_amount: true },
       _avg: { total_amount: true },
     });
     expect(prisma.return.aggregate).toHaveBeenCalledWith({
-      where: { original_sale: where },
+      where: { original_sale: counted },
       _count: true,
       _sum: { total_refund: true },
     });
@@ -125,7 +137,7 @@ describe('SalesService.findAll (unit)', () => {
     expect(call).toMatchObject({
       skip: 20,
       take: 10,
-      orderBy: { total_amount: 'asc' },
+      orderBy: [{ total_amount: 'asc' }, { id: 'asc' }],
     });
     expect(call.where).toEqual({
       consumer_id: 5,
@@ -247,7 +259,7 @@ describe('SalesService.findAll (unit)', () => {
         reason: true,
         original_sale_id: true,
       },
-      orderBy: { return_date: 'desc' },
+      orderBy: [{ return_date: 'desc' }, { id: 'desc' }],
     });
     expect(prisma.returnItem.groupBy).toHaveBeenCalledWith({
       by: ['sale_item_id'],

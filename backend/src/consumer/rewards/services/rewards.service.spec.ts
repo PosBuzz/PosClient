@@ -173,7 +173,7 @@ describe('RewardsService customer points (unit)', () => {
     expect(prisma.customerRewardsPoints.findMany).toHaveBeenCalledWith({
       where: { consumer_id: 5 },
       include: pointsInclude,
-      orderBy: { total_points: 'desc' },
+      orderBy: [{ total_points: 'desc' }, { id: 'desc' }],
       skip: 0,
       take: 20,
     });
@@ -205,7 +205,7 @@ describe('RewardsService customer points (unit)', () => {
         },
       },
       include: pointsInclude,
-      orderBy: { lifetime_earned: 'asc' },
+      orderBy: [{ lifetime_earned: 'asc' }, { id: 'asc' }],
       skip: 20,
       take: 10,
     });
@@ -522,7 +522,7 @@ describe('RewardsService transactions list (unit)', () => {
     expect(prisma.rewardsPointTransaction.findMany).toHaveBeenCalledWith({
       where: { consumer_id: 5 },
       include,
-      orderBy: { created_at: 'desc' },
+      orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
       skip: 0,
       take: 20,
     });
@@ -567,7 +567,7 @@ describe('RewardsService transactions list (unit)', () => {
         },
       },
       include,
-      orderBy: { points: 'asc' },
+      orderBy: [{ points: 'asc' }, { id: 'asc' }],
       skip: 5,
       take: 5,
     });

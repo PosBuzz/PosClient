@@ -190,10 +190,10 @@ export class VendorService {
             },
             branch: { select: { id: true, name: true } },
             purchasePayments: {
-              orderBy: { created_at: 'desc' },
+              orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
             },
           },
-          orderBy: { created_at: 'desc' },
+          orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
           skip,
           take: limit,
         }),

@@ -36,6 +36,50 @@ export async function reserveAvailableStock(
   return rows[0] ?? null;
 }
 
+/** Gives back `qty` reserved units without touching on-hand stock; null when fewer than `qty` are reserved. */
+export async function releaseReservedStock(
+  db: Db,
+  batchId: number,
+  qty: number,
+): Promise<BatchStock | null> {
+  const rows = await db.$queryRaw<BatchStock[]>`
+    UPDATE "inventory_batches"
+    SET "reserved_quantity" = "reserved_quantity" - ${qty}, "updated_at" = NOW()
+    WHERE "id" = ${batchId} AND "reserved_quantity" >= ${qty}
+    RETURNING "quantity", "reserved_quantity"`;
+  return rows[0] ?? null;
+}
+
+/** Puts `qty` units back on the shelf as free stock (an order that had gone out came back). */
+export async function restockOnHand(
+  db: Db,
+  batchId: number,
+  qty: number,
+): Promise<BatchStock | null> {
+  const rows = await db.$queryRaw<BatchStock[]>`
+    UPDATE "inventory_batches"
+    SET "quantity" = "quantity" + ${qty}, "updated_at" = NOW()
+    WHERE "id" = ${batchId}
+    RETURNING "quantity", "reserved_quantity"`;
+  return rows[0] ?? null;
+}
+
+/** Puts `qty` units back and sets the same units aside: a deduction turned back into a hold. */
+export async function restockOnHandAsReserved(
+  db: Db,
+  batchId: number,
+  qty: number,
+): Promise<BatchStock | null> {
+  const rows = await db.$queryRaw<BatchStock[]>`
+    UPDATE "inventory_batches"
+    SET "quantity" = "quantity" + ${qty},
+        "reserved_quantity" = "reserved_quantity" + ${qty},
+        "updated_at" = NOW()
+    WHERE "id" = ${batchId}
+    RETURNING "quantity", "reserved_quantity"`;
+  return rows[0] ?? null;
+}
+
 /** Ships `qty` previously reserved units: drops both on-hand and reserved. */
 export async function takeReservedStock(
   db: Db,

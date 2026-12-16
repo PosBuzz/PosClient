@@ -2,6 +2,7 @@ import { Money, takaPrefix } from "../../components/Currency";
 import { AuditOutlined, FilePdfOutlined } from "@ant-design/icons";
 import { useQuery } from "@tanstack/react-query";
 import {
+  Alert,
   Button,
   Card,
   Col,
@@ -97,6 +98,7 @@ const EODReport = () => {
       CREDIT: "Reward Points / Store Credit",
       EXCHANGE: "Product Exchange",
       DELIVERY_PARTNER: "Collected by Delivery Partner",
+      ONLINE_GATEWAY: "Online payment (gateway)",
     };
     return displays[method] || method;
   };
@@ -112,6 +114,7 @@ const EODReport = () => {
       CREDIT: "gold",
       EXCHANGE: "geekblue",
       DELIVERY_PARTNER: "volcano",
+      ONLINE_GATEWAY: "processing",
     };
     return colors[method] || "default";
   };
@@ -294,9 +297,18 @@ const EODReport = () => {
       title: "Qty Returned",
       dataIndex: "quantity_returned",
       key: "quantity_returned",
-      render: (qty: number) =>
-        qty ? (
-          <Text type="danger">{qty}</Text>
+      render: (qty: number, row: ProductSalesStats) =>
+        qty || row.quantity_cancelled ? (
+          <Text type="danger">
+            {[
+              qty ? String(qty) : null,
+              row.quantity_cancelled
+                ? `${row.quantity_cancelled} cancelled`
+                : null,
+            ]
+              .filter(Boolean)
+              .join(" + ")}
+          </Text>
         ) : (
           <Text type="secondary">—</Text>
         ),
@@ -470,6 +482,13 @@ const EODReport = () => {
                       <Money value={eodData.summary.due_collected} />
                     </>
                   ) : null}
+                  {eodData.summary.advance_collected ? (
+                    <>
+                      {" "}
+                      · Orders not counted as sales:{" "}
+                      <Money value={eodData.summary.advance_collected} />
+                    </>
+                  ) : null}
                 </Text>
               </Card>
             </Col>
@@ -498,7 +517,9 @@ const EODReport = () => {
                   precision={2}
                 />
                 <Text type="secondary" style={{ fontSize: 12 }}>
-                  Product sales less returned product value
+                  {eodData.summary.cancelled_orders_count
+                    ? "Product sales less returns and cancelled online orders"
+                    : "Product sales less returned product value"}
                 </Text>
               </Card>
             </Col>
@@ -610,9 +631,9 @@ const EODReport = () => {
                       precision={2}
                     />
                     <Text type="secondary" style={{ fontSize: 12 }}>
-                      Online invoices issued in this period, including pending
-                      orders. Partner collections and payouts are shown
-                      separately.
+                      Online invoices counted in this period: Online Store
+                      orders from confirmation, other online orders when saved.
+                      Partner collections and payouts are shown separately.
                     </Text>
                   </Card>
                 </Col>
@@ -862,12 +883,68 @@ const EODReport = () => {
                   }}
                 />
                 <Text type="secondary" style={{ fontSize: 12 }}>
-                  After returns, delivery charges & expenses; before product
-                  costs
+                  After returns, cancelled online orders, delivery charges &
+                  expenses; before product costs
                 </Text>
               </Card>
             </Col>
           </Row>
+
+          {eodData.summary.cancelled_orders_count ? (
+            <Alert
+              type="warning"
+              showIcon
+              style={{ marginBottom: 16 }}
+              message={
+                <>
+                  {eodData.summary.cancelled_orders_count} confirmed online
+                  order(s) cancelled in this period:{" "}
+                  <Money value={eodData.summary.cancelled_orders_amount} />
+                </>
+              }
+              description="Taken off net sales in this period, like returns. The period in which the order was confirmed does not change."
+            />
+          ) : null}
+
+          {eodData.summary.cancel_refunds ? (
+            <Alert
+              type="info"
+              showIcon
+              style={{ marginBottom: 16 }}
+              message={
+                <>
+                  {eodData.summary.cancel_refunds_count} gateway refund(s) on
+                  cancelled web orders:{" "}
+                  <Money value={eodData.summary.cancel_refunds} />
+                </>
+              }
+              description={
+                <>
+                  Refunded in this period, so they come off money collected (net
+                  money collected:{" "}
+                  <Money value={eodData.summary.net_money_collected ?? 0} />
+                  ). Net sales are not reduced again: the cancellation already
+                  did that.
+                </>
+              }
+            />
+          ) : null}
+
+          {eodData.summary.pending_cancel_refunds ? (
+            <Alert
+              type="warning"
+              showIcon
+              style={{ marginBottom: 16 }}
+              message={
+                <>
+                  {eodData.summary.pending_cancel_refunds_count} gateway
+                  refund(s) on cancelled web orders still pending:{" "}
+                  <Money value={eodData.summary.pending_cancel_refunds} />
+                </>
+              }
+              description="Not subtracted yet. Each one comes off money collected on the day the gateway confirms it."
+            />
+          ) : null}
 
           {eodData.summary.total_returns > 0 && (
             <Card title="Return Value Breakdown" style={{ marginBottom: 16 }}>
@@ -906,7 +983,8 @@ const EODReport = () => {
               </Row>
               <Text type="secondary">
                 Returned value includes refunds, exchange credit and cancelled
-                due. Only cash and digital refunds reduce money collected.
+                due. Only cash and digital refunds reduce money collected, and
+                so do gateway refunds of cancelled web orders (shown above).
               </Text>
             </Card>
           )}

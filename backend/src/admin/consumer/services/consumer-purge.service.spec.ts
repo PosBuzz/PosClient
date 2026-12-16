@@ -45,6 +45,7 @@ describe('ConsumerPurgeService (unit)', () => {
 
   it('[BE-MUT-300] the scope table is pinned: every tenant-less table reaches the consumer through its owning parent', () => {
     expect(consumerScope()).toEqual({
+      sms_masking_documents: `request_id IN (SELECT id FROM sms_masking_requests WHERE consumer_id = $1)`,
       product_variants: `product_id IN (SELECT id FROM products WHERE consumer_id = $1)`,
       price_history: `variant_id IN (SELECT v.id FROM product_variants v JOIN products p ON p.id = v.product_id WHERE p.consumer_id = $1)`,
       product_serials: `variant_id IN (SELECT v.id FROM product_variants v JOIN products p ON p.id = v.product_id WHERE p.consumer_id = $1)`,

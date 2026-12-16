@@ -342,7 +342,7 @@ export class ReceiptPdfSettingService implements OnModuleInit {
         ...(type && { type }),
         branch_id: branchId ?? null,
       },
-      orderBy: [{ is_active: 'desc' }, { name: 'asc' }],
+      orderBy: [{ is_active: 'desc' }, { name: 'asc' }, { id: 'asc' }],
       include: {
         createdBy: {
           select: { id: true, name: true, email: true },
@@ -360,7 +360,12 @@ export class ReceiptPdfSettingService implements OnModuleInit {
         consumer_id: consumerId,
         type,
       },
-      orderBy: [{ branch_id: 'asc' }, { is_active: 'desc' }, { name: 'asc' }],
+      orderBy: [
+        { branch_id: 'asc' },
+        { is_active: 'desc' },
+        { name: 'asc' },
+        { id: 'asc' },
+      ],
       include: {
         createdBy: {
           select: { id: true, name: true, email: true },
