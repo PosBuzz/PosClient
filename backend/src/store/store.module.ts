@@ -22,6 +22,7 @@ import { StoreMediaService } from './store-media.service';
 import { StoreProductsService } from './store-products.service';
 import { StoreSiteService } from './store-site.service';
 import { StorePublicController } from './store-public.controller';
+import { StoreKnownHostController } from './store-known-host.controller';
 import { StorePublicService } from './store-public.service';
 import { StoreBlockedPhonesController } from './store-blocked-phones.controller';
 import { StoreBlockedPhonesService } from './store-blocked-phones.service';
@@ -101,6 +102,7 @@ import {
     StoreCollectionsController,
     StoreSiteController,
     StorePublicController,
+    StoreKnownHostController,
     StoreCatalogController,
     StoreOrdersController,
     StoreBlockedPhonesController,

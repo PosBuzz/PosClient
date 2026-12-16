@@ -6078,6 +6078,14 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/public/store-host/known",
+    "controller": "StoreKnownHostController",
+    "handler": "known",
+    "guards": [],
+    "permissions": []
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/public/store/categories",
     "controller": "StoreCatalogController",
     "handler": "categories",
