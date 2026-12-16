@@ -171,3 +171,19 @@ it("[CO-FLOW-DASH-004] cash paid back on returns is shown beside Collected (afte
     within(saleCard).getByText(/Collected \(after refunds\):/),
   ).toBeTruthy();
 });
+
+it("[CO-FLOW-DASH-005] the four quick-action cards fill their column so they all have the same height", async () => {
+  renderWithProviders(<Dashboard />);
+  await screen.findByText("Product 19");
+  for (const title of [
+    "Express Sale",
+    "Sales Management",
+    "New Sale",
+    "Inventory",
+  ]) {
+    expect(
+      (screen.getByText(title).closest(".ant-card") as HTMLElement).style
+        .height,
+    ).toBe("100%");
+  }
+});
