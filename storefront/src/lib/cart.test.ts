@@ -81,6 +81,14 @@ describe('what reaches the API', () => {
       },
     });
   });
+  it('[SF-REQ-060] a promo code on an order is trimmed, cut to 40 characters and sent; none is sent when empty', () => {
+    const withCode = parseOrderRequest({ ...order, promo_code: `  EID10${'x'.repeat(60)} ` });
+    expect(withCode).toMatchObject({ ok: true, value: { promo_code: `EID10${'x'.repeat(35)}` } });
+    for (const empty of ['', '   ', undefined]) {
+      const parsed = parseOrderRequest({ ...order, promo_code: empty });
+      expect(parsed.ok && 'promo_code' in parsed.value).toBe(false);
+    }
+  });
   it.each([
     [{ idempotency_key: 'short' }, 'reload'],
     [{ items: [] }, 'cart'],

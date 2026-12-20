@@ -165,6 +165,8 @@ export interface QuoteResponse {
   subtotal: Money;
   discount: Money;
   discount_label: string | null;
+  /** The promo code that gave the discount, when the visitor typed one that worked */
+  promo_code: string | null;
   delivery: Money;
   delivery_free: boolean;
   total: Money;

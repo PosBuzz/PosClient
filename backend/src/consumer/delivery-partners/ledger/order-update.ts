@@ -5,6 +5,7 @@ import {
   moveOnlineOrderStockById,
 } from '../../sales/online-order-stock';
 import { syncOrderRevenue } from '../../sales/online-order-revenue';
+import { releasePromoCode } from '../../../campaigns/promo-code-redeem';
 import type { OutboxService } from '../../../outbox/outbox.service';
 import type { UpdateOnlineOrderStatusDto } from '../../sales/dto/update-online-order-status.dto';
 import {
@@ -216,6 +217,10 @@ export async function applyOnlineOrderUpdate(
     },
   });
   await syncPartnerOrder(tx, saleId, userId);
+  // A cancelled or returned order gives back the use of the promo code it took (the code's own limit)
+  if (dto.status === 'CANCELLED' || dto.status === 'RETURNED') {
+    await releasePromoCode(tx, saleId);
+  }
   // The customer's order-status message (PLAN 23.2) listens to this; the automation keeps one message per sale and status
   if (sale.online_order_status !== dto.status) {
     await outbox.record(tx, {

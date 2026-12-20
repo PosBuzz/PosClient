@@ -47,6 +47,8 @@ export interface PromoResult {
   label: string;
   matchedVariantIds: number[];
   promotionId: number;
+  /** Set when the discount comes from a promo code the customer typed */
+  promoCode?: string;
 }
 
 export interface QuoteMessage {
@@ -79,6 +81,8 @@ export interface QuoteResult {
   discount: number;
   discountLabel: string | null;
   promotionId: number | null;
+  /** The promo code that gave the discount, when one did */
+  promoCode: string | null;
   delivery: number;
   deliveryFree: boolean;
   tax: number;
@@ -231,7 +235,9 @@ export function buildQuote(input: {
     }
     messages.push({
       kind: 'info',
-      text: `${input.promo.label}: you save ${takaText(discount)}.`,
+      text: input.promo.promoCode
+        ? `Code ${input.promo.promoCode} applied (${input.promo.label}): you save ${takaText(discount)}.`
+        : `${input.promo.label}: you save ${takaText(discount)}.`,
     });
   }
   for (const message of input.promoMessages ?? []) messages.push(message);
@@ -263,6 +269,7 @@ export function buildQuote(input: {
     discount,
     discountLabel: discount > 0 ? input.promo!.label : null,
     promotionId: discount > 0 ? input.promo!.promotionId : null,
+    promoCode: discount > 0 ? (input.promo!.promoCode ?? null) : null,
     delivery: fee,
     deliveryFree: free,
     tax,

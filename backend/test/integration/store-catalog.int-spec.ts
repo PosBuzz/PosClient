@@ -1126,6 +1126,7 @@ describe('online store catalogue and quote (real Postgres)', () => {
       subtotal: '1920.00',
       discount: '0.00',
       discount_label: null,
+      promo_code: null,
       delivery: '140.00',
       delivery_free: false,
       total: '2060.00',
@@ -1278,6 +1279,65 @@ describe('online store catalogue and quote (real Postgres)', () => {
       { kind: 'info', text: 'Eid offer: you save ৳100.' },
       { kind: 'warning', text: 'That promo code is not valid.' },
     ]);
+  });
+
+  it('[BE-SQUO-013] {StoreQuoteService.quote} (happy-path) a typed promo code is priced and named; a bigger automatic offer wins over a smaller code; a wrong code is only a warning', async () => {
+    const { shop, tee } = await cartShop();
+    const plan = await db.consumer.findUniqueOrThrow({
+      where: { id: shop.id },
+      select: { plan_id: true },
+    });
+    await db.planFeature.create({
+      data: { plan_id: plan.plan_id, feature_key: 'campaigns' },
+    });
+    await clearCache();
+    const coded = await promotion(
+      shop,
+      { name: 'Code offer', discount_value: 10, auto_apply: false },
+      [tee],
+    );
+    await db.promoCode.create({
+      data: {
+        consumer_id: shop.id,
+        promotion_id: coded.id,
+        code: 'SAVE10',
+      },
+    });
+    const items = [{ variant_id: tee, qty: 2 }];
+
+    const applied = await post(shop, { items, promo_code: ' save10 ' });
+    expect(applied.body).toMatchObject({
+      discount: '100.00',
+      discount_label: 'Code offer',
+      promo_code: 'SAVE10',
+      total: expect.any(String),
+    });
+    expect(applied.body.messages).toContainEqual({
+      kind: 'info',
+      text: 'Code SAVE10 applied (Code offer): you save ৳100.',
+    });
+
+    const wrong = await post(shop, { items, promo_code: 'NOPE' });
+    expect(wrong.body).toMatchObject({ discount: '0.00', promo_code: null });
+    expect(wrong.body.messages).toContainEqual({
+      kind: 'warning',
+      text: 'That promo code is not valid.',
+    });
+
+    await promotion(shop, { name: 'Big offer', discount_value: 30 }, [tee]);
+    const beaten = await post(shop, { items, promo_code: 'SAVE10' });
+    expect(beaten.body).toMatchObject({
+      discount: '300.00',
+      discount_label: 'Big offer',
+      promo_code: null,
+    });
+    expect(beaten.body.messages).toContainEqual({
+      kind: 'warning',
+      text: 'Big offer already gives you a bigger saving than that code.',
+    });
+    expect(
+      await db.promoCode.findFirstOrThrow({ where: { code: 'SAVE10' } }),
+    ).toMatchObject({ redeemed_count: 0 });
   });
 
   it('[BE-SQUO-011] a minimum purchase is advertised only when spending the rest would really unlock the offer', async () => {

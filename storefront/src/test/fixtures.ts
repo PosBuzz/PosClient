@@ -88,6 +88,7 @@ export const quote = (over: Partial<QuoteResponse> = {}): QuoteResponse => ({
   subtotal: '2625.00',
   discount: '0.00',
   discount_label: null,
+  promo_code: null,
   delivery: '80.00',
   delivery_free: false,
   total: '2705.00',

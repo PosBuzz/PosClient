@@ -46,10 +46,12 @@ export function CheckoutView({ delivery, paymentMethods, ordersEnabled, contacts
   const { items, clear } = useCart();
   const [area, setArea] = useState<DeliveryArea>('INSIDE_DHAKA');
   const [phone, setPhone] = useState('');
+  // The promo code the visitor has applied; the server decides whether it gives a saving (the quote says so)
+  const [promo, setPromo] = useState('');
   const [placed, setPlaced] = useState<OrderResponse | null>(null);
   const [placedPhone, setPlacedPhone] = useState('');
   const [placedGateway, setPlacedGateway] = useState<PaymentGateway | null>(null);
-  const state = useQuote(items, area, phone);
+  const state = useQuote(items, area, phone, promo);
   const sent = useSyncExternalStore(noChange, sentToGateway, () => null);
   const quote = state.status === 'ready' ? state.quote : state.status === 'loading' ? state.quote : null;
 
@@ -148,6 +150,7 @@ export function CheckoutView({ delivery, paymentMethods, ordersEnabled, contacts
             items={items}
             area={area}
             quote={state.status === 'ready' ? state.quote : null}
+            promo={promo}
             methods={paymentMethods}
             onPhone={setPhone}
             onStale={state.retry}
@@ -204,6 +207,7 @@ export function CheckoutView({ delivery, paymentMethods, ordersEnabled, contacts
           </div>
         )}
         {state.status === 'loading' && <p className="mt-3 text-sm text-neutral-600">Updating prices…</p>}
+        {ordersEnabled && <PromoBox applied={promo} worked={state.status === 'ready' ? state.quote.promo_code !== null : null} onApply={setPromo} />}
         {state.status === 'ready' && (
           <div className="mt-3 space-y-3">
             <dl className="space-y-1 text-sm">
@@ -238,6 +242,56 @@ function SentToGateway({ sent }: { sent: string }) {
       </a>
       .
     </p>
+  );
+}
+
+/** Where the visitor types a promo code. The code is only remembered here; the server's quote says whether it worked. */
+function PromoBox({ applied, worked, onApply }: { applied: string; worked: boolean | null; onApply: (code: string) => void }) {
+  const [draft, setDraft] = useState('');
+  if (applied) {
+    return (
+      <div className="mt-3 flex items-center justify-between gap-3 text-sm" data-testid="promo-applied">
+        <span>
+          Code <strong>{applied}</strong>
+          {worked === true && ' applied'}
+          {worked === false && ' could not be used'}
+        </span>
+        <button
+          type="button"
+          className="link cursor-pointer"
+          onClick={() => {
+            onApply('');
+            setDraft('');
+          }}
+        >
+          Remove
+        </button>
+      </div>
+    );
+  }
+  return (
+    <form
+      className="mt-3 flex gap-2"
+      aria-label="Promo code"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onApply(draft.trim().toUpperCase().slice(0, 40));
+      }}
+    >
+      <input
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        maxLength={40}
+        autoComplete="off"
+        autoCapitalize="characters"
+        placeholder="Promo code"
+        aria-label="Promo code"
+        className="field min-w-0 flex-1"
+      />
+      <button type="submit" className="btn btn-outline" disabled={!draft.trim()}>
+        Apply
+      </button>
+    </form>
   );
 }
 

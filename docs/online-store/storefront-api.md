@@ -179,6 +179,7 @@ interface QuoteResponse {
   subtotal: Money;                    // sum of line_total
   discount: Money;                    // "0.00" when none
   discount_label: string | null;      // the promotion's name
+  promo_code: string | null;          // the promo code that gave the discount, when the visitor typed one that worked (4.9: `promo_code` in, not applied when an automatic offer saves more)
   delivery: Money;                    // "0.00" when free
   delivery_free: boolean;
   total: Money;
