@@ -54,6 +54,8 @@ export interface ProductDetail extends ProductCard {
   ask_for_size: boolean;
   tags: TagRef[];
   goes_well_with: ProductCard[];
+  /** 'manual' when the owner picked the products, 'auto' when they were found by category and tag */
+  goes_well_with_source?: 'manual' | 'auto';
   updated_at: string;
 }
 

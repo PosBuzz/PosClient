@@ -99,7 +99,8 @@ interface ProductDetail extends ProductCard {
   size_chart: { cols: string[]; rows: string[][] } | null;   // null unless enabled
   ask_for_size: boolean;                  // show "Ask for size" (WhatsApp/Messenger) instead of a guide
   tags: TagRef[];
-  goes_well_with: ProductCard[];          // published, in-stock-or-not products the shop picked, max 8
+  goes_well_with: ProductCard[];          // the shop's picks first (published, in-stock-or-not), then in-stock products of the same category or a shared tag; max 8
+  goes_well_with_source: 'manual' | 'auto'; // 'manual' when the shop picked any; 'auto' when the row was found by category and tag only
   updated_at: string;
 }
 

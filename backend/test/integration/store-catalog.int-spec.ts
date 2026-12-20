@@ -715,6 +715,77 @@ describe('online store catalogue and quote (real Postgres)', () => {
     expect((await get(other, '/products/tee')).body.id).toBe(foreign.id);
   });
 
+  it('[BE-SCAT-022] {StoreCatalogService.detail} (happy-path) (cross-tenant) with no hand-picked products the page suggests in-stock products of the same category, then of a shared tag, never other shops’ or its own', async () => {
+    const shop = await liveShop();
+    const other = await liveShop();
+    const tops = await category(shop, 'tops');
+    const shoes = await category(shop, 'shoes');
+    const theirs = await category(other, 'tops');
+    const sale = await tag(shop, 'sale', 'Sale');
+    const tee = await product(shop, {
+      slug: 'tee',
+      categoryId: tops.id,
+      tags: [sale.id],
+    });
+    await product(shop, { slug: 'same-cat', categoryId: tops.id });
+    await product(shop, {
+      slug: 'same-tag',
+      categoryId: shoes.id,
+      tags: [sale.id],
+    });
+    await product(shop, { slug: 'unrelated', categoryId: shoes.id });
+    await product(shop, {
+      slug: 'sold-out',
+      categoryId: tops.id,
+      variants: [{ stock: 0 }],
+    });
+    await product(shop, {
+      slug: 'draft',
+      categoryId: tops.id,
+      published: false,
+    });
+    await product(other, { slug: 'their-top', categoryId: theirs.id });
+
+    const body = (await get(shop, '/products/tee')).body;
+    expect(
+      body.goes_well_with.map((card: { slug: string }) => card.slug),
+    ).toEqual(['same-cat', 'same-tag']);
+    expect(body.goes_well_with_source).toBe('auto');
+    expect(
+      body.goes_well_with.map((card: { id: number }) => card.id),
+    ).not.toContain(tee.id);
+  });
+
+  it('[BE-SCAT-023] {StoreCatalogService.detail} (happy-path) hand-picked products come first and the rest of the row is filled without repeating them', async () => {
+    const shop = await liveShop();
+    const tops = await category(shop, 'tops');
+    const pick = await product(shop, { slug: 'pick', categoryId: tops.id });
+    await product(shop, { slug: 'other-top', categoryId: tops.id });
+    await product(shop, {
+      slug: 'tee',
+      categoryId: tops.id,
+      web: { goes_well_with: [pick.id] },
+    });
+
+    const body = (await get(shop, '/products/tee')).body;
+    expect(
+      body.goes_well_with.map((card: { slug: string }) => card.slug),
+    ).toEqual(['pick', 'other-top']);
+    expect(body.goes_well_with_source).toBe('manual');
+  });
+
+  it('[BE-SCAT-024] {StoreCatalogService.detail} (edge) a product alone in its category with no tags gets no suggestions', async () => {
+    const shop = await liveShop();
+    const tops = await category(shop, 'tops');
+    const shoes = await category(shop, 'shoes');
+    await product(shop, { slug: 'other-shoe', categoryId: shoes.id });
+    await product(shop, { slug: 'lone', categoryId: tops.id });
+
+    const body = (await get(shop, '/products/lone')).body;
+    expect(body.goes_well_with).toEqual([]);
+    expect(body.goes_well_with_source).toBe('auto');
+  });
+
   it('[BE-SCAT-021] {StoreCatalogService.detail} (failure) (cross-tenant) unknown, unpublished, variantless and other shops’ slugs are one 404', async () => {
     const shop = await liveShop();
     const other = await liveShop();
