@@ -14,6 +14,7 @@ import { Prisma } from '@prisma/client';
 import { errorStack } from '../../../common/utils/error.util';
 import { priceChanged as pricesDiffer } from '../utils/price.util';
 import { isClientError } from '../../../common/errors/client-error';
+import { asQty } from '../../../common/utils/quantity';
 
 @Injectable()
 export class ProductVariantService {
@@ -242,7 +243,7 @@ export class ProductVariantService {
       }
 
       const totalStock = variant.inventory_items.reduce(
-        (sum, item) => sum + item.quantity,
+        (sum, item) => sum + asQty(item.quantity),
         0,
       );
       const { status: stockLevel } = stockStatus(

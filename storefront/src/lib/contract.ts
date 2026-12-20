@@ -43,6 +43,8 @@ export interface Variant {
   price: Money;
   stock: StockInfo;
   image: Image | null;
+  /** How much one step of the quantity box adds: 1, or 0.5 for something sold by weight or volume (1.5 kg) */
+  qty_step?: number;
 }
 
 export interface ProductDetail extends ProductCard {
@@ -152,6 +154,7 @@ export interface QuoteLine {
   line_total: Money;
   available: boolean;
   max_qty: number;
+  qty_step?: number;
 }
 
 export interface QuoteMessage {

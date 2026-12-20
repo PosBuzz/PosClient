@@ -6,6 +6,7 @@ import { ConfigService } from '../../config/config.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { purchaseEvent, sendToMeta } from './meta-capi';
 import { openCapiToken } from './tracking-secret';
+import { asQty } from '../../common/utils/quantity';
 
 /** Meta refuses events older than seven days */
 export const CONVERSION_MAX_AGE_MS = 7 * 24 * 3_600_000;
@@ -117,10 +118,11 @@ export class ConversionSenderService {
           value: Number(row.value),
           items: row.sale.items.map((item) => ({
             variantId: item.variant_id,
-            qty: item.quantity,
+            qty: asQty(item.quantity),
             unitPrice:
               Math.round(
-                (Number(item.line_total) / Math.max(1, item.quantity)) * 100,
+                (Number(item.line_total) / Math.max(1, asQty(item.quantity))) *
+                  100,
               ) / 100,
           })),
           customer: {

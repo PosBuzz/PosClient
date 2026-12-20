@@ -26,6 +26,7 @@ import { PaymentPipelineService } from './payments/payment-pipeline.service';
 import { StartPaymentDto } from './payments/payments.dto';
 import { ConversionQueueService } from './tracking/conversion-queue.service';
 import { purchaseEventId } from './tracking/purchase-event';
+import { asQty } from '../common/utils/quantity';
 
 /** The one answer to every fake-order control, so a visitor is never told which one fired (storefront-api.md 4.10) */
 export const ORDER_REFUSED =
@@ -108,7 +109,7 @@ const dec = (value: Prisma.Decimal | number | string) => toPoisha(value);
 
 interface SavedLine {
   variant_id: number;
-  quantity: number;
+  quantity: Prisma.Decimal | number;
   unit_price: Prisma.Decimal;
   line_total: Prisma.Decimal;
   promotion_discount_amount: Prisma.Decimal;
@@ -669,7 +670,7 @@ export class StoreOrdersService {
           variant_name: item.variant.name,
           image,
           unit_price: money(dec(item.unit_price)),
-          qty: item.quantity,
+          qty: asQty(item.quantity),
           line_total: money(lineTotal),
         },
       };

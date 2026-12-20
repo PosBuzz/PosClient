@@ -39,6 +39,8 @@ export interface QuoteInputLine {
   taxMethod: string;
   qty: number;
   sellable: number;
+  /** 0.5 for a product sold by weight or volume (1.5 kg); absent for whole numbers */
+  qtyStep?: number;
 }
 
 export interface PromoResult {
@@ -66,6 +68,7 @@ export interface QuotedLine {
   image: StoreImage | null;
   unitPrice: number;
   qty: number;
+  qtyStep?: number;
   /** price times quantity plus exclusive tax (the POS line total, before any promotion) */
   lineTotal: number;
   tax: number;
@@ -168,7 +171,7 @@ export function buildQuote(input: {
     );
     const lineTotal = toPoisha(calc.line_total);
     // Tax added on top of the shown price (an inclusive product's line total is just price times quantity)
-    addedTax += lineTotal - line.unitPrice * line.qty;
+    addedTax += lineTotal - Math.round(line.unitPrice * line.qty);
     const maxQty = Math.max(0, Math.min(line.sellable, MAX_PER_ORDER));
     const available = line.qty <= maxQty;
     if (!available) {
@@ -201,6 +204,7 @@ export function buildQuote(input: {
       image: line.image,
       unitPrice: line.unitPrice,
       qty: line.qty,
+      ...(line.qtyStep ? { qtyStep: line.qtyStep } : {}),
       lineTotal,
       tax: toPoisha(calc.tax_amount),
       discount: 0,

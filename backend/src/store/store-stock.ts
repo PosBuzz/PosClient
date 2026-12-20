@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { isBatchExpired } from '../consumer/inventory/utils/batch-location.util';
+import { asQty } from '../common/utils/quantity';
 
 export type StockStatus = 'IN_STOCK' | 'FEW_LEFT' | 'OUT_OF_STOCK';
 
@@ -20,8 +21,12 @@ export const MAX_PER_ORDER = 20;
 export function stockInfo(
   sellable: number,
   fewLeftThreshold: number,
+  /** The unit allows decimals (kg): the real amount counts, not whole units only */
+  decimals = false,
 ): StockInfo {
-  const units = Math.max(0, Math.floor(sellable));
+  const units = decimals
+    ? Math.max(0, Math.round(sellable * 1000) / 1000)
+    : Math.max(0, Math.floor(sellable));
   const max = Math.min(units, MAX_PER_ORDER);
   if (units === 0) {
     return {
@@ -86,7 +91,7 @@ export async function sellableByVariant(
   });
   for (const batch of batches) {
     if (isBatchExpired(batch, now)) continue;
-    const free = batch.quantity - batch.reserved_quantity;
+    const free = asQty(batch.quantity) - asQty(batch.reserved_quantity);
     if (free <= 0) continue;
     result.set(batch.variant_id, (result.get(batch.variant_id) ?? 0) + free);
   }

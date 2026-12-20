@@ -14,6 +14,7 @@ import { InventoryAdjustmentService } from '../../src/consumer/inventory/service
 import { InventoryTransferService } from '../../src/consumer/inventory/services/inventory-transfer.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { InventoryService } from '../../src/consumer/inventory/services/inventory.service';
+import { asQty } from '../../src/common/utils/quantity';
 
 describe('inventory', () => {
   const db = getPrisma();
@@ -426,7 +427,7 @@ describe('inventory', () => {
     expect(summary.physical_quantity).toBe(raw._sum.quantity);
     expect(summary.reserved_quantity).toBe(raw._sum.reserved_quantity);
     expect(summary.total_quantity).toBe(
-      raw._sum.quantity! - raw._sum.reserved_quantity!,
+      asQty(raw._sum.quantity) - asQty(raw._sum.reserved_quantity),
     );
     expect(summary.total_batches).toBe(raw._count);
     expect(summary.low_stock_variants).toBe(1);

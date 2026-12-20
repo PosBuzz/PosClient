@@ -14,6 +14,7 @@
     "sku": "SKU8",
     "tax_method": "EXCLUSIVE",
     "tax_percentage": 5,
+    "unit_allows_decimals": false,
     "unit_name": "Unit 7",
     "wholesale_price": null
   },
@@ -32,6 +33,7 @@
     "sku": "SKU15",
     "tax_method": "INCLUSIVE",
     "tax_percentage": 15,
+    "unit_allows_decimals": false,
     "unit_name": "Unit 14",
     "wholesale_price": null
   },
@@ -50,6 +52,7 @@
     "sku": "SKU22",
     "tax_method": "EXCLUSIVE",
     "tax_percentage": 0,
+    "unit_allows_decimals": false,
     "unit_name": "Unit 21",
     "wholesale_price": null
   }

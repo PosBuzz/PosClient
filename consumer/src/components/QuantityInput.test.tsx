@@ -59,4 +59,39 @@ describe("QuantityInput", () => {
     expect(onChange).toHaveBeenLastCalledWith(1);
     expect(onChange).not.toHaveBeenCalledWith(12);
   });
+  it("[CO-QTY-010] a unit that allows decimals accepts 1.5, steps by 0.5 and keeps three decimals", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    function Decimal() {
+      const [qty, setQty] = useState(1);
+      return (
+        <QuantityInput
+          name="Rice"
+          value={qty}
+          decimals
+          onChange={(q) => {
+            onChange(q);
+            setQty(q);
+          }}
+        />
+      );
+    }
+    render(<Decimal />);
+    await user.click(screen.getByLabelText("Increase Rice"));
+    expect(onChange).toHaveBeenLastCalledWith(1.5);
+    await user.click(screen.getByLabelText("Decrease Rice"));
+    expect(onChange).toHaveBeenLastCalledWith(1);
+    await user.clear(box());
+    await user.type(box(), "2.25");
+    expect(onChange).toHaveBeenLastCalledWith(2.25);
+  });
+
+  it("[CO-QTY-011] a whole-number unit still reports nothing for 1.5", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<Harness onChange={onChange} />);
+    await user.clear(box());
+    await user.type(box(), "1.5");
+    expect(onChange).not.toHaveBeenCalledWith(1.5);
+  });
 });

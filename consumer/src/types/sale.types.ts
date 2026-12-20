@@ -38,6 +38,8 @@ export interface SaleItem {
   wholesale_price?: number;
   image?: string;
   unit_name: string;
+  /** The unit allows quantities like 1.5 (kg, litre) */
+  unit_allows_decimals?: boolean;
   tax_percentage?: number;
   tax_method?: string; // "inclusive" or "exclusive"
   returned_quantity?: number; // Qty of this line returned across all returns
@@ -360,6 +362,8 @@ export interface ProductVariantForSale {
   product_name: string;
   product_code?: string;
   unit_name: string;
+  /** The unit allows quantities like 1.5 (kg, litre) */
+  unit_allows_decimals?: boolean;
   tax_percentage: number;
   tax_method: string; // "inclusive" or "exclusive"
   /** Distinct storage locations of this variant's batches in the branch */

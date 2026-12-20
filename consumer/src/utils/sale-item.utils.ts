@@ -123,6 +123,7 @@ export const upsertVariantInSaleItems = ({
     wholesale_price: Number(variant.wholesale_price || 0),
     image: variant.image ?? undefined,
     unit_name: variant.unit_name,
+    unit_allows_decimals: variant.unit_allows_decimals,
     tax_percentage: Number(variant.tax_percentage || 0),
     tax_method: variant.tax_method || "EXCLUSIVE",
   };

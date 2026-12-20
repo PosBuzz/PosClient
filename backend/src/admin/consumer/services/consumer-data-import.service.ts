@@ -14,6 +14,7 @@ import {
   RunConsumerDataImportDto,
 } from '../dto/consumer-data-import.dto';
 import { isClientError } from '../../../common/errors/client-error';
+import { asQty } from '../../../common/utils/quantity';
 
 type ImportAction = 'created' | 'updated' | 'skipped' | 'conflicts';
 type ImportSummary = Record<
@@ -623,7 +624,8 @@ export class ConsumerDataImportService {
                 batch_id: target.id,
                 inventoryBatchId: target.id,
                 event_type: 'ADJUSTMENT',
-                quantity_delta: target.quantity - previousQuantity,
+                quantity_delta:
+                  asQty(target.quantity) - asQty(previousQuantity),
                 quantity_after: target.quantity,
                 reference_id: target.id,
                 reference_type: 'inventory_batches',
@@ -642,7 +644,7 @@ export class ConsumerDataImportService {
             created_at: source.created_at,
           },
         });
-        if (target.quantity > 0) {
+        if (asQty(target.quantity) > 0) {
           await tx.inventoryAuditLog.create({
             data: {
               consumer_id: targetId,

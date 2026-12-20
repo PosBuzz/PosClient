@@ -24,9 +24,11 @@ function parseItems(value: unknown): QuoteRequest['items'] | null {
       Number.isInteger(item.variant_id) &&
       (item.variant_id as number) >= 1 &&
       (item.variant_id as number) <= 2147483647 &&
-      Number.isInteger(item.qty) &&
-      (item.qty as number) >= 1 &&
-      (item.qty as number) <= 99,
+      Number.isFinite(item.qty) &&
+      (item.qty as number) >= 0.001 &&
+      (item.qty as number) <= 99 &&
+      // whole numbers, or up to three decimals (the server decides whether the unit allows them)
+      Math.abs(Math.round((item.qty as number) * 1000) - (item.qty as number) * 1000) < 1e-6,
   );
   return valid ? (items as QuoteRequest['items']) : null;
 }

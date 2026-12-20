@@ -36,7 +36,11 @@ describe('return DTO', () => {
       'exchanges.0.variant_id',
       'exchanges.0.batch_id',
       'exchanges.0.quantity',
-    ].map((path) => [path, 1.5, 'isInt'] as const),
+    ].map((path) =>
+      /quantity/.test(path)
+        ? ([path, 1.5555, 'isQuantityValue'] as const)
+        : ([path, 1.5, 'isInt'] as const),
+    ),
     ...[
       'shipping_refund_amount',
       'payments.0.amount',

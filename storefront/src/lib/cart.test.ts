@@ -103,4 +103,25 @@ describe('what reaches the API', () => {
     expect(parsed.ok).toBe(false);
     expect(parsed).toMatchObject({ message: expect.stringContaining(word) });
   });
+  it('[SF-CART-060] a variant sold by weight takes steps of 0.5, keeps three decimals and never goes below one step', () => {
+    const rice: CartItem = { ...line(7, 1.5), step: 0.5 };
+    expect(addItem([], rice, 20)).toMatchObject({ added: 1.5, items: [{ qty: 1.5, step: 0.5 }] });
+    expect(addItem([rice], { ...rice, qty: 0.5 }, 20).items[0].qty).toBe(2);
+    expect(addItem([rice], { ...rice, qty: 30 }, 20)).toMatchObject({ added: 18.5, reason: 'limit' });
+    expect(setQty([rice], 7, 0.25)[0].qty).toBe(0.5);
+    expect(setQty([rice], 7, 2.3456)[0].qty).toBe(2.346);
+    // a whole-number variant still floors
+    expect(setQty([line(1, 2)], 1, 2.7)[0].qty).toBe(2);
+  });
+
+  it('[SF-CART-061] a stored fractional line survives only when its step says it may', () => {
+    const stored = [{ ...line(7, 1.5), step: 0.5 }, line(8, 1.5)];
+    expect(parseCart(JSON.stringify(stored))).toEqual([{ ...line(7, 1.5), step: 0.5 }]);
+  });
+  it('[SF-REQ-061] a quote may ask for up to three decimals (the server decides if the unit allows them), no more', () => {
+    expect(parseQuoteRequest({ items: [{ variant_id: 1, qty: 1.5 }] }).ok).toBe(true);
+    expect(parseQuoteRequest({ items: [{ variant_id: 1, qty: 0.001 }] }).ok).toBe(true);
+    expect(parseQuoteRequest({ items: [{ variant_id: 1, qty: 1.5555 }] }).ok).toBe(false);
+    expect(parseQuoteRequest({ items: [{ variant_id: 1, qty: 0 }] }).ok).toBe(false);
+  });
 });

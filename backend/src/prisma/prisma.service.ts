@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { errorMessage } from '../common/utils/error.util';
+import { convertQuantitiesInPlace } from '../common/utils/quantity-json.interceptor';
 
 @Injectable()
 export class PrismaService
@@ -21,6 +22,13 @@ export class PrismaService
         { emit: 'event', level: 'warn' },
       ],
       errorFormat: 'minimal',
+    });
+
+    // Quantities are stored with up to three decimals (numeric columns), which the client hands back as Decimal objects.
+    // The app has always worked with plain numbers for them, so they are turned back into numbers as results come in.
+    this.$use(async (params, next) => {
+      const result: unknown = await next(params);
+      return convertQuantitiesInPlace(result);
     });
 
     // @ts-expect-error - Prisma event types are not exposed for $on

@@ -1,8 +1,9 @@
+import { Decimalish, qty } from '../../../common/utils/quantity';
 import { isBatchExpired } from '../../inventory/utils/batch-location.util';
 
 type AllocatableBatch = {
-  quantity: number;
-  reserved_quantity: number;
+  quantity: Decimalish;
+  reserved_quantity: Decimalish;
   created_at: Date;
   expiry_date?: Date | null;
 };
@@ -13,7 +14,7 @@ export function sellableBatchesFifo<B extends AllocatableBatch>(
 ): B[] {
   return batches
     .filter((batch) => !isBatchExpired(batch))
-    .filter((batch) => batch.quantity - batch.reserved_quantity > 0)
+    .filter((batch) => qty(batch.quantity) - qty(batch.reserved_quantity) > 0)
     .sort((a, b) => a.created_at.getTime() - b.created_at.getTime());
 }
 
@@ -29,10 +30,13 @@ export function allocateFifo<B extends AllocatableBatch>(
   let remaining = quantity;
   for (const batch of batches) {
     if (remaining <= 0) break;
-    const take = Math.min(remaining, batch.quantity - batch.reserved_quantity);
+    const take = Math.min(
+      remaining,
+      qty(batch.quantity) - qty(batch.reserved_quantity),
+    );
     if (take > 0) {
       allocations.push({ batch, quantity: take });
-      remaining -= take;
+      remaining = qty(remaining - take);
     }
   }
   return remaining > 0 ? null : allocations;

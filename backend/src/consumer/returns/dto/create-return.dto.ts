@@ -10,6 +10,7 @@ import {
 } from 'class-validator';
 import { Type, Transform } from 'class-transformer';
 import { PaymentMethodEnum, PaymentTypeEnum } from '@prisma/client';
+import { IsQuantityValue } from '../../../common/validators/is-quantity';
 
 export class CreateReturnItemDto {
   @IsInt()
@@ -25,7 +26,7 @@ export class CreateReturnItemDto {
   @Type(() => Number)
   batch_id?: number;
 
-  @IsInt()
+  @IsQuantityValue()
   @Type(() => Number)
   quantity: number;
 }
@@ -63,7 +64,7 @@ export class CreateReturnExchangeDto {
   @Type(() => Number)
   batch_id?: number;
 
-  @IsInt()
+  @IsQuantityValue()
   @Type(() => Number)
   quantity: number;
 

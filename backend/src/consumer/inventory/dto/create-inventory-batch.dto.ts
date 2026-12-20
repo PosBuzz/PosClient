@@ -14,6 +14,7 @@ import {
   IsPositive,
 } from 'class-validator';
 import { PaymentMethodEnum, PaymentTypeEnum } from '@prisma/client';
+import { IsQuantityValue } from '../../../common/validators/is-quantity';
 
 export class BatchPaymentItemDto {
   @IsNotEmpty()
@@ -48,8 +49,7 @@ export class CreateInventoryBatchDto {
   @IsString()
   batch_number: string;
 
-  @IsInt()
-  @Min(1)
+  @IsQuantityValue()
   @Type(() => Number)
   quantity: number;
 

@@ -433,6 +433,7 @@ const RestaurantPosLayout = ({
                     </div>
                     <div className="restaurant-pos__qty">
                       <QuantityInput
+                        decimals={item.unit_allows_decimals}
                         value={item.quantity}
                         name={item.product_name}
                         onChange={(quantity) =>

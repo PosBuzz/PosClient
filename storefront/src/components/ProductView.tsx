@@ -29,7 +29,8 @@ export function ProductView({ product, askLinks }: { product: ProductDetail; ask
 
   const variant = product.variants.find((item) => item.id === variantId)!;
   const max = variant.stock.max_per_order;
-  const soldOut = max < 1;
+  const step = variant.qty_step ?? 1;
+  const soldOut = max < (step < 1 ? step : 1);
   const shown = product.images.find((image) => image.id === imageId) ?? variant.image ?? product.images[0] ?? null;
 
   function choose(id: number) {
@@ -41,7 +42,7 @@ export function ProductView({ product, askLinks }: { product: ProductDetail; ask
 
   function addToCart() {
     const result = add(
-      { variant_id: variant.id, qty, slug: product.slug, name: product.name, variant: product.has_variants ? variant.name : '' },
+      { variant_id: variant.id, qty, slug: product.slug, name: product.name, variant: product.has_variants ? variant.name : '', ...(step < 1 ? { step } : {}) },
       max,
     );
     if (result.added) {
@@ -107,7 +108,7 @@ export function ProductView({ product, askLinks }: { product: ProductDetail; ask
         )}
 
         <div className="mt-5 flex flex-wrap items-center gap-3">
-          {!soldOut && <QtyStepper label={product.name} value={qty} max={max} onChange={setQty} />}
+          {!soldOut && <QtyStepper label={product.name} value={qty} max={max} step={step} onChange={setQty} />}
           <button type="button" className="btn btn-primary min-w-40 flex-1" onClick={addToCart} disabled={soldOut}>
             {soldOut ? 'Out of stock' : 'Add to cart'}
           </button>

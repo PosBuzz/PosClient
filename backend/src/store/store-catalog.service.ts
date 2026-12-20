@@ -133,6 +133,7 @@ const productInclude = {
       sku: true,
       regular_price: true,
       web_price: { select: { consumer_id: true, price: true } },
+      sale_unit: { select: { allow_decimals: true } },
     },
   },
   tags: {
@@ -458,7 +459,12 @@ export class StoreCatalogService {
         price: money(
           Math.round(Number(webPrice(shop.consumerId, variant)) * 100),
         ),
-        stock: stockInfo(sellable.get(variant.id) ?? 0, shop.fewLeftThreshold),
+        stock: stockInfo(
+          sellable.get(variant.id) ?? 0,
+          shop.fewLeftThreshold,
+          variant.sale_unit.allow_decimals,
+        ),
+        ...(variant.sale_unit.allow_decimals ? { qty_step: 0.5 } : {}),
         image: this.variantImage(row, variant.id),
       })),
       size_chart: productWeb.size_chart_enabled
@@ -670,7 +676,11 @@ export class StoreCatalogService {
       Math.round(Number(webPrice(row.consumer_id, variant)) * 100),
     );
     const infos: StockInfo[] = row.variants.map((variant) =>
-      stockInfo(sellable.get(variant.id) ?? 0, threshold),
+      stockInfo(
+        sellable.get(variant.id) ?? 0,
+        threshold,
+        variant.sale_unit.allow_decimals,
+      ),
     );
     const category = row.category?.web?.is_visible
       ? { slug: row.category.web.slug, name: row.category.name }

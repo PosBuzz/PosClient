@@ -6,6 +6,7 @@ import {
   orderMovement,
 } from '../../consumer/sales/revenue-queries';
 import { PrismaService } from '../../prisma/prisma.service';
+import { asQty } from '../../common/utils/quantity';
 
 /** The longest period one report covers */
 export const REPORT_MAX_DAYS = 400;
@@ -60,8 +61,8 @@ export function unitCost(item: ReportSale['items'][number]): number | null {
       missing = true;
       continue;
     }
-    units += part.quantity;
-    total += part.quantity * cents(part.batch.cost_price);
+    units += asQty(part.quantity);
+    total += asQty(part.quantity) * cents(part.batch.cost_price);
   }
   if (units > 0 && !missing) return total / units;
   if (!item.batch_allocations.length && item.batch) {
@@ -231,8 +232,8 @@ export class CampaignReportService {
       let unknown = 0;
       for (const item of sale.items) {
         const unit = unitCost(item);
-        if (unit === null) unknown += item.quantity;
-        else cost += unit * item.quantity;
+        if (unit === null) unknown += asQty(item.quantity);
+        else cost += unit * asQty(item.quantity);
       }
       return { cost, unknown };
     };
@@ -270,8 +271,8 @@ export class CampaignReportService {
       for (const returned of row.items) {
         const item = sale.items.find((i) => i.id === returned.sale_item_id);
         const unit = item ? unitCost(item) : null;
-        if (unit === null) unknown += returned.quantity;
-        else cost += unit * returned.quantity;
+        if (unit === null) unknown += asQty(returned.quantity);
+        else cost += unit * asQty(returned.quantity);
       }
       for (const totals of [bucket(sale), total]) {
         totals.returned += value;

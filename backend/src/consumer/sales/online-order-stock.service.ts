@@ -13,6 +13,11 @@ import {
   allocateFifo,
   sellableBatchesFifo,
 } from './utils/batch-allocation.util';
+import {
+  asQty,
+  isQuantity,
+  variantsRefusingDecimals,
+} from '../../common/utils/quantity';
 
 type Tx = Prisma.TransactionClient;
 
@@ -125,9 +130,12 @@ export class OnlineOrderStockService {
       throw new BadRequestException('An order must contain at least one item');
     }
     // The caller is a public endpoint: a bad quantity is a plain 400, never a crash or a negative hold
-    const bad = input.items.find(
-      (line) => !Number.isInteger(line.quantity) || line.quantity < 1,
-    );
+    const invalid = input.items.find((line) => !isQuantity(line.quantity));
+    const refused = invalid
+      ? []
+      : await variantsRefusingDecimals(tx, input.items);
+    const bad =
+      invalid ?? input.items.find((line) => refused.includes(line.variant_id));
     if (bad) {
       throw new BadRequestException(
         `The quantity for product variant ${bad.variant_id} must be a whole number of 1 or more.`,
@@ -155,7 +163,7 @@ export class OnlineOrderStockService {
       const allocations = allocateFifo(candidates, line.quantity);
       if (!allocations) {
         const free = candidates.reduce(
-          (sum, b) => sum + b.quantity - b.reserved_quantity,
+          (sum, b) => sum + asQty(b.quantity) - asQty(b.reserved_quantity),
           0,
         );
         throw new OnlineStockShortError(line.variant_id, free, line.quantity);

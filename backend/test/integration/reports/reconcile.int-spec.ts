@@ -5,6 +5,7 @@ import { SalesService } from '../../../src/consumer/sales/services/sales.service
 import { DashboardService } from '../../../src/consumer/dashboard/services/dashboard.service';
 import { InventoryService } from '../../../src/consumer/inventory/services/inventory.service';
 import { Scenario, at, buildBusinessDay, iso } from './scenario';
+import { asQty } from '../../../src/common/utils/quantity';
 
 /** The reports compared with each other (BE-RPT-100…111). */
 describe('reports: cross-report reconciliation', () => {
@@ -213,10 +214,10 @@ describe('reports: cross-report reconciliation', () => {
         where: { variant_id: p.variant.id },
       });
       const rawAvailable = sum(
-        batches.map((b) => b.quantity - b.reserved_quantity),
+        batches.map((b) => asQty(b.quantity) - asQty(b.reserved_quantity)),
       );
-      physical += sum(batches.map((b) => b.quantity));
-      reserved += sum(batches.map((b) => b.reserved_quantity));
+      physical += sum(batches.map((b) => asQty(b.quantity)));
+      reserved += sum(batches.map((b) => asQty(b.reserved_quantity)));
       const view: any = await inventory.getVariantStock(p.variant.id, cid);
       expect(view.total_stock).toBe(rawAvailable);
     }

@@ -13,6 +13,11 @@ import { UpdateInventoryBatchDto } from '../dto/update-inventory-batch.dto';
 import { errorStack } from '../../../common/utils/error.util';
 import { priceChanged as pricesDiffer } from '../../product/utils/price.util';
 import { isClientError } from '../../../common/errors/client-error';
+import {
+  asQty,
+  variantsRefusingDecimals,
+  wholeNumbersOnly,
+} from '../../../common/utils/quantity';
 
 @Injectable()
 export class InventoryBatchService {
@@ -36,6 +41,15 @@ export class InventoryBatchService {
 
       if (!variant) {
         throw new NotFoundException('Product variant not found');
+      }
+      if (
+        (
+          await variantsRefusingDecimals(this.prisma, [
+            { variant_id: variant.id, quantity: dto.quantity },
+          ])
+        ).length
+      ) {
+        throw new BadRequestException(wholeNumbersOnly(variant.id));
       }
 
       // Verify branch belongs to consumer (if provided)
@@ -536,7 +550,7 @@ export class InventoryBatchService {
     try {
       const batch = await this.findOne(id, consumerId);
 
-      if (batch.quantity > 0) {
+      if (asQty(batch.quantity) > 0) {
         throw new BadRequestException(
           'Cannot delete a batch that still has stock. Reduce it to 0 with an inventory adjustment first; batches with history are kept for the audit trail.',
         );

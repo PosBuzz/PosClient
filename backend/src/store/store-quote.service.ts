@@ -80,6 +80,7 @@ export class StoreQuoteService {
         name: true,
         regular_price: true,
         web_price: { select: { consumer_id: true, price: true } },
+        sale_unit: { select: { allow_decimals: true } },
         product: {
           select: {
             id: true,
@@ -102,6 +103,17 @@ export class StoreQuoteService {
     const byId = new Map(variants.map((variant) => [variant.id, variant]));
     if (merged.some((line) => !byId.has(line.variant_id))) {
       throw new BadRequestException(ITEM_GONE);
+    }
+    const wholeOnly = merged.find(
+      (line) =>
+        !Number.isInteger(line.qty) &&
+        !byId.get(line.variant_id)!.sale_unit.allow_decimals,
+    );
+    if (wholeOnly) {
+      const variant = byId.get(wholeOnly.variant_id)!;
+      throw new BadRequestException(
+        `${variant.product.name} can only be ordered in whole numbers.`,
+      );
     }
     const sellable = await sellableByVariant(
       this.prisma,
@@ -130,6 +142,7 @@ export class StoreQuoteService {
         taxMethod: variant.product.tax_method,
         qty: line.qty,
         sellable: sellable.get(variant.id) ?? 0,
+        ...(variant.sale_unit.allow_decimals ? { qtyStep: 0.5 } : {}),
       };
     });
 
@@ -370,6 +383,7 @@ export function quoteResponse(quote: QuoteResult) {
       line_total: money(line.lineTotal),
       available: line.available,
       max_qty: line.maxQty,
+      ...(line.qtyStep ? { qty_step: line.qtyStep } : {}),
     })),
     subtotal: money(quote.subtotal),
     discount: money(quote.discount),

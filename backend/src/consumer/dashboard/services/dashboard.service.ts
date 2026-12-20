@@ -27,6 +27,7 @@ import {
   totalsOf,
 } from '../../sales/revenue-queries';
 import { cancelRefundsIn, sumRefunds } from '../../sales/cancel-refunds';
+import { asQty } from '../../../common/utils/quantity';
 @Injectable()
 export class DashboardService {
   private readonly logger = new Logger(DashboardService.name);
@@ -508,7 +509,7 @@ export class DashboardService {
           product_name: batch.variant?.product?.name ?? 'Unknown Product',
           variant_name: batch.variant?.name ?? 'Unknown Variant',
           batch_number: batch.batch_number,
-          quantity: batch.quantity,
+          quantity: asQty(batch.quantity),
           expiry_date: (batch.expiry_date ?? new Date()).toISOString(),
           branch_name: batch.branch?.name,
         })),

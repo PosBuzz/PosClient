@@ -3,6 +3,7 @@ import { GetProductAuditDto } from '../dto/get-product-audit.dto';
 import { ProductAuditPdfService } from './product-audit-pdf.service';
 import { InventoryAuditLog } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { asQty } from '../../common/utils/quantity';
 
 @Injectable()
 export class ProductAuditService {
@@ -56,7 +57,7 @@ export class ProductAuditService {
     });
 
     const totalCurrentStock = currentBatches.reduce(
-      (sum, b) => sum + b.quantity,
+      (sum, b) => sum + asQty(b.quantity),
       0,
     );
 
@@ -76,7 +77,10 @@ export class ProductAuditService {
     });
 
     // --- OVERALL CALCULATIONS ---
-    const netChange = logs.reduce((sum, log) => sum + log.quantity_delta, 0);
+    const netChange = logs.reduce(
+      (sum, log) => sum + asQty(log.quantity_delta),
+      0,
+    );
     const openingStock = totalCurrentStock - netChange;
 
     // --- BRANCH SPECIFIC CALCULATIONS ---
@@ -92,11 +96,11 @@ export class ProductAuditService {
       const branchLogs = logs.filter((l) => l.branch_id === branchId);
 
       const branchCurrentStock = branchBatches.reduce(
-        (sum, b) => sum + b.quantity,
+        (sum, b) => sum + asQty(b.quantity),
         0,
       );
       const branchNetChange = branchLogs.reduce(
-        (sum, l) => sum + l.quantity_delta,
+        (sum, l) => sum + asQty(l.quantity_delta),
         0,
       );
       const branchOpeningStock = branchCurrentStock - branchNetChange;
@@ -151,7 +155,7 @@ export class ProductAuditService {
       const currentQty = group.batchInfo.quantity || 0;
       const periodDelta = group.events.reduce(
         (sum: number, e: Pick<InventoryAuditLog, 'quantity_delta'>) =>
-          sum + e.quantity_delta,
+          sum + asQty(e.quantity_delta),
         0,
       );
       group.periodStartQty = currentQty - periodDelta;

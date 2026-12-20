@@ -16,7 +16,21 @@ describe('sale DTO validation', () => {
         ...sale,
         items: [{ ...sale.items[0], quantity: 0 }],
       }),
-    ).toContain('items.0.quantity.min'));
+    ).toContain('items.0.quantity.isQuantityValue'));
+  it('[BE-DTO-002A] a quantity with up to three decimals is a valid shape (the unit decides), four decimals are not', async () => {
+    expect(
+      await errorsFor(CreateSaleDto, {
+        ...sale,
+        items: [{ ...sale.items[0], quantity: 1.5 }],
+      }),
+    ).toEqual([]);
+    expect(
+      await errorsFor(CreateSaleDto, {
+        ...sale,
+        items: [{ ...sale.items[0], quantity: 1.5555 }],
+      }),
+    ).toContain('items.0.quantity.isQuantityValue');
+  });
   it('[BE-DTO-003] negative prices, tax and every discount are rejected', async () => {
     for (const field of [
       'unit_price',
@@ -112,7 +126,7 @@ describe('sale DTO validation', () => {
   it('[BE-DTO-009] numeric strings are not implicitly converted; unknown fields pass through', async () => {
     const plain = { ...sale, items: [{ ...sale.items[0], quantity: '5' }] };
     expect(await errorsFor(CreateSaleDto, plain)).toContain(
-      'items.0.quantity.isInt',
+      'items.0.quantity.isQuantityValue',
     );
     expect(plainToInstance(CreateSaleDto, plain).items[0].quantity).toBe('5');
     const pipe = new ValidationPipe({ transform: true });
