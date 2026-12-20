@@ -1,3 +1,4 @@
+import { QuantityJsonInterceptor } from './common/utils/quantity-json.interceptor';
 import { HttpAdapterHost } from '@nestjs/core';
 import * as cookieParser from 'cookie-parser';
 import helmet from 'helmet';
@@ -195,6 +196,7 @@ export function configureApp(
 
   // Global filters for Prisma exceptions
   const { httpAdapter } = app.get(HttpAdapterHost);
+  app.useGlobalInterceptors(new QuantityJsonInterceptor());
   app.useGlobalFilters(new PrismaClientExceptionFilter(httpAdapter));
   app.useGlobalFilters(new PrismaClientValidationExceptionFilter(httpAdapter));
   app.useGlobalFilters(

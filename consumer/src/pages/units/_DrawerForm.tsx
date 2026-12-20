@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Button, Drawer, Form, Input } from "antd";
+import { Button, Drawer, Form, Input, Switch } from "antd";
 import { useEffect } from "react";
 import { patch, post } from "../../api/crud-api";
 import { endpoints } from "../../api/endpoints";
@@ -10,6 +10,7 @@ import { getErrorMessage } from "../../utils/api-error";
 interface UnitFormValues {
   id: number;
   name: string;
+  allow_decimals?: boolean;
 }
 
 interface DrawerFormProps {
@@ -78,6 +79,7 @@ export default function DrawerForm({
     if (isEditing && editedItem) {
       form.setFieldsValue({
         name: editedItem.name,
+        allow_decimals: editedItem.allow_decimals ?? false,
       });
     } else {
       form.resetFields();
@@ -108,6 +110,16 @@ export default function DrawerForm({
           rules={[{ required: true, message: "Unit name is required" }]}
         >
           <Input placeholder="Enter unit name (e.g. Kilogram, Liter)" />
+        </Form.Item>
+
+        <Form.Item
+          label="Allow decimals"
+          name="allow_decimals"
+          valuePropName="checked"
+          initialValue={false}
+          extra="Turn on for things sold by weight or volume (kg, litre), so a sale can be 1.5. Stock of this unit may then have up to three decimals."
+        >
+          <Switch aria-label="Allow decimals" />
         </Form.Item>
 
         <Form.Item wrapperCol={{ offset: 8, span: 16 }}>

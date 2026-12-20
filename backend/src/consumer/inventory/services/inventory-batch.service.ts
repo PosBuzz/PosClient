@@ -13,6 +13,11 @@ import { UpdateInventoryBatchDto } from '../dto/update-inventory-batch.dto';
 import { errorStack } from '../../../common/utils/error.util';
 import { priceChanged as pricesDiffer } from '../../product/utils/price.util';
 import { isClientError } from '../../../common/errors/client-error';
+import {
+  asQty,
+  variantsRefusingDecimals,
+  wholeNumbersOnly,
+} from '../../../common/utils/quantity';
 
 @Injectable()
 export class InventoryBatchService {
@@ -36,6 +41,15 @@ export class InventoryBatchService {
 
       if (!variant) {
         throw new NotFoundException('Product variant not found');
+      }
+      if (
+        (
+          await variantsRefusingDecimals(this.prisma, [
+            { variant_id: variant.id, quantity: dto.quantity },
+          ])
+        ).length
+      ) {
+        throw new BadRequestException(wholeNumbersOnly(variant.id));
       }
 
       // Verify branch belongs to consumer (if provided)
@@ -389,6 +403,64 @@ export class InventoryBatchService {
     }
   }
 
+  /**
+   * Who got units of this batch: one row per sale line that drew from it, newest first (for a recall or a complaint).
+   * Deleted sales and quotations are left out; `returned_quantity` says how much came back.
+   */
+  async sales(id: number, consumerId: number) {
+    const batch = await this.prisma.inventoryBatch.findFirst({
+      where: { id, variant: { product: { consumer_id: consumerId } } },
+      select: { id: true, batch_number: true },
+    });
+    if (!batch) {
+      throw new NotFoundException(`Inventory batch with ID ${id} not found`);
+    }
+    const rows = await this.prisma.saleItemBatch.findMany({
+      where: {
+        batch_id: id,
+        sale_item: {
+          sale: {
+            consumer_id: consumerId,
+            deleted_at: null,
+            sale_type: { not: 'quotation' },
+          },
+        },
+      },
+      orderBy: { id: 'desc' },
+      select: {
+        quantity: true,
+        returned_quantity: true,
+        sale_item: {
+          select: {
+            sale: {
+              select: {
+                id: true,
+                sale_number: true,
+                sale_date: true,
+                customer_id: true,
+                customer_name: true,
+                customer_phone: true,
+              },
+            },
+          },
+        },
+      },
+    });
+    return {
+      batch,
+      sales: rows.map((row) => ({
+        sale_id: row.sale_item.sale.id,
+        sale_number: row.sale_item.sale.sale_number,
+        sale_date: row.sale_item.sale.sale_date,
+        customer_id: row.sale_item.sale.customer_id,
+        customer_name: row.sale_item.sale.customer_name,
+        customer_phone: row.sale_item.sale.customer_phone,
+        quantity: row.quantity,
+        returned_quantity: row.returned_quantity,
+      })),
+    };
+  }
+
   async update(id: number, consumerId: number, dto: UpdateInventoryBatchDto) {
     try {
       const _batch = await this.findOne(id, consumerId);
@@ -478,7 +550,7 @@ export class InventoryBatchService {
     try {
       const batch = await this.findOne(id, consumerId);
 
-      if (batch.quantity > 0) {
+      if (asQty(batch.quantity) > 0) {
         throw new BadRequestException(
           'Cannot delete a batch that still has stock. Reduce it to 0 with an inventory adjustment first; batches with history are kept for the audit trail.',
         );

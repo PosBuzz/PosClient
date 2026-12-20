@@ -17,11 +17,11 @@ const FALLBACK = 'We could not price your cart. Please try again.';
  * The server's price for the cart. Asked again whenever the lines or the area change, after a short pause (the API allows a
  * visitor 30 a minute); an answer to an older cart is never shown as current.
  */
-export function useQuote(items: CartItem[], area: DeliveryArea, phone = ''): QuoteState & { retry: () => void } {
+export function useQuote(items: CartItem[], area: DeliveryArea, phone = '', promo = ''): QuoteState & { retry: () => void } {
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{ key: string; quote?: QuoteResponse; message?: string } | null>(null);
   const body = items.length
-    ? JSON.stringify({ items: items.map(({ variant_id, qty }) => ({ variant_id, qty })), area, ...(phone ? { phone } : {}) })
+    ? JSON.stringify({ items: items.map(({ variant_id, qty }) => ({ variant_id, qty })), area, ...(phone ? { phone } : {}), ...(promo ? { promo_code: promo } : {}) })
     : '';
   const key = `${attempt} ${body}`;
 

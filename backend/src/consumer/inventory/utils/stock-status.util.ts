@@ -1,11 +1,12 @@
+import { Decimalish } from '../../../common/utils/quantity';
 import { availableQuantity } from './batch-location.util';
 
 export type StockStatus = 'ok' | 'low' | 'out';
 
 type StatusBatch = {
   branch_id: number;
-  quantity: number;
-  reserved_quantity?: number | null;
+  quantity: Decimalish;
+  reserved_quantity?: Decimalish | null;
   expiry_date?: Date | null;
 };
 

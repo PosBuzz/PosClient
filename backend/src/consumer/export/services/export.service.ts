@@ -4,6 +4,7 @@ import * as PDFDocument from 'pdfkit';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { ExportEntity, ExportFormat, ExportTable } from '../export.types';
+import { asQty } from '../../../common/utils/quantity';
 
 /** A guard against one request building an enormous file */
 export const EXPORT_ROW_LIMIT = 20000;
@@ -175,7 +176,7 @@ export class ExportService {
         b.variant.name,
         b.variant.sku ?? '',
         b.batch_number,
-        b.quantity,
+        asQty(b.quantity),
         money(b.cost_price),
         new Prisma.Decimal(b.cost_price).times(b.quantity).toNumber(),
         day(b.expiry_date),

@@ -43,6 +43,8 @@ export interface Variant {
   price: Money;
   stock: StockInfo;
   image: Image | null;
+  /** How much one step of the quantity box adds: 1, or 0.5 for something sold by weight or volume (1.5 kg) */
+  qty_step?: number;
 }
 
 export interface ProductDetail extends ProductCard {
@@ -54,6 +56,8 @@ export interface ProductDetail extends ProductCard {
   ask_for_size: boolean;
   tags: TagRef[];
   goes_well_with: ProductCard[];
+  /** 'manual' when the owner picked the products, 'auto' when they were found by category and tag */
+  goes_well_with_source?: 'manual' | 'auto';
   updated_at: string;
 }
 
@@ -150,6 +154,7 @@ export interface QuoteLine {
   line_total: Money;
   available: boolean;
   max_qty: number;
+  qty_step?: number;
 }
 
 export interface QuoteMessage {
@@ -163,6 +168,8 @@ export interface QuoteResponse {
   subtotal: Money;
   discount: Money;
   discount_label: string | null;
+  /** The promo code that gave the discount, when the visitor typed one that worked */
+  promo_code: string | null;
   delivery: Money;
   delivery_free: boolean;
   total: Money;

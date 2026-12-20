@@ -2,6 +2,7 @@ import { Prisma, PrismaClient, TaxMethod } from '@prisma/client';
 import { createTenant, Tenant } from './tenant.factory';
 import { createVariant } from './catalog.factory';
 import { seq } from './sequence';
+import { asQty } from '../../src/common/utils/quantity';
 export async function createVendor(
   db: PrismaClient,
   overrides: Partial<Prisma.VendorUncheckedCreateInput> = {},
@@ -31,11 +32,11 @@ export async function createBatch(
         quantity: 10,
         cost_price: 50,
         paid_amount:
-          (overrides.quantity ?? 10) * Number(overrides.cost_price ?? 50),
+          Number(overrides.quantity ?? 10) * Number(overrides.cost_price ?? 50),
         ...overrides,
       },
     });
-    if (batch.quantity > 0) {
+    if (asQty(batch.quantity) > 0) {
       await tx.inventoryAuditLog.create({
         data: {
           consumer_id: tenant.consumer.id,
@@ -48,7 +49,7 @@ export async function createBatch(
           quantity_after: batch.quantity,
           reference_id: batch.id,
           reference_type: 'inventory_batches',
-          notes: `Purchase batch ${batch.batch_number} - Qty: ${batch.quantity}`,
+          notes: `Purchase batch ${batch.batch_number} - Qty: ${asQty(batch.quantity)}`,
           created_by_user_id: tenant.adminUser.id,
           created_at: batch.created_at,
         },
@@ -65,6 +66,8 @@ export async function createStockedVariant(
     taxPercent?: number;
     taxMethod?: TaxMethod;
     batches: { qty: number; cost: number; createdAt?: Date }[];
+    /** The variant's sale unit allows quantities like 1.5 */
+    allowDecimals?: boolean;
   },
 ) {
   const variant = await createVariant(
@@ -76,6 +79,12 @@ export async function createStockedVariant(
       tax_method: opts.taxMethod ?? TaxMethod.EXCLUSIVE,
     },
   );
+  if (opts.allowDecimals) {
+    await db.unit.update({
+      where: { id: variant.sale_unit_id },
+      data: { allow_decimals: true },
+    });
+  }
   const batches = [];
   for (const batch of opts.batches) {
     batches.push(

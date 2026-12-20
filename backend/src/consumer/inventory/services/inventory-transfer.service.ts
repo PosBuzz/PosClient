@@ -12,6 +12,11 @@ import { InventoryHelperService } from './inventory-helper.service';
 import { errorStack } from '../../../common/utils/error.util';
 import { takeAvailableStock } from '../utils/stock-mutation.util';
 import { isClientError } from '../../../common/errors/client-error';
+import {
+  asQty,
+  isQuantity,
+  variantsRefusingDecimals,
+} from '../../../common/utils/quantity';
 
 @Injectable()
 export class InventoryTransferService {
@@ -59,13 +64,35 @@ export class InventoryTransferService {
       // A zero or negative quantity would reverse the transfer's direction
       if (
         !dto.items?.length ||
-        dto.items.some(
-          (item) => !Number.isInteger(item.quantity) || item.quantity < 1,
-        )
+        dto.items.some((item) => !isQuantity(item.quantity))
       ) {
         throw new BadRequestException(
           'A transfer needs at least one item and every quantity must be a positive whole number',
         );
+      }
+      // Decimals (1.5 kg) only for a unit that allows them
+      const fractional = dto.items.filter(
+        (item) => !Number.isInteger(item.quantity),
+      );
+      if (fractional.length) {
+        const batches = await this.prisma.inventoryBatch.findMany({
+          where: { id: { in: fractional.map((item) => item.batch_id) } },
+          select: { id: true, variant_id: true },
+        });
+        const refused = await variantsRefusingDecimals(
+          this.prisma,
+          fractional.flatMap((item) => {
+            const batch = batches.find((row) => row.id === item.batch_id);
+            return batch
+              ? [{ variant_id: batch.variant_id, quantity: item.quantity }]
+              : [];
+          }),
+        );
+        if (refused.length) {
+          throw new BadRequestException(
+            'A transfer needs at least one item and every quantity must be a positive whole number',
+          );
+        }
       }
 
       // The same batch listed twice must still fit in what is available
@@ -96,7 +123,8 @@ export class InventoryTransferService {
           );
         }
 
-        const availableQuantity = batch.quantity - batch.reserved_quantity;
+        const availableQuantity =
+          asQty(batch.quantity) - asQty(batch.reserved_quantity);
         if (availableQuantity < (requestedByBatch.get(item.batch_id) ?? 0)) {
           throw new BadRequestException(
             `Insufficient available quantity in batch ${item.batch_id}. Available: ${availableQuantity}, Requested: ${item.quantity}`,
@@ -411,7 +439,7 @@ export class InventoryTransferService {
           const updatedSourceBatch = await takeAvailableStock(
             prisma,
             item.batch_id,
-            item.quantity,
+            asQty(item.quantity),
           );
           if (!updatedSourceBatch) {
             throw new BadRequestException(
@@ -428,7 +456,7 @@ export class InventoryTransferService {
               batch_id: item.batch_id,
               inventoryBatchId: item.batch_id,
               event_type: 'TRANSFER_OUT',
-              quantity_delta: -item.quantity,
+              quantity_delta: -asQty(item.quantity),
               quantity_after: updatedSourceBatch.quantity,
               reference_id: item.id,
               reference_type: 'inventory_transfer_items',

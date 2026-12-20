@@ -3,6 +3,8 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { CODE_PROBLEM_MESSAGE } from '../campaigns/promo-code';
+import { usablePromoCode } from '../campaigns/promo-code-redeem';
 import { ConfigService } from '../config/config.service';
 import { PromotionsService } from '../consumer/promotions/services/promotions.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -31,6 +33,12 @@ import { sellableByVariant } from './store-stock';
 
 export const ITEM_GONE = 'One of the items is no longer available.';
 export const PROMO_CODE_UNKNOWN = 'That promo code is not valid.';
+export const PROMO_CODE_EXPIRED = 'That promo code has expired.';
+export const PROMO_CODE_USED_UP = 'That promo code has been used up.';
+export const PROMO_CODE_NOT_FOR_CART =
+  'That promo code does not apply to this order.';
+export const PROMO_CODE_BEATEN = (label: string) =>
+  `${label} already gives you a bigger saving than that code.`;
 
 export interface QuoteRequestInput {
   items: Array<{ variant_id: number; qty: number }>;
@@ -72,6 +80,7 @@ export class StoreQuoteService {
         name: true,
         regular_price: true,
         web_price: { select: { consumer_id: true, price: true } },
+        sale_unit: { select: { allow_decimals: true } },
         product: {
           select: {
             id: true,
@@ -94,6 +103,17 @@ export class StoreQuoteService {
     const byId = new Map(variants.map((variant) => [variant.id, variant]));
     if (merged.some((line) => !byId.has(line.variant_id))) {
       throw new BadRequestException(ITEM_GONE);
+    }
+    const wholeOnly = merged.find(
+      (line) =>
+        !Number.isInteger(line.qty) &&
+        !byId.get(line.variant_id)!.sale_unit.allow_decimals,
+    );
+    if (wholeOnly) {
+      const variant = byId.get(wholeOnly.variant_id)!;
+      throw new BadRequestException(
+        `${variant.product.name} can only be ordered in whole numbers.`,
+      );
     }
     const sellable = await sellableByVariant(
       this.prisma,
@@ -122,6 +142,7 @@ export class StoreQuoteService {
         taxMethod: variant.product.tax_method,
         qty: line.qty,
         sellable: sellable.get(variant.id) ?? 0,
+        ...(variant.sale_unit.allow_decimals ? { qtyStep: 0.5 } : {}),
       };
     });
 
@@ -153,9 +174,6 @@ export class StoreQuoteService {
     input: QuoteRequestInput,
   ): Promise<{ promo: PromoResult | null; promoMessages: QuoteMessage[] }> {
     const promoMessages: QuoteMessage[] = [];
-    if (input.promo_code?.trim()) {
-      promoMessages.push({ kind: 'warning', text: PROMO_CODE_UNKNOWN });
-    }
     if (lines.some((line) => line.qty > line.sellable)) {
       return { promo: null, promoMessages };
     }
@@ -218,6 +236,19 @@ export class StoreQuoteService {
         }
       }
     }
+    if (input.promo_code?.trim()) {
+      const coded = await this.codedPromotion(shop, input, customer?.id, cart);
+      if ('message' in coded) {
+        promoMessages.push({ kind: 'warning', text: coded.message });
+      } else if (!best || coded.promo.discount >= best.discount) {
+        best = coded.promo;
+      } else {
+        promoMessages.push({
+          kind: 'warning',
+          text: PROMO_CODE_BEATEN(best.label),
+        });
+      }
+    }
     if (!best && nudge) {
       promoMessages.push({
         kind: 'info',
@@ -225,6 +256,67 @@ export class StoreQuoteService {
       });
     }
     return { promo: best, promoMessages };
+  }
+
+  /**
+   * The promotion a typed promo code stands for, priced for this cart, or the one readable reason it cannot be used. The
+   * code must be live for this buyer (phone), and its promotion must apply to the Online branch and the cart. Reasons that
+   * would tell a guesser the code exists (another customer's, switched off) are the same "not valid".
+   */
+  private async codedPromotion(
+    shop: LiveShop,
+    input: QuoteRequestInput,
+    customerId: number | undefined,
+    cart: Parameters<PromotionsService['assertAndCalculateDiscount']>[4],
+  ): Promise<{ promo: PromoResult } | { message: string }> {
+    try {
+      const row = await usablePromoCode(
+        this.prisma,
+        shop.consumerId,
+        input.promo_code!,
+        {
+          customerId,
+          phone: input.phone ? normalizeBdMobile(input.phone) : null,
+        },
+        new Date(),
+      );
+      const evaluation = await this.promotions.assertAndCalculateDiscount(
+        row.promotion_id,
+        shop.consumerId,
+        shop.branchId,
+        customerId,
+        cart,
+      );
+      const discount = toPoisha(evaluation.discount_amount ?? 0);
+      if (discount <= 0) return { message: PROMO_CODE_NOT_FOR_CART };
+      return {
+        promo: {
+          discount,
+          label: row.promotion.name,
+          matchedVariantIds: evaluation.matched_variant_ids ?? [],
+          promotionId: row.promotion_id,
+          promoCode: row.code,
+        },
+      };
+    } catch (error) {
+      if (error instanceof BadRequestException) {
+        const text = error.message;
+        if (text === CODE_PROBLEM_MESSAGE.expired) {
+          return { message: PROMO_CODE_EXPIRED };
+        }
+        if (text === CODE_PROBLEM_MESSAGE.used_up) {
+          return { message: PROMO_CODE_USED_UP };
+        }
+        const refused = Object.values(CODE_PROBLEM_MESSAGE).includes(text);
+        return {
+          message: refused ? PROMO_CODE_UNKNOWN : PROMO_CODE_NOT_FOR_CART,
+        };
+      }
+      if (error instanceof NotFoundException) {
+        return { message: PROMO_CODE_UNKNOWN };
+      }
+      throw error;
+    }
   }
 
   /**
@@ -291,10 +383,12 @@ export function quoteResponse(quote: QuoteResult) {
       line_total: money(line.lineTotal),
       available: line.available,
       max_qty: line.maxQty,
+      ...(line.qtyStep ? { qty_step: line.qtyStep } : {}),
     })),
     subtotal: money(quote.subtotal),
     discount: money(quote.discount),
     discount_label: quote.discountLabel,
+    promo_code: quote.promoCode,
     delivery: money(quote.delivery),
     delivery_free: quote.deliveryFree,
     total: money(quote.total),

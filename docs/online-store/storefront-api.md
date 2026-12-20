@@ -99,7 +99,8 @@ interface ProductDetail extends ProductCard {
   size_chart: { cols: string[]; rows: string[][] } | null;   // null unless enabled
   ask_for_size: boolean;                  // show "Ask for size" (WhatsApp/Messenger) instead of a guide
   tags: TagRef[];
-  goes_well_with: ProductCard[];          // published, in-stock-or-not products the shop picked, max 8
+  goes_well_with: ProductCard[];          // the shop's picks first (published, in-stock-or-not), then in-stock products of the same category or a shared tag; max 8
+  goes_well_with_source: 'manual' | 'auto'; // 'manual' when the shop picked any; 'auto' when the row was found by category and tag only
   updated_at: string;
 }
 
@@ -178,6 +179,7 @@ interface QuoteResponse {
   subtotal: Money;                    // sum of line_total
   discount: Money;                    // "0.00" when none
   discount_label: string | null;      // the promotion's name
+  promo_code: string | null;          // the promo code that gave the discount, when the visitor typed one that worked (4.9: `promo_code` in, not applied when an automatic offer saves more)
   delivery: Money;                    // "0.00" when free
   delivery_free: boolean;
   total: Money;

@@ -35,10 +35,12 @@ describe('inventory DTOs', () => {
     }
   });
   const cases: DtoCase[] = [
-    ...['variant_id', 'branch_id', 'quantity', 'vendor_id'].map(
-      (path) => [path, 1.5, 'isInt'] as const,
+    ...['variant_id', 'branch_id', 'quantity', 'vendor_id'].map((path) =>
+      /quantity/.test(path)
+        ? ([path, 1.5555, 'isQuantityValue'] as const)
+        : ([path, 1.5, 'isInt'] as const),
     ),
-    ['quantity', 0, 'min'],
+    ['quantity', 0, 'isQuantityValue'],
     ['payments.0.payment_method', 'INVALID', 'isEnum'],
     ['payments.0.payment_method', '', 'isNotEmpty'],
     ['payments.0.payment_type', 'INVALID', 'isEnum'],
@@ -61,7 +63,11 @@ describe('inventory DTOs', () => {
       'destination_branch_id',
       'items.0.batch_id',
       'items.0.quantity',
-    ].map((path) => [path, 1.5, 'isInt'] as const),
+    ].map((path) =>
+      /quantity/.test(path)
+        ? ([path, 1.5555, 'isQuantityValue'] as const)
+        : ([path, 1.5, 'isInt'] as const),
+    ),
   );
   dtoCases(
     CreateInventoryAdjustmentDto,
@@ -73,8 +79,10 @@ describe('inventory DTOs', () => {
       reason: 'Count',
     },
     230,
-    ['variant_id', 'branch_id', 'batch_id', 'quantity_change'].map(
-      (path) => [path, 1.5, 'isInt'] as const,
+    ['variant_id', 'branch_id', 'batch_id', 'quantity_change'].map((path) =>
+      /quantity/.test(path)
+        ? ([path, 1.5555, 'isQuantityValue'] as const)
+        : ([path, 1.5, 'isInt'] as const),
     ),
   );
 });

@@ -1,4 +1,5 @@
 import { Prisma, PrismaClient } from '@prisma/client';
+import { Decimalish, qty } from '../../../common/utils/quantity';
 
 type Client = PrismaClient | Prisma.TransactionClient;
 
@@ -10,7 +11,7 @@ type Client = PrismaClient | Prisma.TransactionClient;
  */
 export async function purchasedQuantities(
   client: Client,
-  batches: { id: number; quantity: number }[],
+  batches: { id: number; quantity: Decimalish }[],
 ): Promise<Map<number, number>> {
   const purchased = new Map<number, number>();
   if (!batches.length) return purchased;
@@ -24,11 +25,11 @@ export async function purchasedQuantities(
   });
   for (const row of rows) {
     if (row.batch_id !== null && row._sum.quantity_delta) {
-      purchased.set(row.batch_id, row._sum.quantity_delta);
+      purchased.set(row.batch_id, qty(row._sum.quantity_delta));
     }
   }
   for (const batch of batches) {
-    if (!purchased.has(batch.id)) purchased.set(batch.id, batch.quantity);
+    if (!purchased.has(batch.id)) purchased.set(batch.id, qty(batch.quantity));
   }
   return purchased;
 }

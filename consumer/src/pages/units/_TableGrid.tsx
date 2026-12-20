@@ -40,6 +40,13 @@ export default function TableGrid({ onClickEdit }) {
       render: (text: string) => <div style={{ fontWeight: 500 }}>{text}</div>,
     },
     {
+      title: "Quantities",
+      dataIndex: "allow_decimals",
+      key: "allow_decimals",
+      render: (allowed: boolean) =>
+        allowed ? "Decimals (1.5)" : "Whole numbers",
+    },
+    {
       title: "Actions",
       key: "actions",
       render: (record: any) => (

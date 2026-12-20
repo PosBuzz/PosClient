@@ -24,9 +24,11 @@ function parseItems(value: unknown): QuoteRequest['items'] | null {
       Number.isInteger(item.variant_id) &&
       (item.variant_id as number) >= 1 &&
       (item.variant_id as number) <= 2147483647 &&
-      Number.isInteger(item.qty) &&
-      (item.qty as number) >= 1 &&
-      (item.qty as number) <= 99,
+      Number.isFinite(item.qty) &&
+      (item.qty as number) >= 0.001 &&
+      (item.qty as number) <= 99 &&
+      // whole numbers, or up to three decimals (the server decides whether the unit allows them)
+      Math.abs(Math.round((item.qty as number) * 1000) - (item.qty as number) * 1000) < 1e-6,
   );
   return valid ? (items as QuoteRequest['items']) : null;
 }
@@ -88,6 +90,8 @@ export function parseOrderRequest(body: unknown): Parsed<OrderRequest> {
     return fail('Enter the transaction ID from bKash or Nagad (6 to 20 letters and numbers).');
   }
 
+  const promo = text(input.promo_code).slice(0, 40);
+
   const given = object(input.tracking);
   const tracking: NonNullable<OrderRequest['tracking']> = {};
   for (const field of TRACKING_FIELDS) {
@@ -104,6 +108,7 @@ export function parseOrderRequest(body: unknown): Parsed<OrderRequest> {
       customer: { name, phone, ...(email ? { email } : {}) },
       address: { line, area: address.area as DeliveryArea, ...(district ? { district } : {}), ...(note ? { note } : {}) },
       payment_method: method,
+      ...(promo ? { promo_code: promo } : {}),
       ...(method === 'ONLINE' ? { payment_gateway: gateway } : {}),
       ...(method === 'MANUAL_BKASH' || method === 'MANUAL_NAGAD' ? { payment_ref: reference } : {}),
       consent: { terms: true, marketing: consent.marketing === true, ...(consent.tracking === true ? { tracking: true } : {}) },

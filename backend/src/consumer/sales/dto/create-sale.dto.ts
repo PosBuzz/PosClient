@@ -14,6 +14,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { PaymentMethodEnum, PaymentTypeEnum } from '@prisma/client';
+import { IsQuantityValue } from '../../../common/validators/is-quantity';
 
 export enum PaymentMethod {
   CASH = 'CASH',
@@ -137,8 +138,7 @@ export class CreateSaleItemDto {
   @IsInt()
   batch_id?: number;
 
-  @IsInt()
-  @Min(1)
+  @IsQuantityValue()
   quantity: number;
 
   @IsNumber()

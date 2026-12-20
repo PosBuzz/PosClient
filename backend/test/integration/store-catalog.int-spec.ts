@@ -715,6 +715,77 @@ describe('online store catalogue and quote (real Postgres)', () => {
     expect((await get(other, '/products/tee')).body.id).toBe(foreign.id);
   });
 
+  it('[BE-SCAT-022] {StoreCatalogService.detail} (happy-path) (cross-tenant) with no hand-picked products the page suggests in-stock products of the same category, then of a shared tag, never other shops’ or its own', async () => {
+    const shop = await liveShop();
+    const other = await liveShop();
+    const tops = await category(shop, 'tops');
+    const shoes = await category(shop, 'shoes');
+    const theirs = await category(other, 'tops');
+    const sale = await tag(shop, 'sale', 'Sale');
+    const tee = await product(shop, {
+      slug: 'tee',
+      categoryId: tops.id,
+      tags: [sale.id],
+    });
+    await product(shop, { slug: 'same-cat', categoryId: tops.id });
+    await product(shop, {
+      slug: 'same-tag',
+      categoryId: shoes.id,
+      tags: [sale.id],
+    });
+    await product(shop, { slug: 'unrelated', categoryId: shoes.id });
+    await product(shop, {
+      slug: 'sold-out',
+      categoryId: tops.id,
+      variants: [{ stock: 0 }],
+    });
+    await product(shop, {
+      slug: 'draft',
+      categoryId: tops.id,
+      published: false,
+    });
+    await product(other, { slug: 'their-top', categoryId: theirs.id });
+
+    const body = (await get(shop, '/products/tee')).body;
+    expect(
+      body.goes_well_with.map((card: { slug: string }) => card.slug),
+    ).toEqual(['same-cat', 'same-tag']);
+    expect(body.goes_well_with_source).toBe('auto');
+    expect(
+      body.goes_well_with.map((card: { id: number }) => card.id),
+    ).not.toContain(tee.id);
+  });
+
+  it('[BE-SCAT-023] {StoreCatalogService.detail} (happy-path) hand-picked products come first and the rest of the row is filled without repeating them', async () => {
+    const shop = await liveShop();
+    const tops = await category(shop, 'tops');
+    const pick = await product(shop, { slug: 'pick', categoryId: tops.id });
+    await product(shop, { slug: 'other-top', categoryId: tops.id });
+    await product(shop, {
+      slug: 'tee',
+      categoryId: tops.id,
+      web: { goes_well_with: [pick.id] },
+    });
+
+    const body = (await get(shop, '/products/tee')).body;
+    expect(
+      body.goes_well_with.map((card: { slug: string }) => card.slug),
+    ).toEqual(['pick', 'other-top']);
+    expect(body.goes_well_with_source).toBe('manual');
+  });
+
+  it('[BE-SCAT-024] {StoreCatalogService.detail} (edge) a product alone in its category with no tags gets no suggestions', async () => {
+    const shop = await liveShop();
+    const tops = await category(shop, 'tops');
+    const shoes = await category(shop, 'shoes');
+    await product(shop, { slug: 'other-shoe', categoryId: shoes.id });
+    await product(shop, { slug: 'lone', categoryId: tops.id });
+
+    const body = (await get(shop, '/products/lone')).body;
+    expect(body.goes_well_with).toEqual([]);
+    expect(body.goes_well_with_source).toBe('auto');
+  });
+
   it('[BE-SCAT-021] {StoreCatalogService.detail} (failure) (cross-tenant) unknown, unpublished, variantless and other shops’ slugs are one 404', async () => {
     const shop = await liveShop();
     const other = await liveShop();
@@ -1055,6 +1126,7 @@ describe('online store catalogue and quote (real Postgres)', () => {
       subtotal: '1920.00',
       discount: '0.00',
       discount_label: null,
+      promo_code: null,
       delivery: '140.00',
       delivery_free: false,
       total: '2060.00',
@@ -1207,6 +1279,65 @@ describe('online store catalogue and quote (real Postgres)', () => {
       { kind: 'info', text: 'Eid offer: you save ৳100.' },
       { kind: 'warning', text: 'That promo code is not valid.' },
     ]);
+  });
+
+  it('[BE-SQUO-013] {StoreQuoteService.quote} (happy-path) a typed promo code is priced and named; a bigger automatic offer wins over a smaller code; a wrong code is only a warning', async () => {
+    const { shop, tee } = await cartShop();
+    const plan = await db.consumer.findUniqueOrThrow({
+      where: { id: shop.id },
+      select: { plan_id: true },
+    });
+    await db.planFeature.create({
+      data: { plan_id: plan.plan_id, feature_key: 'campaigns' },
+    });
+    await clearCache();
+    const coded = await promotion(
+      shop,
+      { name: 'Code offer', discount_value: 10, auto_apply: false },
+      [tee],
+    );
+    await db.promoCode.create({
+      data: {
+        consumer_id: shop.id,
+        promotion_id: coded.id,
+        code: 'SAVE10',
+      },
+    });
+    const items = [{ variant_id: tee, qty: 2 }];
+
+    const applied = await post(shop, { items, promo_code: ' save10 ' });
+    expect(applied.body).toMatchObject({
+      discount: '100.00',
+      discount_label: 'Code offer',
+      promo_code: 'SAVE10',
+      total: expect.any(String),
+    });
+    expect(applied.body.messages).toContainEqual({
+      kind: 'info',
+      text: 'Code SAVE10 applied (Code offer): you save ৳100.',
+    });
+
+    const wrong = await post(shop, { items, promo_code: 'NOPE' });
+    expect(wrong.body).toMatchObject({ discount: '0.00', promo_code: null });
+    expect(wrong.body.messages).toContainEqual({
+      kind: 'warning',
+      text: 'That promo code is not valid.',
+    });
+
+    await promotion(shop, { name: 'Big offer', discount_value: 30 }, [tee]);
+    const beaten = await post(shop, { items, promo_code: 'SAVE10' });
+    expect(beaten.body).toMatchObject({
+      discount: '300.00',
+      discount_label: 'Big offer',
+      promo_code: null,
+    });
+    expect(beaten.body.messages).toContainEqual({
+      kind: 'warning',
+      text: 'Big offer already gives you a bigger saving than that code.',
+    });
+    expect(
+      await db.promoCode.findFirstOrThrow({ where: { code: 'SAVE10' } }),
+    ).toMatchObject({ redeemed_count: 0 });
   });
 
   it('[BE-SQUO-011] a minimum purchase is advertised only when spending the rest would really unlock the offer', async () => {

@@ -1,3 +1,4 @@
+import { BatchSalesModal } from "../../components/BatchSalesModal";
 import { Money } from "../../components/Currency";
 import ExportButton from "../../components/ExportButton";
 import ImportModal from "../../components/ImportModal";
@@ -7,6 +8,7 @@ import {
   EnvironmentOutlined,
   UploadOutlined,
   EyeOutlined,
+  ShoppingCartOutlined,
   PlusOutlined,
   ReloadOutlined,
   SearchOutlined,
@@ -43,6 +45,7 @@ const { Text } = Typography;
 const { Option } = Select;
 
 export default function InventoryPage() {
+  const [salesOfBatch, setSalesOfBatch] = useState<InventoryBatch | null>(null);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { modal } = useModalStore();
@@ -424,7 +427,7 @@ export default function InventoryPage() {
       key: "actions",
       fixed: "right",
       align: "right",
-      width: 120,
+      width: 150,
       render: (_, record) => (
         <Space size="small">
           <Tooltip title="View Details">
@@ -433,6 +436,15 @@ export default function InventoryPage() {
               size="small"
               icon={<EyeOutlined />}
               onClick={() => handleView(record)}
+            />
+          </Tooltip>
+          <Tooltip title="Sold from this batch">
+            <Button
+              type="text"
+              size="small"
+              aria-label="Sold from this batch"
+              icon={<ShoppingCartOutlined />}
+              onClick={() => setSalesOfBatch(record)}
             />
           </Tooltip>
           <Tooltip title="Edit">
@@ -827,6 +839,11 @@ export default function InventoryPage() {
             queryKey: [queryKeys.inventorySummary],
           });
         }}
+      />
+      <BatchSalesModal
+        batchId={salesOfBatch?.id ?? null}
+        batchNumber={salesOfBatch?.batch_number}
+        onClose={() => setSalesOfBatch(null)}
       />
     </>
   );

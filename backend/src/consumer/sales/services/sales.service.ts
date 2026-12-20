@@ -83,6 +83,12 @@ import { applyOnlineOrderUpdate } from '../../delivery-partners/ledger/order-upd
 import { syncPartnerOrder } from '../../delivery-partners/ledger/partner-ledger';
 import { unsettledOrderWhere } from '../../delivery-partners/services/delivery-partners.service';
 import { UNCONFIRMED_ATTEMPT } from '../../../store/payments/unconfirmed';
+import {
+  asQty,
+  Decimalish,
+  variantsRefusingDecimals,
+  wholeNumbersOnly,
+} from '../../../common/utils/quantity';
 
 /**
  * The batches a sale line took its units from. Lines saved before allocations
@@ -90,14 +96,16 @@ import { UNCONFIRMED_ATTEMPT } from '../../../store/payments/unconfirmed';
  */
 export function stockLegs(item: {
   batch_id: number | null;
-  quantity: number;
-  batch_allocations?: { batch_id: number | null; quantity: number }[];
+  quantity: Decimalish;
+  batch_allocations?: { batch_id: number | null; quantity: Decimalish }[];
 }): { batch_id: number; quantity: number }[] {
   const legs = item.batch_allocations?.length
     ? item.batch_allocations
     : [{ batch_id: item.batch_id, quantity: item.quantity }];
-  return legs.filter(
-    (leg): leg is { batch_id: number; quantity: number } => !!leg.batch_id,
+  return legs.flatMap((leg) =>
+    leg.batch_id
+      ? [{ batch_id: leg.batch_id, quantity: asQty(leg.quantity) }]
+      : [],
   );
 }
 
@@ -417,6 +425,15 @@ export class SalesService {
         }
       }
 
+      // Decimals (1.5 kg) only for a product whose unit allows them
+      const refusedDecimals = await variantsRefusingDecimals(
+        this.prisma,
+        createSaleDto.items,
+      );
+      if (refusedDecimals.length) {
+        throw new BadRequestException(wholeNumbersOnly(refusedDecimals[0]));
+      }
+
       // Validate items and check stock (skip stock validation for quotations)
       const isQuotation = createSaleDto.sale_type === SaleType.QUOTATION;
       const validationResults = await Promise.all(
@@ -480,7 +497,8 @@ export class SalesService {
             // bigger than the oldest batch continues into the next batches.
             const candidates = sellableBatchesFifo(variant.inventory_items);
             const totalFree = candidates.reduce(
-              (sum, batch) => sum + batch.quantity - batch.reserved_quantity,
+              (sum, batch) =>
+                sum + asQty(batch.quantity) - asQty(batch.reserved_quantity),
               0,
             );
             allocations = allocateFifo(candidates, item.quantity);
@@ -1435,8 +1453,9 @@ export class SalesService {
         : batches.filter((batch) => {
             const required = requiredByBatch.get(batch.id) || 0;
             return isPendingDelivery
-              ? batch.quantity - batch.reserved_quantity < required
-              : batch.quantity < required;
+              ? asQty(batch.quantity) - asQty(batch.reserved_quantity) <
+                  required
+              : asQty(batch.quantity) < required;
           });
 
     if (missing.length || batches.length !== requiredByBatch.size) {
@@ -1599,7 +1618,8 @@ export class SalesService {
             });
 
             const totalReturned = returnedQuantity._sum?.quantity || 0;
-            const availableForReturn = item.quantity - totalReturned;
+            const availableForReturn =
+              asQty(item.quantity) - asQty(totalReturned);
 
             return {
               ...item,
@@ -1776,6 +1796,7 @@ export class SalesService {
         product_name: variant.product.name,
         product_code: variant.product.code,
         unit_name: variant.sale_unit.name,
+        unit_allows_decimals: variant.sale_unit.allow_decimals,
         tax_percentage: variant.product.tax || 0,
         tax_method: variant.product.tax_method || 'exclusive',
         // Where the stock sits, so staff can find it straight from search
@@ -1847,6 +1868,7 @@ export class SalesService {
         product_name: variant.product.name,
         product_code: variant.product.code,
         unit_name: variant.sale_unit.name,
+        unit_allows_decimals: variant.sale_unit.allow_decimals,
         locations: collectBatchLocations(variant.inventory_items),
         available_quantity: availableQuantity(variant.inventory_items),
         tax_percentage: variant.product.tax || 0,
@@ -2354,7 +2376,10 @@ export class SalesService {
       const totalItemsSold = sales.reduce(
         (sum, sale) =>
           sum +
-          sale.items.reduce((itemSum, item) => itemSum + item.quantity, 0),
+          sale.items.reduce(
+            (itemSum, item) => itemSum + asQty(item.quantity),
+            0,
+          ),
         0,
       );
 
@@ -2381,8 +2406,8 @@ export class SalesService {
           (value, item) =>
             value +
             (item.sale_item?.quantity
-              ? (Number(item.sale_item.line_total) * item.quantity) /
-                item.sale_item.quantity
+              ? (Number(item.sale_item.line_total) * asQty(item.quantity)) /
+                asQty(item.sale_item.quantity)
               : 0),
           0,
         );
@@ -2401,7 +2426,8 @@ export class SalesService {
         totalShipping - shippingRefunded - cancelledShipping - partnerCharges;
       const totalItemsReturned = returns.reduce(
         (sum, record) =>
-          sum + record.items.reduce((qty, item) => qty + item.quantity, 0),
+          sum +
+          record.items.reduce((total, item) => total + asQty(item.quantity), 0),
         0,
       );
 
@@ -2518,7 +2544,8 @@ export class SalesService {
       returns.forEach((record) => {
         record.items.forEach((item) => {
           const originalQty = Number(item.sale_item?.quantity) || 0;
-          const ratio = originalQty > 0 ? item.quantity / originalQty : 0;
+          const ratio =
+            originalQty > 0 ? asQty(item.quantity) / originalQty : 0;
           const amount = Number(item.sale_item?.line_total || 0) * ratio;
 
           const existing = returnsByVariant.get(item.variant_id) || {
@@ -2530,7 +2557,7 @@ export class SalesService {
           };
           returnsByVariant.set(item.variant_id, {
             ...existing,
-            quantity: existing.quantity + item.quantity,
+            quantity: existing.quantity + asQty(item.quantity),
             amount: existing.amount + amount,
           });
         });
@@ -2558,7 +2585,7 @@ export class SalesService {
           };
           cancelledByVariant.set(item.variant_id, {
             ...existing,
-            quantity: existing.quantity + item.quantity,
+            quantity: existing.quantity + asQty(item.quantity),
             amount: existing.amount + Number(item.line_total),
           });
         });
@@ -2588,7 +2615,7 @@ export class SalesService {
 
           productSalesMap.set(item.variant_id, {
             ...existing,
-            quantity_sold: existing.quantity_sold + item.quantity,
+            quantity_sold: existing.quantity_sold + asQty(item.quantity),
             total_amount: existing.total_amount + Number(item.line_total),
           });
         });
@@ -3432,7 +3459,8 @@ export class SalesService {
 
           const candidates = sellableBatchesFifo(variant.inventory_items);
           const totalFree = candidates.reduce(
-            (sum, batch) => sum + batch.quantity - batch.reserved_quantity,
+            (sum, batch) =>
+              sum + asQty(batch.quantity) - asQty(batch.reserved_quantity),
             0,
           );
           const allocations = allocateFifo(candidates, item.quantity);
@@ -3932,7 +3960,7 @@ export class SalesService {
       let returnedQty = 0;
       let returnedAmount = 0;
       for (const line of returnedLines) {
-        const qty = returnedBySaleItem.get(line.id) ?? 0;
+        const qty = asQty(returnedBySaleItem.get(line.id));
         const originalQty = Number(line.quantity) || 0;
         const netLine = Number(line.line_total);
 
@@ -4843,20 +4871,20 @@ export class SalesService {
       soldGrouped.map((row) => [
         row.variant_id,
         {
-          qty: row._sum.quantity ?? 0,
+          qty: asQty(row._sum.quantity),
           amount: Number(row._sum.line_total ?? 0),
         },
       ]),
     );
 
     const returnedMap = new Map<number, number>(
-      returnedGrouped.map((row) => [row.variant_id, row._sum.quantity ?? 0]),
+      returnedGrouped.map((row) => [row.variant_id, asQty(row._sum.quantity)]),
     );
     for (const { sale } of orders.confirmed) {
       for (const item of sale.items) {
         const actual = actualMap.get(item.variant_id) ?? { qty: 0, amount: 0 };
         actualMap.set(item.variant_id, {
-          qty: actual.qty + item.quantity,
+          qty: actual.qty + asQty(item.quantity),
           amount: actual.amount + Number(item.line_total),
         });
       }
@@ -4865,7 +4893,7 @@ export class SalesService {
       for (const item of sale.items) {
         returnedMap.set(
           item.variant_id,
-          (returnedMap.get(item.variant_id) ?? 0) + item.quantity,
+          (returnedMap.get(item.variant_id) ?? 0) + asQty(item.quantity),
         );
       }
     }

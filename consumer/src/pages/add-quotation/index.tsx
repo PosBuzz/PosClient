@@ -473,6 +473,7 @@ const NewQuotation = () => {
       render: (record: SaleItem) => (
         <div>
           <QuantityInput
+            decimals={record.unit_allows_decimals}
             value={record.quantity}
             name={record.product_name}
             onChange={(quantity) =>

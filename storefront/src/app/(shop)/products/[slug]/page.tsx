@@ -124,7 +124,7 @@ export default async function ProductPageView({ params }: Props) {
 
       {product.goes_well_with.length > 0 && (
         <section className="mt-10">
-          <h2 className="text-lg font-semibold">Goes well with</h2>
+          <h2 className="text-lg font-semibold">{product.goes_well_with_source === 'auto' ? 'You may also like' : 'Goes well with'}</h2>
           <ProductGrid products={product.goes_well_with} />
         </section>
       )}

@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client';
+import { convertQuantitiesInPlace } from '../../src/common/utils/quantity-json.interceptor';
 import { assertTestDatabaseUrl } from '../setup/test-env';
 
 let prisma: PrismaClient | undefined;
@@ -7,7 +8,14 @@ export function getPrisma(): PrismaClient {
     throw new Error('Test environment is not loaded');
   }
   assertTestDatabaseUrl(process.env.DATABASE_URL);
-  return (prisma ??= new PrismaClient());
+  if (!prisma) {
+    prisma = new PrismaClient();
+    // Like the app's own client (PrismaService): quantity columns come back as plain numbers
+    prisma.$use(async (params, next) =>
+      convertQuantitiesInPlace(await next(params)),
+    );
+  }
+  return prisma;
 }
 export async function resetDb(): Promise<void> {
   const db = getPrisma();

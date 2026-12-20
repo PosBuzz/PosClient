@@ -966,4 +966,174 @@ describe('online store web orders and tracking (real Postgres)', () => {
     const list = await sales.findAllOnlineOrders({}, other.id);
     expect(list.data).toEqual([]);
   });
+  // ---------------------------------------------------------------- promo codes
+
+  /** The shop's plan gets Campaigns, and a promotion (not applied automatically) with a code for the Tee */
+  async function codeShop(
+    code: Partial<{
+      max_redemptions: number | null;
+      expires_at: Date | null;
+      active: boolean;
+      phone: string | null;
+    }> = {},
+    promo: Record<string, unknown> = {},
+    branches?: number[],
+  ) {
+    const { shop, tee } = await orderShop();
+    const row = await db.consumer.findUniqueOrThrow({
+      where: { id: shop.id },
+      select: { plan_id: true },
+    });
+    await db.planFeature.create({
+      data: { plan_id: row.plan_id, feature_key: 'campaigns' },
+    });
+    await context.moduleRef.get(FEATURE_CACHE, { strict: false }).clear();
+    const promotion = await createPromotion(db, shop.tenant, {
+      variants: [tee.variantId],
+      branches,
+      overrides: {
+        auto_apply: false,
+        scope: 'SINGLE_PRODUCT',
+        discount_value: 10,
+        ...promo,
+      },
+    });
+    const made = await db.promoCode.create({
+      data: {
+        consumer_id: shop.id,
+        promotion_id: promotion.id,
+        code: 'EID10',
+        max_redemptions: 5,
+        ...code,
+      },
+    });
+    return { shop, tee, promotion, code: made };
+  }
+  const codeOrder = (
+    tee: { variantId: number },
+    over: Record<string, unknown> = {},
+  ) =>
+    orderBody([{ variant_id: tee.variantId, qty: 2 }], {
+      promo_code: 'eid10',
+      ...over,
+    });
+  const useOf = (id: number) =>
+    db.promoCode.findUniqueOrThrow({ where: { id } });
+
+  it('[BE-SORD-070] {StoreOrdersService.place} (happy-path) a typed promo code prices the order and its use is counted with the order', async () => {
+    const { shop, tee, code, promotion } = await codeShop();
+    const response = await place(shop, codeOrder(tee));
+    expect(response.status).toBe(201);
+    expect(response.body).toMatchObject({
+      subtotal: '1000.00',
+      discount: '100.00',
+      total: '980.00',
+    });
+    expect(await useOf(code.id)).toMatchObject({ redeemed_count: 1 });
+    const sale = await db.sale.findFirstOrThrow({
+      where: { consumer_id: shop.id, is_online_order: true },
+    });
+    expect(sale.promotion_id).toBe(promotion.id);
+    expect(
+      await db.promoCodeRedemption.findUniqueOrThrow({
+        where: { sale_id: sale.id },
+      }),
+    ).toMatchObject({ promo_code_id: code.id });
+  });
+
+  it('[BE-SORD-071] {StoreOrdersService.place} (failure) an unknown, expired or used-up code refuses the order, in words, and takes no stock', async () => {
+    const { shop, tee, code } = await codeShop({
+      max_redemptions: 1,
+    });
+    const unknown = await place(shop, codeOrder(tee, { promo_code: 'NOPE' }));
+    expect(unknown.status).toBe(400);
+    expect(unknown.body.message).toBe(
+      'That promo code is not valid. Remove the code to place the order.',
+    );
+    expect((await place(shop, codeOrder(tee))).status).toBe(201);
+    const second = await place(shop, codeOrder(tee));
+    expect(second.status).toBe(400);
+    expect(second.body.message).toBe(
+      'That promo code has been used up. Remove the code to place the order.',
+    );
+    await db.promoCode.update({
+      where: { id: code.id },
+      data: { max_redemptions: null, expires_at: new Date('2021-01-01') },
+    });
+    const expired = await place(shop, codeOrder(tee));
+    expect(expired.status).toBe(400);
+    expect(expired.body.message).toBe(
+      'That promo code has expired. Remove the code to place the order.',
+    );
+    expect(await orderCount(shop.id)).toBe(1);
+    expect((await batchOf(tee.batchId)).reserved_quantity).toBe(2);
+  });
+
+  it('[BE-SORD-072] {StoreOrdersService.place} (cross-tenant) a code of another shop, or one for another customer, is "not valid" like any guess', async () => {
+    const { shop, tee } = await codeShop({ phone: '8801999999999' });
+    const other = await orderShop();
+    const forOther = await place(
+      other.shop,
+      orderBody([{ variant_id: other.tee.variantId, qty: 1 }], {
+        promo_code: 'EID10',
+      }),
+    );
+    expect(forOther.status).toBe(400);
+    expect(forOther.body.message).toContain('That promo code is not valid.');
+    const wrongBuyer = await place(shop, codeOrder(tee));
+    expect(wrongBuyer.status).toBe(400);
+    expect(wrongBuyer.body.message).toContain('That promo code is not valid.');
+    expect(await orderCount(shop.id)).toBe(0);
+  });
+
+  it('[BE-SORD-073] {StoreOrdersService.place} (failure) a code whose offer is for the counter only is refused on the website, and works once the Online branch is ticked', async () => {
+    const { shop, tee, promotion } = await codeShop(
+      {},
+      { branch_specific: true },
+    );
+    const counter = shop.tenant.branches[0];
+    await db.promotionBranch.create({
+      data: { promotion_id: promotion.id, branch_id: counter.id },
+    });
+    const refused = await place(shop, codeOrder(tee));
+    expect(refused.status).toBe(400);
+    expect(await orderCount(shop.id)).toBe(0);
+    await db.promotionBranch.create({
+      data: { promotion_id: promotion.id, branch_id: shop.branchId },
+    });
+    expect((await place(shop, codeOrder(tee))).status).toBe(201);
+  });
+
+  it('[BE-SORD-074] {StoreOrdersService.place} {SalesService.updateOnlineOrderStatus} (happy-path) a retried order uses the code once, and cancelling the order gives the use back', async () => {
+    const { shop, tee, code } = await codeShop();
+    const body = codeOrder(tee);
+    expect((await place(shop, body)).status).toBe(201);
+    const again = await place(shop, body);
+    expect(again.status).toBe(200);
+    expect(again.body.replayed).toBe(true);
+    expect(await useOf(code.id)).toMatchObject({ redeemed_count: 1 });
+    const sale = await db.sale.findFirstOrThrow({
+      where: { consumer_id: shop.id, is_online_order: true },
+    });
+    await sales.updateOnlineOrderStatus(
+      sale.id,
+      { status: 'CANCELLED' } as never,
+      shop.id,
+      shop.tenant.adminUser.id,
+    );
+    expect(await useOf(code.id)).toMatchObject({ redeemed_count: 0 });
+    expect(await db.promoCodeRedemption.count()).toBe(0);
+  });
+
+  it('[BE-SORD-075] {StoreOrdersService.place} (failure) two orders racing for the last use of a code: one wins, the other is refused and holds no stock', async () => {
+    const { shop, tee, code } = await codeShop({ max_redemptions: 1 });
+    const [a, b] = await Promise.all([
+      place(shop, codeOrder(tee)),
+      place(shop, codeOrder(tee)),
+    ]);
+    expect([a.status, b.status].sort()).toEqual([201, 400]);
+    expect(await useOf(code.id)).toMatchObject({ redeemed_count: 1 });
+    expect(await orderCount(shop.id)).toBe(1);
+    expect((await batchOf(tee.batchId)).reserved_quantity).toBe(2);
+  });
 });

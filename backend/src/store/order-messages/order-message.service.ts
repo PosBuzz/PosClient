@@ -16,6 +16,7 @@ import {
   placedEmail,
   placedSms,
 } from './order-message-text';
+import { asQty } from '../../common/utils/quantity';
 
 /** What happened to one channel of one message */
 export type OrderMessageResult =
@@ -166,7 +167,7 @@ export class OrderMessageService {
         item.variant.name && item.variant.name !== item.variant.product.name
           ? `${item.variant.product.name} ${item.variant.name}`
           : item.variant.product.name,
-      quantity: item.quantity,
+      quantity: asQty(item.quantity),
     }));
     const total = Number(sale.total_amount);
     const received = Number(sale.received_amount);

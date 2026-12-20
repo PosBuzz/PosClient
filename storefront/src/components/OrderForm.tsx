@@ -37,8 +37,11 @@ export function OrderForm({
   onStale,
   onPlaced,
   methods,
+  promo,
 }: {
   methods: PaymentMethodInfo[];
+  /** The promo code the visitor applied in the summary, if any */
+  promo: string;
   items: CartItem[];
   area: DeliveryArea;
   quote: QuoteResponse | null;
@@ -62,6 +65,7 @@ export function OrderForm({
       address: { line: field('address'), area, district: field('district'), note: field('note') },
       consent: { terms: form.get('terms') === 'on', marketing: form.get('marketing') === 'on' },
       payment_method: chosen?.method ?? 'COD',
+      ...(promo ? { promo_code: promo } : {}),
       ...(chosen?.method === 'ONLINE' ? { payment_gateway: chosen.gateway } : {}),
       ...(chosen && (chosen.method === 'MANUAL_BKASH' || chosen.method === 'MANUAL_NAGAD') ? { payment_ref: field('payment_ref') } : {}),
     };

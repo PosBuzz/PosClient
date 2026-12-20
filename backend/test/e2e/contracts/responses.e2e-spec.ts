@@ -25,6 +25,7 @@ import { DeliveryPartnersService } from '../../../src/consumer/delivery-partners
 import { SettlementPaymentMethod } from '../../../src/consumer/delivery-partners/dto/settlement.dto';
 import { SalesService } from '../../../src/consumer/sales/services/sales.service';
 import { saleDto } from '../../helpers/domain';
+import { asQty } from '../../../src/common/utils/quantity';
 
 const DIR = resolve(__dirname, '../../../../contracts/responses');
 
@@ -595,7 +596,7 @@ describe('response contracts for the canonical business day', () => {
       _sum: { quantity: true },
     });
     const smallestBranch = Math.min(
-      ...perBranch.map((row) => row._sum.quantity ?? 0),
+      ...perBranch.map((row) => asQty(row._sum.quantity)),
     );
     await db.productVariant.update({
       where: { id: variant.id },

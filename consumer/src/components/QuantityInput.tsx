@@ -14,11 +14,13 @@ type Props = {
   width?: number | string;
   addonAfter?: string;
   status?: "error" | "warning";
+  /** The unit allows quantities like 1.5 (up to three decimals); the buttons then step by 0.5 */
+  decimals?: boolean;
 };
 
 /**
- * Whole-number quantity box. The box can be emptied or typed over freely: the
- * text is kept locally and only a valid whole number in 1..max is reported,
+ * Quantity box, whole numbers unless the unit allows decimals. The box can be emptied or typed over freely: the
+ * text is kept locally and only a valid quantity in (0, max] is reported,
  * so clearing the field never snaps it back to 1 (and "5" never becomes "15").
  * On blur or Enter it falls back to the last good quantity.
  */
@@ -31,16 +33,21 @@ export default function QuantityInput({
   width = 60,
   addonAfter,
   status,
+  decimals = false,
 }: Props) {
   const [draft, setDraft] = useState<number | null>(value);
   useEffect(() => setDraft(value), [value]);
-  const clamp = (next: number) => Math.min(max ?? Infinity, Math.max(1, next));
+  const step = decimals ? 0.5 : 1;
+  const smallest = decimals ? 0.001 : 1;
+  const round = (next: number) => Math.round(next * 1000) / 1000;
+  const clamp = (next: number) =>
+    Math.min(max ?? Infinity, Math.max(smallest, round(next)));
   const input = (
     <NumberInput
       aria-label={`Quantity for ${name}`}
-      min={1}
+      min={smallest}
       max={max}
-      precision={0}
+      precision={decimals ? 3 : 0}
       controls={false}
       keyboard={false}
       changeOnBlur={false}
@@ -51,7 +58,7 @@ export default function QuantityInput({
         setDraft(next);
         if (
           next !== null &&
-          Number.isInteger(next) &&
+          (decimals ? Number.isFinite(next) : Number.isInteger(next)) &&
           next > 0 &&
           (max === undefined || next <= max)
         ) {
@@ -77,17 +84,22 @@ export default function QuantityInput({
   );
   if (!buttons) return input;
   return (
-    <Space.Compact style={{ minWidth: (typeof width === "number" ? width : 60) + 64, flex: "none" }}>
+    <Space.Compact
+      style={{
+        minWidth: (typeof width === "number" ? width : 60) + 64,
+        flex: "none",
+      }}
+    >
       <Button
         aria-label={`Decrease ${name}`}
         icon={<MinusOutlined />}
-        onClick={() => onChange(value - 1)}
+        onClick={() => onChange(round(value - step))}
       />
       {input}
       <Button
         aria-label={`Increase ${name}`}
         icon={<PlusOutlined />}
-        onClick={() => onChange(clamp(value + 1))}
+        onClick={() => onChange(clamp(value + step))}
       />
     </Space.Compact>
   );

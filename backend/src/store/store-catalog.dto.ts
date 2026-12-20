@@ -15,6 +15,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { IsQuantityValue } from '../common/validators/is-quantity';
 
 /**
  * Messages carry no full stop (the validation exception factory adds one).
@@ -34,7 +35,7 @@ const CURSOR_MESSAGE = 'That page link is not valid';
 const LIMIT_MESSAGE = `A page holds 1 to ${PRODUCT_PAGE_MAX} products`;
 const ITEMS_MESSAGE = `A cart holds 1 to ${QUOTE_MAX_LINES} lines`;
 const ITEM_MESSAGE = 'Each item needs a valid product';
-const QTY_MESSAGE = `Quantity must be a whole number from 1 to ${QUOTE_MAX_QTY}`;
+const QTY_MESSAGE = `Quantity must be a number from 0.001 to ${QUOTE_MAX_QTY}, with at most three decimals`;
 const AREA_MESSAGE = 'Choose inside or outside Dhaka';
 
 const trimmed = ({ value }: { value: unknown }) =>
@@ -84,9 +85,7 @@ export class QuoteItemDto {
   @Max(INT_MAX, { message: ITEM_MESSAGE })
   variant_id!: number;
 
-  @IsInt({ message: QTY_MESSAGE })
-  @Min(1, { message: QTY_MESSAGE })
-  @Max(QUOTE_MAX_QTY, { message: QTY_MESSAGE })
+  @IsQuantityValue({ max: QUOTE_MAX_QTY }, { message: QTY_MESSAGE })
   qty!: number;
 }
 

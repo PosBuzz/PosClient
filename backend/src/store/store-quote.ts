@@ -39,6 +39,8 @@ export interface QuoteInputLine {
   taxMethod: string;
   qty: number;
   sellable: number;
+  /** 0.5 for a product sold by weight or volume (1.5 kg); absent for whole numbers */
+  qtyStep?: number;
 }
 
 export interface PromoResult {
@@ -47,6 +49,8 @@ export interface PromoResult {
   label: string;
   matchedVariantIds: number[];
   promotionId: number;
+  /** Set when the discount comes from a promo code the customer typed */
+  promoCode?: string;
 }
 
 export interface QuoteMessage {
@@ -64,6 +68,7 @@ export interface QuotedLine {
   image: StoreImage | null;
   unitPrice: number;
   qty: number;
+  qtyStep?: number;
   /** price times quantity plus exclusive tax (the POS line total, before any promotion) */
   lineTotal: number;
   tax: number;
@@ -79,6 +84,8 @@ export interface QuoteResult {
   discount: number;
   discountLabel: string | null;
   promotionId: number | null;
+  /** The promo code that gave the discount, when one did */
+  promoCode: string | null;
   delivery: number;
   deliveryFree: boolean;
   tax: number;
@@ -164,7 +171,7 @@ export function buildQuote(input: {
     );
     const lineTotal = toPoisha(calc.line_total);
     // Tax added on top of the shown price (an inclusive product's line total is just price times quantity)
-    addedTax += lineTotal - line.unitPrice * line.qty;
+    addedTax += lineTotal - Math.round(line.unitPrice * line.qty);
     const maxQty = Math.max(0, Math.min(line.sellable, MAX_PER_ORDER));
     const available = line.qty <= maxQty;
     if (!available) {
@@ -197,6 +204,7 @@ export function buildQuote(input: {
       image: line.image,
       unitPrice: line.unitPrice,
       qty: line.qty,
+      ...(line.qtyStep ? { qtyStep: line.qtyStep } : {}),
       lineTotal,
       tax: toPoisha(calc.tax_amount),
       discount: 0,
@@ -231,7 +239,9 @@ export function buildQuote(input: {
     }
     messages.push({
       kind: 'info',
-      text: `${input.promo.label}: you save ${takaText(discount)}.`,
+      text: input.promo.promoCode
+        ? `Code ${input.promo.promoCode} applied (${input.promo.label}): you save ${takaText(discount)}.`
+        : `${input.promo.label}: you save ${takaText(discount)}.`,
     });
   }
   for (const message of input.promoMessages ?? []) messages.push(message);
@@ -263,6 +273,7 @@ export function buildQuote(input: {
     discount,
     discountLabel: discount > 0 ? input.promo!.label : null,
     promotionId: discount > 0 ? input.promo!.promotionId : null,
+    promoCode: discount > 0 ? (input.promo!.promoCode ?? null) : null,
     delivery: fee,
     deliveryFree: free,
     tax,

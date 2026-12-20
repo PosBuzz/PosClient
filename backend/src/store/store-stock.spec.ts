@@ -24,6 +24,29 @@ describe('storefront stock', () => {
     expect(stockInfo(1, 0).status).toBe('IN_STOCK');
   });
 
+  it.each([
+    [0.3, 'OUT_OF_STOCK', 'Out of stock', null, 0.3],
+    [2.5, 'FEW_LEFT', 'Only 2.5 left', 2.5, 2.5],
+    [7.25, 'IN_STOCK', 'In stock', null, 7.25],
+    [30.5, 'IN_STOCK', 'In stock', null, 20],
+  ])(
+    '[BE-SSTK-006] %f kg of a unit that allows decimals counts the real amount',
+    (units, status, label, left, max) => {
+      expect(stockInfo(units, 5, true)).toEqual(
+        status === 'OUT_OF_STOCK'
+          ? {
+              status: 'FEW_LEFT',
+              label: 'Only 0.3 left',
+              left: 0.3,
+              max_per_order: 0.3,
+            }
+          : { status, label, left, max_per_order: max },
+      );
+      expect(stockInfo(0, 5, true).status).toBe('OUT_OF_STOCK');
+      expect(stockInfo(-1, 5, true).max_per_order).toBe(0);
+    },
+  );
+
   it('[BE-SSTK-003] a product takes the best variant: plenty beats few, few beats none', () => {
     expect(
       combineStock([stockInfo(0, 5), stockInfo(8, 5), stockInfo(30, 5)]),

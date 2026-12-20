@@ -23,7 +23,7 @@ test('[E2E-J1] a POS sale refreshes cached dashboard totals and conserves stock'
   await backFromPos(page);
   await expect.poll(()=>dashboardCents(page,"Today's Sale Amount")).toBe(before+21000);
   await expect.poll(()=>db.stock(variant.id,branch.id)).toBe(8);
-  const audits=await db.rows("SELECT quantity_delta FROM inventory_audit_logs WHERE variant_id=$1 AND event_type='SALE_OUT'",[variant.id]);
+  const audits=await db.rows("SELECT quantity_delta::float8 AS quantity_delta FROM inventory_audit_logs WHERE variant_id=$1 AND event_type='SALE_OUT'",[variant.id]);
   expect(audits.reduce((sum,row)=>sum+row.quantity_delta,0)).toBe(-2);
   expect(sale.id).toBeGreaterThan(0);
 });
@@ -50,7 +50,7 @@ test('[E2E-J2] a cash return restores stock and moves refund-sensitive dashboard
   await page.getByRole('button',{name:/Create Return/}).click();
   await expect(page.getByText('Return created successfully!')).toBeVisible();
   await expect.poll(()=>db.stock(variant.id,branch.id)).toBe(9);
-  const audits=await db.rows("SELECT quantity_delta FROM inventory_audit_logs WHERE variant_id=$1 AND event_type='RETURN_IN'",[variant.id]);
+  const audits=await db.rows("SELECT quantity_delta::float8 AS quantity_delta FROM inventory_audit_logs WHERE variant_id=$1 AND event_type='RETURN_IN'",[variant.id]);
   expect(audits.reduce((sum,row)=>sum+row.quantity_delta,0)).toBe(1);
   await page.goto(`${CONSUMER}/`);
   await expect.poll(()=>dashboardCents(page,"Today's Net Sale")).toBe(netBefore+21000-10500);

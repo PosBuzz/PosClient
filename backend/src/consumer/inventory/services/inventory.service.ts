@@ -12,6 +12,7 @@ import { collectBatchLocations } from '../utils/batch-location.util';
 import { InventoryHelperService } from './inventory-helper.service';
 import { errorStack } from '../../../common/utils/error.util';
 import { isClientError } from '../../../common/errors/client-error';
+import { asQty } from '../../../common/utils/quantity';
 
 @Injectable()
 export class InventoryService {
@@ -128,8 +129,8 @@ export class InventoryService {
         branch_values: branchValues,
         total_batches: totalBatches,
         total_quantity:
-          (totalQuantity._sum.quantity || 0) -
-          (totalQuantity._sum.reserved_quantity || 0),
+          asQty(totalQuantity._sum.quantity) -
+          asQty(totalQuantity._sum.reserved_quantity),
         physical_quantity: totalQuantity._sum.quantity || 0,
         reserved_quantity: totalQuantity._sum.reserved_quantity || 0,
         low_stock_variants: stockAlerts.lowStockCount,
@@ -214,11 +215,12 @@ export class InventoryService {
       const enrichedVariants = variants
         .map((variant) => {
           const totalStock = variant.inventory_items.reduce(
-            (sum, item) => sum + item.quantity - item.reserved_quantity,
+            (sum, item) =>
+              sum + asQty(item.quantity) - asQty(item.reserved_quantity),
             0,
           );
           const pendingDelivery = variant.inventory_items.reduce(
-            (sum, item) => sum + item.reserved_quantity,
+            (sum, item) => sum + asQty(item.reserved_quantity),
             0,
           );
 
@@ -255,8 +257,8 @@ export class InventoryService {
                 const branchName = item.branch?.name || 'Central';
                 acc[branchName] =
                   (acc[branchName] || 0) +
-                  item.quantity -
-                  item.reserved_quantity;
+                  asQty(item.quantity) -
+                  asQty(item.reserved_quantity);
                 return acc;
               },
               {} as Record<string, number>,
@@ -442,14 +444,17 @@ export class InventoryService {
         orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
       });
       const totalStock = batches.reduce(
-        (sum, batch) => sum + batch.quantity - batch.reserved_quantity,
+        (sum, batch) =>
+          sum + asQty(batch.quantity) - asQty(batch.reserved_quantity),
         0,
       );
       const stockByBranch = batches.reduce(
         (acc, batch) => {
           const branchName = batch.branch?.name || 'Central';
           acc[branchName] =
-            (acc[branchName] || 0) + batch.quantity - batch.reserved_quantity;
+            (acc[branchName] || 0) +
+            asQty(batch.quantity) -
+            asQty(batch.reserved_quantity);
           return acc;
         },
         {} as Record<string, number>,
@@ -564,7 +569,9 @@ export class InventoryService {
           (acc, item) => {
             const branchName = item.branch?.name || 'Central';
             acc[branchName] =
-              (acc[branchName] || 0) + item.quantity - item.reserved_quantity;
+              (acc[branchName] || 0) +
+              asQty(item.quantity) -
+              asQty(item.reserved_quantity);
             return acc;
           },
           {} as Record<string, number>,
@@ -738,7 +745,7 @@ export class InventoryService {
           type: 'transfer_out',
           id: transfer.transfer.id,
           date: transfer.transfer.created_at,
-          quantity_change: -transfer.quantity,
+          quantity_change: -asQty(transfer.quantity),
           reason: `Transfer to ${this.inventoryHelper.getLocationName(transfer.transfer.destination_branch)}`,
           notes: transfer.transfer.notes,
           batch_number: transfer.batch.batch_number,

@@ -16,6 +16,7 @@ import { CreateProductVariantDto } from '../dto/create-product-variant.dto';
 import { errorStack } from '../../../common/utils/error.util';
 import { isClientError } from '../../../common/errors/client-error';
 import { ensureProductCollections, lockStore } from '../../../store/store-web';
+import { asQty } from '../../../common/utils/quantity';
 
 @Injectable()
 export class ProductService {
@@ -621,7 +622,7 @@ export class ProductService {
         variants: product.variants.map((variant) => {
           // Calculate total stock across all branches
           const totalStock = variant.inventory_items.reduce(
-            (sum, item) => sum + item.quantity,
+            (sum, item) => sum + asQty(item.quantity),
             0,
           );
 
@@ -629,7 +630,7 @@ export class ProductService {
           const stockByBranch = variant.inventory_items.reduce(
             (acc, item) => {
               const branchName = item.branch?.name || 'Central Inventory';
-              acc[branchName] = (acc[branchName] || 0) + item.quantity;
+              acc[branchName] = (acc[branchName] || 0) + asQty(item.quantity);
               return acc;
             },
             {} as Record<string, number>,

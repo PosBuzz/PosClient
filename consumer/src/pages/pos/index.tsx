@@ -1,3 +1,4 @@
+import { BatchSelect } from "../../components/BatchSelect";
 import { toSalePayloadItems } from "../../utils/sale-payload.utils";
 import { Money, takaPrefix } from "../../components/Currency";
 import {
@@ -349,6 +350,23 @@ const NewSale = () => {
           ? {
               ...item,
               special_discount_amount: specialDiscountPerQuantity * quantity,
+            }
+          : item,
+      ),
+    );
+  };
+
+  const updateItemBatch = (
+    variantId: number,
+    batch: { id: number; batch_number: string } | null,
+  ) => {
+    setSelectedItems((items) =>
+      items.map((item) =>
+        item.variant_id === variantId
+          ? {
+              ...item,
+              batch_id: batch?.id,
+              batch_number: batch?.batch_number,
             }
           : item,
       ),
@@ -780,6 +798,7 @@ const NewSale = () => {
       render: (record: SaleItem) => (
         <div>
           <QuantityInput
+            decimals={record.unit_allows_decimals}
             value={record.quantity}
             name={record.product_name}
             onChange={(quantity) =>
@@ -788,6 +807,19 @@ const NewSale = () => {
           />
           <div style={{ fontSize: 11, color: "#666" }}>{record.unit_name}</div>
         </div>
+      ),
+    },
+    {
+      title: "Batch",
+      key: "batch",
+      width: 190,
+      render: (record: SaleItem) => (
+        <BatchSelect
+          variantId={record.variant_id}
+          branchId={selectedBranch ?? undefined}
+          value={record.batch_id}
+          onChange={(batch) => updateItemBatch(record.variant_id, batch)}
+        />
       ),
     },
     {

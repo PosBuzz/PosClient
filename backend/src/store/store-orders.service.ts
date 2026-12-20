@@ -7,6 +7,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { lockDocumentNumbering } from '../common/utils/document-number-lock.util';
 import { ConfigService } from '../config/config.service';
+import { redeemPromoCode } from '../campaigns/promo-code-redeem';
 import { PromotionsService } from '../consumer/promotions/services/promotions.service';
 import {
   OnlineOrderStockService,
@@ -25,6 +26,7 @@ import { PaymentPipelineService } from './payments/payment-pipeline.service';
 import { StartPaymentDto } from './payments/payments.dto';
 import { ConversionQueueService } from './tracking/conversion-queue.service';
 import { purchaseEventId } from './tracking/purchase-event';
+import { asQty } from '../common/utils/quantity';
 
 /** The one answer to every fake-order control, so a visitor is never told which one fired (storefront-api.md 4.10) */
 export const ORDER_REFUSED =
@@ -34,6 +36,14 @@ export const ORDER_IN_PROGRESS =
 export const PHONE_INVALID =
   'Enter a Bangladesh mobile number, like 01712345678.';
 export const PROMO_INVALID = 'That promo code is not valid.';
+
+/** The reason the quote gave for not applying the code, as one sentence the customer can act on */
+export function promoRefusal(quote: QuoteResult): string {
+  const reason = quote.messages.find(
+    (message) => message.kind === 'warning' && /promo code/i.test(message.text),
+  );
+  return `${reason?.text ?? PROMO_INVALID} Remove the code to place the order.`;
+}
 export const ORDER_NOT_FOUND =
   'We could not find that order. Check the number and phone.';
 /**
@@ -99,7 +109,7 @@ const dec = (value: Prisma.Decimal | number | string) => toPoisha(value);
 
 interface SavedLine {
   variant_id: number;
-  quantity: number;
+  quantity: Prisma.Decimal | number;
   unit_price: Prisma.Decimal;
   line_total: Prisma.Decimal;
   promotion_discount_amount: Prisma.Decimal;
@@ -152,16 +162,20 @@ export class StoreOrdersService {
     if (await this.isBlocked(shop.consumerId, phone)) {
       throw new BadRequestException(ORDER_REFUSED);
     }
-    if (dto.promo_code?.trim()) throw new BadRequestException(PROMO_INVALID);
     await this.assertMethodAvailable(shop.consumerId, dto);
 
     const input = {
       items: dto.items,
       area: dto.address.area,
       phone,
+      promo_code: dto.promo_code,
     };
     const quote = await this.quotes.price(shop, input);
     if (!quote.canOrder) throw new ConflictException(stockMessage(quote));
+    // A code the customer typed that gives no saving is refused, so nobody pays full price believing a code worked
+    if (dto.promo_code?.trim() && !quote.promoCode) {
+      throw new BadRequestException(promoRefusal(quote));
+    }
 
     // A server-side Purchase only for a visitor who accepted tracking, in a shop that set the Conversions API up
     const conversion =
@@ -447,6 +461,18 @@ export class StoreOrdersService {
         ship_note: dto.address.note ?? null,
       },
     });
+    // The promo code's use is counted in this transaction, so a code whose last use went elsewhere refuses this order
+    if (quote.promoCode && quote.promotionId) {
+      await redeemPromoCode(tx, {
+        consumerId: shop.consumerId,
+        code: quote.promoCode,
+        saleId: sale.id,
+        promotionId: quote.promotionId,
+        customerId: customer.id,
+        phone: normalizeBdMobile(phone),
+        discount: Number(money(quote.discount)),
+      });
+    }
     if (conversion) {
       await this.conversions.record(tx, {
         consumerId: shop.consumerId,
@@ -644,7 +670,7 @@ export class StoreOrdersService {
           variant_name: item.variant.name,
           image,
           unit_price: money(dec(item.unit_price)),
-          qty: item.quantity,
+          qty: asQty(item.quantity),
           line_total: money(lineTotal),
         },
       };

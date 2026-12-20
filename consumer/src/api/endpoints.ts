@@ -206,6 +206,8 @@ export const endpoints = {
   // Batch Management
   inventoryBatches: "/consumer/inventory/batches",
   inventoryBatch: (id: number) => `/consumer/inventory/batches/${id}`,
+  inventoryBatchSales: (id: number) =>
+    `/consumer/inventory/batches/${id}/sales`,
   createInventoryBatch: "/consumer/inventory/batches",
   updateInventoryBatch: (id: number) => `/consumer/inventory/batches/${id}`,
 

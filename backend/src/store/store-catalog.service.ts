@@ -133,6 +133,7 @@ const productInclude = {
       sku: true,
       regular_price: true,
       web_price: { select: { consumer_id: true, price: true } },
+      sale_unit: { select: { allow_decimals: true } },
     },
   },
   tags: {
@@ -426,7 +427,21 @@ export class StoreCatalogService {
     const description =
       productWeb.web_description?.trim() || row.description?.trim() || '';
     const wellIds = productWeb.goes_well_with.filter((id) => id !== row.id);
-    const well = (await this.cards(shop, wellIds)).slice(0, GOES_WELL_WITH_MAX);
+    const picked = (await this.cards(shop, wellIds)).slice(
+      0,
+      GOES_WELL_WITH_MAX,
+    );
+    // The owner's picks come first; what is left of the row is filled with products like this one
+    const filled =
+      picked.length < GOES_WELL_WITH_MAX
+        ? await this.similar(
+            shop,
+            row,
+            GOES_WELL_WITH_MAX - picked.length,
+            picked.map((card) => card.id),
+          )
+        : [];
+    const well = [...picked, ...filled];
     return {
       ...card,
       description,
@@ -444,7 +459,12 @@ export class StoreCatalogService {
         price: money(
           Math.round(Number(webPrice(shop.consumerId, variant)) * 100),
         ),
-        stock: stockInfo(sellable.get(variant.id) ?? 0, shop.fewLeftThreshold),
+        stock: stockInfo(
+          sellable.get(variant.id) ?? 0,
+          shop.fewLeftThreshold,
+          variant.sale_unit.allow_decimals,
+        ),
+        ...(variant.sale_unit.allow_decimals ? { qty_step: 0.5 } : {}),
         image: this.variantImage(row, variant.id),
       })),
       size_chart: productWeb.size_chart_enabled
@@ -453,6 +473,7 @@ export class StoreCatalogService {
       ask_for_size: productWeb.ask_for_size,
       tags: this.tagRefs(row),
       goes_well_with: well,
+      goes_well_with_source: picked.length ? 'manual' : 'auto',
       updated_at: productWeb.updated_at.toISOString(),
     };
   }
@@ -557,6 +578,51 @@ export class StoreCatalogService {
     return !!found;
   }
 
+  /**
+   * Published products that are in stock and like `row`: the same category first, then those that share a tag, newest first.
+   * Used only when the owner picked nothing by hand.
+   */
+  private async similar(
+    shop: LiveShop,
+    row: ProductRow,
+    limit: number,
+    skip: number[],
+  ) {
+    const tagIds = (
+      await this.prisma.tagOnProduct.findMany({
+        where: { product_id: row.id, tag: { consumer_id: shop.consumerId } },
+        select: { tag_id: true },
+      })
+    ).map((link) => link.tag_id);
+    const alike: Prisma.ProductWhereInput[] = [];
+    if (row.category_id !== null) alike.push({ category_id: row.category_id });
+    if (tagIds.length) {
+      alike.push({ tags: { some: { tag_id: { in: tagIds } } } });
+    }
+    if (!alike.length) return [];
+    // A few more than needed, since some are out of stock
+    const found = await this.prisma.product.findMany({
+      where: {
+        ...publishedProduct(shop.consumerId),
+        id: { notIn: [row.id, ...skip] },
+        OR: alike,
+      },
+      orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
+      take: limit * 3,
+      select: { id: true, category_id: true },
+    });
+    const sameCategory = (id: number) =>
+      found.find((item) => item.id === id)?.category_id === row.category_id;
+    const ranked = [
+      ...found.filter((item) => sameCategory(item.id)),
+      ...found.filter((item) => !sameCategory(item.id)),
+    ].map((item) => item.id);
+    const cards = await this.cards(shop, ranked);
+    return cards
+      .filter((card) => card.stock.status !== 'OUT_OF_STOCK')
+      .slice(0, limit);
+  }
+
   // ----------------------------------------------------------------- cards
 
   /**
@@ -610,7 +676,11 @@ export class StoreCatalogService {
       Math.round(Number(webPrice(row.consumer_id, variant)) * 100),
     );
     const infos: StockInfo[] = row.variants.map((variant) =>
-      stockInfo(sellable.get(variant.id) ?? 0, threshold),
+      stockInfo(
+        sellable.get(variant.id) ?? 0,
+        threshold,
+        variant.sale_unit.allow_decimals,
+      ),
     );
     const category = row.category?.web?.is_visible
       ? { slug: row.category.web.slug, name: row.category.name }

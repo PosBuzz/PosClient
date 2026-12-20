@@ -1,3 +1,5 @@
+import { Decimalish, qty } from '../../../common/utils/quantity';
+
 /**
  * Distinct storage locations of a variant's batches, in the order the batches
  * were given (FIFO for sale lookups), with blanks dropped.
@@ -26,8 +28,8 @@ export function collectBatchLocations(
 export function availableQuantity(
   batches:
     | {
-        quantity: number;
-        reserved_quantity?: number | null;
+        quantity: Decimalish;
+        reserved_quantity?: Decimalish | null;
         expiry_date?: Date | null;
       }[]
     | null
@@ -39,7 +41,7 @@ export function availableQuantity(
     (sum, batch) =>
       isBatchExpired(batch)
         ? sum
-        : sum + Math.max(0, batch.quantity - (batch.reserved_quantity ?? 0)),
+        : sum + Math.max(0, qty(batch.quantity) - qty(batch.reserved_quantity)),
     0,
   );
 }

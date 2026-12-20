@@ -18,6 +18,11 @@ import { isBatchExpired } from '../../inventory/utils/batch-location.util';
 import { isClientError } from '../../../common/errors/client-error';
 import { OutboxService } from '../../../outbox/outbox.service';
 import { PaymentRefundService } from '../../../store/payments/payment-refund.service';
+import {
+  asQty,
+  variantsRefusingDecimals,
+  wholeNumbersOnly,
+} from '../../../common/utils/quantity';
 
 @Injectable()
 export class ReturnService {
@@ -196,6 +201,27 @@ export class ReturnService {
         );
       }
 
+      // Decimals (0.5 kg back) only for a product whose unit allows them
+      const refusedDecimals = await variantsRefusingDecimals(
+        this.prisma,
+        dto.items.flatMap((returnItem) => {
+          const original = originalSale.items.find(
+            (item) => item.id === returnItem.sale_item_id,
+          );
+          return original
+            ? [
+                {
+                  variant_id: original.variant_id,
+                  quantity: returnItem.quantity,
+                },
+              ]
+            : [];
+        }),
+      );
+      if (refusedDecimals.length) {
+        throw new BadRequestException(wholeNumbersOnly(refusedDecimals[0]));
+      }
+
       // Validate return quantities don't exceed original quantities
       for (const returnItem of dto.items) {
         const originalItem = originalSale.items.find(
@@ -218,9 +244,12 @@ export class ReturnService {
         });
 
         const totalReturned = existingReturns._sum?.quantity || 0;
-        if (totalReturned + returnItem.quantity > originalItem.quantity) {
+        if (
+          asQty(totalReturned) + returnItem.quantity >
+          asQty(originalItem.quantity)
+        ) {
           throw new BadRequestException(
-            `Return quantity exceeds available quantity for item ${returnItem.sale_item_id}. Available: ${originalItem.quantity - totalReturned}, Requested: ${returnItem.quantity}`,
+            `Return quantity exceeds available quantity for item ${returnItem.sale_item_id}. Available: ${asQty(originalItem.quantity) - asQty(totalReturned)}, Requested: ${returnItem.quantity}`,
           );
         }
 
@@ -556,7 +585,7 @@ export class ReturnService {
               if (remaining <= 0 || !leg.batch_id) continue;
               const take = Math.min(
                 remaining,
-                leg.quantity - leg.returned_quantity,
+                asQty(leg.quantity) - asQty(leg.returned_quantity),
               );
               if (take > 0) {
                 restocks.push({
@@ -765,7 +794,7 @@ export class ReturnService {
                   where: { id: exchangeDto.batch_id },
                 });
                 throw new BadRequestException(
-                  `Insufficient stock for exchange item ${exchangeDto.variant_id}. Available: ${batch ? batch.quantity - batch.reserved_quantity : 0}, Required: ${exchangeDto.quantity}`,
+                  `Insufficient stock for exchange item ${exchangeDto.variant_id}. Available: ${batch ? asQty(batch.quantity) - asQty(batch.reserved_quantity) : 0}, Required: ${exchangeDto.quantity}`,
                 );
               }
 

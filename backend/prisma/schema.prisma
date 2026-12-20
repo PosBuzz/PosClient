@@ -856,11 +856,13 @@ model ProductSerial {
 // ============================================
 
 model Unit {
-  id          Int      @id @default(autoincrement())
-  consumer_id Int
-  name        String
-  created_at  DateTime @default(now())
-  updated_at  DateTime @updatedAt
+  id             Int      @id @default(autoincrement())
+  consumer_id    Int
+  name           String
+  /// Quantities of this unit may have up to three decimals (kg, litre); otherwise whole numbers only
+  allow_decimals Boolean  @default(false)
+  created_at     DateTime @default(now())
+  updated_at     DateTime @updatedAt
 
   consumer          Consumer         @relation(fields: [consumer_id], references: [id], onDelete: Cascade)
   sale_variants     ProductVariant[] @relation("SaleUnit")
@@ -999,8 +1001,8 @@ model InventoryBatch {
   variant_id        Int
   branch_id         Int
   batch_number      String
-  quantity          Int
-  reserved_quantity Int       @default(0)
+  quantity          Decimal   @db.Decimal(12, 3)
+  reserved_quantity Decimal   @default(0) @db.Decimal(12, 3)
   // REMOVED: original_quantity — derive from PURCHASE_IN audit log row
   // REMOVED: source            — derive from event_type in audit log
   cost_price        Decimal   @db.Decimal(10, 2)
@@ -1077,10 +1079,10 @@ model InventoryTransfer {
 }
 
 model InventoryTransferItem {
-  id            Int  @id @default(autoincrement())
+  id            Int     @id @default(autoincrement())
   transfer_id   Int
   batch_id      Int
-  quantity      Int
+  quantity      Decimal @db.Decimal(12, 3)
   dest_batch_id Int?
 
   transfer InventoryTransfer @relation(fields: [transfer_id], references: [id], onDelete: Cascade)
@@ -1096,7 +1098,7 @@ model InventoryAdjustment {
   variant_id         Int
   branch_id          Int
   batch_id           Int
-  quantity_change    Int
+  quantity_change    Decimal  @db.Decimal(12, 3)
   adjustment_type    String   @default("manual")
   reason             String
   notes              String?
@@ -1126,8 +1128,8 @@ model InventoryAuditLog {
   batch_id    Int? // Null only on TRANSFER_OUT before dest batch is created
 
   event_type     InventoryEventType
-  quantity_delta Int // Negative = stock left, positive = stock arrived
-  quantity_after Int // Snapshot of batch.quantity AFTER the change
+  quantity_delta Decimal            @db.Decimal(12, 3) // Negative = stock left, positive = stock arrived
+  quantity_after Decimal            @db.Decimal(12, 3) // Snapshot of batch.quantity AFTER the change
 
   // Polymorphic back-reference to the source row
   // e.g. reference_type = "sale_items", reference_id = 42
@@ -1553,7 +1555,7 @@ model SaleItem {
   sale_id                   Int
   variant_id                Int
   batch_id                  Int?
-  quantity                  Int
+  quantity                  Decimal  @db.Decimal(12, 3)
   unit_price                Decimal  @db.Decimal(10, 2)
   sold_unit_price           Decimal? @db.Decimal(10, 2)
   average_discount_amount   Decimal  @default(0) @db.Decimal(10, 2)
@@ -1579,11 +1581,11 @@ model SaleItem {
 // One sale line shows as one row, but its units may come from several batches.
 // `returned_quantity` is how many of this batch's units have been returned.
 model SaleItemBatch {
-  id                Int  @id @default(autoincrement())
+  id                Int     @id @default(autoincrement())
   sale_item_id      Int
   batch_id          Int?
-  quantity          Int
-  returned_quantity Int  @default(0)
+  quantity          Decimal @db.Decimal(12, 3)
+  returned_quantity Decimal @default(0) @db.Decimal(12, 3)
 
   sale_item SaleItem        @relation(fields: [sale_item_id], references: [id], onDelete: Cascade)
   batch     InventoryBatch? @relation(fields: [batch_id], references: [id], onDelete: SetNull)
@@ -1650,12 +1652,12 @@ model Return {
 }
 
 model ReturnItem {
-  id           Int  @id @default(autoincrement())
+  id           Int     @id @default(autoincrement())
   return_id    Int
   sale_item_id Int
   variant_id   Int
   batch_id     Int?
-  quantity     Int
+  quantity     Decimal @db.Decimal(12, 3)
 
   return_record Return          @relation(fields: [return_id], references: [id], onDelete: Cascade)
   sale_item     SaleItem        @relation(fields: [sale_item_id], references: [id], onDelete: Restrict)
@@ -1689,7 +1691,7 @@ model ReturnExchange {
   return_id  Int
   variant_id Int
   batch_id   Int?
-  quantity   Int
+  quantity   Decimal @db.Decimal(12, 3)
   unit_price Decimal @db.Decimal(10, 2)
   line_total Decimal @db.Decimal(10, 2)
 

@@ -18,6 +18,21 @@ export interface InventorySummary {
   expiring_soon: number;
 }
 
+/** Who got units of a batch: one row per sale that drew from it */
+export interface BatchSales {
+  batch: { id: number; batch_number: string };
+  sales: Array<{
+    sale_id: number;
+    sale_number: string;
+    sale_date: string;
+    customer_id: number | null;
+    customer_name: string | null;
+    customer_phone: string | null;
+    quantity: number;
+    returned_quantity: number;
+  }>;
+}
+
 export interface InventoryBatch {
   id: number;
   variant_id: number;
@@ -253,6 +268,10 @@ export const inventoryApi = {
     category_id?: number;
   }): Promise<PaginatedResponse<InventoryBatch>> => {
     return get(endpoints.inventoryBatches, params);
+  },
+
+  getBatchSales: async (id: number): Promise<BatchSales> => {
+    return get(endpoints.inventoryBatchSales(id));
   },
 
   getBatch: async (id: number): Promise<InventoryBatch> => {

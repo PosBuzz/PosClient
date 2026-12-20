@@ -4,18 +4,17 @@ import {
   IsString,
   IsOptional,
   IsArray,
-  Min,
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { IsQuantityValue } from '../../../common/validators/is-quantity';
 
 export class TransferItemDto {
   @IsInt()
   @Type(() => Number)
   batch_id: number;
 
-  @IsInt()
-  @Min(1)
+  @IsQuantityValue()
   @Type(() => Number)
   quantity: number;
 }

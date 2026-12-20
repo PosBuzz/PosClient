@@ -11,6 +11,11 @@ import { CreateInventoryAdjustmentDto } from '../dto/inventory-adjustment.dto';
 import { errorStack } from '../../../common/utils/error.util';
 import { takeAvailableStock } from '../utils/stock-mutation.util';
 import { isClientError } from '../../../common/errors/client-error';
+import {
+  asQty,
+  variantsRefusingDecimals,
+  wholeNumbersOnly,
+} from '../../../common/utils/quantity';
 
 @Injectable()
 export class InventoryAdjustmentService {
@@ -49,6 +54,16 @@ export class InventoryAdjustmentService {
         }
       }
 
+      if (
+        (
+          await variantsRefusingDecimals(this.prisma, [
+            { variant_id: dto.variant_id, quantity: dto.quantity_change },
+          ])
+        ).length
+      ) {
+        throw new BadRequestException(wholeNumbersOnly(dto.variant_id));
+      }
+
       // Start transaction
       const result = await this.prisma.$transaction(async (prisma) => {
         // If batch_id is provided, verify it exists and belongs to the correct branch/variant
@@ -69,11 +84,11 @@ export class InventoryAdjustmentService {
         // For negative adjustments, check if sufficient quantity exists
         if (
           dto.quantity_change < 0 &&
-          batch.quantity - batch.reserved_quantity <
+          asQty(batch.quantity) - asQty(batch.reserved_quantity) <
             Math.abs(dto.quantity_change)
         ) {
           throw new BadRequestException(
-            `Insufficient available quantity in batch. Available: ${batch.quantity - batch.reserved_quantity}, Requested: ${Math.abs(dto.quantity_change)}`,
+            `Insufficient available quantity in batch. Available: ${asQty(batch.quantity) - asQty(batch.reserved_quantity)}, Requested: ${Math.abs(dto.quantity_change)}`,
           );
         }
 

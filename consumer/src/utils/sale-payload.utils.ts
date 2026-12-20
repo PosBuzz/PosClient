@@ -9,6 +9,8 @@ export const toSalePayloadItems = (discountedItems: SaleItem[]) =>
   discountedItems.map((item) => ({
     variant_id: item.variant_id,
     quantity: item.quantity,
+    // Only when the cashier chose a batch; otherwise the server takes the oldest first
+    ...(item.batch_id ? { batch_id: item.batch_id } : {}),
     unit_price: item.unit_price,
     sold_unit_price: item.sold_unit_price,
     average_discount_amount: item.average_discount_amount,

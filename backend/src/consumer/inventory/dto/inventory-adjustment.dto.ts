@@ -1,5 +1,6 @@
 import { IsInt, IsString, IsOptional } from 'class-validator';
 import { Type } from 'class-transformer';
+import { IsQuantityValue } from '../../../common/validators/is-quantity';
 
 export class CreateInventoryAdjustmentDto {
   @IsInt()
@@ -14,7 +15,7 @@ export class CreateInventoryAdjustmentDto {
   @Type(() => Number)
   batch_id: number;
 
-  @IsInt()
+  @IsQuantityValue({ signed: true })
   @Type(() => Number)
   quantity_change: number;
 

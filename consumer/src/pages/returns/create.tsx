@@ -698,6 +698,7 @@ const CreateReturn = () => {
           <QuantityInput
             buttons={false}
             width={80}
+            decimals={!Number.isInteger(Number(saleItem?.quantity))}
             max={maxAvailable}
             value={record.quantity}
             name={saleItem?.product_name ?? `item ${record.sale_item_id}`}

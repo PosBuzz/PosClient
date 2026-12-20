@@ -9,6 +9,7 @@ import { SalesService } from '../../src/consumer/sales/services/sales.service';
 import { OutboxService } from '../../src/outbox/outbox.service';
 import { OnlineOrderStockService } from '../../src/consumer/sales/online-order-stock.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
+import { asQty } from '../../src/common/utils/quantity';
 
 /**
  * Step 5b (PLAN 27.9, D-089): the rules around the online order stock lifecycle that are easy to break: every status
@@ -84,7 +85,9 @@ describe('online order stock rules', () => {
         orderBy: { created_at: 'asc' },
         select: { quantity: true, reserved_quantity: true },
       })
-      .then((list) => list.map((b) => [b.quantity, b.reserved_quantity]));
+      .then((list) =>
+        list.map((b) => [asQty(b.quantity), asQty(b.reserved_quantity)]),
+      );
   const twoBatches = (first = 2, second = 6) =>
     w.stock({
       price: 100,

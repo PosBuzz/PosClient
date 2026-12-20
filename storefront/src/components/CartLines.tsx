@@ -48,7 +48,8 @@ export function CartLines({ items, quote, onNavigate }: { items: CartItem[]; quo
                 <QtyStepper
                   label={`${name} ${variant}`}
                   value={item.qty}
-                  max={line ? Math.max(line.max_qty, 1) : MAX_QTY}
+                  max={line ? Math.max(line.max_qty, line.qty_step ?? 1) : MAX_QTY}
+                  step={line?.qty_step ?? item.step ?? 1}
                   onChange={(qty) => setQuantity(item.variant_id, qty)}
                 />
                 {unavailable && line.max_qty > 0 && (

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InventoryAuditLog, User } from '@prisma/client';
 import * as PDFDocument from 'pdfkit';
+import { asQty } from '../../common/utils/quantity';
 
 @Injectable()
 export class ProductAuditPdfService {
@@ -444,7 +445,8 @@ export class ProductAuditPdfService {
           const rowData = [
             this.fmtDateTime(event.created_at),
             this.EVENT_LABELS[event.event_type] || event.event_type,
-            (event.quantity_delta > 0 ? '+' : '') + event.quantity_delta,
+            (asQty(event.quantity_delta) > 0 ? '+' : '') +
+              asQty(event.quantity_delta),
             String(event.quantity_after),
             event.notes || '—',
             event.created_by?.name || 'System',
@@ -482,7 +484,7 @@ export class ProductAuditPdfService {
             {
               text: rowData[2],
               w: tableHeaders[2],
-              color: event.quantity_delta > 0 ? '#27AE60' : '#E74C3C',
+              color: asQty(event.quantity_delta) > 0 ? '#27AE60' : '#E74C3C',
             },
             { text: rowData[3], w: tableHeaders[3] },
             { text: rowData[4], w: tableHeaders[4] },

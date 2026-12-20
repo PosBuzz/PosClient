@@ -9,6 +9,7 @@ import {
   takeReservedStock,
 } from '../inventory/utils/stock-mutation.util';
 import { startOfToday } from '../inventory/utils/batch-location.util';
+import { asQty, Decimalish } from '../../common/utils/quantity';
 
 type Tx = Prisma.TransactionClient;
 
@@ -55,8 +56,8 @@ export type OrderForStock = {
     id: number;
     variant_id: number;
     batch_id: number | null;
-    quantity: number;
-    batch_allocations: { batch_id: number | null; quantity: number }[];
+    quantity: Decimalish;
+    batch_allocations: { batch_id: number | null; quantity: Decimalish }[];
   }[];
 };
 
@@ -83,8 +84,10 @@ function legsOf(item: OrderForStock['items'][number]) {
   const legs = item.batch_allocations.length
     ? item.batch_allocations
     : [{ batch_id: item.batch_id, quantity: item.quantity }];
-  return legs.filter(
-    (leg): leg is { batch_id: number; quantity: number } => !!leg.batch_id,
+  return legs.flatMap((leg) =>
+    leg.batch_id
+      ? [{ batch_id: leg.batch_id, quantity: asQty(leg.quantity) }]
+      : [],
   );
 }
 
