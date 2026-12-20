@@ -88,7 +88,7 @@ test('[E2E-J26] web order: the customer orders on the website, tracks it, and th
   });
   expect(Number(sale.total_amount)).toBe(1380);
   expect(Number(sale.shipping_cost)).toBe(130);
-  const [held] = await db.rows('SELECT quantity, reserved_quantity FROM inventory_batches WHERE variant_id = $1 AND branch_id = $2', [variant.id, online.id]);
+  const [held] = await db.rows('SELECT quantity::float8 AS quantity, reserved_quantity::float8 AS reserved_quantity FROM inventory_batches WHERE variant_id = $1 AND branch_id = $2', [variant.id, online.id]);
   expect(held).toMatchObject({ quantity: 20, reserved_quantity: 1 });
   expect(await db.rows('SELECT 1 FROM outbox_events WHERE idempotency_key = $1', [`sale.created:${sale.id}`])).toHaveLength(0);
   expect(await db.rows("SELECT 1 FROM outbox_events WHERE idempotency_key = $1", [`online_order.placed:${sale.id}`])).toHaveLength(1);
@@ -127,7 +127,7 @@ test('[E2E-J26] web order: the customer orders on the website, tracks it, and th
 
   // ---- Out for delivery takes the stock out; the page says so
   await api.patch(`/consumer/sales/online-orders/${sale.id}/status`, { status: 'OUT_FOR_DELIVERY' });
-  const [out] = await db.rows('SELECT quantity, reserved_quantity FROM inventory_batches WHERE variant_id = $1 AND branch_id = $2', [variant.id, online.id]);
+  const [out] = await db.rows('SELECT quantity::float8 AS quantity, reserved_quantity::float8 AS reserved_quantity FROM inventory_batches WHERE variant_id = $1 AND branch_id = $2', [variant.id, online.id]);
   expect(out).toMatchObject({ quantity: 19, reserved_quantity: 0 });
   await site.reload();
   await expect(site.getByRole('status')).toHaveText('Out for delivery');
