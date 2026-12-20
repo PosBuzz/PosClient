@@ -2912,6 +2912,19 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/consumer/inventory/batches/:id/sales",
+    "controller": "InventoryBatchController",
+    "handler": "sales",
+    "guards": [
+      "ClientAuthGuard",
+      "PermissionsGuard"
+    ],
+    "permissions": [
+      "inventory_batches"
+    ]
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/consumer/inventory/expiring",
     "controller": "InventoryController",
     "handler": "getExpiringBatches",

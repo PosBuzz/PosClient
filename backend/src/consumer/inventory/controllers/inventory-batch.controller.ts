@@ -46,6 +46,11 @@ export class InventoryBatchController {
     );
   }
 
+  @Get(':id/sales')
+  sales(@Req() req: Request, @Param('id', ParseIntPipe) id: number) {
+    return this.inventoryBatchService.sales(id, Number(req?.user.consumer_id));
+  }
+
   @Get(':id')
   findOne(@Req() req: Request, @Param('id', ParseIntPipe) id: number) {
     return this.inventoryBatchService.findOne(

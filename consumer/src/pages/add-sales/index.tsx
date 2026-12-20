@@ -1,3 +1,4 @@
+import { BatchSelect } from "../../components/BatchSelect";
 import { toSalePayloadItems } from "../../utils/sale-payload.utils";
 import { formatCurrency } from "../../utils/formatters";
 import {
@@ -529,6 +530,23 @@ const NewSale = () => {
     });
   };
 
+  const updateItemBatch = (
+    variantId: number,
+    batch: { id: number; batch_number: string } | null,
+  ) => {
+    setSelectedItems((items) =>
+      items.map((item) =>
+        item.variant_id === variantId
+          ? {
+              ...item,
+              batch_id: batch?.id,
+              batch_number: batch?.batch_number,
+            }
+          : item,
+      ),
+    );
+  };
+
   const removeItem = (variantId: number) => {
     setSelectedItems((items) => removeSaleItem(items, variantId));
   };
@@ -753,6 +771,19 @@ const NewSale = () => {
           />
           <div style={{ fontSize: 11, color: "#666" }}>{record.unit_name}</div>
         </div>
+      ),
+    },
+    {
+      title: "Batch",
+      key: "batch",
+      width: 190,
+      render: (record: SaleItem) => (
+        <BatchSelect
+          variantId={record.variant_id}
+          branchId={selectedBranch ?? undefined}
+          value={record.batch_id}
+          onChange={(batch) => updateItemBatch(record.variant_id, batch)}
+        />
       ),
     },
     {

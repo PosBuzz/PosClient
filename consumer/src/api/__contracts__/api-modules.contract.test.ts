@@ -928,6 +928,11 @@ const CASES: Case[] = [
     { method: "GET", path: "/consumer/inventory/batches/4" },
   ],
   [
+    "inventoryApi.getBatchSales",
+    () => inventoryApi.getBatchSales(4),
+    { method: "GET", path: "/consumer/inventory/batches/4/sales" },
+  ],
+  [
     "inventoryApi.createBatch",
     () => inventoryApi.createBatch(body as never),
     { method: "POST", path: "/consumer/inventory/batches", body },
