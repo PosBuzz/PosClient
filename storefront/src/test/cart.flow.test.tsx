@@ -59,11 +59,64 @@ describe('product view', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(stored()[0].qty).toBe(2);
   });
+  it('[SF-VIEW-010] something sold by weight steps by half a kilo, is added with its step and is never below one step', async () => {
+    const rice = { ...product, has_variants: false, variants: [{ ...product.variants[0], id: 21, name: 'Rice', qty_step: 0.5 }] };
+    quotes();
+    shop(<ProductView product={rice} askLinks={[]} />);
+    const minus = screen.getByRole('button', { name: 'Decrease quantity' }) as HTMLButtonElement;
+    expect(minus.disabled).toBe(false);
+    await userEvent.click(screen.getByRole('button', { name: 'Increase quantity' }));
+    expect(screen.getByRole('group', { name: /Quantity of/ }).textContent).toContain('1.5');
+    await userEvent.click(screen.getByRole('button', { name: 'Add to cart' }));
+    expect(stored()).toEqual([{ variant_id: 21, qty: 1.5, step: 0.5, slug: 'cotton-panjabi', name: 'Cotton Panjabi', variant: '' }]);
+  });
   it('[SF-VIEW-003] a sold-out option cannot be added', async () => {
     shop(<ProductView product={product} askLinks={[{ label: 'Ask for size on WhatsApp', href: 'https://wa.me/1' }]} />);
     await userEvent.click(screen.getByRole('radio', { name: /XL/ }));
     expect((screen.getByRole('button', { name: 'Out of stock' }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByRole('link', { name: 'Ask for size on WhatsApp' })).toBeTruthy();
+  });
+});
+
+describe('promo code', () => {
+  const box = () => screen.getByRole('textbox', { name: 'Promo code' }) as HTMLInputElement;
+  const asked = (calls: Call[]) => calls.filter((call) => call.url === '/api/quote').map((call) => call.body as { promo_code?: string });
+
+  it('[SF-PROMO-001] a typed code is sent in capitals with the cart, shown as applied when the server says so, and removed again', async () => {
+    fill([{ variant_id: 11, qty: 2 }]);
+    const calls = fakeFetch((call: Call) => json(200, quote((call.body as { promo_code?: string }).promo_code ? { promo_code: 'SAVE10', discount: '100.00', discount_label: 'Eid offer' } : {})));
+    checkout({ ordersEnabled: true });
+    await waitFor(() => expect(within(summary()).getByText('৳2,705')).toBeTruthy(), wait);
+    expect(screen.getByRole('button', { name: 'Apply' }).hasAttribute('disabled')).toBe(true);
+    await userEvent.type(box(), 'save10');
+    await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    await waitFor(() => expect(within(summary()).getByTestId('promo-applied').textContent).toContain('SAVE10 applied'), wait);
+    expect(asked(calls).at(-1)).toMatchObject({ promo_code: 'SAVE10' });
+    expect(within(summary()).getByText('Eid offer')).toBeTruthy();
+    await userEvent.click(within(summary()).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(box().value).toBe(''), wait);
+    await waitFor(() => expect(asked(calls).at(-1)).not.toHaveProperty('promo_code'), wait);
+  });
+
+  it('[SF-PROMO-002] a code the server does not apply says so, and the order carries the code', async () => {
+    fill([{ variant_id: 11, qty: 2 }]);
+    const calls = fakeFetch((call: Call) =>
+      call.url === '/api/quote' ? json(200, quote({ messages: [{ kind: 'warning', text: 'That promo code is not valid.' }] })) : json(400, { message: 'That promo code is not valid. Remove the code to place the order.' }),
+    );
+    checkout({ ordersEnabled: true });
+    await userEvent.type(box(), 'nope');
+    await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    await waitFor(() => expect(within(summary()).getByTestId('promo-applied').textContent).toContain('could not be used'), wait);
+    expect(within(summary()).getByText('That promo code is not valid.')).toBeTruthy();
+    await userEvent.type(screen.getByLabelText('Name'), 'Rahima');
+    await userEvent.type(screen.getByLabelText('Mobile number'), '01712345678');
+    await userEvent.type(screen.getByLabelText('Address'), 'House 5, Road 2');
+    await userEvent.click(screen.getByLabelText(/I agree/));
+    const place = screen.getByRole('button', { name: /Place order/ }) as HTMLButtonElement;
+    await waitFor(() => expect(place.disabled).toBe(false), wait);
+    await userEvent.click(place);
+    expect(await screen.findByText('That promo code is not valid. Remove the code to place the order.')).toBeTruthy();
+    expect(calls.find((call) => call.url === '/api/orders')?.body).toMatchObject({ promo_code: 'NOPE' });
   });
 });
 

@@ -241,4 +241,40 @@ describe('web cart pricing', () => {
     expect(outside.delivery).toBe(13000);
     expect(texts(outside)).toEqual([]);
   });
+  it('[BE-SQT-060] a discount from a typed promo code is named in the message and reported on the quote; one from an automatic offer is not', () => {
+    const promo = {
+      discount: 10000,
+      label: 'Eid offer',
+      matchedVariantIds: [1],
+      promotionId: 7,
+    };
+    const coded = quote({ promo: { ...promo, promoCode: 'EID10' } });
+    expect(coded).toMatchObject({ promoCode: 'EID10', promotionId: 7 });
+    expect(texts(coded)).toContain(
+      'Code EID10 applied (Eid offer): you save ৳100.',
+    );
+    const automatic = quote({ promo });
+    expect(automatic.promoCode).toBeNull();
+    expect(texts(automatic)).toContain('Eid offer: you save ৳100.');
+    expect(quote().promoCode).toBeNull();
+  });
+
+  it('[BE-SQT-061] a line sold by weight keeps its step, prices a fraction and does not invent tax from rounding', () => {
+    const result = quote({
+      lines: [line({ qty: 1.5, unitPrice: 8000, qtyStep: 0.5, sellable: 7.5 })],
+    });
+    expect(result.lines[0]).toMatchObject({
+      qty: 1.5,
+      qtyStep: 0.5,
+      lineTotal: 12000,
+      available: true,
+    });
+    expect(texts(result).join(' ')).not.toContain('tax');
+    expect(quote({ lines: [line()] }).lines[0]).not.toHaveProperty('qtyStep');
+    const short = quote({
+      lines: [line({ qty: 8, qtyStep: 0.5, sellable: 7.5 })],
+    });
+    expect(short.lines[0]).toMatchObject({ available: false, maxQty: 7.5 });
+    expect(texts(short)).toContain('Only 7.5 left of Classic Tee (M).');
+  });
 });
